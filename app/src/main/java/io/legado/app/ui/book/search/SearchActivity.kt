@@ -94,6 +94,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private val resultScrollToTopSignal = mutableIntStateOf(0)
     // 本轮搜索是否已结束：用于结果列表的空态展示（区分"还没搜"与"搜完没结果"）
     private val searchFinished = mutableStateOf(false)
+    // 与 searchFinished 不等价：初始均 false 且加载更多时 isSearching 为 true，不可合并
+    private val isSearching = mutableStateOf(false)
     // 输入帮助区(书架命中 + 搜索历史)已 Compose 化，用快照状态驱动，替代原 BookAdapter/HistoryKeyAdapter。
     private val bookshelfHintBooks = mutableStateListOf<Book>()
     private val historyKeywords = mutableStateListOf<SearchKeyword>()
@@ -281,7 +283,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
             LegadoComposeTheme {
             SearchResultScreen(
                 books = searchResults,
-                isLoading = viewModel.isSearchLiveData.value == true,
+                isLoading = isSearching.value,
                 hasMore = viewModel.hasMore,
                 scrollToTopSignal = resultScrollToTopSignal.intValue,
                 bookshelfTick = bookshelfTick.intValue,
@@ -574,6 +576,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
      */
     private fun startSearch() {
         searchFinished.value = false
+        isSearching.value = true
         binding.refreshProgressBar.visible()
         binding.refreshProgressBar.isAutoLoading = true
         binding.fbStartStop.setImageResource(R.drawable.ic_stop_black_24dp)
@@ -585,6 +588,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
      */
     private fun searchFinally() {
         searchFinished.value = true
+        isSearching.value = false
         binding.refreshProgressBar.isAutoLoading = false
         binding.refreshProgressBar.gone()
         if (!isManualStopSearch && viewModel.hasMore) {
@@ -615,6 +619,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
                     setMessage(appCtx.getString(R.string.ui_book_no_results_group_switch_all, displayScope))
                     yesButton {
                         viewModel.searchScope.update("")
+                        viewModel.searchKey = ""
+                        viewModel.search(searchView.query.toString())
                     }
                 }
                 noButton()
@@ -707,7 +713,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     override fun finish() {
-        if (searchView.hasFocus()) {
+        if (searchView.hasFocus() && searchResults.isNotEmpty() && searchView.query.isNotBlank()) {
             searchView.clearFocus()
             return
         }
