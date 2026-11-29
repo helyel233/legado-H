@@ -57,12 +57,6 @@ class WebService : BaseService() {
         fun stop(context: Context) {
             context.stopService<WebService>()
         }
-
-        fun serve() {
-            appCtx.startService<WebService> {
-                action = "serve"
-            }
-        }
     }
 
     private val useWakeLock = appCtx.getPrefBoolean(PreferKey.webServiceWakeLock, false)
@@ -104,24 +98,24 @@ class WebService : BaseService() {
         upTile(true)
         networkChangedListener.register()
         networkChangedListener.onNetworkChanged = {
+            val entries = addressEntries()
             notificationList.clear()
-            notificationList.addAll(addressEntries())
-            hostAddress = decorateAddress(notificationList.first())
+            if (entries.isEmpty()) {
+                notificationList.add(getString(R.string.network_connection_unavailable))
+                hostAddress = ""
+            } else {
+                notificationList.addAll(entries)
+                hostAddress = decorateAddress(entries.first())
+            }
             startForegroundNotification()
             postEvent(EventBus.WEB_SERVICE, hostAddress)
         }
     }
 
-    @SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             IntentAction.stop -> stopSelf()
             "copyHostAddress" -> sendToClip(hostAddress)
-            "serve" -> if (useWakeLock) {
-                wakeLock.acquire()
-                wifiLock?.acquire()
-            }
-
             else -> upWebServer()
         }
         return super.onStartCommand(intent, flags, startId)
@@ -173,9 +167,15 @@ class WebService : BaseService() {
             try {
                 httpServer?.start()
                 webSocketServer?.start(1000 * 30) // 通信超时设置
+                val entries = addressEntries()
                 notificationList.clear()
-                notificationList.addAll(addressEntries())
-                hostAddress = decorateAddress(notificationList.first())
+                if (entries.isEmpty()) {
+                    notificationList.add(getString(R.string.network_connection_unavailable))
+                    hostAddress = ""
+                } else {
+                    notificationList.addAll(entries)
+                    hostAddress = decorateAddress(entries.first())
+                }
                 isRun = true
                 postEvent(EventBus.WEB_SERVICE, hostAddress)
                 startForegroundNotification()

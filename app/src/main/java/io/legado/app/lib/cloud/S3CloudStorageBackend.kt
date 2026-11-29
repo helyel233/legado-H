@@ -5,6 +5,7 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.syncHttpClient as okHttpClient
 import io.legado.app.help.http.text
+import io.legado.app.utils.FileUtils
 import io.legado.app.utils.toRequestBody
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,6 @@ import okhttp3.Response
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import java.io.File
-import java.io.FileOutputStream
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -111,12 +111,9 @@ class S3CloudStorageBackend(
     override suspend fun downloadTo(path: String, file: File, replaceExisting: Boolean) {
         withContext(IO) {
             if (file.exists() && !replaceExisting) return@withContext
-            file.parentFile?.mkdirs()
             request("GET", path, requireContainer().toConfig()).use { response ->
                 checkResult(response)
-                FileOutputStream(file).use { output ->
-                    response.body.byteStream().copyTo(output)
-                }
+                FileUtils.writeStreamAtomically(response.body.byteStream(), file)
             }
         }
     }
@@ -165,12 +162,9 @@ class S3CloudStorageBackend(
             ?: throw NoStackTraceException("S3 container not found")
         withContext(IO) {
             if (file.exists() && !replaceExisting) return@withContext
-            file.parentFile?.mkdirs()
             request("GET", path, container.toConfig()).use { response ->
                 checkResult(response)
-                FileOutputStream(file).use { output ->
-                    response.body.byteStream().copyTo(output)
-                }
+                FileUtils.writeStreamAtomically(response.body.byteStream(), file)
             }
         }
     }
@@ -236,35 +230,24 @@ class S3CloudStorageBackend(
     private fun listFiles(container: S3Container, path: String): List<CloudStorageFile> {
         val cfg = container.toConfig()
         val prefix = cfg.remoteKey(path).ensureTrailingSlashIfNeeded(path)
-        val result = mutableListOf<CloudStorageFile>()
-        var token: String? = null
-        do {
-            val response = request("GET", "", cfg, listBucket = true) {
-                addQueryParameter("list-type", "2")
-                addQueryParameter("prefix", prefix)
-                addQueryParameter("delimiter", "/")
-                token?.let { addQueryParameter("continuation-token", it) }
-            }
-            val body = response.use {
-                checkResult(it)
-                it.body.text()
-            }
-            val parsed = parseListObjects(body, prefix)
-            result += parsed.files
-            token = parsed.nextToken
-        } while (!token.isNullOrBlank())
-        return result
+        return listObjectsPaginated(cfg, prefix, delimiter = "/")
     }
 
     private fun listAllObjects(container: S3Container): List<CloudStorageFile> {
         val cfg = container.toConfig()
-        val prefix = cfg.normalizedPrefix
-        val result = mutableListOf<CloudStorageFile>()
-        var token: String? = null
-        do {
+        return listObjectsPaginated(cfg, cfg.normalizedPrefix, delimiter = null).filterNot { it.isDir }
+    }
+
+    private fun listObjectsPaginated(
+        cfg: S3Config,
+        prefix: String,
+        delimiter: String?
+    ): List<CloudStorageFile> {
+        return paginate { token ->
             val response = request("GET", "", cfg, listBucket = true) {
                 addQueryParameter("list-type", "2")
                 addQueryParameter("prefix", prefix)
+                delimiter?.let { addQueryParameter("delimiter", it) }
                 token?.let { addQueryParameter("continuation-token", it) }
             }
             val body = response.use {
@@ -272,10 +255,8 @@ class S3CloudStorageBackend(
                 it.body.text()
             }
             val parsed = parseListObjects(body, prefix)
-            result += parsed.files.filterNot { it.isDir }
-            token = parsed.nextToken
-        } while (!token.isNullOrBlank())
-        return result
+            parsed.files to parsed.nextToken
+        }
     }
 
     private fun remoteObjectSize(container: S3Container, path: String): Long {
@@ -390,4 +371,26 @@ class S3CloudStorageBackend(
         val files: List<CloudStorageFile>,
         val nextToken: String?
     )
+
+    companion object {
+        private const val MAX_LIST_PAGES = 200
+
+        internal fun <T> paginate(
+            maxPages: Int = MAX_LIST_PAGES,
+            fetchPage: (token: String?) -> Pair<List<T>, String?>
+        ): List<T> {
+            val result = mutableListOf<T>()
+            val seenTokens = mutableSetOf<String>()
+            var token: String? = null
+            var page = 0
+            while (page < maxPages) {
+                val (items, nextToken) = fetchPage(token)
+                result += items
+                page++
+                if (nextToken.isNullOrBlank() || !seenTokens.add(nextToken)) break
+                token = nextToken
+            }
+            return result
+        }
+    }
 }

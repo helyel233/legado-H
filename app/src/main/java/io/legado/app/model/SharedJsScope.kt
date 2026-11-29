@@ -5,7 +5,7 @@ import com.google.gson.reflect.TypeToken
 import com.script.ScriptBindings
 import com.script.rhino.RhinoScriptEngine
 import io.legado.app.exception.NoStackTraceException
-import io.legado.app.help.http.newCallStrResponse
+import io.legado.app.help.http.newCallResponse
 import io.legado.app.help.http.getHttpClient
 import io.legado.app.help.http.dns.DnsScope
 import io.legado.app.utils.ACache
@@ -17,25 +17,38 @@ import kotlinx.coroutines.runBlocking
 import org.mozilla.javascript.Scriptable
 import org.mozilla.javascript.ScriptableObject
 import splitties.init.appCtx
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
 object SharedJsScope {
+
+    private const val MAX_JS_LIB_BYTES = 2 * 1024 * 1024
 
     private val cacheFolder = File(appCtx.cacheDir, "shareJs")
     private val aCache = ACache.get(cacheFolder)
 
     private val scopeMap = LruCache<String, WeakReference<Scriptable>>(16)
+    private val keyLocks = ConcurrentHashMap<String, Any>()
+
+    private fun lockFor(key: String): Any {
+        val existing = keyLocks[key]
+        if (existing != null) return existing
+        val created = Any()
+        return keyLocks.putIfAbsent(key, created) ?: created
+    }
 
     fun getScope(jsLib: String?, coroutineContext: CoroutineContext?, dnsScope: DnsScope = DnsScope.READING): Scriptable? {
         if (jsLib.isNullOrBlank()) {
             return null
         }
         val key = MD5Utils.md5Encode(jsLib)
-        var scope = scopeMap[key]?.get()
-        if (scope == null) {
-            scope = RhinoScriptEngine.run {
+        scopeMap[key]?.get()?.let { return it }
+        return synchronized(lockFor(key)) {
+            scopeMap[key]?.get()?.let { return@synchronized it }
+            val scope = RhinoScriptEngine.run {
                 getRuntimeScope(ScriptBindings())
             }
             if (jsLib.isJsonObject()) {
@@ -52,16 +65,8 @@ object SharedJsScope {
                         val fileName = MD5Utils.md5Encode(value)
                         var js = aCache.getAsString(fileName)
                         if (js == null) {
-                            js = runBlocking {
-                                getHttpClient(dnsScope).newCallStrResponse {
-                                    url(value)
-                                }.body
-                            }
-                            if (js != null) {
-                                aCache.put(fileName, js)
-                            } else {
-                                throw NoStackTraceException("下载jsLib-${value}失败")
-                            }
+                            js = downloadJsLib(value, dnsScope)
+                            aCache.put(fileName, js)
                         }
                         RhinoScriptEngine.eval(js, scope, coroutineContext)
                     }
@@ -76,8 +81,8 @@ object SharedJsScope {
                 scope.preventExtensions()
             }
             scopeMap.put(key, WeakReference(scope))
+            scope
         }
-        return scope
     }
 
     fun remove(jsLib: String?) {
@@ -102,6 +107,38 @@ object SharedJsScope {
         }
         val key = MD5Utils.md5Encode(jsLib)
         scopeMap.remove(key)
+        // keyLocks 不回收：条目极小且数=不重复 jsLib 个数；删了会让持锁中的下载与新请求并发
+    }
+
+    private fun downloadJsLib(url: String, dnsScope: DnsScope): String {
+        return runBlocking {
+            getHttpClient(dnsScope).newCallResponse {
+                url(url)
+            }.use { response ->
+                if (!response.isSuccessful) {
+                    throw NoStackTraceException("下载jsLib-${url}失败(${response.code})")
+                }
+                val body = response.body
+                if (body.contentLength() > MAX_JS_LIB_BYTES) {
+                    throw NoStackTraceException("jsLib-${url}体积超过2MB限制")
+                }
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                body.byteStream().use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_JS_LIB_BYTES) {
+                            throw NoStackTraceException("jsLib-${url}体积超过2MB限制")
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                }
+                String(out.toByteArray(), Charsets.UTF_8)
+            }
+        }
     }
 
 }

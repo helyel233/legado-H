@@ -36,10 +36,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import splitties.init.appCtx
 import splitties.systemservices.notificationManager
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Single owner of automatic-task scheduling.
@@ -56,6 +58,10 @@ class AutoTaskService : BaseService() {
         private const val IDLE_RECHECK_MS = 60_000L
         private const val MIN_DELAY_MS = 1_000L
         private const val FIRST_RUN_GRACE_MS = 5 * 60_000L
+        private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.getDefault())
+
+        private fun formatTime(epochMs: Long): String =
+            Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(timeFormat)
 
         @Volatile
         var isRun: Boolean = false
@@ -133,8 +139,9 @@ class AutoTaskService : BaseService() {
                     )
                     else -> manager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 }
+                AppLog.put("AutoTask next run at ${formatTime(triggerAt)}")
             }.onFailure { error ->
-                AppLog.put("AutoTask restore alarm failed\n${error.localizedMessage}", error)
+                AppLog.put("AutoTask schedule alarm failed\n${error.localizedMessage}", error)
             }
         }
 
@@ -150,14 +157,14 @@ class AutoTaskService : BaseService() {
                 } else {
                     0
                 }
-            return PendingIntent.getService(
-                context,
-                ALARM_REQUEST_CODE,
-                Intent(context, AutoTaskService::class.java).apply {
-                    action = IntentAction.refreshSchedule
-                },
-                flags
-            )
+            val intent = Intent(context, AutoTaskService::class.java).apply {
+                action = IntentAction.refreshSchedule
+            }
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(context, ALARM_REQUEST_CODE, intent, flags)
+            } else {
+                PendingIntent.getService(context, ALARM_REQUEST_CODE, intent, flags)
+            }
         }
 
         private const val EXTRA_TASK_ID = "autoTaskId"
@@ -176,10 +183,12 @@ class AutoTaskService : BaseService() {
 
     private val taskLock = Mutex()
     private val runInProgress = AtomicBoolean(false)
+    private val activeOneShotCount = AtomicInteger(0)
+    @Volatile
+    private var latestStartId: Int = 0
     private var oneShotJob: Job? = null
     private var loopJob: Job? = null
     private var notificationText: String = ""
-    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     private val executionCoordinator by lazy {
         AutoTask.executionCoordinator(this)
@@ -201,6 +210,7 @@ class AutoTaskService : BaseService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         if (intent?.action == IntentAction.stop) {
             disableAndStop()
             return START_NOT_STICKY
@@ -210,7 +220,7 @@ class AutoTaskService : BaseService() {
         val manualTaskId = intent?.takeIf { it.action == IntentAction.runAutoTask }
             ?.getStringExtra(EXTRA_TASK_ID)
         if (!getPrefBoolean(PreferKey.autoTaskService) && manualTaskId.isNullOrBlank()) {
-            cancelNextAlarm()
+            cancelAlarm(this)
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
@@ -262,8 +272,12 @@ class AutoTaskService : BaseService() {
         stopAfter: Boolean = useAlarmMode(),
         manualTaskId: String? = null
     ) {
-        if (oneShotJob?.isActive == true) return
-        oneShotJob = lifecycleScope.launch(Dispatchers.IO) {
+        // 自动触发去重；手动触发排队等锁，不丢弃用户点击
+        // 约定：activeOneShotCount 归零才允许 oneShotJob = null 并 stopSelfResult(latestStartId)，
+        // 修改下面 finally 块时必须保持这条不变量
+        if (manualTaskId.isNullOrBlank() && oneShotJob?.isActive == true) return
+        activeOneShotCount.incrementAndGet()
+        val job = lifecycleScope.launch(Dispatchers.IO) {
             try {
                 taskLock.withLock {
                     if (!getPrefBoolean(PreferKey.autoTaskService) && manualTaskId.isNullOrBlank()) {
@@ -293,9 +307,14 @@ class AutoTaskService : BaseService() {
             } catch (error: Throwable) {
                 AppLog.put("AutoTask scheduler failed\n${error.localizedMessage}", error)
             } finally {
-                if (stopAfter && useAlarmMode()) stopSelfResult(startId)
-                oneShotJob = null
+                if (activeOneShotCount.decrementAndGet() == 0) {
+                    oneShotJob = null
+                    if (stopAfter && useAlarmMode()) stopSelfResult(latestStartId)
+                }
             }
+        }
+        if (manualTaskId.isNullOrBlank()) {
+            oneShotJob = job
         }
     }
 
@@ -325,13 +344,13 @@ class AutoTaskService : BaseService() {
         val rules = AutoTask.all()
         if (rules.isEmpty()) {
             updateNotification(getString(R.string.auto_task_no_task))
-            if (useAlarmMode()) cancelNextAlarm()
+            if (useAlarmMode()) cancelAlarm(this)
             return
         }
         val enabled = rules.filter { it.enable }
         if (enabled.isEmpty()) {
             updateNotification(getString(R.string.auto_task_no_enabled))
-            if (useAlarmMode()) cancelNextAlarm()
+            if (useAlarmMode()) cancelAlarm(this)
             return
         }
 
@@ -395,7 +414,7 @@ class AutoTaskService : BaseService() {
                 )
             }
             if (error.isNullOrBlank()) {
-                updateNotification(getString(R.string.auto_task_last_run, timeFormat.format(Date(finishedAt))))
+                updateNotification(getString(R.string.auto_task_last_run, formatTime(finishedAt)))
             } else {
                 updateNotification(getString(R.string.auto_task_failed, error))
             }
@@ -443,58 +462,12 @@ class AutoTaskService : BaseService() {
 
     private fun scheduleNextFutureAlarm(now: Long) {
         if (!useAlarmMode() || !getPrefBoolean(PreferKey.autoTaskService)) return
-        val next = AutoTask.all()
-            .asSequence()
-            .filter { it.enable }
-            .mapNotNull { rule ->
-                CronSchedule.parse(rule.cron?.trim().orEmpty())?.nextTimeAfter(now)
-            }
-            .minOrNull()
-        if (next == null) {
-            cancelNextAlarm()
-            return
-        }
-        val triggerAt = next.coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MS)
-        val manager = getSystemService(AlarmManager::class.java) ?: return
-        val pendingIntent = buildAlarmPendingIntent()
-        runCatching {
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    manager.canScheduleExactAlarms() -> manager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    pendingIntent
-                )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> manager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    pendingIntent
-                )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT -> manager.setExact(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    pendingIntent
-                )
-                else -> manager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            }
-            AppLog.put("AutoTask next run at ${timeFormat.format(Date(triggerAt))}")
-        }.onFailure { error ->
-            AppLog.put("AutoTask schedule alarm failed\n${error.localizedMessage}", error)
-        }
-    }
-
-    private fun cancelNextAlarm() {
-        getSystemService(AlarmManager::class.java)?.cancel(buildAlarmPendingIntent())
-    }
-
-    private fun buildAlarmPendingIntent(): PendingIntent {
-        return buildAlarmPendingIntent(this)
+        scheduleAlarm(this, now)
     }
 
     private fun disableAndStop() {
         putPrefBoolean(PreferKey.autoTaskService, false)
-        cancelNextAlarm()
+        cancelAlarm(this)
         oneShotJob?.cancel()
         loopJob?.cancel()
         oneShotJob = null

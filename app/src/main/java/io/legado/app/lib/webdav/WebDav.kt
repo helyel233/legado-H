@@ -11,6 +11,7 @@ import io.legado.app.help.http.syncHttpClient as okHttpClient
 import io.legado.app.help.http.text
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.analyzeRule.CustomUrl
+import io.legado.app.utils.FileUtils
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.findNS
 import io.legado.app.utils.findNSPrefix
@@ -30,7 +31,6 @@ import org.intellij.lang.annotations.Language
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.MalformedURLException
 import java.net.URL
@@ -167,9 +167,10 @@ open class WebDav(
             // 注意：尽量手动指定需要返回的属性。若返回全部属性，可能后由于Prop.java里没有该属性名，而崩溃。
             val requestBody = requestPropsStr.toRequestBody("text/plain".toMediaType())
             method("PROPFIND", requestBody)
-        }.apply {
-            checkResult(this)
-        }.body.text()
+        }.use {
+            checkResult(it)
+            it.body.text()
+        }
     }
 
     /**
@@ -188,7 +189,7 @@ open class WebDav(
         val baseUrl = NetworkUtils.getBaseUrl(urlStr)
         for (element in elements) {
             //依然是优化支持 caddy 自建的 WebDav ，其目录后缀都为“/”, 所以删除“/”的判定，不然无法获取该目录项
-            val href = element.findNS("href", ns)[0].text()
+            val href = element.findNS("href", ns).firstOrNull()?.text() ?: continue
             val hrefDecode = URLDecoder.decodeForPath(href, Charsets.UTF_8)
             val fileName = hrefDecode.removeSuffix("/").substringAfterLast("/")
             val webDavFile: WebDav
@@ -260,6 +261,8 @@ open class WebDav(
      * 检查用户名密码是否有效
      */
     suspend fun check(): Boolean {
+        // 无法构造 URL 时不判为鉴权失败：调用方拿到 false 会直接清掉已存密码
+        val url = httpUrl ?: return true
         return kotlin.runCatching {
             webDavClient.newCallResponse {
                 url(url)
@@ -269,7 +272,7 @@ open class WebDav(
             }.use { it.code != 401 }
         }.onFailure {
             currentCoroutineContext().ensureActive()
-        }.getOrDefault(true)
+        }.getOrDefault(true) // 网络异常不判为鉴权失败，避免离线时误清已存密码
     }
 
     /**
@@ -306,9 +309,7 @@ open class WebDav(
             return
         }
         downloadInputStream().use { byteStream ->
-            FileOutputStream(file).use {
-                byteStream.copyTo(it)
-            }
+            FileUtils.writeStreamAtomically(byteStream, file)
         }
     }
 
@@ -397,12 +398,16 @@ open class WebDav(
     @Throws(WebDavException::class)
     suspend fun downloadInputStream(): InputStream {
         val url = httpUrl ?: throw WebDavException("WebDav下载出错\nurl为空")
-        val byteStream = webDavClient.newCallResponse {
+        val response = webDavClient.newCallResponse {
             url(url)
-        }.apply {
-            checkResult(this)
-        }.body.byteStream()
-        return byteStream
+        }
+        try {
+            checkResult(response)
+        } catch (t: Throwable) {
+            response.close()
+            throw t
+        }
+        return response.body.byteStream()
     }
 
     /**

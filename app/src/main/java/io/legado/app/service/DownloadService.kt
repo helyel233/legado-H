@@ -17,6 +17,7 @@ import io.legado.app.constant.NotificationId
 import io.legado.app.help.http.await
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.utils.IntentType
+import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.servicePendingIntent
 import io.legado.app.utils.toastOnUi
@@ -121,11 +122,12 @@ class DownloadService : BaseService() {
             toastOnUi(appCtx.getString(R.string.misc_already_download_list))
             return
         }
+        val safeFileName = sanitizeDownloadFileName(fileName)
         val id = idGenerator.incrementAndGet()
         val info = DownloadInfo(
             id = id,
             url = url,
-            fileName = fileName,
+            fileName = safeFileName,
             notificationId = NotificationId.Download + id.toInt(),
             headers = headers
         )
@@ -134,9 +136,17 @@ class DownloadService : BaseService() {
         info.job = launchDownload(info)
     }
 
+    private fun partFile(info: DownloadInfo): File {
+        val tempDir = progressTempDir.canonicalFile
+        val urlHash = MD5Utils.md5Encode16(info.url)
+        val file = File(tempDir, "${urlHash}_${info.fileName}.part").canonicalFile
+        // fileName 已过 sanitizeDownloadFileName，此回退仅兜底，不可达时不崩溃
+        return if (file.parentFile == tempDir) file else File(tempDir, "${urlHash}_download.part")
+    }
+
     private fun launchDownload(info: DownloadInfo): Job {
         return lifecycleScope.launch(Dispatchers.IO) {
-            val tempFile = File(progressTempDir, "${info.fileName}.part")
+            val tempFile = partFile(info)
             try {
                 var attempt = 0
                 while (true) {
@@ -300,7 +310,7 @@ class DownloadService : BaseService() {
     private fun successDownload(info: DownloadInfo, uri: Uri) {
         downloads.remove(info.id)
         completedDownloads[info.id] = CompletedInfo(uri, info.fileName)
-        File(progressTempDir, "${info.fileName}.part").delete()
+        partFile(info).delete()
         upDownloadNotification(info, getString(R.string.download_success), 100, 100)
         openDownload(info, uri)
         checkStopSelf()
@@ -308,7 +318,7 @@ class DownloadService : BaseService() {
 
     private fun onDownloadError(info: DownloadInfo, error: Throwable) {
         downloads.remove(info.id)
-        File(progressTempDir, "${info.fileName}.part").delete()
+        partFile(info).delete()
         upDownloadNotification(
             info,
             "${getString(R.string.download_error)}: ${error.localizedMessage ?: error.message ?: "网络异常"}",
@@ -326,7 +336,7 @@ class DownloadService : BaseService() {
         val info = downloads.remove(downloadId)
         info?.job?.cancel()
         if (info != null) {
-            File(progressTempDir, "${info.fileName}.part").delete()
+            partFile(info).delete()
             notificationManager.cancel(info.notificationId)
         } else {
             notificationManager.cancel(NotificationId.Download + downloadId.toInt())
@@ -430,6 +440,12 @@ class DownloadService : BaseService() {
         private const val MAX_RETRY = 3
         private const val RETRY_DELAY_SECONDS = 3L
         private const val BYTES_PER_MB = 1048576.0
+
+        internal fun sanitizeDownloadFileName(raw: String): String {
+            val normalized = raw.replace('\\', '/').replace("\u0000", "").trim()
+            val base = normalized.substringAfterLast('/').trim()
+            return if (base.isEmpty() || base == "." || base == "..") "download" else base
+        }
     }
 
 }

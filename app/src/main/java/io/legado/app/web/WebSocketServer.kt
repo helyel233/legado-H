@@ -1,7 +1,6 @@
 package io.legado.app.web
 
 import fi.iki.elonen.NanoWSD
-import io.legado.app.service.WebService
 import io.legado.app.web.socket.*
 
 /**
@@ -12,7 +11,6 @@ class WebSocketServer(port: Int, hostname: String? = null) : NanoWSD(hostname, p
     private val serverPort = port
 
     override fun openWebSocket(handshake: IHTTPSession): WebSocket? {
-        WebService.serve()
         // Reject cross-origin WebSocket handshakes from untrusted websites (CSWSH).
         if (!WebServiceGuard.isAllowedWebSocketOrigin(handshake, serverPort)) {
             return null

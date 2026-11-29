@@ -358,6 +358,28 @@ object FileUtils {
     }
 
     /**
+     * 流式写入目标文件：先写同目录的唯一临时文件再 rename，失败时已有文件保持原样。
+     * 云端下载（S3 / WebDAV）共用这一份；临时名带 nanoTime，避免两个写入方互相截断。
+     */
+    fun writeStreamAtomically(input: InputStream, target: File) {
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, ".${target.name}.${System.nanoTime()}.tmp")
+        try {
+            FileOutputStream(tmp).use { output ->
+                input.copyTo(output)
+            }
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+        } finally {
+            if (tmp.exists()) {
+                tmp.delete()
+            }
+        }
+    }
+
+    /**
      * 复制文件或目录
      */
     fun copy(src: File, tar: File): Boolean {
