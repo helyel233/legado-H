@@ -1,6 +1,23 @@
 # 更新日志
 
-## 3.3.3 版（2026-11-29）
+## 3.3.4 版（2026-11-29）
+
+修复批次：云端备份下载改原子写、S3 分页去重与 WebDAV 容错，下载文件名净化，自动任务与 jsLib 并发加固。**仅修复 → patch + 1。**
+
+### 修复
+
+- **云端下载原子写**：S3 / WebDAV 下载统一改走 `FileUtils.writeStreamAtomically`（同目录唯一临时文件 + rename），中途失败不再留下半截文件或覆盖完好旧文件；补齐 3 组单测（分页去重、文件名净化、原子写）
+- **S3 列表分页**：提取 `paginate` 统一处理续页 token，加 200 页上限与重复 token 去重，避免服务端异常返回续页 token 时无限循环；`listFiles` / `listAllObjects` 共用同一实现
+- **WebDAV 容错**：`PROPFIND` 响应改用 `use` 正确关闭；`href` 节点用 `firstOrNull` 跳过空条目，避免个别 WebDAV 服务返回缺失 href 时列表崩溃
+- **下载文件名净化**：`DownloadService` 新增 `sanitizeDownloadFileName`，去除路径分隔符 / NUL / 首尾空白与 `.`/`..`，临时文件名加 URL 哈希隔离，防止恶意文件名目录穿越与同名任务互相覆盖
+- **自动任务调度**：手动触发改为排队等锁而非直接丢弃，避免连续点击丢失任务；Android O+ 闹钟改用 `getForegroundService` 满足后台启动限制；运行计数与 `latestStartId` 保证最后一个任务结束才停服；提取 `scheduleAlarm` / `cancelAlarm` 到伴生对象统一闹钟管理
+- **jsLib 加载**：`SharedJsScope` 按 key 加锁避免并发重复下载同一 jsLib，改用 `newCallResponse` 校验 HTTP 状态码并正确关闭响应，下载流加 2MB 体积上限，防止超大脚本耗尽内存
+- **Web 服务**：无网络时通知显示「网络连接不可用」而非对空地址列表取 `first()` 崩溃；移除未使用的 `WebService.serve()`
+
+### 其它
+
+- `HttpServer` / `WebSocketServer` 清理无效空行
+
 
 修复批次：弹窗 WebView 拦截超时兜底、报错提示统一分类并补日志、搜索与冷启动交互问题，另补无障碍标注。**仅修复 → patch + 1。**
 
