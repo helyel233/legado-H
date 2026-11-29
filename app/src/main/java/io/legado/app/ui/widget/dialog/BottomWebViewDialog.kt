@@ -169,6 +169,9 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
          * 「慢但在动」和「完全不动」：前者继续等，后者 12 秒就给重试入口。
          */
         const val LOAD_STALL_TIMEOUT_MS = 12_000L
+
+        /** 主文档预加载 JS 拦截的超时上限：阻塞 WebView 网络线程，不能无限等 */
+        const val PRELOAD_INTERCEPT_TIMEOUT_MS = 15_000L
     }
 
     /**
@@ -2278,7 +2281,9 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                     }
                     return try {
                         runBlocking(lease.scope.coroutineContext + IO) {
-                            getModifiedContentWithJs(url, request) ?: super.shouldInterceptRequest(view, request)
+                            withTimeoutOrNull(PRELOAD_INTERCEPT_TIMEOUT_MS) {
+                                getModifiedContentWithJs(url, request)
+                            } ?: super.shouldInterceptRequest(view, request)
                         }
                     } catch (_: CancellationException) {
                         // WebView's synchronous interception API has no cancellation
