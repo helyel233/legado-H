@@ -4,6 +4,16 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.3.2 · 2026/11/29**
+
+- 首页模块去 Gateway：删除 HomepageModulesRepository / HomepageModulesGateway 与冗余 DTO，ViewModel 与构建器直接用 Room DAO 与实体；自定义集删除改为事务内级联
+- 备份恢复三段式：文件与外观包在事务外、数据库恢复收进单个事务失败整库回滚、索引与偏好收口在最后；资源拷贝与 AES 解密移出事务，失败不再吞异常
+- 依赖瘦身：移除 renderscript toolkit，缩放改用 createScaledBitmap、模糊固定软件 StackBlur，消除 Android 15+ 16KB 页 native 加载风险
+- 壁纸模糊按半尺寸解码并按实际宽度等比缩放半径，内存与耗时减半且视觉等效
+- Web 服务修复：静态资源 MIME 推断不再越界，路径拒绝 .. 穿越；HTTP 异常返回 404 / 500 真实状态码
+- 并发与事务修复：阅读进度缓存去单例、预下载任务取消置空、MCP 会话与工具缓存线程安全、本地书目录与元数据同事务
+- ReaderProvider 新增 book/progress/insert 接口；新增模糊半径与资产路径两个纯 JVM 单测
+
 **vH.3.3.1 · 2026/11/28**
 
 - 新增共享内容域玻璃背板协议 ContentBackdropHost：阅读页/书籍详情/朗读页实现宿主，通用 Compose 弹窗 AppDialogFrame 据此透出磨砂背板，solid/clear 档自动降级，bitmap 及时回收

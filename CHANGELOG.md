@@ -1,5 +1,30 @@
 # 更新日志
 
+## 3.3.2 版（2026-11-29）
+
+首页模块拆除多余分层、备份恢复改为单事务整库回滚，图片处理依赖瘦身；Web 静态资源与接口层修复若干并发与边界问题。**仅重构与修复 → patch + 1。**
+
+### 架构重构
+
+- **首页模块去 Gateway**：删除 `HomepageModulesRepository`（160 行）与 `HomepageModulesGateway`（60 行）及冗余 DTO `ModuleItem` / `CustomSetItem`，`HomepageViewModel` 与 `HomepageModuleBuilder` 直接使用 Room DAO 与 `HomepageModule` / `HomepageCustomSet` 实体；`displayTitle` 交由实体提供
+- **自定义集删除收敛为事务内级联**：新增 `HomepageCustomSetDao.deleteWithModules`，移除 `HomepageModuleDao.deleteByCustomSetId`
+- **备份恢复三段式**：`Restore.restore()` 拆为 Phase 1（文件 / 外观包，事务外）、Phase 2（单个 `appDb.withTransaction`，失败整库回滚）、Phase 3（索引 / 运行时 / 偏好收口）；资源目录拷贝与 AES 解密移出事务，事务内失败改为抛出（不再吞异常），`CancellationException` 透传
+
+### 修复与优化
+
+- **依赖瘦身**：移除 `renderscript-intrinsics-replacement-toolkit`，`Bitmap.resizeAndRecycle` 改用 `Bitmap.createScaledBitmap`，模糊固定走纯软件 StackBlur，消除 Android 15+ 16KB 页 native dlopen 失败风险
+- **主题壁纸模糊**：模糊背景按半尺寸解码，`scaledBlurRadius` 按实际解码宽度等比缩放半径，内存与耗时减半且视觉等效
+- **Web 静态资源**：MIME 推断修正——无扩展名或目录名带点时不再抛 `StringIndexOutOfBoundsException`，回退 `application/octet-stream`；路径归一化并拒绝 `..` 穿越
+- **HTTP 服务**：异常响应返回真实状态码（文件不存在 404、其它 500），不再一律 200
+- **并发与事务**：`BookController` 去掉进程级 `book` / `bookUrl` 缓存，默认封面缓存改同步 Map；`ReadBook` 预下载任务取消后同步置空；`AiMcpClient` 会话 / 工具缓存改 `ConcurrentHashMap`，分页游标去重并加 20 页上限，失败不再缓存空工具列表；`LocalBook` 旧章节目录删除与新元数据写入合并进同一事务
+- **接口**：`ReaderProvider` 新增 `book/progress/insert` URI，`onCreate` 返回 `true`
+- **协程**：`Coroutine.onFinally` 文档对齐实现（取消也会执行），`Error`（如 OOM）不再被 catch 吞掉；`TextChapterLayout` 移除未使用的 `isCompleted`
+- **构建**：APK 复制目标改为仓库内 `output/`（原复制到仓库上级目录）
+
+### 测试
+
+- 新增纯 JVM 单测 `BlurRadiusScaleTest` 与 `AssetsWebTest`，覆盖模糊半径换算、资产路径归一化与 MIME 推断
+
 ## 3.3.1 版（2026-11-28）
 
 阅读页弹窗与内容域玻璃收口：新增共享背板协议 `ContentBackdropHost`，让通用 Compose 弹窗 `AppDialogFrame` 在非壁纸域页面也能透出内容磨砂玻璃；全仓旧 `selector()` 迁移为锚定弹窗 `ModernActionPopup` 与 Compose 选择列表，阅读页设置弹窗拆成独立文件。**新特性 + 重构 → minor + 0.1，patch = 1。**
