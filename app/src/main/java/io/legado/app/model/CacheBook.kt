@@ -22,6 +22,7 @@ import io.legado.app.help.coroutine.CompositeCoroutine
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.service.CacheBookService
+import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.utils.onEachParallel
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.startService
@@ -410,7 +411,7 @@ object CacheBook {
                 //出现错误等待一秒后重新加入待下载列表
                 delay(1000)
                 onPostError(chapter, it)
-                downloadFinish(chapter, appCtx.getString(R.string.misc_failed_load_content_n_3, it.localizedMessage))
+                downloadFinish(chapter, appCtx.getString(R.string.misc_failed_load_content_n_3, UiErrorMapper.messageFor(it).text))
             }.onCancel {
                 onCancel(chapterIndex)
                 downloadFinish(chapter, "download canceled", canceled = true)
@@ -457,7 +458,7 @@ object CacheBook {
                 onError(chapter, e)
                 ReadBook.downloadFailChapters.merge(chapter.index, 1, Int::plus)
                 if (failOnError) throw e
-                return appCtx.getString(R.string.misc_failed_load_content_n_4, e.localizedMessage)
+                return appCtx.getString(R.string.misc_failed_load_content_n_4, UiErrorMapper.messageFor(e).text)
             } finally {
                 postEvent(EventBus.UP_DOWNLOAD, book.bookUrl)
             }
@@ -551,7 +552,7 @@ object CacheBook {
                 } else {
                     onError(chapter, sourceError)
                     ReadBook.downloadFailChapters.merge(chapter.index, 1, Int::plus)
-                    downloadFinish(chapter, appCtx.getString(R.string.misc_failed_load_content_n_5, sourceError.localizedMessage), resetPageOffset)
+                    downloadFinish(chapter, appCtx.getString(R.string.misc_failed_load_content_n_5, UiErrorMapper.messageFor(sourceError).text), resetPageOffset)
                 }
             }.onCancel {
                 onCancel(chapter.index)

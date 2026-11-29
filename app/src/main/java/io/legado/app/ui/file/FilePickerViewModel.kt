@@ -6,6 +6,7 @@ import android.os.Environment
 import androidx.lifecycle.MutableLiveData
 import io.legado.app.base.BaseViewModel
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.utils.toastOnUi
 import java.io.File
 
@@ -54,7 +55,7 @@ class FilePickerViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             filesLiveData.postValue(it ?: emptyList())
         }.onError {
-            context.toastOnUi(it.localizedMessage)
+            context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }
 
@@ -69,7 +70,7 @@ class FilePickerViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             upFiles(lastDir)
         }.onError {
-            context.toastOnUi(it.localizedMessage)
+            context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }
 

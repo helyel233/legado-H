@@ -49,6 +49,7 @@ import io.legado.app.model.webBook.WebBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.searchContent.SearchResult
+import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.utils.DocumentUtils
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.isContentScheme
@@ -211,9 +212,8 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         }.onSuccess {
             success?.invoke()
         }.onError {
-            val msg = "初始化数据失败\n${it.localizedMessage}"
-            ReadBook.upMsg(msg)
-            AppLog.put(msg, it)
+            AppLog.put("初始化数据失败\n${it.localizedMessage}", it)
+            ReadBook.upMsg("初始化数据失败\n${UiErrorMapper.messageFor(it).text}")
         }.onFinally {
             ReadBook.saveRead()
         }
@@ -336,7 +336,8 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             LocalBook.getBookInputStream(book)
             return true
         } catch (e: Throwable) {
-            ReadBook.upMsg(appCtx.getString(R.string.ui_book_failed_open_local_book, e.localizedMessage))
+            AppLog.put("打开本地书籍失败\n${e.localizedMessage}", e)
+            ReadBook.upMsg(appCtx.getString(R.string.ui_book_failed_open_local_book, UiErrorMapper.messageFor(e).text))
             if (e is SecurityException || e is FileNotFoundException) {
                 permissionDenialLiveData.postValue(0)
             }
@@ -360,7 +361,8 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             return true
         } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
-            ReadBook.upMsg(appCtx.getString(R.string.ui_book_detail_page_error, e.localizedMessage))
+            AppLog.put("加载详情页失败\n${e.localizedMessage}", e)
+            ReadBook.upMsg(appCtx.getString(R.string.ui_book_detail_page_error, UiErrorMapper.messageFor(e).text))
             return false
         }
     }
@@ -412,7 +414,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
 
                     else -> {
                         AppLog.put("LoadTocError:${it.localizedMessage}", it)
-                        ReadBook.upMsg("LoadTocError:${it.localizedMessage}")
+                        ReadBook.upMsg(UiErrorMapper.messageFor(it).text)
                     }
                 }
                 return false
@@ -662,7 +664,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             ReadBook.loadContent(resetPageOffset = true)
         }.onError {
             AppLog.put("换源失败\n$it", it, true)
-            ReadBook.upMsg(appCtx.getString(R.string.misc_failed_load_content_n, it.localizedMessage ?: ""), isError = true)
+            ReadBook.upMsg(appCtx.getString(R.string.misc_failed_load_content_n, UiErrorMapper.messageFor(it).text), isError = true)
             lastSourceSnapshot?.let { snapshot ->
                 sourceSwitchRecoveryLiveData.postValue(
                     SourceSwitchRecoveryState(
@@ -717,7 +719,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             ReadBook.loadContent(resetPageOffset = true)
         }.onError {
             AppLog.put("回退原书源失败\n$it", it, true)
-            ReadBook.upMsg(appCtx.getString(R.string.misc_failed_load_content_n, it.localizedMessage ?: ""), isError = true)
+            ReadBook.upMsg(appCtx.getString(R.string.misc_failed_load_content_n, UiErrorMapper.messageFor(it).text), isError = true)
         }.onFinally {
             postEvent(EventBus.SOURCE_CHANGED, snapshot.previousBook.bookUrl)
         }

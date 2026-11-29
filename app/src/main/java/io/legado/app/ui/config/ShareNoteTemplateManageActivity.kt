@@ -17,6 +17,7 @@ import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.ShareNoteTemplateManager
 import io.legado.app.ui.book.read.ShareNoteImageRenderer
 import io.legado.app.ui.code.CodeEditActivity
+import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.ComposeActionListDialog
@@ -64,7 +65,7 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                     toastOnUi(R.string.success)
                     loadTemplates()
                 }.onFailure {
-                    toastOnUi(it.localizedMessage ?: getString(R.string.wrong_format))
+                    toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
         }
@@ -87,7 +88,7 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                     toastOnUi(R.string.success)
                     loadTemplates()
                 }.onFailure {
-                    toastOnUi(it.localizedMessage ?: getString(R.string.wrong_format))
+                    toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
         }
@@ -288,7 +289,7 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                 loadTemplates()
                 if (editAfterCopy) editTemplate(it)
             }.onFailure {
-                toastOnUi(it.localizedMessage ?: getString(R.string.error))
+                toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }
     }

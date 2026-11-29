@@ -33,6 +33,7 @@ import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.ui.book.cache.WebDavTaskManager
 import io.legado.app.ui.book.cache.WebDavTaskStatus
 import io.legado.app.ui.book.cache.WebDavTaskType
+import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.image.ImageCropContract
 import io.legado.app.ui.widget.ModernActionPopup
@@ -293,7 +294,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 }.onSuccess {
                     showEditDialog(it)
                 }.onFailure {
-                    toastOnUi(it.localizedMessage)
+                    toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
             return
@@ -533,7 +534,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 postEvent(EventBus.TOP_BAR_CHANGED, it.config.isNightMode)
                 loadPackages()
             }.onFailure {
-                toastOnUi(it.localizedMessage)
+                toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }
     }
@@ -557,7 +558,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         lifecycleScope.launch {
             kotlin.runCatching { withContext(Dispatchers.IO) { block() } }
                 .onSuccess { toastOnUi(R.string.success) }
-                .onFailure { toastOnUi(it.localizedMessage) }
+                .onFailure { toastOnUi(UiErrorMapper.messageFor(it).text) }
             loadPackages()
         }
     }
@@ -573,7 +574,7 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     fileData = HandleFileContract.FileData(zip.name, zip, "application/zip")
                 }
             }.onFailure {
-                toastOnUi(it.localizedMessage)
+                toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }
     }
