@@ -9,7 +9,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.NinePatchDrawable
-import com.google.android.renderscript.Toolkit
 import java.io.*
 import kotlin.math.*
 
@@ -320,7 +319,7 @@ fun Bitmap.compressPreservingAlpha(outputStream: OutputStream, jpegQuality: Int 
  */
 fun Bitmap.resizeAndRecycle(newWidth: Int, newHeight: Int): Bitmap {
     //获取新的bitmap
-    val bitmap = Toolkit.resize(this, newWidth, newHeight)
+    val bitmap = Bitmap.createScaledBitmap(this, newWidth, newHeight, true)
     if (bitmap !== this && !isRecycled) {
         recycle()
     }
@@ -331,13 +330,19 @@ fun Bitmap.resizeAndRecycle(newWidth: Int, newHeight: Int): Bitmap {
  * 高斯模糊
  */
 fun Bitmap.stackBlur(radius: Int = 8): Bitmap {
-    return try {
-        Toolkit.blur(this, radius)
-    } catch (e: Throwable) {
-        // renderscript toolkit 的 native 库未适配 16KB 内核页（Android 15+ 部分设备），
-        // dlopen 失败抛 UnsatisfiedLinkError；退化为纯软件 StackBlur 保证模糊生效
-        stackBlurSoftware(radius)
-    }
+    return stackBlurSoftware(radius)
+}
+
+/**
+ * 先缩小再模糊时，半径要按「实际解码宽度 / 目标宽度」同步缩小，否则小壁纸会平白变弱。
+ * 图片没被缩小（inSampleSize 仍为 1）时原样返回。
+ */
+internal fun scaledBlurRadius(radius: Int, decodedWidth: Int, targetWidth: Int): Int {
+    if (radius <= 0) return 0
+    if (decodedWidth <= 0) return radius
+    return (radius.toLong() * decodedWidth / targetWidth.coerceAtLeast(1))
+        .toInt()
+        .coerceAtLeast(1)
 }
 
 /** 纯软件 StackBlur（Mario Klingemann 算法），不依赖 renderscript toolkit 的 native 库。 */

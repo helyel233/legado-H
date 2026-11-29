@@ -140,7 +140,7 @@ android {
                     from(layout.buildDirectory.dir("outputs/apk/${variant.flavorName}/${variant.buildType.name}")) {
                         include("*.apk")
                     }
-                    into(rootProject.projectDir.parentFile)
+                    into(rootProject.file("output"))
                 }
             }
         }
@@ -215,10 +215,6 @@ dependencies {
     //鍗忕▼
     //def coroutines_version = '1.7.3'
     implementation(libs.bundles.coroutines)
-
-
-    //鍥惧儚澶勭悊搴揟oolkit
-    implementation(libs.renderscript.intrinsics.replacement.toolkit)
 
     //androidX
     implementation(libs.core.ktx)

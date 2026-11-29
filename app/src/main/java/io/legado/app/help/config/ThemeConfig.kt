@@ -44,6 +44,7 @@ import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.removePref
+import io.legado.app.utils.scaledBlurRadius
 import io.legado.app.utils.stackBlur
 import splitties.init.appCtx
 import java.io.File
@@ -315,14 +316,16 @@ object ThemeConfig {
             val state = BitmapUtils.decodeNinePatchDrawable(spec.path)?.constantState
             state?.let { BgCacheEntry.NinePatchEntry(it) }
         } else {
-            val bgImage = BitmapUtils.decodeBitmap(spec.path, spec.widthPixels, spec.heightPixels)
+            val decodeWidth = if (spec.blurRadius > 0) (spec.widthPixels / 2).coerceAtLeast(1) else spec.widthPixels
+            val decodeHeight = if (spec.blurRadius > 0) (spec.heightPixels / 2).coerceAtLeast(1) else spec.heightPixels
+            val bgImage = BitmapUtils.decodeBitmap(spec.path, decodeWidth, decodeHeight)
             if (bgImage == null) {
                 null
             } else if (spec.blurRadius == 0) {
                 BgCacheEntry.BitmapEntry(bgImage)
             } else {
                 val blurred = try {
-                    bgImage.stackBlur(spec.blurRadius)
+                    bgImage.stackBlur(scaledBlurRadius(spec.blurRadius, bgImage.width, spec.widthPixels))
                 } catch (error: Throwable) {
                     if (!bgImage.isRecycled) bgImage.recycle()
                     throw error
