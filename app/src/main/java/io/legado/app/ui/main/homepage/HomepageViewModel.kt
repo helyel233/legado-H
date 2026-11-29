@@ -7,16 +7,14 @@ import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.BookType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.HomepageCustomSet
+import io.legado.app.data.entities.HomepageModule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
-import io.legado.app.data.repository.HomepageModulesRepository
-import io.legado.app.domain.gateway.HomepageModulesGateway
 import io.legado.app.domain.model.BookShelfState
-import io.legado.app.domain.model.CustomSetItem
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
-import io.legado.app.domain.model.ModuleItem
 import io.legado.app.help.book.BookshelfMatcher
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -141,8 +139,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
 
         /** 按集分组并保持顺序（自定义集优先，书源集随后） */
-        private fun List<ModuleItem>.groupBySourceOrdered(): Map<String, List<ModuleItem>> {
-            val result = linkedMapOf<String, MutableList<ModuleItem>>()
+        private fun List<HomepageModule>.groupBySourceOrdered(): Map<String, List<HomepageModule>> {
+            val result = linkedMapOf<String, MutableList<HomepageModule>>()
             for (module in this) {
                 val key = module.customSetId?.let { customSetUrl(it) } ?: module.sourceUrl
                 result.getOrPut(key) { mutableListOf() }.add(module)
@@ -151,8 +149,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private val gateway: HomepageModulesGateway =
-        HomepageModulesRepository(appDb.homepageModuleDao, appDb.homepageCustomSetDao)
+    private val moduleDao = appDb.homepageModuleDao
+    private val customSetDao = appDb.homepageCustomSetDao
 
     private val _effects = MutableSharedFlow<HomepageEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
@@ -176,8 +174,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     /** 分源Tab 模式：当前选中页索引与页对应的集 URL 列表（响应式驱动按需加载） */
     private val _tabSelection = MutableStateFlow(TabSelectionState())
 
-    private val localModulesFlow = gateway.flowEnabled()
-    val allModulesCache = gateway.flowAll()
+    private val localModulesFlow = moduleDao.flowEnabled()
+    val allModulesCache = moduleDao.flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
@@ -185,7 +183,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
      * 确保排序变更后各 Flow 立即拿到最新顺序，规避 Room Flow 异步发射延迟。
      */
     private val customSetsSync = _configVersion.mapLatest {
-        gateway.flowCustomSets().first()
+        customSetDao.flowAll().first()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val orderedModuleDefsFlow = combine(localModulesFlow, _configVersion) { modules, _ ->
@@ -467,7 +465,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                     launch {
                         try {
                             if (loadScheduler.isActive(ui.globalId)) return@launch
-                            val module = gateway.getById(ui.globalId)
+                            val module = moduleDao.getById(ui.globalId)
                             if (module != null) {
                                 loadModule(
                                     module = module,
@@ -513,11 +511,11 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         ensureSetForSource(source.bookSourceUrl, source.bookSourceName)
         val newHash = jsonHash(json)
 
-        val existingModules = gateway.flowBySource(source.bookSourceUrl).first()
+        val existingModules = moduleDao.flowBySource(source.bookSourceUrl).first()
         val existingById = existingModules.associateBy { it.id }
         val parsedIds = parsedDefs.map { it.globalId }.toSet()
 
-        val toUpsert = mutableListOf<ModuleItem>()
+        val toUpsert = mutableListOf<HomepageModule>()
         for (i in parsedDefs.indices) {
             val def = parsedDefs[i]
             val existing = existingById[def.globalId]
@@ -532,7 +530,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 )
             } else {
                 toUpsert.add(
-                    ModuleItem(
+                    HomepageModule(
                         id = def.globalId,
                         sourceUrl = source.bookSourceUrl,
                         moduleKey = def.key,
@@ -549,13 +547,13 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 )
             }
         }
-        if (toUpsert.isNotEmpty()) gateway.upsertAll(toUpsert)
-        if (parsedIds.isNotEmpty()) gateway.deleteStale(source.bookSourceUrl, parsedIds.toList())
+        if (toUpsert.isNotEmpty()) moduleDao.upsertAll(toUpsert)
+        if (parsedIds.isNotEmpty()) moduleDao.deleteStale(source.bookSourceUrl, parsedIds.toList())
         return SyncSourceResult(hasConfig = true, moduleCount = parsedDefs.size)
     }
 
     private suspend fun loadModule(
-        module: ModuleItem,
+        module: HomepageModule,
         priority: Int = HomepageLoadScheduler.PRIORITY_VISIBLE,
         order: Int = 0,
         forceRefresh: Boolean = false,
@@ -791,7 +789,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private suspend fun fetchSingleModuleBooks(module: ModuleItem): Pair<List<SearchBook>, Boolean> {
+    private suspend fun fetchSingleModuleBooks(module: HomepageModule): Pair<List<SearchBook>, Boolean> {
         val rssSource = withContext(Dispatchers.IO) {
             appDb.rssSourceDao.getByKey(module.sourceUrl)
         }
@@ -861,7 +859,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         _moduleContentStates.update { it + (globalId to currentState.copy(isLoadingMore = true)) }
         viewModelScope.launch {
             kotlin.runCatching {
-                val module = gateway.getById(globalId) ?: throw Exception("Module not found")
+                val module = moduleDao.getById(globalId) ?: throw Exception("Module not found")
                 // 有 args 的走 tab 流的 loadMoreRankingTab，到这里 args 为空，直接用模块 URL
                 exploreBooks(
                     sourceUrl = module.sourceUrl,
@@ -916,7 +914,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         viewModelScope.launch {
             try {
                 if (loadScheduler.isActive(tabDispatchKey)) return@launch
-                val module = gateway.getById(globalId) ?: return@launch
+                val module = moduleDao.getById(globalId) ?: return@launch
                 val rssSource = withContext(Dispatchers.IO) {
                     appDb.rssSourceDao.getByKey(module.sourceUrl)
                 }
@@ -1113,7 +1111,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
 
         viewModelScope.launch {
-            val module = gateway.getById(globalId) ?: return@launch
+            val module = moduleDao.getById(globalId) ?: return@launch
             val rssSource = withContext(Dispatchers.IO) {
                 appDb.rssSourceDao.getByKey(module.sourceUrl)
             }
@@ -1159,7 +1157,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             _pendingRefreshIds.value = targetModules.map { it.globalId }.toSet()
 
             targetModules.forEachIndexed { index, ui ->
-                val module = gateway.getById(ui.globalId)
+                val module = moduleDao.getById(ui.globalId)
                 if (module == null) {
                     finishRefreshTrack(ui.globalId)
                     return@forEachIndexed
@@ -1224,7 +1222,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             return
         }
         viewModelScope.launch {
-            val module = gateway.getById(globalId) ?: return@launch
+            val module = moduleDao.getById(globalId) ?: return@launch
             _moduleContentStates.update { it + (globalId to ModuleLoadState.Loading) }
             loadModule(
                 module = module,
@@ -1246,7 +1244,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             states + (globalId to current.copy(tabs = updatedTabs))
         }
         viewModelScope.launch {
-            val module = gateway.getById(globalId) ?: return@launch
+            val module = moduleDao.getById(globalId) ?: return@launch
             val rssSource = withContext(Dispatchers.IO) {
                 appDb.rssSourceDao.getByKey(module.sourceUrl)
             }
@@ -1267,8 +1265,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     /** 确保书源对应的集存在（不存在则自动创建） */
     private suspend fun ensureSetForSource(sourceUrl: String, sourceName: String): String {
         val setId = "src_$sourceUrl"
-        if (gateway.getCustomSetById(setId) == null) gateway.upsertCustomSet(
-            CustomSetItem(id = setId, name = sourceName)
+        if (customSetDao.getById(setId) == null) customSetDao.upsert(
+            HomepageCustomSet(id = setId, name = sourceName)
         )
         return setId
     }
@@ -1276,8 +1274,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     /** 确保订阅源对应的集存在 */
     private suspend fun ensureRssSetForSource(sourceUrl: String, sourceName: String): String {
         val setId = "rss_$sourceUrl"
-        if (gateway.getCustomSetById(setId) == null) gateway.upsertCustomSet(
-            CustomSetItem(id = setId, name = sourceName)
+        if (customSetDao.getById(setId) == null) customSetDao.upsert(
+            HomepageCustomSet(id = setId, name = sourceName)
         )
         return setId
     }
@@ -1390,11 +1388,11 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                         }
                         if (modules.isNotEmpty()) {
                             sets.forEach { set ->
-                                if (gateway.getCustomSetById(set.id) == null) {
-                                    gateway.upsertCustomSet(set)
+                                if (customSetDao.getById(set.id) == null) {
+                                    customSetDao.upsert(set)
                                 }
                             }
-                            gateway.upsertAll(modules)
+                            moduleDao.upsertAll(modules)
                             addedCount = modules.size
                         }
                     }
@@ -1439,9 +1437,9 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             )
             val existingCount = allModulesCache.value.count { it.customSetId == effectiveSetId }
             val globalId = ModuleDef.globalIdOf(sourceUrl, def.key, effectiveSetId)
-            gateway.upsertAll(
+            moduleDao.upsertAll(
                 listOf(
-                    ModuleItem(
+                    HomepageModule(
                         id = globalId,
                         sourceUrl = sourceUrl,
                         moduleKey = def.key,
@@ -1463,7 +1461,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
 
     fun toggleModule(moduleId: String, enabled: Boolean) {
         viewModelScope.launch {
-            gateway.setEnabled(moduleId, enabled)
+            moduleDao.setEnabled(moduleId, enabled)
             notifyConfigChanged()
         }
     }
@@ -1480,13 +1478,13 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 ensureSetForSource(sourceUrl, source?.name ?: sourceUrl)
             }
             val globalId = ModuleDef.globalIdOf(sourceUrl, def.key, effectiveSetId)
-            val existing = gateway.getById(globalId)
+            val existing = moduleDao.getById(globalId)
             if (existing != null) {
-                gateway.setEnabled(globalId, true)
-                gateway.setCustomSetId(globalId, effectiveSetId)
+                moduleDao.setEnabled(globalId, true)
+                moduleDao.setCustomSetId(globalId, effectiveSetId)
             } else {
-                gateway.upsertAll(listOf(
-                    ModuleItem(
+                moduleDao.upsertAll(listOf(
+                    HomepageModule(
                         id = globalId,
                         sourceUrl = sourceUrl,
                         moduleKey = def.key,
@@ -1515,8 +1513,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             )
             val key = def.key.ifBlank { "custom_${System.currentTimeMillis()}" }
             val globalId = ModuleDef.globalIdOf(sourceUrl, key, effectiveSetId)
-            gateway.upsertAll(listOf(
-                ModuleItem(
+            moduleDao.upsertAll(listOf(
+                HomepageModule(
                     id = globalId,
                     sourceUrl = sourceUrl,
                     moduleKey = key,
@@ -1564,8 +1562,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             val effectiveSetId = setId ?: ensureRssSetForSource(sourceUrl, sourceName)
             val key = def.key.ifBlank { "rss_${System.currentTimeMillis()}" }
             val globalId = ModuleDef.globalIdOf(sourceUrl, key, effectiveSetId)
-            gateway.upsertAll(listOf(
-                ModuleItem(
+            moduleDao.upsertAll(listOf(
+                HomepageModule(
                     id = globalId,
                     sourceUrl = sourceUrl,
                     moduleKey = key,
@@ -1591,7 +1589,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
      */
     fun updateModule(globalId: String, def: ModuleDef) {
         viewModelScope.launch {
-            val existing = gateway.getById(globalId) ?: return@launch
+            val existing = moduleDao.getById(globalId) ?: return@launch
             if (isInfinite(def.type) && !isInfinite(existing.type)) {
                 val siblings = allModulesCache.value.filter {
                     it.customSetId == existing.customSetId && it.id != existing.id
@@ -1606,7 +1604,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             } else {
                 existing.customTitle
             }
-            gateway.upsertAll(listOf(
+            moduleDao.upsertAll(listOf(
                 existing.copy(
                     type = def.type,
                     url = def.url,
@@ -1632,15 +1630,15 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
      */
     fun deleteModule(globalId: String) {
         viewModelScope.launch {
-            val module = gateway.getById(globalId) ?: return@launch
+            val module = moduleDao.getById(globalId) ?: return@launch
             invalidateModuleCache(module)
             loadScheduler.cancel(globalId)
             val isSourceSet = module.customSetId?.startsWith("src_") == true
                     || module.customSetId?.startsWith("rss_") == true
             if (isSourceSet) {
-                gateway.deleteBySourceAndKey(module.sourceUrl, module.moduleKey)
+                moduleDao.deleteBySourceAndKey(module.sourceUrl, module.moduleKey)
             } else {
-                gateway.delete(globalId)
+                moduleDao.delete(globalId)
             }
             _moduleContentStates.update { states ->
                 states.filterKeys { key ->
@@ -1651,7 +1649,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private suspend fun invalidateModuleCache(module: ModuleItem) {
+    private suspend fun invalidateModuleCache(module: HomepageModule) {
         withContext(Dispatchers.IO) {
             cacheStore.invalidate(
                 HomepageCachePolicy.moduleKey(module.id, module.sourceUrl, module.url)
@@ -1669,7 +1667,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
 
     fun reorderModules(orderedIds: List<String>) {
         viewModelScope.launch {
-            gateway.batchSetSortOrders(
+            moduleDao.batchSetSortOrders(
                 orderedIds.mapIndexed { index, id -> id to index }.toMap()
             )
             notifyConfigChanged()
@@ -1681,28 +1679,28 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             val orders = orderedUrls.mapNotNull { url ->
                 if (isCustomSetUrl(url)) customSetIdFromUrl(url) else null
             }.mapIndexed { index, id -> id to index }
-            gateway.batchSetCustomSetSortOrders(orders.toMap())
+            customSetDao.batchSetSortOrders(orders.toMap())
             notifyConfigChanged()
         }
     }
 
     fun setCustomSetTitle(moduleId: String, title: String?) {
         viewModelScope.launch {
-            gateway.setCustomSetTitle(moduleId, title)
+            moduleDao.setCustomSetTitle(moduleId, title)
             notifyConfigChanged()
         }
     }
 
     fun createCustomSet(name: String) {
         viewModelScope.launch {
-            gateway.createCustomSet(name)
+            customSetDao.upsert(HomepageCustomSet(id = "cs_${System.currentTimeMillis()}", name = name))
             notifyConfigChanged()
         }
     }
 
     fun renameCustomSet(id: String, name: String) {
         viewModelScope.launch {
-            gateway.renameCustomSet(id, name)
+            customSetDao.rename(id, name)
             notifyConfigChanged()
         }
     }
@@ -1719,17 +1717,15 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 val modules = allModulesCache.value.filter { it.sourceUrl == sourceUrl }
                 val keys = modules.map { it.moduleKey }.distinct()
                 for (key in keys) {
-                    gateway.deleteBySourceAndKey(sourceUrl, key)
+                    moduleDao.deleteBySourceAndKey(sourceUrl, key)
                 }
                 _moduleContentStates.update { states ->
                     states.filterKeys { key ->
                         modules.none { it.id == key }
                     }
                 }
-                gateway.deleteCustomSet(id)
-            } else {
-                gateway.deleteCustomSet(id)
             }
+            customSetDao.deleteWithModules(id)
             notifyConfigChanged()
         }
     }
@@ -1740,24 +1736,24 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
      */
     fun assignModuleToCustomSet(moduleId: String, customSetId: String?) {
         viewModelScope.launch {
-            val existing = gateway.getById(moduleId) ?: return@launch
+            val existing = moduleDao.getById(moduleId) ?: return@launch
             if (customSetId == null) {
                 val isSourceSet = existing.customSetId?.startsWith("src_") == true
                         || existing.customSetId?.startsWith("rss_") == true
                 if (isSourceSet) {
-                    gateway.setEnabled(moduleId, false)
+                    moduleDao.setEnabled(moduleId, false)
                 } else {
-                    gateway.delete(moduleId)
+                    moduleDao.delete(moduleId)
                 }
             } else {
                 val newId = ModuleDef.globalIdOf(
                     existing.sourceUrl, existing.moduleKey, customSetId
                 )
-                val target = gateway.getById(newId)
+                val target = moduleDao.getById(newId)
                 if (target != null) {
-                    gateway.setEnabled(newId, true)
+                    moduleDao.setEnabled(newId, true)
                 } else {
-                    gateway.upsertAll(listOf(
+                    moduleDao.upsertAll(listOf(
                         existing.copy(
                             id = newId,
                             customSetId = customSetId,

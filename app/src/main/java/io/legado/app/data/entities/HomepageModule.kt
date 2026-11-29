@@ -28,4 +28,6 @@ data class HomepageModule(
     var customSetTitle: String? = null,
     var sourceJsonHash: String? = null,
     var syncedAt: Long = 0,
-)
+) {
+    val displayTitle: String get() = customTitle ?: title
+}

@@ -3,36 +3,6 @@ package io.legado.app.domain.model
 import androidx.annotation.Keep
 import io.legado.app.R
 
-/** 供 Gateway 和 ViewModel 使用的不可变模块模型 */
-@Keep
-data class ModuleItem(
-    val id: String = "",
-    val sourceUrl: String = "",
-    val moduleKey: String = "",
-    val type: String = "",
-    val title: String = "",
-    val customTitle: String? = null,
-    val customSetTitle: String? = null,
-    val args: String? = null,
-    val layoutConfig: String? = null,
-    val url: String? = null,
-    val isEnabled: Boolean = true,
-    val customSetId: String? = null,
-    val isUserCreated: Boolean = false,
-    val sortOrder: Int = 0,
-    val sourceJsonHash: String? = null,
-    val syncedAt: Long = 0,
-) {
-    val displayTitle: String get() = customTitle ?: title
-}
-
-@Keep
-data class CustomSetItem(
-    val id: String = "",
-    val name: String = "",
-    val sortOrder: Int = 0,
-)
-
 /** 模块定义（来自书源 JSON 解析或用户手动添加） */
 @Keep
 data class ModuleDef(

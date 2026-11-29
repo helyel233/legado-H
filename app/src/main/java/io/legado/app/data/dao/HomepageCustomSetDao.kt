@@ -39,4 +39,13 @@ interface HomepageCustomSetDao {
     @Query("DELETE FROM homepage_custom_sets WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM homepage_modules WHERE customSetId = :id")
+    suspend fun deleteModulesByCustomSetId(id: String)
+
+    @androidx.room.Transaction
+    suspend fun deleteWithModules(id: String) {
+        deleteModulesByCustomSetId(id)
+        delete(id)
+    }
+
 }

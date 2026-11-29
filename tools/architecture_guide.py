@@ -41,7 +41,6 @@ HUB: list[tuple[str, str]] = [
     ("data/DatabaseMigrations.kt", "59 个版本迁移：版本断层 + 幂等 repair 辅助函数"),
     ("constant/PreferKey.kt", "偏好键字符串协议：拼写错误被固化为兼容契约"),
     ("help/coroutine/Coroutine.kt", "进程级 defaultScope 与 viewModelScope 的选用分界"),
-    ("domain/gateway/HomepageModulesGateway.kt", "单实现 Gateway + 冗余 DTO 映射：分层边界示例（含争议）"),
 ]
 
 # 术语映射：同概念多叫法，说明语境差异而非强推统一（统一会破坏数据协议）

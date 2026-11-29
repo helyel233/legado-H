@@ -4,14 +4,12 @@ import androidx.annotation.StringRes
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.HomepageCustomSet
+import io.legado.app.data.entities.HomepageModule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.rule.ExploreKind
-import io.legado.app.data.repository.HomepageModulesRepository
-import io.legado.app.domain.gateway.HomepageModulesGateway
-import io.legado.app.domain.model.CustomSetItem
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
-import io.legado.app.domain.model.ModuleItem
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.help.source.sortUrls
 import io.legado.app.utils.GSON
@@ -131,12 +129,12 @@ internal object HomepageModuleBuilder {
         categoryUrl: String,
         moduleType: HomepageModuleType,
     ) = withContext(Dispatchers.IO) {
-        val gateway: HomepageModulesGateway =
-            HomepageModulesRepository(appDb.homepageModuleDao, appDb.homepageCustomSetDao)
+        val moduleDao = appDb.homepageModuleDao
+        val customSetDao = appDb.homepageCustomSetDao
         val sourceName = appDb.bookSourceDao.getBookSource(sourceUrl)?.bookSourceName ?: sourceUrl
         val setId = "src_$sourceUrl"
-        if (gateway.getCustomSetById(setId) == null) {
-            gateway.upsertCustomSet(CustomSetItem(id = setId, name = sourceName))
+        if (customSetDao.getById(setId) == null) {
+            customSetDao.upsert(HomepageCustomSet(id = setId, name = sourceName))
         }
         val kindTitle = categoryTitle.ifBlank { sourceName }
         val def = buildExploreModuleDef(
@@ -146,8 +144,8 @@ internal object HomepageModuleBuilder {
             customTitle = kindTitle,
         )
         val globalId = ModuleDef.globalIdOf(sourceUrl, def.key, setId)
-        val existingCount = gateway.flowBySource(sourceUrl).first().count { it.customSetId == setId }
-        val item = ModuleItem(
+        val existingCount = moduleDao.flowBySource(sourceUrl).first().count { it.customSetId == setId }
+        val item = HomepageModule(
             id = globalId,
             sourceUrl = sourceUrl,
             moduleKey = def.key,
@@ -161,7 +159,7 @@ internal object HomepageModuleBuilder {
             sortOrder = existingCount,
             syncedAt = System.currentTimeMillis(),
         )
-        gateway.upsertAll(listOf(item))
+        moduleDao.upsertAll(listOf(item))
     }
 
     /**
@@ -174,9 +172,9 @@ internal object HomepageModuleBuilder {
         perSourceTimeoutMs: Long = PER_SOURCE_KIND_TIMEOUT_MS,
         resolveExploreKinds: suspend (BookSource) -> List<ExploreKind> = { it.exploreKinds() },
         resolveRssKinds: suspend (RssSource) -> List<Pair<String, String>> = { it.sortUrls() },
-    ): Pair<List<CustomSetItem>, List<ModuleItem>> = coroutineScope {
-        val sets = mutableListOf<CustomSetItem>()
-        val modules = mutableListOf<ModuleItem>()
+    ): Pair<List<HomepageCustomSet>, List<HomepageModule>> = coroutineScope {
+        val sets = mutableListOf<HomepageCustomSet>()
+        val modules = mutableListOf<HomepageModule>()
         val now = System.currentTimeMillis()
         val starterTypes = listOf(
             HomepageModuleType.Ranking,
@@ -210,7 +208,7 @@ internal object HomepageModuleBuilder {
             val source = bookSources[i]
 
             val setId = "src_${source.bookSourceUrl}"
-            sets.add(CustomSetItem(id = setId, name = source.bookSourceName, sortOrder = sets.size))
+            sets.add(HomepageCustomSet(id = setId, name = source.bookSourceName, sortOrder = sets.size))
             val type = starterTypes[pickedSourceCount % starterTypes.size]
             val maxKinds = if (type == HomepageModuleType.ButtonGroup) 6 else 3
             val pickedKinds = kinds.take(maxKinds)
@@ -221,7 +219,7 @@ internal object HomepageModuleBuilder {
                 customTitle = if (pickedKinds.size == 1) pickedKinds.first().title else source.bookSourceName,
             )
             modules.add(
-                ModuleItem(
+                HomepageModule(
                     id = ModuleDef.globalIdOf(source.bookSourceUrl, def.key, setId),
                     sourceUrl = source.bookSourceUrl,
                     moduleKey = def.key,
@@ -264,7 +262,7 @@ internal object HomepageModuleBuilder {
                     .map { (title, url) -> ExploreKind(title = title.ifBlank { rss.sourceName }, url = url) }
                     .ifEmpty { listOf(ExploreKind(title = rss.sourceName, url = rss.sourceUrl)) }
                 val setId = "rss_${rss.sourceUrl}"
-                sets.add(CustomSetItem(id = setId, name = rss.sourceName, sortOrder = sets.size))
+                sets.add(HomepageCustomSet(id = setId, name = rss.sourceName, sortOrder = sets.size))
                 val pickedKinds = kinds.take(3)
                 val def = buildExploreModuleDef(
                     sourceUrl = rss.sourceUrl,
@@ -273,7 +271,7 @@ internal object HomepageModuleBuilder {
                     customTitle = rss.sourceName,
                 )
                 modules.add(
-                    ModuleItem(
+                    HomepageModule(
                         id = ModuleDef.globalIdOf(rss.sourceUrl, def.key, setId),
                         sourceUrl = rss.sourceUrl,
                         moduleKey = def.key,

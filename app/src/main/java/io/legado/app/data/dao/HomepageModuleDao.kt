@@ -45,9 +45,6 @@ interface HomepageModuleDao {
     @Query("DELETE FROM homepage_modules WHERE sourceUrl = :sourceUrl AND moduleKey = :moduleKey")
     suspend fun deleteBySourceAndKey(sourceUrl: String, moduleKey: String)
 
-    @Query("DELETE FROM homepage_modules WHERE customSetId = :setId")
-    suspend fun deleteByCustomSetId(setId: String)
-
     @Query("DELETE FROM homepage_modules WHERE sourceUrl = :sourceUrl AND isUserCreated = 0 AND id NOT IN (:currentIds)")
     suspend fun deleteStale(sourceUrl: String, currentIds: List<String>)
 
