@@ -4,6 +4,14 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.3.3 · 2026/11/29**
+
+- 评论/正文弹窗的主框架 JS 拦截加 15 秒超时回退，避免个别站点拦截停摆导致页面永久白屏
+- 阅读、缓存、文件、笔记模板、顶栏包 5 条链路的报错提示统一分类与可重试判定，补齐日志落盘；取消不再被当成错误提示
+- 搜索切「全部书源」补重搜、返回键先收键盘、加载圈改响应式；冷启动进阅读改为查完再入栈，消除书架闪屏
+- 恢复备份成功提示补充「即将自动重启」；目录页、管理页、设置组件中纯图标按钮补无障碍标注
+- 新增 UiErrorMapper 分类单测；UX 优化方案 v2 草案入库
+
 **vH.3.3.2 · 2026/11/29**
 
 - 首页模块去 Gateway：删除 HomepageModulesRepository / HomepageModulesGateway 与冗余 DTO，ViewModel 与构建器直接用 Room DAO 与实体；自定义集删除改为事务内级联
