@@ -66,12 +66,23 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = fals
     }
 
     private fun startMainActivity() {
-        startActivity<MainActivity>()
+        if (!getPrefBoolean(PreferKey.defaultToRead)) {
+            startActivity<MainActivity>()
+            finish()
+            return
+        }
         lifecycleScope.launch {
-            // 避免在主线程同步查询数据库导致启动卡顿
+            // 避免在主线程同步查询数据库导致启动卡顿；查完再联合入栈，避免先闪一下书架
             val lastReadBook = withContext(IO) { appDb.bookDao.lastReadBook }
-            if (getPrefBoolean(PreferKey.defaultToRead) && lastReadBook != null) {
-                startActivity<ReadBookActivity>()
+            if (lastReadBook != null) {
+                startActivities(
+                    arrayOf(
+                        Intent(this@WelcomeActivity, MainActivity::class.java),
+                        Intent(this@WelcomeActivity, ReadBookActivity::class.java)
+                    )
+                )
+            } else {
+                startActivity<MainActivity>()
             }
             finish()
         }
