@@ -189,7 +189,12 @@ class HttpServer(port: Int, hostname: String? = null) : NanoHTTPD(hostname, port
             LogUtils.d(TAG) {
                 "${session.method.name} - $uri - ${sanitizeQuery(session.queryParameterString)} - Error End($startAt)\n$e\n${e.stackTraceStr}"
             }
-            return newFixedLengthResponse(e.message)
+            val status = if (e is java.io.FileNotFoundException) {
+                Response.Status.NOT_FOUND
+            } else {
+                Response.Status.INTERNAL_ERROR
+            }
+            return newFixedLengthResponse(status, MIME_PLAINTEXT, e.message ?: "Internal Server Error")
         }
 
     }
