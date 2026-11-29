@@ -1425,7 +1425,10 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun cancelPreDownloadTask() {
         if (contentLoadFinish) {
-            preDownloadTask?.cancel()
+            synchronized(this) {
+                preDownloadTask?.cancel()
+                preDownloadTask = null
+            }
             contentLoader.release()
         }
     }
@@ -1473,7 +1476,10 @@ object ReadBook : CoroutineScope by MainScope() {
     fun releaseAndCancel() {
         msg = null
         msgIsError = false
-        preDownloadTask?.cancel()
+        synchronized(this) {
+            preDownloadTask?.cancel()
+            preDownloadTask = null
+        }
         ChapterPrefetcher.cancel()
         contentLoader.release()
         coroutineContext.cancelChildren()

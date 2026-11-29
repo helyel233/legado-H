@@ -229,7 +229,6 @@ class TextChapterLayout(
     }
     private var currentSourceIndex = -1
 
-    private var isCompleted = false
     private val job: Coroutine<*>
 
     var exception: Throwable? = null
@@ -253,8 +252,6 @@ class TextChapterLayout(
             onException(it)
         }.onCancel {
             channel.cancel()
-        }.onFinally {
-            isCompleted = true
         }
         job.start()
     }

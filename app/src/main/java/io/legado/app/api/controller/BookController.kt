@@ -7,8 +7,8 @@ import com.bumptech.glide.Glide
 import io.legado.app.api.ReturnData
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookProgress
-import io.legado.app.data.entities.BookSource
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.CacheManager
 import io.legado.app.help.book.BookHelp
@@ -33,16 +33,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import splitties.init.appCtx
 import java.io.File
+import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.TimeUnit
 import io.legado.app.R
 
 object BookController {
 
-    private lateinit var book: Book
-    private var bookSource: BookSource? = null
-    private var bookUrl: String = ""
-    private val defaultCoverCache by lazy { WeakHashMap<Drawable, Bitmap>() }
+    private val defaultCoverCache by lazy {
+        Collections.synchronizedMap(WeakHashMap<Drawable, Bitmap>())
+    }
 
     /**
      * 书架所有书籍
@@ -143,15 +143,15 @@ object BookController {
             returnData.setData(ftBitmap.get(3, TimeUnit.SECONDS))
         } catch (e: Exception) {
             try {
-                val defaultBitmap = defaultCoverCache.getOrPut(BookCover.defaultDrawable) {
-                    Glide.with(appCtx)
-                        .asBitmap()
-                        .load(BookCover.defaultDrawable.toBitmap())
-                        .override(84, 112)
-                        .centerCrop()
-                        .submit()
-                        .get()
-                }
+                val drawable = BookCover.defaultDrawable
+                val defaultBitmap = defaultCoverCache[drawable] ?: Glide.with(appCtx)
+                    .asBitmap()
+                    .load(drawable.toBitmap())
+                    .override(84, 112)
+                    .centerCrop()
+                    .submit()
+                    .get()
+                    .also { defaultCoverCache[drawable] = it }
                 returnData.setData(defaultBitmap)
             } catch (e: Exception) {
                 returnData.setErrorMsg(e.localizedMessage ?: "getCover error")
@@ -168,13 +168,10 @@ object BookController {
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_bookurl_empty))
         val src = parameters["path"]?.firstOrNull()
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_image_url_empty))
-        val width = parameters["width"]?.firstOrNull()?.toInt() ?: 640
-        if (this.bookUrl != bookUrl) {
-            this.book = appDb.bookDao.getBook(bookUrl)
-                ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_bookurl_invalid))
-            this.bookSource = appDb.bookSourceDao.getBookSource(book.origin)
-        }
-        this.bookUrl = bookUrl
+        val width = parameters["width"]?.firstOrNull()?.toIntOrNull()?.takeIf { it > 0 } ?: 640
+        val book = appDb.bookDao.getBook(bookUrl)
+            ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_bookurl_invalid))
+        val bookSource = appDb.bookSourceDao.getBookSource(book.origin)
         val bitmap = runBlocking {
             ImageProvider.cacheImage(book, src, bookSource)
             ImageProvider.getImage(book, src, width)
@@ -242,7 +239,7 @@ object BookController {
      */
     fun getBookContent(parameters: Map<String, List<String>>): ReturnData {
         val bookUrl = parameters["url"]?.firstOrNull()
-        val index = parameters["index"]?.firstOrNull()?.toInt()
+        val index = parameters["index"]?.firstOrNull()?.toIntOrNull()
         val returnData = ReturnData()
         if (bookUrl.isNullOrEmpty()) {
             return returnData.setErrorMsg(appCtx.getString(R.string.svc_url_parameter_required_please_provide_3))
@@ -251,17 +248,21 @@ object BookController {
             return returnData.setErrorMsg(appCtx.getString(R.string.svc_index_parameter_required_please_provide))
         }
         val book = appDb.bookDao.getBook(bookUrl)
-        val chapter = runBlocking {
-            var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-            var wait = 0
-            while (chapter == null && wait < 30) {
-                delay(1000)
-                chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-                wait++
+            ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_not_found))
+        var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
+        if (chapter == null && index in 0 until book.totalChapterNum) {
+            chapter = runBlocking {
+                var wait = 0
+                var found: BookChapter? = null
+                while (found == null && wait < 30) {
+                    delay(1000)
+                    found = appDb.bookChapterDao.getChapter(bookUrl, index)
+                    wait++
+                }
+                found
             }
-            chapter
         }
-        if (book == null || chapter == null) {
+        if (chapter == null) {
             return returnData.setErrorMsg(appCtx.getString(R.string.svc_not_found))
         }
         var content: String? = BookHelp.getContent(book, chapter)

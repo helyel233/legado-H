@@ -321,8 +321,11 @@ object LocalBook {
             upBookInfoSafely(book, fileSize)
             // 触发 isLocalModified
             book.latestChapterTime = 0
-            //已有书籍说明是更新,删除原有目录
-            appDb.bookChapterDao.delByBook(bookUrl)
+            //已有书籍说明是更新,删除原有目录并写回新元数据
+            appDb.runInTransaction {
+                appDb.bookChapterDao.delByBook(bookUrl)
+                appDb.bookDao.update(book)
+            }
         }
         return book
     }

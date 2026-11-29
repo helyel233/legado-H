@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 object AiMcpClient {
 
@@ -19,6 +20,7 @@ object AiMcpClient {
     private const val HEADER_SESSION_ID = "Mcp-Session-Id"
     private const val TOOL_CACHE_TTL_MS = 60_000L
     private const val MAX_MCP_RESPONSE_BYTES = 1_048_576L
+    private const val MAX_LIST_TOOLS_PAGES = 20
 
     private data class SessionState(
         val sessionId: String?,
@@ -39,8 +41,8 @@ object AiMcpClient {
         val inputSchema: JSONObject
     )
 
-    private val sessionMap = mutableMapOf<String, SessionState>()
-    private val toolCache = mutableMapOf<String, CachedTools>()
+    private val sessionMap = ConcurrentHashMap<String, SessionState>()
+    private val toolCache = ConcurrentHashMap<String, CachedTools>()
 
     suspend fun resolveTools(servers: List<AiMcpServerConfig>): List<AiResolvedTool> {
         val result = mutableListOf<AiResolvedTool>()
@@ -57,22 +59,25 @@ object AiMcpClient {
                 }
                 return@forEach
             }
-            val tools = runCatching {
+            val resolved = runCatching {
                 val localNames = usedNames.toMutableSet()
                 listTools(server).mapIndexed { index, descriptor ->
                     val alias = buildToolAlias(server, descriptor.name, index, localNames)
                     localNames += alias
                     buildResolvedTool(server, alias, descriptor)
                 }
-            }.getOrElse {
+            }
+            val tools = resolved.getOrElse {
                 sessionMap.remove(server.id)
                 emptyList()
             }
-            toolCache[server.id] = CachedTools(
-                fingerprint = fingerprint,
-                createdAt = System.currentTimeMillis(),
-                tools = tools
-            )
+            if (resolved.isSuccess) {
+                toolCache[server.id] = CachedTools(
+                    fingerprint = fingerprint,
+                    createdAt = System.currentTimeMillis(),
+                    tools = tools
+                )
+            }
             tools.forEach {
                 if (usedNames.add(it.name)) result += it
             }
@@ -83,8 +88,11 @@ object AiMcpClient {
     private suspend fun listTools(server: AiMcpServerConfig): List<McpToolDescriptor> {
         val session = ensureSession(server)
         val tools = mutableListOf<McpToolDescriptor>()
+        val seenCursors = mutableSetOf<String>()
         var cursor: String? = null
+        var pageCount = 0
         do {
+            pageCount++
             val requestId = nextRequestId()
             val params = JSONObject()
             cursor?.let { params.put("cursor", it) }
@@ -105,7 +113,12 @@ object AiMcpClient {
                     inputSchema = tool.optJSONObject("inputSchema") ?: emptyObjectSchema()
                 )
             }
-            cursor = result.optString("nextCursor").takeIf { it.isNotBlank() }
+            val nextCursor = result.optString("nextCursor").takeIf { it.isNotBlank() }
+            cursor = if (nextCursor != null && pageCount < MAX_LIST_TOOLS_PAGES && seenCursors.add(nextCursor)) {
+                nextCursor
+            } else {
+                null
+            }
         } while (cursor != null)
         return tools.filter { it.name.isNotBlank() }
     }

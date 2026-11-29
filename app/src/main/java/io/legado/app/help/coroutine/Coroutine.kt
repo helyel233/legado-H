@@ -120,7 +120,8 @@ class Coroutine<T>(
     }
 
     /**
-     * 如果协程被取消，不执行
+     * 无论成功、失败还是被取消都会执行。
+     * 被取消时协程已不可挂起，收尾逻辑里不要再 suspend。
      */
     fun onFinally(
         context: CoroutineContext? = null,
@@ -182,6 +183,7 @@ class Coroutine<T>(
                 ensureActive()
                 success?.let { dispatchCallback(this, value, it) }
             } catch (e: Throwable) {
+                if (e is Error) throw e
                 e.printOnDebug()
                 val consume: Boolean = errorReturn?.value?.let { value ->
                     success?.let { dispatchCallback(this, value, it) }
