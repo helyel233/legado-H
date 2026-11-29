@@ -283,102 +283,8 @@ object Restore {
         onBeforeRestart: (() -> Unit)? = null
     ) {
         val aes = BackupAES()
-        // 「按备份覆盖」的本机快照必须在合并之前取：合并会把备份书并入本机记录、
-        // 并可能插入新行，之后取会把新行算进来，导致本该删掉的本机旧记录被新行
-        // 的身份键"顶替"而漏判。每次恢复都重置，避免上一次的残留被本次误用。
-        localKeysBeforeMerge = if (BackupConfig.overwriteShelfOnRestore) {
-            ShelfIdentity.keysOf(appDb.bookDao.all)
-        } else {
-            null
-        }
-        restoreBooks(path)
-        fileToListT<Bookmark>(path, "bookmark.json")?.let {
-            insertRestored(it) { items -> appDb.bookmarkDao.insert(*items) }
-        }
-        fileToListT<BookGroup>(path, "bookGroup.json")?.let {
-            insertRestored(it) { items -> appDb.bookGroupDao.insert(*items) }
-        }
-        fileToListT<BookSource>(path, "bookSource.json")?.let {
-            insertRestored(it) { items -> appDb.bookSourceDao.insert(*items) }
-        } ?: run {
-            val bookSourceFile = File(path, "bookSource.json")
-            if (bookSourceFile.exists()) {
-                val json = bookSourceFile.readText()
-                ImportOldData.importOldSource(json)
-            }
-        }
-        fileToListT<RssSource>(path, "rssSources.json")?.let {
-            insertRestored(it) { items -> appDb.rssSourceDao.insert(*items) }
-        }
-        fileToListT<RssStar>(path, "rssStar.json")?.let {
-            insertRestored(it) { items -> appDb.rssStarDao.insert(*items) }
-        }
-        fileToListT<ReplaceRule>(path, "replaceRule.json")?.let {
-            insertRestored(it) { items -> appDb.replaceRuleDao.insert(*items) }
-        }
-        fileToListT<SearchKeyword>(path, "searchHistory.json")?.let {
-            insertRestored(it) { items -> appDb.searchKeywordDao.insert(*items) }
-        }
-        fileToListT<RuleSub>(path, "sourceSub.json")?.let {
-            insertRestored(it) { items -> appDb.ruleSubDao.insert(*items) }
-        }
-        fileToListT<TxtTocRule>(path, "txtTocRule.json")?.let {
-            insertRestored(it) { items -> appDb.txtTocRuleDao.insert(*items) }
-        }
-        fileToListT<HttpTTS>(path, "httpTTS.json")?.let {
-            insertRestored(it) { items -> appDb.httpTTSDao.insert(*items) }
-        }
-        fileToListT<DictRule>(path, "dictRule.json")?.let {
-            insertRestored(it) { items -> appDb.dictRuleDao.insert(*items) }
-        }
-        fileToListT<KeyboardAssist>(path, "keyboardAssists.json")?.let {
-            // 先删后插必须在同一事务：快照回滚只覆盖文件不覆盖数据库，
-            // 中途失败会让本机全部键盘辅助配置永久丢失
-            appDb.withTransaction {
-                appDb.keyboardAssistsDao.deleteAll() //先删除所有,保证和备份数据一样
-                insertRestored(it) { items -> appDb.keyboardAssistsDao.insert(*items) }
-            }
-        }
-        restoreAutoTasks(path)
-        fileToListT<ReadRecord>(path, "readRecord.json")?.let {
-            it.forEach { readRecord ->
-                //判断是不是本机记录
-                if (readRecord.deviceId != androidId) {
-                    appDb.readRecordDao.insert(readRecord)
-                } else {
-                    val time = appDb.readRecordDao
-                        .getReadTime(readRecord.deviceId, readRecord.bookName)
-                    if (time == null || time < readRecord.readTime) {
-                        appDb.readRecordDao.insert(readRecord)
-                    }
-                }
-            }
-        }
-        restoreBookCharacters(path)
-        restoreBookCollections(path)
-        restoreBookIllustrations(path)
-        restoreParagraphRules(path)
-        val readMenuButtonIdMap = restoreReadMenuCustomButtons(path)
-        restoreHomepageModules(path)
-        restoreReadAloudBgm(path)
-        restoreReadAloudSpeakerGroups(path)
-        restoreReadRecordDaily(path)
-        fileToListT<ReadRecentBook>(path, "readRecentBooks.json")?.let {
-            insertRestored(it) { items -> appDb.readRecentBookDao.insert(*items) }
-        }
-        fileToListT<RssReadRecord>(path, "rssReadRecords.json")?.let {
-            insertRestored(it) { items -> appDb.rssReadRecordDao.insertRecord(*items) }
-        }
-        restorePendingReviewComments(path)
-        restoreAiMemory(path)
-        restoreAiImageGallery(path)
-        restoreCoversFromBackup(path)
-        restoreEncryptedJsonList<Server>(path, "servers.json", aes, "恢复服务器配置出错") { items ->
-            appDb.serverDao.insert(*items)
-        }
-        restoreEncryptedJsonList<Cookie>(path, "cookies.json", aes, "恢复 Cookie 出错") { items ->
-            appDb.cookieDao.insert(*items)
-        }
+        // Phase 1：先恢复不依赖本次 DB 恢复行的文件、配置与外观包。
+        // 若此阶段失败，RestoreSnapshot 会回滚文件，SQLite 尚未写入。
         File(path, DirectLinkUpload.ruleFileName).takeIf {
             it.isFile
         }?.let { ruleFile ->
@@ -443,12 +349,18 @@ object Restore {
         restoreBackgroundAssets(path)
         restoreFonts(path)
         restoreBookFiles(path)
-        runCatching {
-            // 兼容带书籍缓存索引的备份包（Legado_Max 语义）：恢复书架与章节目录
-            BookCacheZip.restoreIndexedBookCache(File(path))
-        }.onFailure {
-            AppLog.put("恢复书籍缓存索引出错\n${it.localizedMessage}", it)
-        }
+        // 资源目录拷贝必须在事务外：Phase 2 全程持有整库写锁，文件 IO 不能落进去。
+        restoreBookCharacterAvatars(path)
+        restoreBookIllustrationAssets(path)
+        restoreReadMenuIconAssets(path)
+        restoreReadAloudAudioAssets(path)
+        restoreAiImageAssets(path)
+        // AES 解密同样挪到事务外；解不开（备份密码不同）只跳过这一段，不该让整库回滚。
+        // shortcut: 各段 JSON 仍在事务内解析（本地读盘），锁时长若成问题再改成先解析后写入。
+        val restoredServers =
+            readEncryptedJsonList<Server>(path, "servers.json", aes, "恢复服务器配置出错")
+        val restoredCookies =
+            readEncryptedJsonList<Cookie>(path, "cookies.json", aes, "恢复 Cookie 出错")
         restoreThemePackages(path)
         restoreNavigationIcons(path)
         restoreTopBarPackages(path)
@@ -456,6 +368,107 @@ object Restore {
         restoreAppearanceKits(path)
         restoreUnifiedPackages(path)
         restoreVisualResourcePackages(path)
+
+        // Phase 2：把数据库恢复收进单个事务，失败时整库回滚，再由 RestoreSnapshot 回滚 Phase 1 文件。
+        val readMenuButtonIdMap = appDb.withTransaction {
+            // 「按备份覆盖」的本机快照必须在合并之前取：合并会把备份书并入本机记录、
+            // 并可能插入新行，之后取会把新行算进来，导致本该删掉的本机旧记录被新行
+            // 的身份键"顶替"而漏判。每次恢复都重置，避免上一次的残留被本次误用。
+            localKeysBeforeMerge = if (BackupConfig.overwriteShelfOnRestore) {
+                ShelfIdentity.keysOf(appDb.bookDao.all)
+            } else {
+                null
+            }
+            restoreBooks(path)
+            fileToListT<Bookmark>(path, "bookmark.json")?.let {
+                insertRestored(it) { items -> appDb.bookmarkDao.insert(*items) }
+            }
+            fileToListT<BookGroup>(path, "bookGroup.json")?.let {
+                insertRestored(it) { items -> appDb.bookGroupDao.insert(*items) }
+            }
+            fileToListT<BookSource>(path, "bookSource.json")?.let {
+                insertRestored(it) { items -> appDb.bookSourceDao.insert(*items) }
+            } ?: run {
+                val bookSourceFile = File(path, "bookSource.json")
+                if (bookSourceFile.exists()) {
+                    val json = bookSourceFile.readText()
+                    ImportOldData.importOldSource(json)
+                }
+            }
+            fileToListT<RssSource>(path, "rssSources.json")?.let {
+                insertRestored(it) { items -> appDb.rssSourceDao.insert(*items) }
+            }
+            fileToListT<RssStar>(path, "rssStar.json")?.let {
+                insertRestored(it) { items -> appDb.rssStarDao.insert(*items) }
+            }
+            fileToListT<ReplaceRule>(path, "replaceRule.json")?.let {
+                insertRestored(it) { items -> appDb.replaceRuleDao.insert(*items) }
+            }
+            fileToListT<SearchKeyword>(path, "searchHistory.json")?.let {
+                insertRestored(it) { items -> appDb.searchKeywordDao.insert(*items) }
+            }
+            fileToListT<RuleSub>(path, "sourceSub.json")?.let {
+                insertRestored(it) { items -> appDb.ruleSubDao.insert(*items) }
+            }
+            fileToListT<TxtTocRule>(path, "txtTocRule.json")?.let {
+                insertRestored(it) { items -> appDb.txtTocRuleDao.insert(*items) }
+            }
+            fileToListT<HttpTTS>(path, "httpTTS.json")?.let {
+                insertRestored(it) { items -> appDb.httpTTSDao.insert(*items) }
+            }
+            fileToListT<DictRule>(path, "dictRule.json")?.let {
+                insertRestored(it) { items -> appDb.dictRuleDao.insert(*items) }
+            }
+            fileToListT<KeyboardAssist>(path, "keyboardAssists.json")?.let {
+                appDb.keyboardAssistsDao.deleteAll() //先删除所有,保证和备份数据一样
+                insertRestored(it) { items -> appDb.keyboardAssistsDao.insert(*items) }
+            }
+            restoreAutoTasks(path)
+            fileToListT<ReadRecord>(path, "readRecord.json")?.let {
+                it.forEach { readRecord ->
+                    //判断是不是本机记录
+                    if (readRecord.deviceId != androidId) {
+                        appDb.readRecordDao.insert(readRecord)
+                    } else {
+                        val time = appDb.readRecordDao
+                            .getReadTime(readRecord.deviceId, readRecord.bookName)
+                        if (time == null || time < readRecord.readTime) {
+                            appDb.readRecordDao.insert(readRecord)
+                        }
+                    }
+                }
+            }
+            restoreBookCharacters(path)
+            restoreBookCollections(path)
+            restoreBookIllustrations(path)
+            restoreParagraphRules(path)
+            val buttonIdMap = restoreReadMenuCustomButtons(path)
+            restoreHomepageModules(path)
+            restoreReadAloudBgm(path)
+            restoreReadAloudSpeakerGroups(path)
+            restoreReadRecordDaily(path)
+            fileToListT<ReadRecentBook>(path, "readRecentBooks.json")?.let {
+                insertRestored(it) { items -> appDb.readRecentBookDao.insert(*items) }
+            }
+            fileToListT<RssReadRecord>(path, "rssReadRecords.json")?.let {
+                insertRestored(it) { items -> appDb.rssReadRecordDao.insertRecord(*items) }
+            }
+            restorePendingReviewComments(path)
+            restoreAiMemory(path)
+            restoreAiImageGallery(path)
+            restoredServers?.let { insertRestored(it) { items -> appDb.serverDao.insert(*items) } }
+            restoredCookies?.let { insertRestored(it) { items -> appDb.cookieDao.insert(*items) } }
+            buttonIdMap
+        }
+
+        // Phase 3：依赖 DB 恢复状态的后续索引、运行时与偏好收口
+        restoreCoversFromBackup(path)
+        runCatching {
+            // 兼容带书籍缓存索引的备份包（Legado_Max 语义）：恢复书架与章节目录
+            BookCacheZip.restoreIndexedBookCache(File(path))
+        }.onFailure {
+            AppLog.put("恢复书籍缓存索引出错\n${it.localizedMessage}", it)
+        }
         restoreSourceRuntime(path, aes)
         // 直接以文件形式读取 config.xml：SharedPreferences 进程级缓存只在首次
         // 创建时读盘，本机此前若做过备份，缓存里还是本机上次备份的旧值，
@@ -638,7 +651,6 @@ object Restore {
     private fun restoreBookCharacters(path: String) {
         val characters = fileToListT<BookCharacter>(path, Backup.bookCharactersFileName) ?: return
         kotlin.runCatching {
-            restoreBookCharacterAvatars(path)
             val idMap = hashMapOf<Long, Long>()
             characters.forEach { character ->
                 val oldId = character.id
@@ -682,6 +694,7 @@ object Restore {
                 }
         }.onFailure {
             AppLog.put("恢复角色资料出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -741,7 +754,52 @@ object Restore {
         val sourceDir = File(path, Backup.bookCharacterAvatarsDirName)
         if (!sourceDir.exists() || !sourceDir.isDirectory) return
         val targetDir = appCtx.externalFiles.getFile("bookCharacters", "avatars")
-        copyDir(sourceDir, targetDir)
+        runCatching {
+            copyDir(sourceDir, targetDir)
+        }.onFailure {
+            AppLog.put("恢复角色头像目录出错\n${it.localizedMessage}", it)
+        }
+    }
+
+    // 以下四个只做目录拷贝，在 Phase 1 调用；拷不动只记日志，不影响后续 DB 恢复。
+    private fun restoreBookIllustrationAssets(path: String) {
+        val sourceDir = File(path, Backup.illustrationsDirName)
+        if (!sourceDir.isDirectory) return
+        runCatching {
+            copyDir(sourceDir, appCtx.externalFiles.getFile(Backup.illustrationsDirName))
+        }.onFailure {
+            AppLog.put("恢复书籍插图目录出错\n${it.localizedMessage}", it)
+        }
+    }
+
+    private fun restoreReadMenuIconAssets(path: String) {
+        val sourceDir = File(path, Backup.readMenuIconsDirName)
+        if (!sourceDir.isDirectory) return
+        runCatching {
+            copyDir(sourceDir, appCtx.externalFiles.getFile(Backup.readMenuIconsDirName))
+        }.onFailure {
+            AppLog.put("恢复阅读菜单图标出错\n${it.localizedMessage}", it)
+        }
+    }
+
+    private fun restoreReadAloudAudioAssets(path: String) {
+        val sourceDir = File(path, Backup.readAloudAudioDirName)
+        if (!sourceDir.isDirectory) return
+        runCatching {
+            copyDir(sourceDir, File(appCtx.filesDir, Backup.readAloudAudioDirName))
+        }.onFailure {
+            AppLog.put("恢复听书音效目录出错\n${it.localizedMessage}", it)
+        }
+    }
+
+    private fun restoreAiImageAssets(path: String) {
+        val sourceDir = File(path, Backup.aiImagesDirName)
+        if (!sourceDir.isDirectory) return
+        runCatching {
+            copyDir(sourceDir, File(appCtx.filesDir, Backup.aiImagesDirName))
+        }.onFailure {
+            AppLog.put("恢复 AI 图库图片出错\n${it.localizedMessage}", it)
+        }
     }
 
     private fun restoreBookCharacterAvatarPath(avatar: String): String {
@@ -858,8 +916,11 @@ object Restore {
                 LogUtils.d(TAG, "阅读恢复备份 $fileName 文件不存在")
             }
         } catch (e: Exception) {
+            // 书架写库失败必须让 Phase 2 事务回滚，不能再吞掉
             AppLog.put("$fileName\n读取解析出错\n${e.localizedMessage}", e)
-            appCtx.toastOnUi(appCtx.getString(R.string.misc_nfailed_read_file_n, fileName, e.localizedMessage))
+            if (e is CancellationException) throw e
+            // 整库回滚后 toast 只显示这一句，必须带出文件名，否则用户只看到解析器原文
+            throw NoStackTraceException("$fileName: ${e.localizedMessage}")
         }
     }
 
@@ -1782,8 +1843,8 @@ object Restore {
                 }
             }
         }.onFailure {
-            if (it is CancellationException) throw it
             AppLog.put("恢复自建书单出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -1800,14 +1861,6 @@ object Restore {
     }
 
     private fun restoreBookIllustrations(path: String) {
-        val sourceDir = File(path, Backup.illustrationsDirName)
-        if (sourceDir.isDirectory) {
-            runCatching {
-                copyDir(sourceDir, appCtx.externalFiles.getFile(Backup.illustrationsDirName))
-            }.onFailure {
-                AppLog.put("恢复书籍插图目录出错\n${it.localizedMessage}", it)
-            }
-        }
         val illustrations = fileToListT<BookIllustration>(path, "bookIllustrations.json") ?: return
         if (illustrations.isEmpty()) return
         runCatching {
@@ -1834,6 +1887,7 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复书籍插图记录出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -1898,8 +1952,8 @@ object Restore {
                 }
             }
         }.onFailure {
-            if (it is CancellationException) throw it
             AppLog.put("恢复段落规则出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -1916,14 +1970,6 @@ object Restore {
 
     private fun restoreReadMenuCustomButtons(path: String): Map<Long, Long> {
         val iconsDir = appCtx.externalFiles.getFile(Backup.readMenuIconsDirName)
-        val sourceDir = File(path, Backup.readMenuIconsDirName)
-        if (sourceDir.isDirectory) {
-            runCatching {
-                copyDir(sourceDir, iconsDir)
-            }.onFailure {
-                AppLog.put("恢复阅读菜单图标出错\n${it.localizedMessage}", it)
-            }
-        }
         val buttons = fileToListT<ReadMenuCustomButton>(path, "readMenuCustomButtons.json")
             ?: return emptyMap()
         if (buttons.isEmpty()) return emptyMap()
@@ -1960,7 +2006,8 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复阅读菜单自定义按钮出错\n${it.localizedMessage}", it)
-        }.getOrDefault(emptyMap())
+            throw it
+        }.getOrThrow()
     }
 
     private fun normalizeReadMenuButtonLayoutPrefs(buttonIdMap: Map<Long, Long>) {
@@ -2012,8 +2059,8 @@ object Restore {
                 }
             }
         }.onFailure {
-            if (it is CancellationException) throw it
             AppLog.put("恢复聚合主页配置出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -2037,14 +2084,6 @@ object Restore {
 
     private fun restoreReadAloudBgm(path: String) {
         val audioDir = File(appCtx.filesDir, Backup.readAloudAudioDirName)
-        val sourceDir = File(path, Backup.readAloudAudioDirName)
-        if (sourceDir.isDirectory) {
-            runCatching {
-                copyDir(sourceDir, audioDir)
-            }.onFailure {
-                AppLog.put("恢复听书音效目录出错\n${it.localizedMessage}", it)
-            }
-        }
         val groups = fileToListT<ReadAloudBgmGroup>(path, "readAloudBgmGroups.json")
         val tracks = fileToListT<ReadAloudBgmTrack>(path, "readAloudBgmTracks.json")
         if (groups.isNullOrEmpty() && tracks.isNullOrEmpty()) return
@@ -2122,6 +2161,7 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复听书音效配置出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -2215,6 +2255,7 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复听书发音人分组出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -2238,6 +2279,7 @@ object Restore {
             insertRestored(merged) { items -> appDb.readRecordDailyDao.insert(*items) }
         }.onFailure {
             AppLog.put("恢复每日阅读统计出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -2281,8 +2323,8 @@ object Restore {
                 )
             }
         }.onFailure {
-            if (it is CancellationException) throw it
             AppLog.put("恢复离线评论账本出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
@@ -2297,19 +2339,12 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复 AI 长期记忆出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
     private fun restoreAiImageGallery(path: String) {
         val aiImagesDir = File(appCtx.filesDir, Backup.aiImagesDirName)
-        val sourceDir = File(path, Backup.aiImagesDirName)
-        if (sourceDir.isDirectory) {
-            runCatching {
-                copyDir(sourceDir, aiImagesDir)
-            }.onFailure {
-                AppLog.put("恢复 AI 图库图片出错\n${it.localizedMessage}", it)
-            }
-        }
         val groups = fileToListT<AiImageGroup>(path, "aiImageGroups.json")
         val images = fileToListT<AiGeneratedImage>(path, "aiGeneratedImages.json")
         if (groups.isNullOrEmpty() && images.isNullOrEmpty()) return
@@ -2328,27 +2363,25 @@ object Restore {
             }
         }.onFailure {
             AppLog.put("恢复 AI 图库记录出错\n${it.localizedMessage}", it)
+            throw it
         }
     }
 
-    private inline fun <reified T> restoreEncryptedJsonList(
+    private inline fun <reified T> readEncryptedJsonList(
         path: String,
         fileName: String,
         aes: BackupAES,
-        errorLabel: String,
-        insert: (Array<T>) -> Unit
-    ) {
-        File(path, fileName).takeIf { it.exists() }?.runCatching {
+        errorLabel: String
+    ): List<T>? {
+        return File(path, fileName).takeIf { it.exists() }?.runCatching {
             var json = readText()
             if (!json.isJsonArray()) {
                 json = aes.decryptStr(json)
             }
-            GSON.fromJsonArray<T>(json).getOrNull()?.let {
-                insertRestored(it, insert)
-            }
+            GSON.fromJsonArray<T>(json).getOrNull()
         }?.onFailure {
             AppLog.put("${errorLabel}\n${it.localizedMessage}", it)
-        }
+        }?.getOrNull()
     }
 
     private fun restoreSharedPrefsFile(file: File, prefName: String) {

@@ -131,6 +131,10 @@ internal object RestoreSnapshot {
                 targets.add(appCtx.externalFiles.getFile(dirName))
             }
         }
+        // Phase 1 会先拷贝头像再开事务：目标不在快照里的话，事务回滚后头像已被备份覆盖且换不回来
+        if (File(backupDir, Backup.bookCharacterAvatarsDirName).isDirectory) {
+            targets.add(appCtx.externalFiles.getFile("bookCharacters", "avatars"))
+        }
         if (File(backupDir, Backup.illustrationsDirName).isDirectory) {
             targets.add(appCtx.externalFiles.getFile(Backup.illustrationsDirName))
         }

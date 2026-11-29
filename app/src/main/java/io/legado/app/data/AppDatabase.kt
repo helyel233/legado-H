@@ -346,6 +346,8 @@ abstract class AppDatabase : RoomDatabase() {
                 val upHttpTtsConcurrentRateSql =
                     "update httpTTS set concurrentRate = '0' where concurrentRate is null"
                 db.execSQL(upHttpTtsConcurrentRateSql)
+                // 每次打开都跑：恢复外来备份或书源写入超长字段后，同一次开机内就要能自愈，
+                // 否则 CursorWindow 读 books 会一直抛 SQLiteBlobTooBigException 且重启无效。
                 trimOversizedBookStorageFields(db)
                 db.query("select * from keyboardAssists order by serialNo").use {
                     if (it.count == 0) {
