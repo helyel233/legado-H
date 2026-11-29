@@ -46,6 +46,7 @@ class ReaderProvider : ContentProvider() {
                 addURI(authority, "book/chapter/query", RequestCode.GetChapterList.ordinal)
                 addURI(authority, "book/content/query", RequestCode.GetBookContent.ordinal)
                 addURI(authority, "book/cover/query", RequestCode.GetBookCover.ordinal)
+                addURI(authority, "book/progress/insert", RequestCode.SaveBookProgress.ordinal)
             }
         }
     }
@@ -54,7 +55,7 @@ class ReaderProvider : ContentProvider() {
         context?.let { context ->
             ShortCuts.buildShortCuts(context)
         }
-        return false
+        return true
     }
 
     override fun delete(
