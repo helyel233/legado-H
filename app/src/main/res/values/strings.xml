@@ -168,7 +168,7 @@
     <string name="backup_stage_finished">Backup finished</string>
     <string name="backup_continue_background">Continue in background</string>
     <string name="on_restore">Restoring</string>
-    <string name="restore_success">Restore succeed</string>
+    <string name="restore_success">Restore succeeded, restarting app...</string>
     <string name="restore_fail">Backup failed</string>
     <string name="screen_direction">Screen orientation</string>
     <string name="screen_sensor">Auto(sensor)</string>
