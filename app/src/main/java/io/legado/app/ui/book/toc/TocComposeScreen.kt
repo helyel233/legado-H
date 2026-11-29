@@ -666,7 +666,7 @@ private fun TocTopBar(
         ) {
             AppManagementIconAction(
                 iconRes = R.drawable.ic_arrow_back,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.back),
                 tint = palette.settings.primaryText,
                 onClick = onBack
             )
@@ -1006,7 +1006,7 @@ private fun TocVolumeHeaderRow(
                     painter = painterResource(
                         id = if (collapsed) R.drawable.ic_expand_more else R.drawable.ic_expand_less
                     ),
-                    contentDescription = null,
+                    contentDescription = stringResource(if (collapsed) R.string.expand else R.string.collapse),
                     tint = palette.settings.secondaryText,
                     modifier = Modifier.size(20.dp)
                 )

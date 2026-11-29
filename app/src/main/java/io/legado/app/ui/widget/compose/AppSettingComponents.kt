@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -619,8 +620,10 @@ private fun AppManagementCheckbox(
                 },
                 shape = RoundedCornerShape(8.dp)
             )
-            .clickable(
+            .toggleable(
+                value = selected,
                 enabled = onToggleSelection != null,
+                role = Role.Checkbox,
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() }
             ) { onToggleSelection?.invoke() },

@@ -266,7 +266,7 @@ fun AppComposeTopBar(
                     onBack?.let {
                         AppManagementIconAction(
                             iconRes = R.drawable.ic_arrow_back,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.back),
                             tint = topBarContentColor,
                             onClick = it
                         )
@@ -484,7 +484,7 @@ private fun AppManagementSearchField(
             if (query.isNotEmpty()) {
                 AppManagementIconAction(
                     iconRes = R.drawable.ic_baseline_close,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.clear),
                     tint = palette.settings.secondaryText,
                     onClick = { onQueryChange("") },
                     modifier = Modifier.size(32.dp)
