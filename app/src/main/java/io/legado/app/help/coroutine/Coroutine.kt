@@ -111,6 +111,10 @@ class Coroutine<T>(
         return this@Coroutine
     }
 
+    /**
+     * 协程被取消时不执行（[dispatchCallback] 会先检查 `isActive`）；
+     * 仅 `timeout()` 触发的 `TimeoutCancellationException`（外层协程仍活跃）会进入本回调。
+     */
     fun onError(
         context: CoroutineContext? = null,
         block: suspend CoroutineScope.(Throwable) -> Unit

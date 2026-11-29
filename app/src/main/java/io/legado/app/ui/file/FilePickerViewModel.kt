@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.lifecycle.MutableLiveData
 import io.legado.app.base.BaseViewModel
+import io.legado.app.constant.AppLog
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.utils.toastOnUi
@@ -55,6 +56,7 @@ class FilePickerViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             filesLiveData.postValue(it ?: emptyList())
         }.onError {
+            AppLog.put("读取文件列表失败\n${it.localizedMessage}", it)
             context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }
@@ -70,6 +72,7 @@ class FilePickerViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             upFiles(lastDir)
         }.onError {
+            AppLog.put("创建文件夹失败\n${it.localizedMessage}", it)
             context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }

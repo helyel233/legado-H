@@ -23,6 +23,7 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.AppCloudStorage
@@ -55,6 +56,7 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -294,6 +296,8 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 }.onSuccess {
                     showEditDialog(it)
                 }.onFailure {
+                    if (it is CancellationException) throw it
+                    AppLog.put("下载顶栏包失败\n${it.localizedMessage}", it)
                     toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
@@ -534,6 +538,8 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                 postEvent(EventBus.TOP_BAR_CHANGED, it.config.isNightMode)
                 loadPackages()
             }.onFailure {
+                if (it is CancellationException) throw it
+                AppLog.put("应用顶栏包失败\n${it.localizedMessage}", it)
                 toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }
@@ -558,7 +564,11 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         lifecycleScope.launch {
             kotlin.runCatching { withContext(Dispatchers.IO) { block() } }
                 .onSuccess { toastOnUi(R.string.success) }
-                .onFailure { toastOnUi(UiErrorMapper.messageFor(it).text) }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    AppLog.put("顶栏包操作失败\n${it.localizedMessage}", it)
+                    toastOnUi(UiErrorMapper.messageFor(it).text)
+                }
             loadPackages()
         }
     }
@@ -574,6 +584,8 @@ class TopBarManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     fileData = HandleFileContract.FileData(zip.name, zip, "application/zip")
                 }
             }.onFailure {
+                if (it is CancellationException) throw it
+                AppLog.put("导出顶栏包失败\n${it.localizedMessage}", it)
                 toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }

@@ -3,6 +3,7 @@ package io.legado.app.ui.file
 import android.app.Application
 import androidx.lifecycle.MutableLiveData
 import io.legado.app.base.BaseViewModel
+import io.legado.app.constant.AppLog
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.utils.toastOnUi
 import java.io.File
@@ -32,6 +33,7 @@ class FileManageViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             filesLiveData.postValue(it ?: emptyList())
         }.onError {
+            AppLog.put("读取文件列表失败\n${it.localizedMessage}", it)
             context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }
@@ -42,6 +44,7 @@ class FileManageViewModel(application: Application) : BaseViewModel(application)
         }.onSuccess {
             upFiles(lastDir)
         }.onError {
+            AppLog.put("删除文件失败\n${it.localizedMessage}", it)
             context.toastOnUi(UiErrorMapper.messageFor(it).text)
         }
     }

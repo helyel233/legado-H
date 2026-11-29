@@ -65,6 +65,8 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                     toastOnUi(R.string.success)
                     loadTemplates()
                 }.onFailure {
+                    if (it is CancellationException) throw it
+                    AppLog.put("导入笔记模板失败\n${it.localizedMessage}", it)
                     toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
@@ -88,6 +90,8 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                     toastOnUi(R.string.success)
                     loadTemplates()
                 }.onFailure {
+                    if (it is CancellationException) throw it
+                    AppLog.put("保存笔记模板失败\n${it.localizedMessage}", it)
                     toastOnUi(UiErrorMapper.messageFor(it).text)
                 }
             }
@@ -289,6 +293,8 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                 loadTemplates()
                 if (editAfterCopy) editTemplate(it)
             }.onFailure {
+                if (it is CancellationException) throw it
+                AppLog.put("复制笔记模板失败\n${it.localizedMessage}", it)
                 toastOnUi(UiErrorMapper.messageFor(it).text)
             }
         }
