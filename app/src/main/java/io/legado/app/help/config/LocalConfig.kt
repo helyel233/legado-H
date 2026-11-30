@@ -9,6 +9,7 @@ import io.legado.app.utils.putInt
 import io.legado.app.utils.putLong
 import io.legado.app.utils.putString
 import io.legado.app.utils.remove
+import org.json.JSONObject
 import splitties.init.appCtx
 
 @Suppress("ConstPropertyName")
@@ -77,6 +78,43 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
                 remove("lastAssetsTarget")
             }
         }
+
+    /** 按资源层拆分的上次成功备份源文件指纹映射（layerKey -> 指纹） */
+    var lastAssetsLayerFingerprints: Map<String, String>
+        get() = getStringMap("lastAssetsLayerFingerprints")
+        set(value) = putStringMap("lastAssetsLayerFingerprints", value)
+
+    /** 按资源层拆分的上次成功备份目标映射（layerKey -> 云类型+文件名） */
+    var lastAssetsLayerTargets: Map<String, String>
+        get() = getStringMap("lastAssetsLayerTargets")
+        set(value) = putStringMap("lastAssetsLayerTargets", value)
+
+    private fun getStringMap(key: String): Map<String, String> {
+        val raw = getString(key, null)
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val json = JSONObject(raw)
+            val result = LinkedHashMap<String, String>(json.length())
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                if (!json.isNull(k)) {
+                    result[k] = json.optString(k, "")
+                }
+            }
+            result
+        }.getOrElse { emptyMap() }
+    }
+
+    private fun putStringMap(key: String, value: Map<String, String>) {
+        if (value.isEmpty()) {
+            remove(key)
+            return
+        }
+        val json = JSONObject()
+        value.forEach { (k, v) -> json.put(k, v) }
+        putString(key, json.toString())
+    }
 
     /**
      * 「离线快照里发评要先开离线评论模式」的一次性提示是否已展示。

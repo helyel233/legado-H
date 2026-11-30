@@ -11,6 +11,7 @@ import io.legado.app.help.book.CacheCloudIndexStore
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.pkg.PackageKind
+import io.legado.app.help.storage.AssetLayer
 import io.legado.app.help.storage.AssetsBackupManager
 import io.legado.app.help.storage.Backup
 import io.legado.app.help.storage.Restore
@@ -39,6 +40,7 @@ import io.legado.app.utils.getFile
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isJson
 import io.legado.app.utils.normalizeFileName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import splitties.init.appCtx
@@ -98,13 +100,18 @@ object AppCloudStorage {
         return ArrayList(files.map { it.displayName })
     }
 
-    suspend fun restore(name: String, assetsFileNames: List<String> = emptyList()) {
+    suspend fun restore(
+        name: String,
+        assetsFileNames: List<String> = emptyList(),
+        overlay: Boolean = true
+    ) {
         // 主包与资源包的下载解压在 Backup.mutex 锁内执行（prepare），
         // 避免自动备份的删建把已解压内容清掉；主包下载/解压失败即中断恢复。
         Restore.restoreLocked(
             path = Backup.backupPath,
             assetsOnly = false,
-            sourceFileName = name
+            sourceFileName = name,
+            overlay = overlay
         ) { warnings ->
             val location = findBackupLocation(name)
             if (location != null && type == CloudStorageType.S3) {
@@ -127,6 +134,7 @@ object AppCloudStorage {
                     // 追加解压：不清空目标目录，否则会把主包已恢复的书架/书源等全部删掉
                     BackupArchiveExtractor.extract(assetsZip, File(Backup.backupPath), resetDestination = false)
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     io.legado.app.constant.AppLog.put("恢复资源包出错 $assetsName\n${e.localizedMessage}", e)
                     warnings.add("资源包 $assetsName")
                 } finally {
@@ -136,54 +144,82 @@ object AppCloudStorage {
         }
     }
 
-    suspend fun restoreAssetsOnly(assetsFileName: String) {
+    suspend fun restoreAssetsOnly(assetsFileNames: List<String>, overlay: Boolean = true) {
+        if (assetsFileNames.isEmpty()) return
         ensureNetwork()
         Restore.restoreLocked(
             path = Backup.backupPath,
             assetsOnly = true,
-            sourceFileName = assetsFileName
-        ) {
-            val assetsZip = File(appCtx.cacheDir, "restore_assets_${UUID.randomUUID()}.zip")
-            try {
-                val assetLocation = if (type == CloudStorageType.S3) findAssetLocation(assetsFileName) else null
-                if (assetLocation != null && type == CloudStorageType.S3) {
-                    s3Backend.downloadTo(assetLocation.containerId, assetsFileName, assetsZip, true)
-                } else {
-                    storage(S3ContainerScope.MAIN_BACKUP).downloadTo(assetsFileName, assetsZip, true)
+            sourceFileName = assetsFileNames.first(),
+            overlay = overlay
+        ) { warnings ->
+            var extractedAny = false
+            assetsFileNames.forEachIndexed { index, assetsFileName ->
+                val assetsZip = File(appCtx.cacheDir, "restore_assets_${UUID.randomUUID()}.zip")
+                try {
+                    val assetLocation = if (type == CloudStorageType.S3) findAssetLocation(assetsFileName) else null
+                    if (assetLocation != null && type == CloudStorageType.S3) {
+                        s3Backend.downloadTo(assetLocation.containerId, assetsFileName, assetsZip, true)
+                    } else {
+                        storage(S3ContainerScope.MAIN_BACKUP).downloadTo(assetsFileName, assetsZip, true)
+                    }
+                    BackupArchiveExtractor.extract(
+                        assetsZip,
+                        File(Backup.backupPath),
+                        resetDestination = index == 0 || !extractedAny
+                    )
+                    extractedAny = true
+                } catch (e: Exception) {
+                    if (e is CancellationException || assetsFileNames.size == 1) {
+                        throw e
+                    }
+                    io.legado.app.constant.AppLog.put("恢复资源包出错 $assetsFileName\n${e.localizedMessage}", e)
+                    warnings.add("资源包 $assetsFileName")
+                } finally {
+                    assetsZip.delete()
                 }
-                BackupArchiveExtractor.extract(assetsZip, File(Backup.backupPath), resetDestination = true)
-            } finally {
-                assetsZip.delete()
+            }
+            if (!extractedAny) {
+                throw NoStackTraceException("所有资源包下载或解压均失败")
             }
         }
     }
 
+    suspend fun restoreAssetsOnly(assetsFileName: String, overlay: Boolean = true) {
+        restoreAssetsOnly(listOf(assetsFileName), overlay)
+    }
+
     /**
-     * 云端资源包文件名列表（backup_assets 前缀），供云端恢复时询问用户是否一并恢复。
+     * 云端资源包文件列表（backup_assets 前缀，含大小/时间），供云端恢复展示分层标签。
      * S3 模式下跨启用容器扫描去重；列取失败返回空列表，不应因此中断恢复流程。
      */
-    suspend fun listAssetsBackupNames(): List<String> {
+    suspend fun listAssetsBackupFiles(): List<CloudStorageFile> {
         return runCatching {
             if (type == CloudStorageType.S3) {
                 scanAssetsBackupIndexItems()
                     .sortedByDescending { it.time }
-                    .map { it.fileName }
-                    .distinct()
+                    .distinctBy { it.fileName }
+                    .map { CloudStorageFile(it.fileName, it.fileName, it.size, it.time, false) }
             } else {
                 storage(S3ContainerScope.MAIN_BACKUP).listFiles("")
                     .filter { !it.isDir && AssetsBackupManager.isAssetsZipName(it.displayName) }
-                    .map { it.displayName }
-                    .distinct()
+                    .distinctBy { it.displayName }
             }
         }.getOrDefault(emptyList())
     }
 
     /**
+     * 云端资源包文件名列表（backup_assets 前缀），供云端恢复时询问用户是否一并恢复。
+     */
+    suspend fun listAssetsBackupNames(): List<String> =
+        listAssetsBackupFiles().map { it.displayName }
+
+    /**
      * 按主备份名筛选最匹配的资源包：
-     * - 主包带设备后缀（如 `backup2026-11-24-PhoneA.zip`）：优先匹配 `backup_assets-PhoneA.zip`，
-     *   若不存在则回退到无后缀 `backup_assets.zip`，若均无则返回空列表（绝不返回其他设备资源包）；
-     * - 主包无设备后缀（如 `backup.zip` / `backup2026-11-24.zip`）：依次尝试本机期望资源包名
-     *   （`AssetsBackupManager.getAssetsZipFileName()`）与无后缀 `backup_assets.zip`，均无则返回空列表。
+     * - 同一设备后缀下存在分层资源包（`backup_assets_<layer>[-<device>].zip`）时，仅返回全部命中的分层包
+     *   （按 [AssetLayer] 顺序与文件名排序），严格忽略同设备的旧版单包；
+     * - 无分层包时回退兼容旧版单包 `backup_assets[-<device>].zip`；
+     * - 主包带设备后缀时优先匹配该设备后缀，无则回退无后缀；无设备后缀时依次尝试本机后缀与无后缀。
      */
     fun filterMatchingAssets(
         assetsNames: List<String>,
@@ -191,31 +227,78 @@ object AppCloudStorage {
         localAssetsFileName: String = AssetsBackupManager.getAssetsZipFileName()
     ): List<String> {
         if (assetsNames.isEmpty()) return emptyList()
-        val deviceSuffix = Regex("^backup\\d{4}-\\d{2}-\\d{2}-(.+)\\.zip$", RegexOption.IGNORE_CASE)
+        val mainDeviceSuffix = Regex("^backup\\d{4}-\\d{2}-\\d{2}-(.+)\\.zip$", RegexOption.IGNORE_CASE)
             .matchEntire(mainBackupName.trim())
             ?.groupValues?.getOrNull(1)
             ?.takeIf { it.isNotBlank() }
-        val defaultName = "$ASSETS_BACKUP_PREFIX.zip"
-        val candidates = if (deviceSuffix != null) {
-            val expectedName = "$ASSETS_BACKUP_PREFIX-$deviceSuffix.zip"
-            listOf(expectedName, expectedName.normalizeFileName(), defaultName)
-        } else {
-            buildList {
-                val localName = localAssetsFileName.trim()
-                if (localName.isNotEmpty()) {
-                    add(localName)
-                    add(localName.normalizeFileName())
+        val localSuffix = Regex("^backup_assets-(.+)\\.zip$", RegexOption.IGNORE_CASE)
+            .matchEntire(localAssetsFileName.trim())
+            ?.groupValues?.getOrNull(1)
+            ?.takeIf { it.isNotBlank() }
+
+        fun matchForSuffix(names: List<String>, suffix: String?): List<String> {
+            val layeredMatches = mutableListOf<Pair<String, String>>()
+            if (suffix != null) {
+                val suffixVariants = listOf(suffix, suffix.normalizeFileName()).distinct()
+                val layeredRegexes = suffixVariants.map { s ->
+                    Regex("^backup_assets_([a-z0-9_]+)-${Regex.escape(s)}\\.zip$", RegexOption.IGNORE_CASE)
                 }
-                add(defaultName)
+                names.forEach { name ->
+                    val layerKey = layeredRegexes.firstNotNullOfOrNull { regex ->
+                        regex.matchEntire(name)?.groupValues?.getOrNull(1)?.lowercase()
+                    }
+                    if (layerKey != null) {
+                        layeredMatches.add(layerKey to name)
+                    }
+                }
+            } else {
+                val layeredRegex = Regex("^backup_assets_([a-z0-9_]+)\\.zip$", RegexOption.IGNORE_CASE)
+                names.forEach { name ->
+                    val layerKey = layeredRegex.matchEntire(name)?.groupValues?.getOrNull(1)?.lowercase()
+                    if (layerKey != null) {
+                        layeredMatches.add(layerKey to name)
+                    }
+                }
             }
+            if (layeredMatches.isNotEmpty()) {
+                return layeredMatches
+                    .distinctBy { it.second.lowercase() }
+                    .sortedWith(
+                        compareBy<Pair<String, String>>(
+                            { AssetLayer.fromKey(it.first)?.ordinal ?: Int.MAX_VALUE },
+                            { it.second.lowercase() }
+                        )
+                    )
+                    .map { it.second }
+            }
+            val legacyCandidates = if (suffix != null) {
+                val suffixVariants = listOf(suffix, suffix.normalizeFileName()).distinct()
+                buildList {
+                    suffixVariants.forEach { s ->
+                        add("$ASSETS_BACKUP_PREFIX-$s.zip")
+                        add("$ASSETS_BACKUP_PREFIX-$s.zip".normalizeFileName())
+                    }
+                }.distinct()
+            } else {
+                listOf("$ASSETS_BACKUP_PREFIX.zip")
+            }
+            return legacyCandidates
+                .firstNotNullOfOrNull { candidate ->
+                    names.firstOrNull { it.equals(candidate, ignoreCase = true) }
+                }
+                ?.let(::listOf)
+                ?: emptyList()
         }
-        return candidates
-            .distinct()
-            .firstNotNullOfOrNull { candidate ->
-                assetsNames.firstOrNull { it.equals(candidate, ignoreCase = true) }
-            }
-            ?.let(::listOf)
-            ?: emptyList()
+
+        return if (mainDeviceSuffix != null) {
+            matchForSuffix(assetsNames, mainDeviceSuffix)
+                .ifEmpty { matchForSuffix(assetsNames, null) }
+        } else if (localSuffix != null) {
+            matchForSuffix(assetsNames, localSuffix)
+                .ifEmpty { matchForSuffix(assetsNames, null) }
+        } else {
+            matchForSuffix(assetsNames, null)
+        }
     }
 
     suspend fun lastBackup(): Result<CloudStorageFile?> {
@@ -258,22 +341,53 @@ object AppCloudStorage {
     }
 
     /**
-     * 资源包是否仍存在于云端。哈希未变化准备跳过上传前调用；
-     * 若用户手动删除了云端资源包可自愈补传。
-     * WebDAV 与 S3 均执行真实列表检查；查询失败时返回 false，避免假阳性跳过补传。
+     * 单次列表查询远端备份根目录下的非目录文件名集合；无网或列取失败时返回 null。
      */
-    suspend fun assetsBackupExists(fileName: String, useWebDavFallback: Boolean = false): Boolean {
-        if (!NetworkUtils.isAvailable()) return false
-        if (useWebDavFallback || type == CloudStorageType.WEBDAV) {
-            return runCatching {
-                webDavBackend.listFiles("")
-                    .any { !it.isDir && it.displayName == fileName }
-            }.getOrDefault(false)
+    suspend fun listRemoteAssetsFileNames(useWebDavFallback: Boolean = false): Set<String>? {
+        if (!NetworkUtils.isAvailable()) return null
+        val targetBackend = if (useWebDavFallback || type == CloudStorageType.WEBDAV) {
+            webDavBackend
+        } else {
+            storage(S3ContainerScope.MAIN_BACKUP)
         }
         return runCatching {
-            storage(S3ContainerScope.MAIN_BACKUP).listFiles("")
-                .any { !it.isDir && it.displayName == fileName }
-        }.getOrDefault(false)
+            targetBackend.listFiles("")
+                .filter { !it.isDir }
+                .mapTo(hashSetOf()) { it.displayName }
+        }.getOrNull()
+    }
+
+    /**
+     * 资源包是否仍存在于云端。哈希未变化准备跳过上传前调用；
+     * 若用户手动删除了云端资源包可自愈补传。
+     */
+    suspend fun assetsBackupExists(fileName: String, useWebDavFallback: Boolean = false): Boolean =
+        listRemoteAssetsFileNames(useWebDavFallback)?.contains(fileName) == true
+
+    /**
+     * 清理当前设备在云端的旧版单包与已失效的拆分资源包。
+     */
+    suspend fun cleanupStaleAssetsBackups(
+        deviceSuffix: String?,
+        activeLayerKeys: Set<String>,
+        useWebDavFallback: Boolean = false,
+        remoteNames: Set<String>? = null
+    ) {
+        val names = remoteNames ?: listRemoteAssetsFileNames(useWebDavFallback) ?: return
+        val stale = AssetLayer.findStaleAssetsZipNames(names, deviceSuffix, activeLayerKeys)
+        if (stale.isEmpty()) return
+        val targetBackend = if (useWebDavFallback || type == CloudStorageType.WEBDAV) {
+            webDavBackend
+        } else {
+            storage(S3ContainerScope.MAIN_BACKUP)
+        }
+        stale.forEach { name ->
+            runCatching {
+                targetBackend.delete(name)
+            }.onFailure {
+                io.legado.app.constant.AppLog.put("清理云端过期资源包失败($name)\n${it.localizedMessage}", it)
+            }
+        }
     }
 
     /**

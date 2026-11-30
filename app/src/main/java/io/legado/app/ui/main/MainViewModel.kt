@@ -260,7 +260,11 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun restoreWebDav(name: String, assetsFileNames: List<String>? = null) {
+    fun restoreWebDav(
+        name: String,
+        assetsFileNames: List<String>? = null,
+        overlay: Boolean = true
+    ) {
         execute {
             val resolvedAssets = assetsFileNames
                 ?: runCatching {
@@ -269,7 +273,7 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
                         name
                     )
                 }.getOrDefault(emptyList())
-            AppCloudStorage.restore(name, resolvedAssets)
+            AppCloudStorage.restore(name, resolvedAssets, overlay)
         }
     }
 

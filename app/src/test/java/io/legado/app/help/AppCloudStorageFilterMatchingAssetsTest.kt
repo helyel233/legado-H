@@ -68,6 +68,42 @@ class AppCloudStorageFilterMatchingAssetsTest {
     }
 
     @Test
+    fun layeredAssetsWinOverLegacyAndKeepLayerOrder() {
+        assertEquals(
+            listOf(
+                "backup_assets_fonts-PhoneA.zip",
+                "backup_assets_ui-PhoneA.zip",
+                "backup_assets_media-PhoneA.zip",
+                "backup_assets_covers-PhoneA.zip"
+            ),
+            AppCloudStorage.filterMatchingAssets(
+                assetsNames = listOf(
+                    "backup_assets-PhoneA.zip",
+                    "backup_assets_covers-PhoneA.zip",
+                    "backup_assets_media-PhoneA.zip",
+                    "backup_assets_fonts-PhoneA.zip",
+                    "backup_assets_ui-PhoneA.zip",
+                    "backup_assets_fonts-PhoneB.zip"
+                ),
+                mainBackupName = "backup2026-11-30-PhoneA.zip",
+                localAssetsFileName = localName
+            )
+        )
+    }
+
+    @Test
+    fun deviceSuffixFallsBackToUnsuffixedLayeredAssets() {
+        assertEquals(
+            listOf("backup_assets_fonts.zip", "backup_assets_ui.zip"),
+            AppCloudStorage.filterMatchingAssets(
+                assetsNames = listOf("backup_assets.zip", "backup_assets_ui.zip", "backup_assets_fonts.zip"),
+                mainBackupName = "backup2026-11-30-PhoneA.zip",
+                localAssetsFileName = localName
+            )
+        )
+    }
+
+    @Test
     fun nothingMatchesReturnsEmpty() {
         assertEquals(
             emptyList<String>(),

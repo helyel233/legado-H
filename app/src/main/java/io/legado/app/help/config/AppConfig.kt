@@ -1568,6 +1568,9 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     /** 参数包与美术/封面等资源文件拆分为独立备份包异步同步（默认开启，主包保持轻量） */
     val backupAssetsSeparately get() = appCtx.getPrefBoolean(PreferKey.backupAssetsSeparately, true)
 
+    /** 是否将大体积媒体资源（AI 图库 / 听书音效 / 书籍插图）纳入资源包备份，默认关闭 */
+    val backupLargeMediaAssets get() = appCtx.getPrefBoolean(PreferKey.backupLargeMediaAssets, false)
+
     val webDavDeleteOldBackup get() = appCtx.getPrefBoolean(PreferKey.webDavDeleteOldBackup, false)
 
     val webDavBackupCover get() = appCtx.getPrefBoolean(PreferKey.webDavBackupCover, false)

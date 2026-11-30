@@ -26,6 +26,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.LifecycleHelp
+import io.legado.app.lib.cloud.CloudStorageFile
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.lib.cloud.S3CapacityFullException
 import io.legado.app.lib.dialogs.SelectItem
@@ -33,6 +34,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.SecurePrefs
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.help.storage.AssetLayer
 import io.legado.app.help.storage.AssetsBackupManager
 import io.legado.app.help.storage.Backup
 import io.legado.app.help.storage.BackupConfig
@@ -41,6 +43,7 @@ import io.legado.app.help.storage.BackupProgressHolder
 import io.legado.app.help.storage.BackupStage
 import io.legado.app.help.storage.ImportOldData
 import io.legado.app.help.storage.Restore
+import io.legado.app.help.storage.WebDavPayloadTooLargeException
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
@@ -67,6 +70,7 @@ import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.launch
+import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
@@ -149,7 +153,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         it.uri?.let { uri ->
             val selectedName = Restore.resolveUriFileName(appCtx, uri)
             if (selectedName?.startsWith("backup_assets", ignoreCase = true) == true) {
-                startLocalRestore(uri, emptyList(), assetsOnly = true)
+                confirmLocalAssetsOnlyRestore(uri, selectedName)
                 return@let
             }
             obtainWaitDialog().setText(R.string.restore)
@@ -166,7 +170,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                 _waitDialog?.dismiss()
                 when (packageType) {
                     Restore.PackageType.ASSETS_ONLY -> {
-                        startLocalRestore(uri, emptyList(), assetsOnly = true)
+                        confirmLocalAssetsOnlyRestore(uri, selectedName)
                     }
                     Restore.PackageType.UNKNOWN -> {
                         view?.post {
@@ -428,6 +432,12 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                             defaultValue = true
                         ),
                         switch(
+                            key = PreferKey.backupLargeMediaAssets,
+                            title = str(R.string.backup_large_media_assets_t),
+                            summary = str(R.string.backup_large_media_assets_s),
+                            defaultValue = false
+                        ),
+                        switch(
                             key = PreferKey.onlyLatestBackup,
                             title = str(R.string.only_latest_backup_t),
                             summary = str(R.string.only_latest_backup_s),
@@ -598,8 +608,20 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         val status = when (val state = assetsBackupState) {
             AssetsBackupManager.AssetsBackupState.Idle -> null
             AssetsBackupManager.AssetsBackupState.Checking -> str(R.string.assets_backup_status_checking)
-            AssetsBackupManager.AssetsBackupState.Packing -> str(R.string.assets_backup_status_packing)
-            AssetsBackupManager.AssetsBackupState.Uploading -> str(R.string.assets_backup_status_uploading)
+            is AssetsBackupManager.AssetsBackupState.Packing -> {
+                if (state.layerLabel.isNotBlank() && state.total > 0) {
+                    str(R.string.assets_backup_status_packing_layer, state.layerLabel, state.current, state.total)
+                } else {
+                    str(R.string.assets_backup_status_packing)
+                }
+            }
+            is AssetsBackupManager.AssetsBackupState.Uploading -> {
+                if (state.layerLabel.isNotBlank() && state.total > 0) {
+                    str(R.string.assets_backup_status_uploading_layer, state.layerLabel, state.current, state.total)
+                } else {
+                    str(R.string.assets_backup_status_uploading)
+                }
+            }
             AssetsBackupManager.AssetsBackupState.SkippedUnchanged -> str(R.string.assets_backup_status_skipped)
             is AssetsBackupManager.AssetsBackupState.Success -> when {
                 state.cloudUploaded -> str(R.string.assets_backup_status_success_cloud)
@@ -817,6 +839,19 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
             BackupProgressHolder.update(null)
             dismissBackupProgressDialog()
             if (e is S3CapacityFullException && isAdded && showS3FullFallbackAfterFailure(backupPath)) {
+                return@onError
+            }
+            if (e is WebDavPayloadTooLargeException && isAdded) {
+                showComposeConfirmDialog(
+                    title = str(R.string.backup),
+                    message = e.localizedMessage,
+                    positiveText = str(R.string.enable_backup_assets_separately),
+                    onPositive = {
+                        ctx.putPrefBoolean(PreferKey.backupAssetsSeparately, true)
+                        refreshSettings()
+                        backup(ignoreS3FullPrompt = true, includeAssets = true)
+                    }
+                )
                 return@onError
             }
             val detail = e.localizedMessage.orEmpty()
@@ -1046,19 +1081,19 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     }
 
     private suspend fun showRestoreDialog(context: Context) {
-        val (names, assetsNames) = withContext(IO) {
+        val (names, assetsFiles) = withContext(IO) {
             ensureCloudStorageForRestore()
-            AppCloudStorage.getBackupNames() to AppCloudStorage.listAssetsBackupNames()
+            AppCloudStorage.getBackupNames() to AppCloudStorage.listAssetsBackupFiles()
         }
         if (AppCloudStorage.isJianGuoYun && names.size > 700) {
             context.toastOnUi(str(R.string.backup_nutstore_limit))
         }
-        if (names.isEmpty() && assetsNames.isEmpty()) {
+        if (names.isEmpty() && assetsFiles.isEmpty()) {
             throw NoStackTraceException("Cloud storage backup file not found")
         }
         currentCoroutineContext().ensureActive()
         withContext(Main) {
-            if (assetsNames.isNotEmpty()) {
+            if (assetsFiles.isNotEmpty()) {
                 val labels = listOf(context.getString(R.string.restore_assets_only)) + names
                 context.showComposeChoiceListDialog(
                     title = context.getString(R.string.select_restore_file),
@@ -1066,7 +1101,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                 ) { index ->
                     if (index == 0) {
                         view?.post {
-                            showCloudAssetsRestoreDialog(context, assetsNames)
+                            showCloudAssetsRestoreDialog(context, assetsFiles)
                         }
                     } else if (index in 1 until labels.size) {
                         view?.post {
@@ -1089,22 +1124,82 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         }
     }
 
-    private fun showCloudAssetsRestoreDialog(context: Context, assetsNames: List<String>) {
+    private fun showCloudAssetsRestoreDialog(context: Context, assetsFiles: List<CloudStorageFile>) {
+        val fileByName = assetsFiles.associateBy { it.displayName }
+        val itemLabels = assetsFiles.map { file ->
+            AssetLayer.formatAssetLabel(context, file.displayName, file.size)
+        }
+        val hasAllOption = assetsFiles.size > 1
+        val labels = if (hasAllOption) {
+            listOf(str(R.string.restore_all_cloud_assets)) + itemLabels
+        } else {
+            itemLabels
+        }
+        fun confirmSelection(selectedNames: List<String>) {
+            if (selectedNames.isEmpty()) return
+            val readableList = selectedNames.joinToString("\n") { fileName ->
+                AssetLayer.formatAssetLabel(context, fileName, fileByName[fileName]?.size)
+            }
+            view?.post {
+                showComposeConfirmDialog(
+                    title = str(R.string.restore_assets_only),
+                    message = str(R.string.restore_assets_only_confirm, readableList),
+                    advancedToggleTitle = str(R.string.restore_advanced_options),
+                    advancedCheckboxLabel = str(R.string.restore_mirror_mode_label),
+                    onPositiveWithCheck = { mirror ->
+                        startCloudAssetsRestore(selectedNames, overlay = !mirror)
+                    }
+                )
+            }
+        }
         context.showComposeChoiceListDialog(
             title = context.getString(R.string.restore_assets_only),
-            labels = assetsNames
+            labels = labels
         ) { index ->
-            if (index in assetsNames.indices) {
-                startCloudAssetsRestore(assetsNames[index])
+            if (hasAllOption && index == 0) {
+                val deviceGroups = assetsFiles
+                    .groupBy { AssetLayer.extractDeviceSuffix(it.displayName) }
+                    .entries
+                    .mapNotNull { (suffix, files) ->
+                        val groupNames = files.map { it.displayName }
+                        val mainName = if (suffix != null) "backup2000-01-01-$suffix.zip" else "backup.zip"
+                        val matched = AppCloudStorage.filterMatchingAssets(groupNames, mainName)
+                            .ifEmpty { groupNames }
+                        if (matched.isEmpty()) null else suffix to matched
+                    }
+                if (deviceGroups.size <= 1) {
+                    confirmSelection(deviceGroups.firstOrNull()?.second.orEmpty())
+                } else {
+                    // 云端存在多台设备资源包时先选设备，避免跨设备混压覆盖
+                    val groupLabels = deviceGroups.map { (suffix, names) ->
+                        val deviceLabel = suffix ?: str(R.string.assets_layer_legacy)
+                        "$deviceLabel (${names.size})"
+                    }
+                    view?.post {
+                        context.showComposeChoiceListDialog(
+                            title = str(R.string.restore_all_cloud_assets),
+                            labels = groupLabels
+                        ) { groupIndex ->
+                            deviceGroups.getOrNull(groupIndex)?.second?.let(::confirmSelection)
+                        }
+                    }
+                }
+            } else {
+                val fileIndex = if (hasAllOption) index - 1 else index
+                val selected = assetsFiles.getOrNull(fileIndex)?.displayName?.let(::listOf).orEmpty()
+                confirmSelection(selected)
             }
         }
     }
 
-    private fun startCloudAssetsRestore(assetsFileName: String) {
+    private fun startCloudAssetsRestore(
+        assetsFileNames: List<String>,
+        overlay: Boolean = true
+    ) {
         obtainWaitDialog().setText(R.string.restore)
         obtainWaitDialog().show()
         val task = Coroutine.async(Coroutine.defaultScope) {
-            AppCloudStorage.restoreAssetsOnly(assetsFileName)
+            AppCloudStorage.restoreAssetsOnly(assetsFileNames, overlay)
         }.onError {
             AppLog.put(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage), it)
             appCtx.toastOnUi(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage))
@@ -1142,21 +1237,36 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
 
     private fun restoreWebDav(name: String) {
         Coroutine.async(Coroutine.defaultScope) {
-            val allAssets = AppCloudStorage.listAssetsBackupNames()
-            AppCloudStorage.filterMatchingAssets(allAssets, name)
+            val allAssetFiles = AppCloudStorage.listAssetsBackupFiles()
+            val matchedNames = AppCloudStorage.filterMatchingAssets(
+                allAssetFiles.map { it.displayName },
+                name
+            )
+            val fileByName = allAssetFiles.associateBy { it.displayName }
+            matchedNames.map { matchedName ->
+                matchedName to (fileByName[matchedName]?.size ?: 0L)
+            }
         }.onError {
             startCloudRestore(name, emptyList())
-        }.onSuccess { assetsNames ->
-            if (assetsNames.isEmpty()) {
+        }.onSuccess { matchedAssets ->
+            if (matchedAssets.isEmpty()) {
                 startCloudRestore(name, emptyList())
             } else {
+                val assetsNames = matchedAssets.map { it.first }
                 view?.post {
+                    val readableList = matchedAssets.joinToString("\n") { (fileName, size) ->
+                        AssetLayer.formatAssetLabel(ctx, fileName, size)
+                    }
                     showComposeConfirmDialog(
                         title = str(R.string.restore),
-                        message = str(R.string.backup_assets_restore_message, assetsNames.joinToString("\n")),
+                        message = str(R.string.backup_assets_restore_message, readableList),
                         positiveText = str(R.string.ui_main_restore_all),
                         negativeText = str(R.string.ui_main_main_package_only),
-                        onPositive = { startCloudRestore(name, assetsNames) },
+                        advancedToggleTitle = str(R.string.restore_advanced_options),
+                        advancedCheckboxLabel = str(R.string.restore_mirror_mode_label),
+                        onPositiveWithCheck = { mirror ->
+                            startCloudRestore(name, assetsNames, overlay = !mirror)
+                        },
                         onNegative = { startCloudRestore(name, emptyList()) }
                     )
                 }
@@ -1164,11 +1274,15 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         }
     }
 
-    private fun startCloudRestore(name: String, assetsFileNames: List<String>) {
+    private fun startCloudRestore(
+        name: String,
+        assetsFileNames: List<String>,
+        overlay: Boolean = true
+    ) {
         obtainWaitDialog().setText(R.string.restore)
         obtainWaitDialog().show()
         val task = Coroutine.async(Coroutine.defaultScope) {
-            AppCloudStorage.restore(name, assetsFileNames)
+            AppCloudStorage.restore(name, assetsFileNames, overlay)
         }.onError {
             AppLog.put(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage), it)
             appCtx.toastOnUi(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage))
@@ -1188,12 +1302,39 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         }
     }
 
+    private fun resolveUriFileSize(uri: Uri): Long? {
+        return runCatching {
+            if (uri.isContentScheme()) {
+                DocumentFile.fromSingleUri(appCtx, uri)?.length()?.takeIf { it > 0L }
+            } else {
+                uri.path?.let { File(it).length() }?.takeIf { it > 0L }
+            }
+        }.getOrNull()
+    }
+
+    private fun confirmLocalAssetsOnlyRestore(uri: Uri, fileName: String?) {
+        val displayName = fileName ?: Restore.resolveUriFileName(appCtx, uri).orEmpty()
+        val sizeBytes = resolveUriFileSize(uri)
+        view?.post {
+            val readableLabel = AssetLayer.formatAssetLabel(ctx, displayName, sizeBytes)
+            showComposeConfirmDialog(
+                title = str(R.string.restore_assets_only),
+                message = str(R.string.restore_assets_only_confirm, readableLabel),
+                advancedToggleTitle = str(R.string.restore_advanced_options),
+                advancedCheckboxLabel = str(R.string.restore_mirror_mode_label),
+                onPositiveWithCheck = { mirror ->
+                    startLocalRestore(uri, emptyList(), assetsOnly = true, overlay = !mirror)
+                }
+            )
+        }
+    }
+
     /**
      * 本地恢复的资源包发现：优先扫描所选主包所在同级目录
      * （`file://` 直接取 `parentFile`；SAF URI 优先在已授权同级目录树查找，否则回退 `AppConfig.backupPath`），
      * 再按 [AppCloudStorage.filterMatchingAssets] 精准匹配设备后缀，防止多设备资源包混压覆盖。
      */
-    private suspend fun findLocalAssetsUris(selectedUri: Uri): List<Pair<Uri, String>> {
+    private suspend fun findLocalAssetsUris(selectedUri: Uri): List<Triple<Uri, String, Long>> {
         val mainBackupName = if (selectedUri.isContentScheme()) {
             DocumentFile.fromSingleUri(appCtx, selectedUri)?.name
         } else {
@@ -1226,27 +1367,27 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         return distinctCandidates.filter { it.second in matchedNames }
     }
 
-    private fun scanLocalAssetsInDir(dir: File): List<Pair<Uri, String>> {
+    private fun scanLocalAssetsInDir(dir: File): List<Triple<Uri, String, Long>> {
         if (!dir.isDirectory) return emptyList()
         return dir.listFiles()
             ?.filter { it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(it.name) }
-            ?.map { Uri.fromFile(it) to it.name }
+            ?.map { Triple(Uri.fromFile(it), it.name, it.length()) }
             .orEmpty()
     }
 
-    private fun scanLocalAssetsInTree(treeUri: Uri): List<Pair<Uri, String>> {
+    private fun scanLocalAssetsInTree(treeUri: Uri): List<Triple<Uri, String, Long>> {
         return runCatching {
             DocumentFile.fromTreeUri(appCtx, treeUri)?.listFiles()
                 ?.filter {
                     val name = it.name ?: return@filter false
                     it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(name)
                 }
-                ?.mapNotNull { doc -> doc.name?.let { doc.uri to it } }
+                ?.mapNotNull { doc -> doc.name?.let { Triple(doc.uri, it, doc.length()) } }
                 .orEmpty()
         }.getOrDefault(emptyList())
     }
 
-    private fun findSafSiblingAssets(selectedUri: Uri): List<Pair<Uri, String>>? {
+    private fun findSafSiblingAssets(selectedUri: Uri): List<Triple<Uri, String, Long>>? {
         return runCatching {
             if (!DocumentsContract.isDocumentUri(appCtx, selectedUri)) return null
             val docId = DocumentsContract.getDocumentId(selectedUri)
@@ -1275,7 +1416,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                         val name = it.name ?: return@filter false
                         it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(name)
                     }
-                    .mapNotNull { doc -> doc.name?.let { doc.uri to it } }
+                    .mapNotNull { doc -> doc.name?.let { Triple(doc.uri, it, doc.length()) } }
             }
             null
         }.getOrNull()
@@ -1283,7 +1424,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
 
     private fun askLocalRestore(
         uri: Uri,
-        assetsUris: List<Pair<Uri, String>>,
+        assetsUris: List<Triple<Uri, String, Long>>,
         assetsOnly: Boolean? = false
     ) {
         if (assetsUris.isEmpty()) {
@@ -1291,12 +1432,24 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
             return
         }
         view?.post {
+            val readableList = assetsUris.joinToString("\n") { (_, fileName, size) ->
+                AssetLayer.formatAssetLabel(ctx, fileName, size)
+            }
             showComposeConfirmDialog(
                 title = str(R.string.restore),
-                message = str(R.string.backup_assets_restore_path_message, assetsUris.joinToString("\n") { it.second }),
+                message = str(R.string.backup_assets_restore_path_message, readableList),
                 positiveText = str(R.string.ui_main_restore_all),
                 negativeText = str(R.string.ui_main_main_package_only),
-                onPositive = { startLocalRestore(uri, assetsUris.map { it.first }, assetsOnly = assetsOnly) },
+                advancedToggleTitle = str(R.string.restore_advanced_options),
+                advancedCheckboxLabel = str(R.string.restore_mirror_mode_label),
+                onPositiveWithCheck = { mirror ->
+                    startLocalRestore(
+                        uri,
+                        assetsUris.map { it.first },
+                        assetsOnly = assetsOnly,
+                        overlay = !mirror
+                    )
+                },
                 onNegative = { startLocalRestore(uri, emptyList(), assetsOnly = assetsOnly) }
             )
         }
@@ -1305,12 +1458,13 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     private fun startLocalRestore(
         uri: Uri,
         assetsUris: List<Uri>,
-        assetsOnly: Boolean? = null
+        assetsOnly: Boolean? = null,
+        overlay: Boolean = true
     ) {
         obtainWaitDialog().setText(R.string.restore)
         obtainWaitDialog().show()
         val task = Coroutine.async(Coroutine.defaultScope) {
-            Restore.restore(appCtx, uri, assetsUris, assetsOnly)
+            Restore.restore(appCtx, uri, assetsUris, assetsOnly, overlay)
         }.onFinally {
             _waitDialog?.dismiss()
         }

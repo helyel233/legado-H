@@ -66,8 +66,10 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object AssetsBackupManager {
 
+    internal const val LAYER_SPLIT_THRESHOLD_BYTES = 80L * 1024L * 1024L
+
     private const val ASSETS_BACKUP_PREFIX = "backup_assets"
-    private const val ASSETS_TMP_FILE_NAME = "tmp_backup_assets.zip"
+    private const val ASSETS_TMP_FILE_PREFIX = "tmp_backup_assets"
     private const val FONTS_COLLECT_DIR_NAME = "fonts_collect"
     private const val ASSETS_STAGING_DIR_NAME = "assets_staging"
     private const val AT_FONT_PREFIX = "@font:"
@@ -79,6 +81,14 @@ object AssetsBackupManager {
     private val autoFailureNotifyLock = Any()
     private var lastAutoFailureMessage: String? = null
     private var lastAutoFailureNotifyTime: Long = 0L
+
+    internal data class AssetLayerBundle(
+        val key: String,
+        val layer: AssetLayer,
+        val displayLabel: String,
+        val zipFileName: String,
+        val sources: List<ZipUtils.ZipSource>
+    )
 
     data class Request(
         val context: Context,
@@ -93,11 +103,28 @@ object AssetsBackupManager {
     sealed class AssetsBackupState {
         data object Idle : AssetsBackupState()
         data object Checking : AssetsBackupState()
-        data object Packing : AssetsBackupState()
-        data object Uploading : AssetsBackupState()
+        data class Packing(
+            val layerLabel: String = "",
+            val current: Int = 0,
+            val total: Int = 0
+        ) : AssetsBackupState()
+        data class Uploading(
+            val layerLabel: String = "",
+            val current: Int = 0,
+            val total: Int = 0
+        ) : AssetsBackupState()
         data object SkippedUnchanged : AssetsBackupState()
-        data class Success(val localSaved: Boolean, val cloudUploaded: Boolean) : AssetsBackupState()
-        data class Failed(val message: String) : AssetsBackupState()
+        data class Success(
+            val localSaved: Boolean,
+            val cloudUploaded: Boolean,
+            val succeededCount: Int = 0,
+            val totalCount: Int = 0
+        ) : AssetsBackupState()
+        data class Failed(
+            val message: String,
+            val succeededCount: Int = 0,
+            val totalCount: Int = 0
+        ) : AssetsBackupState()
     }
 
     /** 独立于 [Backup.mutex] 的资源包互斥锁 */
@@ -108,9 +135,6 @@ object AssetsBackupManager {
 
     private val _state = MutableStateFlow<AssetsBackupState>(AssetsBackupState.Idle)
     val state: StateFlow<AssetsBackupState> = _state.asStateFlow()
-
-    private val assetsTmpFile: File
-        get() = File(appCtx.externalFiles, ASSETS_TMP_FILE_NAME)
 
     internal fun isAssetsZipName(name: String): Boolean =
         name.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) &&
@@ -190,7 +214,6 @@ object AssetsBackupManager {
     }
 
     private suspend fun runBackupOnce(req: Request) {
-        val tmpZipFile = assetsTmpFile
         try {
             currentCoroutineContext().ensureActive()
             if (Restore.isRestoring) {
@@ -198,101 +221,215 @@ object AssetsBackupManager {
                 return
             }
             _state.value = AssetsBackupState.Checking
-            val sources = withContext(IO) { collectArtAndMediaSources(req.context) }
-            if (sources.isEmpty()) {
+            val bundles = withContext(IO) {
+                buildLayerBundles(req.context, AppConfig.backupLargeMediaAssets)
+            }
+            if (bundles.isEmpty()) {
                 AppLog.put("美术/封面资源为空，跳过资源包备份")
                 _state.value = AssetsBackupState.SkippedUnchanged
                 return
             }
-            val assetsZipName = getAssetsZipFileName()
-            val targetKey = "${AppCloudStorage.assetsStorageKey(req.uploadWebDavFallback)}:$assetsZipName"
-            val fpBefore = withContext(IO) { computeAssetsFingerprint(sources) }
-            val fingerprintMatched = fpBefore.isNotEmpty() && fpBefore == LocalConfig.lastAssetsFingerprint
+
+            val remoteAssetNames = if (req.uploadCloud) {
+                AppCloudStorage.listRemoteAssetsFileNames(req.uploadWebDavFallback)
+            } else {
+                null
+            }
+            val savedFingerprints = LocalConfig.lastAssetsLayerFingerprints.toMutableMap()
+            val savedTargets = LocalConfig.lastAssetsLayerTargets.toMutableMap()
             val hasLocalTarget = !req.path.isNullOrBlank() || req.context.getExternalFilesDir(null) != null
-            val needLocalSave = hasLocalTarget && (
-                req.force ||
-                    !fingerprintMatched ||
-                    !localAssetsZipExists(req.context, req.path, assetsZipName)
-                )
-            val needCloudUpload = req.uploadCloud && (
-                req.force ||
-                    !fingerprintMatched ||
-                    LocalConfig.lastAssetsTarget != targetKey ||
-                    !AppCloudStorage.assetsBackupExists(assetsZipName, req.uploadWebDavFallback)
-                )
-            if (!needLocalSave && !needCloudUpload) {
-                AppLog.put("美术/封面资源包未变化，跳过打包与上传：$assetsZipName")
-                _state.value = AssetsBackupState.SkippedUnchanged
-                return
-            }
-            if (Restore.isRestoring) {
-                _state.value = AssetsBackupState.Idle
-                return
-            }
+            val storageKey = AppCloudStorage.assetsStorageKey(req.uploadWebDavFallback)
+            val totalCount = bundles.size
 
-            FileUtils.delete(tmpZipFile, deleteRootDir = true)
-            _state.value = AssetsBackupState.Packing
-            if (!ZipUtils.zipFiles(sources, tmpZipFile.absolutePath, null)) {
-                throw NoStackTraceException("创建美术/封面资源备份压缩包失败")
-            }
+            var succeededCount = 0
+            var anyLocalSaved = false
+            var anyCloudUploaded = false
+            var processedAny = false
+            val failedLayers = mutableListOf<Pair<String, String>>()
+            val concurrentChanged = mutableListOf<String>()
 
-            val fpAfterPack = withContext(IO) { computeAssetsFingerprint(sources) }
-            if (fpAfterPack != fpBefore) {
-                handleConcurrentChange(req, "打包期间")
-                return
-            }
-
-            var localSaved = false
-            if (needLocalSave) {
+            for ((layerIndex, bundle) in bundles.withIndex()) {
+                currentCoroutineContext().ensureActive()
                 if (Restore.isRestoring) {
                     _state.value = AssetsBackupState.Idle
                     return
                 }
-                withContext(IO) {
-                    Backup.copyBackupFile(req.context, req.path, assetsZipName, tmpZipFile)
+                try {
+                    val fpBefore = withContext(IO) { computeAssetsFingerprint(bundle.sources) }
+                    val targetKey = "$storageKey:${bundle.zipFileName}"
+                    val fingerprintMatched = fpBefore.isNotEmpty() && fpBefore == savedFingerprints[bundle.key]
+                    val needLocalSave = hasLocalTarget && (
+                        req.force ||
+                            !fingerprintMatched ||
+                            !localAssetsZipExists(req.context, req.path, bundle.zipFileName)
+                        )
+                    val needCloudUpload = req.uploadCloud && (
+                        req.force ||
+                            !fingerprintMatched ||
+                            savedTargets[bundle.key] != targetKey ||
+                            remoteAssetNames == null ||
+                            bundle.zipFileName !in remoteAssetNames
+                        )
+                    if (!needLocalSave && !needCloudUpload) {
+                        AppLog.put("美术/封面资源包未变化，跳过打包与上传：${bundle.zipFileName}")
+                        succeededCount++
+                        continue
+                    }
+                    if (Restore.isRestoring) {
+                        _state.value = AssetsBackupState.Idle
+                        return
+                    }
+
+                    val tmpZipFile = File(appCtx.externalFiles, "${ASSETS_TMP_FILE_PREFIX}_${bundle.key}.zip")
+                    try {
+                        FileUtils.delete(tmpZipFile, deleteRootDir = true)
+                        _state.value = AssetsBackupState.Packing(
+                            layerLabel = bundle.displayLabel,
+                            current = layerIndex + 1,
+                            total = totalCount
+                        )
+                        if (!ZipUtils.zipFiles(bundle.sources, tmpZipFile.absolutePath, null)) {
+                            throw NoStackTraceException("创建美术/封面资源备份压缩包失败：${bundle.displayLabel}")
+                        }
+
+                        val fpAfterPack = withContext(IO) { computeAssetsFingerprint(bundle.sources) }
+                        if (fpAfterPack != fpBefore) {
+                            AppLog.put("美术/封面资源[${bundle.displayLabel}]在打包期间发生并发变更，跳过提交")
+                            concurrentChanged.add(bundle.displayLabel)
+                            continue
+                        }
+
+                        if (needLocalSave) {
+                            if (Restore.isRestoring) {
+                                _state.value = AssetsBackupState.Idle
+                                return
+                            }
+                            withContext(IO) {
+                                Backup.copyBackupFile(req.context, req.path, bundle.zipFileName, tmpZipFile)
+                            }
+                            anyLocalSaved = true
+                        }
+
+                        var cloudUploaded = false
+                        if (needCloudUpload) {
+                            if (Restore.isRestoring) {
+                                _state.value = AssetsBackupState.Idle
+                                return
+                            }
+                            _state.value = AssetsBackupState.Uploading(
+                                layerLabel = bundle.displayLabel,
+                                current = layerIndex + 1,
+                                total = totalCount
+                            )
+                            AppLog.put("Upload cloud assets backup: ${bundle.zipFileName}")
+                            if (req.uploadWebDavFallback) {
+                                AppCloudStorage.backupAssetsToWebDav(bundle.zipFileName, tmpZipFile)
+                            } else {
+                                AppCloudStorage.backupAssets(bundle.zipFileName, tmpZipFile)
+                            }
+                            AppLog.put("Cloud assets backup finished: ${bundle.zipFileName}")
+                            cloudUploaded = true
+                            anyCloudUploaded = true
+                        }
+
+                        val fpFinal = withContext(IO) { computeAssetsFingerprint(bundle.sources) }
+                        if (fpFinal != fpBefore) {
+                            AppLog.put("美术/封面资源[${bundle.displayLabel}]在保存/上传期间发生并发变更，跳过提交")
+                            concurrentChanged.add(bundle.displayLabel)
+                            continue
+                        }
+
+                        savedFingerprints[bundle.key] = fpBefore
+                        if (cloudUploaded) {
+                            savedTargets[bundle.key] = targetKey
+                        } else if (!req.uploadCloud && !fingerprintMatched) {
+                            // 仅本地保存了新版资源时清空云端已同步目标，防止下次开启云同步误判远端已是新版
+                            savedTargets[bundle.key] = ""
+                        }
+                        LocalConfig.lastAssetsLayerFingerprints = savedFingerprints
+                        LocalConfig.lastAssetsLayerTargets = savedTargets
+                        succeededCount++
+                        processedAny = true
+                    } finally {
+                        FileUtils.delete(tmpZipFile, deleteRootDir = true)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                    AppLog.put("美术/封面资源包[${bundle.displayLabel}]备份失败：$detail", e)
+                    failedLayers.add(bundle.displayLabel to detail)
                 }
-                localSaved = true
             }
 
-            var cloudUploaded = false
-            if (needCloudUpload) {
-                if (Restore.isRestoring) {
-                    _state.value = AssetsBackupState.Idle
-                    return
+            when {
+                failedLayers.isEmpty() && concurrentChanged.isEmpty() -> {
+                    val deviceSuffix = currentDeviceSuffix()
+                    val activeLayerKeys = bundles.mapTo(hashSetOf()) { it.key }
+                    runCatching {
+                        withContext(IO) {
+                            cleanupLocalStaleAssetsBackups(req.context, req.path, deviceSuffix, activeLayerKeys)
+                        }
+                    }.onFailure {
+                        AppLog.put("清理本地过期资源包失败：${it.localizedMessage}", it)
+                    }
+                    if (req.uploadCloud && remoteAssetNames != null) {
+                        runCatching {
+                            AppCloudStorage.cleanupStaleAssetsBackups(
+                                deviceSuffix = deviceSuffix,
+                                activeLayerKeys = activeLayerKeys,
+                                useWebDavFallback = req.uploadWebDavFallback,
+                                remoteNames = remoteAssetNames
+                            )
+                        }.onFailure {
+                            AppLog.put("清理云端过期资源包失败：${it.localizedMessage}", it)
+                        }
+                    }
+                    // 清理后修剪记账：本轮不存在的 peeled key 条目不再累积（下次该层重新出现时会重算指纹）
+                    savedFingerprints.keys.retainAll(activeLayerKeys)
+                    savedTargets.keys.retainAll(activeLayerKeys)
+                    LocalConfig.lastAssetsLayerFingerprints = savedFingerprints
+                    LocalConfig.lastAssetsLayerTargets = savedTargets
+                    if (!processedAny) {
+                        _state.value = AssetsBackupState.SkippedUnchanged
+                    } else {
+                        _state.value = AssetsBackupState.Success(
+                            localSaved = anyLocalSaved,
+                            cloudUploaded = anyCloudUploaded,
+                            succeededCount = succeededCount,
+                            totalCount = totalCount
+                        )
+                        if (req.showUserFeedback) {
+                            if (anyCloudUploaded) {
+                                appCtx.toastOnUi(R.string.assets_backup_synced)
+                            } else if (anyLocalSaved) {
+                                appCtx.toastOnUi(R.string.assets_backup_local_saved)
+                            }
+                        }
+                    }
                 }
-                _state.value = AssetsBackupState.Uploading
-                AppLog.put("Upload cloud assets backup: $assetsZipName")
-                if (req.uploadWebDavFallback) {
-                    AppCloudStorage.backupAssetsToWebDav(assetsZipName, tmpZipFile)
-                } else {
-                    AppCloudStorage.backupAssets(assetsZipName, tmpZipFile)
+
+                failedLayers.isEmpty() && concurrentChanged.isNotEmpty() -> {
+                    handleConcurrentChange(req, "打包/上传期间")
                 }
-                AppLog.put("Cloud assets backup finished: $assetsZipName")
-                cloudUploaded = true
-            }
 
-            val fpFinal = withContext(IO) { computeAssetsFingerprint(sources) }
-            if (fpFinal != fpBefore) {
-                handleConcurrentChange(req, "保存/上传期间")
-                return
-            }
-
-            LocalConfig.lastAssetsFingerprint = fpBefore
-            if (cloudUploaded) {
-                LocalConfig.lastAssetsTarget = targetKey
-            } else if (!req.uploadCloud && !fingerprintMatched) {
-                // 仅本地保存了新版资源时清空云端已同步目标，防止下次开启云同步误判远端已是新版
-                LocalConfig.lastAssetsTarget = ""
-            }
-            _state.value = AssetsBackupState.Success(
-                localSaved = localSaved,
-                cloudUploaded = cloudUploaded
-            )
-            if (req.showUserFeedback) {
-                if (cloudUploaded) {
-                    appCtx.toastOnUi(R.string.assets_backup_synced)
-                } else if (localSaved) {
-                    appCtx.toastOnUi(R.string.assets_backup_local_saved)
+                else -> {
+                    val summary = if (succeededCount > 0) {
+                        appCtx.getString(
+                            R.string.assets_backup_partial_failed,
+                            succeededCount,
+                            totalCount,
+                            failedLayers.joinToString("、") { it.first }
+                        )
+                    } else {
+                        failedLayers.joinToString("; ") { "${it.first}: ${it.second}" }
+                    }
+                    _state.value = AssetsBackupState.Failed(
+                        message = summary,
+                        succeededCount = succeededCount,
+                        totalCount = totalCount
+                    )
+                    notifyBackupFailure(req, summary)
                 }
             }
         } catch (e: CancellationException) {
@@ -302,8 +439,57 @@ object AssetsBackupManager {
             _state.value = AssetsBackupState.Failed(detail)
             AppLog.put("美术/封面资源包备份失败：$detail", e)
             notifyBackupFailure(req, detail)
-        } finally {
-            FileUtils.delete(tmpZipFile, deleteRootDir = true)
+        }
+    }
+
+    private fun cleanupLocalStaleAssetsBackups(
+        context: Context,
+        path: String?,
+        deviceSuffix: String?,
+        activeLayerKeys: Set<String>
+    ) {
+        when {
+            path.isNullOrBlank() -> {
+                val dir = context.getExternalFilesDir(null) ?: return
+                deleteStaleFilesInDir(dir, deviceSuffix, activeLayerKeys)
+            }
+
+            path.isContentScheme() -> {
+                val tree = DocumentFile.fromTreeUri(context, path.toUri()) ?: return
+                val docs = tree.listFiles().filter { it.isFile && !it.name.isNullOrBlank() }
+                val staleNames = AssetLayer.findStaleAssetsZipNames(
+                    existingNames = docs.mapNotNull { it.name },
+                    deviceSuffix = deviceSuffix,
+                    activeLayerKeys = activeLayerKeys
+                ).toSet()
+                if (staleNames.isEmpty()) return
+                docs.filter { it.name in staleNames }.forEach { doc ->
+                    runCatching { doc.delete() }
+                }
+            }
+
+            else -> {
+                val dir = File(path)
+                if (!dir.isDirectory) return
+                deleteStaleFilesInDir(dir, deviceSuffix, activeLayerKeys)
+            }
+        }
+    }
+
+    private fun deleteStaleFilesInDir(
+        dir: File,
+        deviceSuffix: String?,
+        activeLayerKeys: Set<String>
+    ) {
+        val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+        val staleNames = AssetLayer.findStaleAssetsZipNames(
+            existingNames = files.map { it.name },
+            deviceSuffix = deviceSuffix,
+            activeLayerKeys = activeLayerKeys
+        ).toSet()
+        if (staleNames.isEmpty()) return
+        files.filter { it.name in staleNames }.forEach { file ->
+            runCatching { file.delete() }
         }
     }
 
@@ -365,6 +551,21 @@ object AssetsBackupManager {
         }
     }
 
+    internal fun currentDeviceSuffix(): String? =
+        AppConfig.webDavDeviceName?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?.normalizeFileName()
+            ?.takeIf { it.isNotBlank() }
+
+    internal fun getAssetsLayerZipFileName(layerKey: String): String {
+        val suffix = currentDeviceSuffix()
+        return if (suffix != null) {
+            "${ASSETS_BACKUP_PREFIX}_${layerKey}-$suffix.zip"
+        } else {
+            "${ASSETS_BACKUP_PREFIX}_${layerKey}.zip"
+        }.normalizeFileName()
+    }
+
     internal fun getAssetsZipFileName(): String {
         val deviceName = AppConfig.webDavDeviceName
         return if (deviceName?.isNotBlank() == true) {
@@ -400,7 +601,10 @@ object AssetsBackupManager {
      * 3. 阅读正文自定义背景图（`bg/`）；
      * 4. 扩展钩子 [collectAdditionalMediaSources]。
      */
-    internal fun collectArtAndMediaSources(context: Context): List<ZipUtils.ZipSource> {
+    internal fun collectArtAndMediaSources(
+        context: Context,
+        includeLargeMedia: Boolean = AppConfig.backupLargeMediaAssets
+    ): List<ZipUtils.ZipSource> {
         val sources = arrayListOf<ZipUtils.ZipSource>()
 
         // 1. UI 美术/封面/视觉包目录（unifiedPackages/param 与 active_prefs.json 留在主参数包）
@@ -422,6 +626,10 @@ object AssetsBackupManager {
         collectAdvancedTitleSources(sources)
         collectBubblePackageSources(sources)
         collectReaderAssetSources(sources)
+        val readMenuIconsDir = appCtx.externalFiles.getFile(Backup.readMenuIconsDirName)
+        if (hasAnyRegularFile(readMenuIconsDir)) {
+            sources.add(ZipUtils.ZipSource(readMenuIconsDir, Backup.readMenuIconsDirName))
+        }
 
         // 2. 原有 4 类媒体
         collectBookCharacterAvatarSource()?.let(sources::add)
@@ -432,17 +640,96 @@ object AssetsBackupManager {
         // 3. 阅读正文自定义背景图 bg/
         sources.addAll(collectReadingBackgroundSources())
 
-        // 4. 扩展点（预留给后续批次接入插图/自定义菜单图标/音频/AI图库等）
-        sources.addAll(collectAdditionalMediaSources())
+        // 4. 可选大媒体层（插图/听书音效/AI图库）
+        if (includeLargeMedia) {
+            sources.addAll(collectAdditionalMediaSources())
+        }
 
         return sources.sortedWith(compareBy<ZipUtils.ZipSource>({ it.entryRoot }, { it.file.name }))
     }
+
+    internal fun buildLayerBundles(
+        context: Context,
+        includeLargeMedia: Boolean = AppConfig.backupLargeMediaAssets
+    ): List<AssetLayerBundle> {
+        val allSources = collectArtAndMediaSources(context, includeLargeMedia)
+        if (allSources.isEmpty()) return emptyList()
+        val groupedByLayer = allSources.groupBy { AssetLayer.of(it.entryRoot) }
+        val result = mutableListOf<AssetLayerBundle>()
+
+        for (layer in AssetLayer.entries) {
+            val layerSources = groupedByLayer[layer].orEmpty()
+            if (layerSources.isEmpty()) continue
+            val layerSize = layerSources.sumOf(::sourceSizeBytes)
+            if (layerSize <= LAYER_SPLIT_THRESHOLD_BYTES) {
+                result.add(
+                    AssetLayerBundle(
+                        key = layer.key,
+                        layer = layer,
+                        displayLabel = appCtx.getString(layer.titleRes),
+                        zipFileName = getAssetsLayerZipFileName(layer.key),
+                        sources = layerSources
+                    )
+                )
+                continue
+            }
+
+            val rootGroups = linkedMapOf<String, MutableList<ZipUtils.ZipSource>>()
+            layerSources.forEach { source ->
+                val root = AssetLayer.canonicalRootOf(source.entryRoot) ?: source.entryRoot
+                rootGroups.getOrPut(root) { mutableListOf() }.add(source)
+            }
+            val rootSizes = rootGroups.mapValues { (_, list) -> list.sumOf(::sourceSizeBytes) }
+            var remainingTotal = layerSize
+            val peeledBundles = mutableListOf<AssetLayerBundle>()
+
+            // 剩一个根也剥：单根超阈值时若留在层 key 包里，超限 413 会掩盖真凶根目录
+            while (remainingTotal > LAYER_SPLIT_THRESHOLD_BYTES && rootGroups.isNotEmpty()) {
+                val largestRoot = rootGroups.keys.maxByOrNull { rootSizes[it] ?: 0L } ?: break
+                val peeledSources = rootGroups.remove(largestRoot) ?: break
+                remainingTotal -= (rootSizes[largestRoot] ?: 0L)
+                val key = AssetLayer.sanitizeRootKey(largestRoot)
+                val displayLabel = if (key == "covers") {
+                    appCtx.getString(R.string.assets_layer_covers)
+                } else {
+                    "${appCtx.getString(layer.titleRes)} ($largestRoot)"
+                }
+                peeledBundles.add(
+                    AssetLayerBundle(
+                        key = key,
+                        layer = layer,
+                        displayLabel = displayLabel,
+                        zipFileName = getAssetsLayerZipFileName(key),
+                        sources = peeledSources
+                    )
+                )
+            }
+
+            val remainingSources = rootGroups.values.flatten()
+            if (remainingSources.isNotEmpty()) {
+                result.add(
+                    AssetLayerBundle(
+                        key = layer.key,
+                        layer = layer,
+                        displayLabel = appCtx.getString(layer.titleRes),
+                        zipFileName = getAssetsLayerZipFileName(layer.key),
+                        sources = remainingSources
+                    )
+                )
+            }
+            result.addAll(peeledBundles)
+        }
+
+        return result
+    }
+
+    private fun sourceSizeBytes(source: ZipUtils.ZipSource): Long =
+        source.file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     /** 扩展点：返回附加媒体资源条目（仅非空目录纳入）。 */
     internal fun collectAdditionalMediaSources(): List<ZipUtils.ZipSource> {
         val candidates = listOf(
             appCtx.externalFiles.getFile(Backup.illustrationsDirName) to Backup.illustrationsDirName,
-            appCtx.externalFiles.getFile(Backup.readMenuIconsDirName) to Backup.readMenuIconsDirName,
             File(appCtx.filesDir, Backup.readAloudAudioDirName) to Backup.readAloudAudioDirName,
             File(appCtx.filesDir, Backup.aiImagesDirName) to Backup.aiImagesDirName
         )
@@ -519,7 +806,13 @@ object AssetsBackupManager {
     }
 
     internal fun clearCache() {
-        FileUtils.delete(assetsTmpFile, deleteRootDir = true)
+        appCtx.externalFiles.listFiles()
+            ?.filter {
+                it.isFile &&
+                    it.name.startsWith(ASSETS_TMP_FILE_PREFIX, ignoreCase = true) &&
+                    it.name.endsWith(".zip", ignoreCase = true)
+            }
+            ?.forEach { FileUtils.delete(it, deleteRootDir = true) }
         FileUtils.delete(File(appCtx.cacheDir, FONTS_COLLECT_DIR_NAME), deleteRootDir = true)
         FileUtils.delete(File(appCtx.cacheDir, ASSETS_STAGING_DIR_NAME), deleteRootDir = true)
     }

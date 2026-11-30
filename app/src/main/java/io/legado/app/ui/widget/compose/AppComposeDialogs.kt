@@ -1603,6 +1603,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
     override val dialogSize: AppDialogSize = AppDialogSize.Confirm
 
     private var onPositive: (() -> Unit)? = null
+    private var onPositiveWithCheck: ((Boolean) -> Unit)? = null
     private var onNegative: (() -> Unit)? = null
     private var onNeutral: (() -> Unit)? = null
     private var onDismissAction: (() -> Unit)? = null
@@ -1635,8 +1636,16 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                 val negativeRequiresCallback = args.getBoolean(ARG_NEGATIVE_REQUIRES_CALLBACK, false)
                 val messageInContent = args.getBoolean(ARG_MESSAGE_IN_CONTENT)
                 val showNegative = args.getBoolean(ARG_SHOW_NEGATIVE, true)
+                val advancedToggleTitle = args.getString(ARG_ADVANCED_TOGGLE_TITLE)
+                    ?.takeIf { it.isNotBlank() }
+                val advancedCheckboxLabel = args.getString(ARG_ADVANCED_CHECKBOX_LABEL)
+                    ?.takeIf { it.isNotBlank() }
+                val advancedCheckboxDefault = args.getBoolean(ARG_ADVANCED_CHECKBOX_DEFAULT, false)
+                var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+                var advancedChecked by rememberSaveable { mutableStateOf(advancedCheckboxDefault) }
+                val hasPositiveCallback = onPositive != null || onPositiveWithCheck != null
                 DismissWhenCallbackMissing(
-                    missing = positiveRequiresCallback && onPositive == null ||
+                    missing = positiveRequiresCallback && !hasPositiveCallback ||
                         negativeRequiresCallback && onNegative == null,
                     dismiss = ::dismissAllowingStateLoss
                 )
@@ -1644,7 +1653,59 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                     title = args.getString(ARG_TITLE).orEmpty(),
                     message = args.getString(ARG_MESSAGE),
                     messageInContent = messageInContent,
-                    content = {},
+                    content = {
+                        if (advancedCheckboxLabel != null) {
+                            val toggleTitle = advancedToggleTitle
+                                ?: stringResource(R.string.restore_advanced_options)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(style.actionRadius))
+                                        .clickable { advancedExpanded = !advancedExpanded }
+                                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (advancedExpanded) "▾ $toggleTitle" else "▸ $toggleTitle",
+                                        color = style.secondaryText,
+                                        fontFamily = style.bodyFontFamily,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                if (advancedExpanded) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(style.actionRadius))
+                                            .clickable { advancedChecked = !advancedChecked }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = advancedChecked,
+                                            onCheckedChange = { advancedChecked = it },
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = style.accent,
+                                                uncheckedColor = style.secondaryText,
+                                                checkmarkColor = style.surface
+                                            )
+                                        )
+                                        Text(
+                                            text = advancedCheckboxLabel,
+                                            color = style.primaryText,
+                                            fontFamily = style.bodyFontFamily,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
                     actions = {
                         val palette = style.toMiuixPalette()
                         var hasPriorAction = false
@@ -1680,7 +1741,8 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                             hasPriorAction = true
                         }
                         val positiveCallback = onPositive
-                        if (!positiveRequiresCallback || positiveCallback != null) {
+                        val positiveWithCheckCallback = onPositiveWithCheck
+                        if (!positiveRequiresCallback || positiveCallback != null || positiveWithCheckCallback != null) {
                             if (hasPriorAction) {
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
@@ -1690,7 +1752,8 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                 onClick = {
                                     handledAction = true
                                     dismissAllowingStateLoss()
-                                    positiveCallback?.invoke()
+                                    positiveWithCheckCallback?.invoke(advancedChecked)
+                                        ?: positiveCallback?.invoke()
                                 },
                                 primary = !dangerPositive,
                                 danger = dangerPositive,
@@ -1719,10 +1782,14 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
             negativeRequiresCallback: Boolean = false,
             messageInContent: Boolean = false,
             showNegative: Boolean = true,
-            onPositive: () -> Unit,
+            onPositive: (() -> Unit)? = null,
             onNegative: (() -> Unit)? = null,
             onNeutral: (() -> Unit)? = null,
-            onDismissAction: (() -> Unit)? = null
+            onDismissAction: (() -> Unit)? = null,
+            advancedToggleTitle: CharSequence? = null,
+            advancedCheckboxLabel: CharSequence? = null,
+            advancedCheckboxDefault: Boolean = false,
+            onPositiveWithCheck: ((Boolean) -> Unit)? = null
         ): ComposeConfirmDialog {
             return ComposeConfirmDialog().apply {
                 arguments = Bundle().apply {
@@ -1736,8 +1803,12 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                     putBoolean(ARG_NEGATIVE_REQUIRES_CALLBACK, negativeRequiresCallback)
                     putBoolean(ARG_MESSAGE_IN_CONTENT, messageInContent)
                     putBoolean(ARG_SHOW_NEGATIVE, showNegative)
+                    putString(ARG_ADVANCED_TOGGLE_TITLE, advancedToggleTitle?.toString())
+                    putString(ARG_ADVANCED_CHECKBOX_LABEL, advancedCheckboxLabel?.toString())
+                    putBoolean(ARG_ADVANCED_CHECKBOX_DEFAULT, advancedCheckboxDefault)
                 }
                 this.onPositive = onPositive
+                this.onPositiveWithCheck = onPositiveWithCheck
                 this.onNegative = onNegative
                 this.onNeutral = onNeutral
                 this.onDismissAction = onDismissAction
@@ -1754,6 +1825,9 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
         private const val ARG_NEGATIVE_REQUIRES_CALLBACK = "negativeRequiresCallback"
         private const val ARG_MESSAGE_IN_CONTENT = "messageInContent"
         private const val ARG_SHOW_NEGATIVE = "showNegative"
+        private const val ARG_ADVANCED_TOGGLE_TITLE = "advancedToggleTitle"
+        private const val ARG_ADVANCED_CHECKBOX_LABEL = "advancedCheckboxLabel"
+        private const val ARG_ADVANCED_CHECKBOX_DEFAULT = "advancedCheckboxDefault"
     }
 }
 

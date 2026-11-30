@@ -69,9 +69,10 @@ class S3CloudStorageBackend(
     override suspend fun upload(path: String, file: File, contentType: String) {
         withContext(IO) {
             if (!file.exists()) throw NoStackTraceException("file not found")
+            val fileHash = S3Signer.sha256Hex(file)
             guardedUpload(path, file.length()) { container ->
                 val body = file.asRequestBody(contentType.toMediaType())
-                request("PUT", path, container.toConfig(), bodyRequest = body).use { checkResult(it) }
+                request("PUT", path, container.toConfig(), bodyRequest = body, payloadHash = fileHash).use { checkResult(it) }
             }
         }
     }
@@ -277,6 +278,7 @@ class S3CloudStorageBackend(
         cfg: S3Config,
         listBucket: Boolean = false,
         bodyRequest: RequestBody? = null,
+        payloadHash: String? = null,
         urlBlock: (HttpUrl.Builder.() -> Unit)? = null
     ): Response {
         val url = buildUrl(cfg, path, listBucket, urlBlock)
@@ -288,13 +290,12 @@ class S3CloudStorageBackend(
             "PUT" -> requestBuilder.put(bodyRequest ?: ByteArray(0).toRequestBody())
             else -> requestBuilder.method(method, bodyRequest)
         }
-        val unsigned = requestBuilder.build()
-        val payloadHash = if (method == "GET" || method == "HEAD" || method == "DELETE") {
+        val resolvedPayloadHash = payloadHash ?: if (method == "GET" || method == "HEAD" || method == "DELETE") {
             S3Signer.sha256Hex(ByteArray(0))
         } else {
-            S3Signer.payloadHash(unsigned)
+            S3Signer.payloadHash(requestBuilder.build())
         }
-        S3Signer.sign(requestBuilder, cfg, method, url, payloadHash)
+        S3Signer.sign(requestBuilder, cfg, method, url, resolvedPayloadHash)
         return okHttpClient.newCall(requestBuilder.build()).execute()
     }
 

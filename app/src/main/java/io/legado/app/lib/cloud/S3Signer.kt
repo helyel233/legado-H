@@ -3,6 +3,8 @@ package io.legado.app.lib.cloud
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okio.Buffer
+import java.io.File
+import java.io.FileInputStream
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.time.Instant
@@ -75,6 +77,19 @@ object S3Signer {
         return MessageDigest.getInstance("SHA-256")
             .digest(bytes)
             .joinToString("") { "%02x".format(it) }
+    }
+
+    fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(16 * 1024)
+        FileInputStream(file).use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun canonicalUri(url: HttpUrl): String {

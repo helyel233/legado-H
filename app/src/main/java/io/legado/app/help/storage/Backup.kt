@@ -50,6 +50,7 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.normalizeFileName
 import io.legado.app.utils.openOutputStream
 import io.legado.app.utils.writeToOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -70,6 +71,11 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import io.legado.app.model.VideoPlay.VIDEO_PREF_NAME
 import io.legado.app.R
+
+class WebDavPayloadTooLargeException(
+    message: String,
+    val fileSizeBytes: Long
+) : NoStackTraceException(message)
 
 /**
  * 备份
@@ -109,6 +115,7 @@ object Backup {
 
     private const val COPY_BUFFER_SIZE = 64 * 1024
     private const val PROGRESS_REPORT_INTERVAL_MS = 80L
+    private val PAYLOAD_TOO_LARGE_REGEX = Regex("(?i)(?:\\b413\\b|payload too large|entity too large|body too large)")
 
     /** 与 [Restore] 共享的互斥锁：备份会删建备份目录，恢复会解压到同一目录，必须互斥。 */
     internal val mutex = Mutex()
@@ -537,7 +544,8 @@ object Backup {
         File(backupPath, io.legado.app.help.book.highlight.HighlightRules.BACKUP_DIR)
             .takeIf { it.exists() }?.let { zipSources.add(ZipUtils.ZipSource(it)) }
         if (!AppConfig.backupAssetsSeparately) {
-            zipSources.addAll(AssetsBackupManager.collectArtAndMediaSources(context))
+            // 单包回退模式保持全量备份语义，避免升级后静默漏掉插图/音效/AI图库
+            zipSources.addAll(AssetsBackupManager.collectArtAndMediaSources(context, includeLargeMedia = true))
         }
         zipSources.addAll(collectBookFileSources())
         FileUtils.delete(zipFilePath)
@@ -561,10 +569,27 @@ object Backup {
                     val cloudType = if (uploadWebDavFallback) CloudStorageType.WEBDAV else AppCloudStorage.type
                     AppLog.put("Upload cloud backup: ${cloudType.name} $zipFileName")
                     reporter.report(BackupProgress(BackupStage.UPLOADING), force = true)
-                    if (uploadWebDavFallback) {
-                        AppCloudStorage.backupToWebDav(zipFileName)
-                    } else {
-                        AppCloudStorage.backup(zipFileName)
+                    try {
+                        if (uploadWebDavFallback) {
+                            AppCloudStorage.backupToWebDav(zipFileName)
+                        } else {
+                            AppCloudStorage.backup(zipFileName)
+                        }
+                    } catch (e: Throwable) {
+                        if (e is CancellationException) throw e
+                        if (!AppConfig.backupAssetsSeparately && cloudType == CloudStorageType.WEBDAV) {
+                            val zipSize = File(zipFilePath).length()
+                            if (isPayloadTooLargeError(e) || zipSize > AssetsBackupManager.LAYER_SPLIT_THRESHOLD_BYTES) {
+                                throw WebDavPayloadTooLargeException(
+                                    appCtx.getString(
+                                        R.string.backup_single_zip_too_large_hint,
+                                        AssetLayer.formatSize(zipSize)
+                                    ),
+                                    zipSize
+                                )
+                            }
+                        }
+                        throw e
                     }
                     AppLog.put("Cloud backup finished: ${cloudType.name} $zipFileName")
                 }
@@ -585,6 +610,20 @@ object Backup {
         currentCoroutineContext().ensureActive()
         reporter.report(BackupProgress(BackupStage.FINISHED), force = true)
         return backupSuccess
+    }
+
+    private fun isPayloadTooLargeError(error: Throwable): Boolean {
+        var cur: Throwable? = error
+        var depth = 0
+        while (cur != null && depth < 12) {
+            val msg = cur.message
+            if (!msg.isNullOrBlank() && PAYLOAD_TOO_LARGE_REGEX.containsMatchIn(msg)) {
+                return true
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
     }
 
     private fun exportSourceRuntime(aes: BackupAES) {

@@ -214,28 +214,8 @@ object Restore {
         "themeconfig.json"
     )
 
-    private val knownAssetEntryNames by lazy {
-        (setOf(
-            Backup.fontsDirName,
-            "covers",
-            "bg",
-            "${Backup.unifiedPackagesDirName}/${UiPackageBackup.UNIFIED_ART}",
-            "${Backup.unifiedPackagesDirName}/${UiPackageBackup.UNIFIED_COVER_SLOT}",
-            Backup.themePackagesDirName,
-            Backup.navigationBarPackagesDirName,
-            Backup.topBarPackagesDirName,
-            Backup.coverCollectionsDirName,
-            Backup.appThemeKitsDirName,
-            Backup.bookCharacterAvatarsDirName,
-            Backup.illustrationsDirName,
-            Backup.readMenuIconsDirName,
-            Backup.readAloudAudioDirName,
-            Backup.aiImagesDirName,
-            Backup.advancedTitlePackagesDirName,
-            Backup.bubblePackagesDirName,
-            io.legado.app.help.reader.ReaderAssets.BACKUP_DIR
-        ) + backgroundAssetDirNames).mapTo(hashSetOf()) { it.lowercase() }
-    }
+    private val knownAssetEntryNames: Set<String>
+        get() = AssetLayer.allEntryRoots
 
     internal fun routePackageType(fileName: String?, entries: Set<String>): PackageType {
         if (fileName?.trim()?.startsWith("backup_assets", ignoreCase = true) == true) {
@@ -334,7 +314,8 @@ object Restore {
         context: Context,
         uri: Uri,
         assetsUris: List<Uri> = emptyList(),
-        assetsOnly: Boolean? = null
+        assetsOnly: Boolean? = null,
+        overlay: Boolean = true
     ) {
         LogUtils.d(TAG, "开始恢复备份 uri:$uri")
         val sourceFileName = resolveUriFileName(context, uri)
@@ -342,7 +323,8 @@ object Restore {
             restoreLocked(
                 path = Backup.backupPath,
                 assetsOnly = assetsOnly,
-                sourceFileName = sourceFileName
+                sourceFileName = sourceFileName,
+                overlay = overlay
             ) { warnings ->
                 extractUriToBackupPath(context, uri).getOrThrow()
                 val resolvedAssetsOnly = assetsOnly
@@ -396,6 +378,7 @@ object Restore {
         path: String,
         assetsOnly: Boolean? = false,
         sourceFileName: String? = null,
+        overlay: Boolean = true,
         prepare: (suspend (warnings: MutableList<String>) -> Unit)? = null
     ) {
         // 与 Backup 共用同一把锁：备份的删建与恢复的解压操作同一目录，必须互斥。
@@ -424,6 +407,7 @@ object Restore {
                     restore(
                         path = path,
                         assetsOnly = effectiveAssetsOnly,
+                        overlay = overlay,
                         warnings = warnings,
                         onDbCommitted = { fileRollbackSafe = false },
                         onBeforeRestart = {
@@ -458,6 +442,7 @@ object Restore {
     private suspend fun restore(
         path: String,
         assetsOnly: Boolean = false,
+        overlay: Boolean = true,
         warnings: MutableList<String> = mutableListOf(),
         onDbCommitted: (() -> Unit)? = null,
         onBeforeRestart: (() -> Unit)? = null
@@ -528,7 +513,7 @@ object Restore {
         val backupHasCoverSlotDir = File(unifiedBackupDir, UiPackageBackup.UNIFIED_COVER_SLOT).isDirectory
         val backupHasFontsDir = File(path, Backup.fontsDirName).isDirectory
         val localUiSnapshot = captureLocalUiStateSnapshot()
-        restoreBackgroundAssets(path)
+        restoreBackgroundAssets(path, overlay)
         restoreFonts(path, warnings)
         if (!assetsOnly) {
             restoreBookFiles(path, warnings)
@@ -551,13 +536,13 @@ object Restore {
         } else {
             null
         }
-        restoreThemePackages(path)
-        restoreNavigationIcons(path)
-        restoreTopBarPackages(path)
-        restoreCoverCollections(path, warnings)
+        restoreThemePackages(path, overlay)
+        restoreNavigationIcons(path, overlay)
+        restoreTopBarPackages(path, overlay)
+        restoreCoverCollections(path, overlay, warnings)
         restoreAppearanceKits(path, warnings)
-        restoreUnifiedPackages(path, warnings)
-        restoreVisualResourcePackages(path, includeHighlightRules = !assetsOnly)
+        restoreUnifiedPackages(path, overlay, warnings)
+        restoreVisualResourcePackages(path, includeHighlightRules = !assetsOnly, overlay = overlay)
 
         if (assetsOnly) {
             restoreCoversFromBackup(path, warnings)
@@ -575,13 +560,24 @@ object Restore {
             }
             ReaderDataRepair.repairAfterRestore()
             restoreAppliedUiPackages()
-            LocalConfig.lastAssetsFingerprint = ""
-            LocalConfig.lastAssetsTarget = ""
-            LocalConfig.edit().commit()
+            // shortcut: 不做按层精确清空；若将来出现"恢复后该传没传"的实测案例，再把层集合作为参数传入 restoreLocked
             if (warnings.isNotEmpty()) {
                 appCtx.toastOnUi(appCtx.getString(R.string.restore_completed_with_warnings, warnings.size))
             } else {
-                appCtx.toastOnUi(R.string.restore_assets_success)
+                val restoredLayers = collectPackageEntries(File(path))
+                    .mapNotNull { AssetLayer.of(it) }
+                    .distinct()
+                    .sortedBy { it.ordinal }
+                if (restoredLayers.isNotEmpty()) {
+                    appCtx.toastOnUi(
+                        appCtx.getString(
+                            R.string.restore_assets_layers_success,
+                            restoredLayers.joinToString("、") { appCtx.getString(it.titleRes) }
+                        )
+                    )
+                } else {
+                    appCtx.toastOnUi(R.string.restore_assets_success)
+                }
             }
             return
         }
@@ -800,8 +796,7 @@ object Restore {
                 AppLog.put("清理 Glide 磁盘缓存出错\n${it.localizedMessage}", it)
             }
         }
-        LocalConfig.lastAssetsFingerprint = ""
-        LocalConfig.lastAssetsTarget = ""
+        // shortcut: 不做按层精确清空；若将来出现"恢复后该传没传"的实测案例，再把层集合作为参数传入 restoreLocked
         LocalConfig.lastShelfKeys = ""
         LocalConfig.lastBackup = System.currentTimeMillis()
         LocalConfig.edit().commit()
@@ -1266,9 +1261,13 @@ object Restore {
         return runCatching { value.asInt }.getOrNull()
     }
 
-    private fun restoreBackgroundAssets(path: String) {
+    private fun restoreBackgroundAssets(path: String, overlay: Boolean = false) {
         backgroundAssetDirNames.forEach { dirName ->
-            restorePackageDirectory(File(path, dirName), appCtx.externalFiles.getFile(dirName))
+            restorePackageDirectory(
+                File(path, dirName),
+                appCtx.externalFiles.getFile(dirName),
+                overlay = overlay
+            )
         }
     }
 
@@ -1435,21 +1434,34 @@ object Restore {
         }
     }
 
-    private fun restoreThemePackages(path: String) {
-        restorePackageDirectory(File(path, Backup.themePackagesDirName), ThemePackageManager.rootDir)
+    private fun restoreThemePackages(path: String, overlay: Boolean = false) {
+        restorePackageDirectory(
+            File(path, Backup.themePackagesDirName),
+            ThemePackageManager.rootDir,
+            overlay = overlay
+        )
     }
 
-    private fun restoreNavigationIcons(path: String) {
-        restorePackageDirectory(File(path, Backup.navigationBarPackagesDirName), NavigationBarIconConfig.rootDir)
+    private fun restoreNavigationIcons(path: String, overlay: Boolean = false) {
+        restorePackageDirectory(
+            File(path, Backup.navigationBarPackagesDirName),
+            NavigationBarIconConfig.rootDir,
+            overlay = overlay
+        )
     }
 
-    private fun restoreTopBarPackages(path: String) {
-        restorePackageDirectory(File(path, Backup.topBarPackagesDirName), TopBarConfig.rootDir)
+    private fun restoreTopBarPackages(path: String, overlay: Boolean = false) {
+        restorePackageDirectory(
+            File(path, Backup.topBarPackagesDirName),
+            TopBarConfig.rootDir,
+            overlay = overlay
+        )
     }
 
     private fun restoreVisualResourcePackages(
         path: String,
-        includeHighlightRules: Boolean = true
+        includeHighlightRules: Boolean = true,
+        overlay: Boolean = false
     ) {
         io.legado.app.help.reader.ReaderAssets.store.restoreFrom(
             File(path, io.legado.app.help.reader.ReaderAssets.BACKUP_DIR)
@@ -1466,7 +1478,8 @@ object Restore {
             }
         restorePackageDirectory(
             sourceDir = File(path, Backup.bubblePackagesDirName),
-            targetDir = BubblePackageManager.rootDir
+            targetDir = BubblePackageManager.rootDir,
+            overlay = overlay
         ) {
             BubblePackageManager.invalidateCurrentEntry()
         }
@@ -1475,9 +1488,15 @@ object Restore {
     internal fun restorePackageDirectory(
         sourceDir: File,
         targetDir: File,
+        overlay: Boolean = false,
         afterRestore: () -> Unit = {}
     ) {
         if (!sourceDir.exists()) return
+        if (overlay) {
+            copyDir(sourceDir, targetDir)
+            afterRestore()
+            return
+        }
         // Complete and verify the copy before touching the live directory. Propagate any
         // install failure so restoreLocked can roll back the other journaled resources too.
         AdvancedTitleDirectoryRestorer(
@@ -1620,10 +1639,11 @@ object Restore {
 
     private fun restoreCoverCollections(
         path: String,
+        overlay: Boolean = false,
         warnings: MutableList<String> = mutableListOf()
     ) {
         val sourceDir = File(path, Backup.coverCollectionsDirName)
-        restorePackageDirectory(sourceDir, CoverCollectionManager.rootDir)
+        restorePackageDirectory(sourceDir, CoverCollectionManager.rootDir, overlay = overlay)
         if (sourceDir.exists()) {
             runCatching {
                 CoverCollectionManager.migrateAndReloadAfterRestore()
@@ -1638,7 +1658,9 @@ object Restore {
         path: String,
         warnings: MutableList<String> = mutableListOf()
     ) {
-        restorePackageDirectory(File(path, Backup.appThemeKitsDirName), AppearanceKitManager.rootDir)
+        // 单索引覆盖组：kits.json 是唯一索引，overlay 的 copyDir 会整文件覆写导致本地方案从列表消失，
+        // 两种模式都保持整体替换语义（见 assets-backup-incremental-plan.md §5.2）
+        restorePackageDirectory(File(path, Backup.appThemeKitsDirName), AppearanceKitManager.rootDir, overlay = false)
         runCatching {
             AppearanceKitManager.reconcileKitsAfterRestore()
         }.onFailure {
@@ -1653,6 +1675,7 @@ object Restore {
      */
     private suspend fun restoreUnifiedPackages(
         path: String,
+        overlay: Boolean = false,
         warnings: MutableList<String> = mutableListOf()
     ) {
         val backupUnifiedDir = File(path, Backup.unifiedPackagesDirName)
@@ -1662,7 +1685,8 @@ object Restore {
                 if (kindSourceDir.isDirectory) {
                     restorePackageDirectory(
                         kindSourceDir,
-                        File(io.legado.app.help.config.pkg.UnifiedPackageRepository.rootDir, kindDirName)
+                        File(io.legado.app.help.config.pkg.UnifiedPackageRepository.rootDir, kindDirName),
+                        overlay = overlay && kindDirName != UiPackageBackup.UNIFIED_PARAM
                     )
                 }
             }

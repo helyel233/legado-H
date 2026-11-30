@@ -1,0 +1,23 @@
+# legado-H Workspace Rules
+
+> Authoritative detailed conventions live in `docs/development-playbook.md` and `docs/change-safety.md`. Keep this file concise; do not duplicate those docs.
+
+## Build, Static Gates & Delivery
+
+- **Kotlin compile check**: Use `./gradlew :app:compileAppDebugKotlin` (flavor is `app`).
+- **Run relevant static gates before delivery** (fast Python scripts, no APK build/device needed):
+  - `python3 tools/check_settings_mapping.py` — whenever adding or modifying settings/preference rows (`PreferKey` / `BackupConfigFragment` / `SettingsSearchIndex`).
+  - `python3 tools/check_r58_resources.py` — whenever editing `strings.xml` resources.
+  - `python3 tools/check_glass_governance.py` — whenever editing `ui/glass/`, `BitmapUtils`, `ColorUtils`, or `shl 24` alpha bit shifts.
+- **String locales**: Default `app/src/main/res/values/strings.xml` MUST be English; `app/src/main/res/values-zh/strings.xml` MUST be Chinese.
+- **Commit hygiene**: Keep functional code commits separate from `CHANGELOG.md` / `app/src/main/assets/updateLog.md` release-log commits.
+
+## Backup & Restore Invariants
+
+- **Single source of truth for asset roots**: `AssetLayer` (`app/src/main/java/io/legado/app/help/storage/AssetLayer.kt`) owns all asset `entryRoot` definitions; `Restore.knownAssetEntryNames` derives from `AssetLayer.allEntryRoots`. Because `ZipUtils.ZipSource.entryRoot` carries nested paths (e.g. `themePackages/<name>`, `unifiedPackages/art/<name>`, `readerAssets/files`), layer matching MUST prefix-match, never exact-match only.
+- **L2 vs. L4 boundary**: `readMenuIcons` is referenced by `readMenuCustomButtons.json` in the main package and MUST remain in L2 (`AssetLayer.UI`), never in optional L4 (`AssetLayer.LARGE_MEDIA`).
+- **Restore `overlay` boundary**: `Restore` `overlay` mode applies ONLY to the 6 journaled package categories (`themePackages`, `navigationBarPackages`, `topBarPackages`, `bubblePackages`, `coverCollections`, `unifiedPackages/{art,cover_slot}`) and the 10 `backgroundAssetDirNames`.
+  - Keep `appThemeKits` (`kits.json` single-index), `readerAssets`, `advancedTitlePackages`, and `unifiedPackages/param` at `overlay = false`.
+  - The 8 `copyDir`/per-file groups (`covers`, `bg`, `fonts`, `bookCharacterAvatars`, `illustrations`, `readMenuIcons`, `readAloudAudio`, `ai_images`) never delete extra local files.
+- **Stale package cleanup**: Run local/cloud stale asset zip cleanup ONLY after all planned layers succeed. Use strict anchored device-suffix regexes (empty `webDavDeviceName` must never match suffixed packages of other devices), and never auto-delete `AssetLayer.LARGE_MEDIA` history or other devices' packages.
+- **S3 large-file signing**: `S3CloudStorageBackend.upload(path, file, ...)` must compute SHA-256 via streaming `S3Signer.sha256Hex(file)` and pass `payloadHash` to `request()` instead of buffering the request body in memory.

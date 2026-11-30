@@ -502,6 +502,7 @@ object PreferKey {
     const val overwriteShelfOnRestore = "overwriteShelfOnRestore"
     const val backupBookFiles = "backupBookFiles"
     const val backupAssetsSeparately = "backupAssetsSeparately"
+    const val backupLargeMediaAssets = "backupLargeMediaAssets"
     const val webDavDeleteOldBackup = "webDavDeleteOldBackup"
     const val webDavBackupCover = "webDavBackupCover"
     const val brightnessVwPos = "brightnessVwPos"

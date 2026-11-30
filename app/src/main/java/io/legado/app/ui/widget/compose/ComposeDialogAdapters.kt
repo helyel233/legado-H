@@ -16,10 +16,14 @@ fun Fragment.showComposeConfirmDialog(
     dangerPositive: Boolean = false,
     showNegative: Boolean = true,
     messageInContent: Boolean = false,
-    onPositive: () -> Unit,
+    onPositive: (() -> Unit)? = null,
     onNegative: (() -> Unit)? = null,
     onNeutral: (() -> Unit)? = null,
-    onDismissAction: (() -> Unit)? = null
+    onDismissAction: (() -> Unit)? = null,
+    advancedToggleTitle: CharSequence? = null,
+    advancedCheckboxLabel: CharSequence? = null,
+    advancedCheckboxDefault: Boolean = false,
+    onPositiveWithCheck: ((Boolean) -> Unit)? = null
 ) {
     showDialogFragment(
         ComposeConfirmDialog.create(
@@ -36,7 +40,11 @@ fun Fragment.showComposeConfirmDialog(
             onPositive = onPositive,
             onNegative = onNegative,
             onNeutral = onNeutral,
-            onDismissAction = onDismissAction
+            onDismissAction = onDismissAction,
+            advancedToggleTitle = advancedToggleTitle,
+            advancedCheckboxLabel = advancedCheckboxLabel,
+            advancedCheckboxDefault = advancedCheckboxDefault,
+            onPositiveWithCheck = onPositiveWithCheck
         )
     )
 }
@@ -290,10 +298,14 @@ fun AppCompatActivity.showComposeConfirmDialog(
     dangerPositive: Boolean = false,
     showNegative: Boolean = true,
     messageInContent: Boolean = false,
-    onPositive: () -> Unit,
+    onPositive: (() -> Unit)? = null,
     onNegative: (() -> Unit)? = null,
     onNeutral: (() -> Unit)? = null,
-    onDismissAction: (() -> Unit)? = null
+    onDismissAction: (() -> Unit)? = null,
+    advancedToggleTitle: CharSequence? = null,
+    advancedCheckboxLabel: CharSequence? = null,
+    advancedCheckboxDefault: Boolean = false,
+    onPositiveWithCheck: ((Boolean) -> Unit)? = null
 ) {
     showDialogFragment(
         ComposeConfirmDialog.create(
@@ -310,7 +322,11 @@ fun AppCompatActivity.showComposeConfirmDialog(
             onPositive = onPositive,
             onNegative = onNegative,
             onNeutral = onNeutral,
-            onDismissAction = onDismissAction
+            onDismissAction = onDismissAction,
+            advancedToggleTitle = advancedToggleTitle,
+            advancedCheckboxLabel = advancedCheckboxLabel,
+            advancedCheckboxDefault = advancedCheckboxDefault,
+            onPositiveWithCheck = onPositiveWithCheck
         )
     )
 }
