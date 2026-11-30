@@ -1,11 +1,18 @@
 package io.legado.app.model.localBook.epubcore.direct
 
+import android.app.Application
 import io.legado.app.help.ImageSourceOptions
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.runBlocking
 import org.jsoup.Jsoup
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -17,7 +24,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class TextReaderImageResolverTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     private val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"24\"><text y=\"20\">12+🌅</text></svg>"
     private val data = "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(svg.toByteArray())
     private fun image() = TextReaderImageResource.bytes(svg.toByteArray())

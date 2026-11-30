@@ -1,15 +1,29 @@
 package io.legado.app.help.book.highlight
 
 import com.google.gson.JsonParser
+import android.app.Application
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.Base64
 import java.util.zip.GZIPOutputStream
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE, qualifiers = "zh")
 class HighlightPackageParserTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     private fun red(json: String): ByteArray = ByteArrayOutputStream().also { output ->
         output.write(byteArrayOf(82, 69, 68, 1))
         GZIPOutputStream(output).use { it.write(json.toByteArray()) }

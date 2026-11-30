@@ -31,7 +31,6 @@ class S3CloudStorageBackend(
 ) : CloudStorageBackend {
 
     private var currentContainerId: String? = null
-    private val uploadMutex = Mutex()
 
     override val isOk: Boolean
         get() = currentContainer() != null
@@ -374,6 +373,7 @@ class S3CloudStorageBackend(
 
     companion object {
         private const val MAX_LIST_PAGES = 200
+        private val uploadMutex = Mutex()
 
         internal fun <T> paginate(
             maxPages: Int = MAX_LIST_PAGES,

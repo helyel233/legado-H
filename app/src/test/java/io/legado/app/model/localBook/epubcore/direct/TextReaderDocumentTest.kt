@@ -1,5 +1,6 @@
 package io.legado.app.model.localBook.epubcore.direct
 
+import android.app.Application
 import com.google.gson.GsonBuilder
 import io.legado.app.help.ImageSourceOptions
 import io.legado.app.help.config.BubblePackageManager
@@ -7,11 +8,25 @@ import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.File
 import java.util.Base64
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class TextReaderDocumentTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
+
     @Test fun `qd quote tails keep punctuation and all four inline actions`() {
         val source = File("src/test/resources/reader/quote-comment.html").readText()
         val content = TextReaderDocument.prepare("段评分页", source)

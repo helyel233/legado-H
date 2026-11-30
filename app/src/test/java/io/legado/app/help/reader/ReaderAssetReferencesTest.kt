@@ -1,13 +1,27 @@
 package io.legado.app.help.reader
 
+import android.app.Application
 import io.legado.app.help.book.highlight.HighlightDocument
 import io.legado.app.help.book.highlight.HighlightRule
 import io.legado.app.help.book.highlight.HighlightStyle
 import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplate
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE, qualifiers = "zh")
 class ReaderAssetReferencesTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     private val a = "a".repeat(64)
     private val b = "b".repeat(64)
 

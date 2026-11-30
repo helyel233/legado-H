@@ -57,7 +57,11 @@ class ExploreGlassHardwareBlurTest {
         PreferKey.exploreGlassHardwareBlur,
         PreferKey.exploreGlassAnimatedSolid,
         // 预设档位是否仍匹配的独立状态键，选档 / 拖滑杆 / 恢复默认都会写它
-        PreferKey.glassPresetMatched
+        PreferKey.glassPresetMatched,
+        // 参数草稿隔离（日夜两套预设命中键与草稿包 ID），随玻璃运行时写入
+        PreferKey.glassPresetMatchedN,
+        PreferKey.paramStylePresetId,
+        PreferKey.paramStylePresetIdN
     )
 
     /** 1.25.8 档位键统一后，底栏联动只剩两个液态强度键（bottomBarEffectMode 已废弃删除）。 */

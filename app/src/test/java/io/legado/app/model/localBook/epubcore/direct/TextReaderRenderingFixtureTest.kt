@@ -1,5 +1,6 @@
 package io.legado.app.model.localBook.epubcore.direct
 
+import android.app.Application
 import android.text.TextPaint
 import io.legado.app.model.localBook.epubcore.layout.EpubCoreLayoutConfig
 import org.jsoup.Jsoup
@@ -9,12 +10,25 @@ import okio.ByteString.Companion.decodeBase64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.File
 import java.net.URLEncoder
 
 /** Exports the production builder output used by the browser regression probe. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class TextReaderRenderingFixtureTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     @Test fun `prepared bubble fixtures use current preparation and builder before first display`() = runBlocking {
         val paint = object : TextPaint() {
             override fun getColor(): Int = 0xFF222222.toInt()

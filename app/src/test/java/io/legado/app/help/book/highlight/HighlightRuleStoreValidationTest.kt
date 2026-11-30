@@ -1,13 +1,27 @@
 package io.legado.app.help.book.highlight
 
+import android.app.Application
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.File
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class HighlightRuleStoreValidationTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
 
     private fun rejectBackup(json: String) {
         val target = HighlightRuleStore(temporary.newFolder())

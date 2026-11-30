@@ -126,6 +126,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
 /**
  * 恢复
@@ -198,23 +200,166 @@ object Restore {
         return bookshelfRebuildPending.also { bookshelfRebuildPending = false }
     }
 
-    suspend fun restore(context: Context, uri: Uri, assetsUris: List<Uri> = emptyList()) {
-        LogUtils.d(TAG, "开始恢复备份 uri:$uri")
-        kotlin.runCatching {
-            restoreLocked(Backup.backupPath) {
-                extractUriToBackupPath(context, uri).getOrThrow()
-                // 资源包（字体/背景图/头像）与主包解压到同一目录，恢复逻辑按条目前缀统一处理；
-                // 单个资源包失败不阻断主包恢复。
-                assetsUris.forEach { assetsUri ->
-                    // 资源包追加解压：不清空目标目录，否则会把主包已恢复的书架/书源等全部删掉
-                    runCatching {
-                        extractUriToBackupPath(context, assetsUri, resetDestination = false)
-                    }.onFailure {
-                        AppLog.put("恢复资源包出错\n${it.localizedMessage}", it)
+    enum class PackageType {
+        ASSETS_ONLY,
+        FULL,
+        UNKNOWN
+    }
+
+    private val coreParamEntryNames = setOf(
+        "bookshelf.json",
+        "config.xml",
+        "booksource.json",
+        "readconfig.json",
+        "themeconfig.json"
+    )
+
+    private val knownAssetEntryNames by lazy {
+        (setOf(
+            Backup.fontsDirName,
+            "covers",
+            "bg",
+            "${Backup.unifiedPackagesDirName}/${UiPackageBackup.UNIFIED_ART}",
+            "${Backup.unifiedPackagesDirName}/${UiPackageBackup.UNIFIED_COVER_SLOT}",
+            Backup.themePackagesDirName,
+            Backup.navigationBarPackagesDirName,
+            Backup.topBarPackagesDirName,
+            Backup.coverCollectionsDirName,
+            Backup.appThemeKitsDirName,
+            Backup.bookCharacterAvatarsDirName,
+            Backup.illustrationsDirName,
+            Backup.readMenuIconsDirName,
+            Backup.readAloudAudioDirName,
+            Backup.aiImagesDirName,
+            Backup.advancedTitlePackagesDirName,
+            Backup.bubblePackagesDirName,
+            io.legado.app.help.reader.ReaderAssets.BACKUP_DIR
+        ) + backgroundAssetDirNames).mapTo(hashSetOf()) { it.lowercase() }
+    }
+
+    internal fun routePackageType(fileName: String?, entries: Set<String>): PackageType {
+        if (fileName?.trim()?.startsWith("backup_assets", ignoreCase = true) == true) {
+            return PackageType.ASSETS_ONLY
+        }
+        val lowerEntries = entries.mapTo(hashSetOf()) { it.trim().trimEnd('/').lowercase() }
+        if (lowerEntries.any { it in coreParamEntryNames }) {
+            return PackageType.FULL
+        }
+        if (lowerEntries.any { it in knownAssetEntryNames }) {
+            return PackageType.ASSETS_ONLY
+        }
+        return PackageType.UNKNOWN
+    }
+
+    internal fun collectPackageEntries(dir: File): Set<String> {
+        if (!dir.isDirectory) return emptySet()
+        val entries = linkedSetOf<String>()
+        dir.listFiles()?.forEach { child ->
+            entries.add(child.name)
+        }
+        val unifiedDir = File(dir, Backup.unifiedPackagesDirName)
+        if (unifiedDir.isDirectory) {
+            unifiedDir.listFiles()?.forEach { child ->
+                entries.add("${Backup.unifiedPackagesDirName}/${child.name}")
+            }
+        }
+        return entries
+    }
+
+    internal fun resolveUriFileName(context: Context, uri: Uri): String? {
+        val rawName = if (uri.isContentScheme()) {
+            DocumentFile.fromSingleUri(context, uri)?.name
+        } else {
+            uri.path?.let { File(it).name }
+        }
+        return rawName?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun collectZipEntryName(rawName: String, entries: MutableSet<String>): Boolean {
+        val normalized = rawName.trimStart('/').replace('\\', '/')
+        if (normalized.isBlank()) return false
+        val parts = normalized.split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return false
+        entries.add(parts[0])
+        if (parts[0].equals(Backup.unifiedPackagesDirName, ignoreCase = true) && parts.size > 1) {
+            entries.add("${Backup.unifiedPackagesDirName}/${parts[1]}")
+        }
+        return parts[0].lowercase() in coreParamEntryNames
+    }
+
+    internal fun peekZipFilePackageType(file: File, fileName: String? = file.name): PackageType {
+        if (fileName?.trim()?.startsWith("backup_assets", ignoreCase = true) == true) {
+            return PackageType.ASSETS_ONLY
+        }
+        return runCatching {
+            val entries = linkedSetOf<String>()
+            // ZipFile 直接读末尾中央目录，避免对大备份包做整包流式解压
+            ZipFile(file).use { zip ->
+                val enumEntries = zip.entries()
+                while (enumEntries.hasMoreElements()) {
+                    if (collectZipEntryName(enumEntries.nextElement().name, entries)) {
+                        return@runCatching PackageType.FULL
                     }
                 }
             }
-            LocalConfig.lastBackup = System.currentTimeMillis()
+            routePackageType(fileName, entries)
+        }.getOrDefault(PackageType.UNKNOWN)
+    }
+
+    internal fun peekPackageType(context: Context, uri: Uri): PackageType {
+        val fileName = resolveUriFileName(context, uri)
+        if (fileName?.startsWith("backup_assets", ignoreCase = true) == true) {
+            return PackageType.ASSETS_ONLY
+        }
+        if (!uri.isContentScheme()) {
+            return uri.path?.let { peekZipFilePackageType(File(it), fileName) } ?: PackageType.UNKNOWN
+        }
+        return runCatching {
+            val stream = DocumentFile.fromSingleUri(context, uri)?.openInputStream()
+                ?: return@runCatching PackageType.UNKNOWN
+            val entries = linkedSetOf<String>()
+            ZipInputStream(stream).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val isFull = collectZipEntryName(entry.name, entries)
+                    zis.closeEntry()
+                    if (isFull) return@runCatching PackageType.FULL
+                }
+            }
+            routePackageType(fileName, entries)
+        }.getOrDefault(PackageType.UNKNOWN)
+    }
+
+    suspend fun restore(
+        context: Context,
+        uri: Uri,
+        assetsUris: List<Uri> = emptyList(),
+        assetsOnly: Boolean? = null
+    ) {
+        LogUtils.d(TAG, "开始恢复备份 uri:$uri")
+        val sourceFileName = resolveUriFileName(context, uri)
+        kotlin.runCatching {
+            restoreLocked(
+                path = Backup.backupPath,
+                assetsOnly = assetsOnly,
+                sourceFileName = sourceFileName
+            ) { warnings ->
+                extractUriToBackupPath(context, uri).getOrThrow()
+                val resolvedAssetsOnly = assetsOnly
+                    ?: (routePackageType(sourceFileName, collectPackageEntries(File(Backup.backupPath))) == PackageType.ASSETS_ONLY)
+                if (!resolvedAssetsOnly) {
+                    // 资源包（字体/背景图/头像）与主包解压到同一目录，恢复逻辑按条目前缀统一处理；
+                    // 单个资源包失败不阻断主包恢复。
+                    assetsUris.forEach { assetsUri ->
+                        // 资源包追加解压：不清空目标目录，否则会把主包已恢复的书架/书源等全部删掉
+                        extractUriToBackupPath(context, assetsUri, resetDestination = false)
+                            .onFailure {
+                                AppLog.put("恢复资源包出错\n${it.localizedMessage}", it)
+                                warnings.add("本地资源包")
+                            }
+                    }
+                }
+            }
         }.onFailure {
             // 用户主动取消不是恢复出错：重新抛出让协程正常结束，避免误报「恢复备份出错\nnull」
             if (it is CancellationException) {
@@ -247,32 +392,64 @@ object Restore {
         }
     }
 
-    suspend fun restoreLocked(path: String, prepare: (suspend () -> Unit)? = null) {
+    suspend fun restoreLocked(
+        path: String,
+        assetsOnly: Boolean? = false,
+        sourceFileName: String? = null,
+        prepare: (suspend (warnings: MutableList<String>) -> Unit)? = null
+    ) {
         // 与 Backup 共用同一把锁：备份的删建与恢复的解压操作同一目录，必须互斥。
         // 主包与资源包的下载解压也在锁内执行（prepare），避免自动备份的删建
         // 把已解压内容清掉。
         Backup.mutex.withLock {
             isRestoring = true
+            var fileRollbackSafe = true
+            val warnings = mutableListOf<String>()
+            fun cleanupTempFiles() {
+                if (path == Backup.backupPath) {
+                    runCatching { FileUtils.delete(Backup.backupPath) }
+                    runCatching { FileUtils.delete(Backup.zipFilePath) }
+                }
+            }
             try {
-                prepare?.invoke()
+                // 等已进入打包/上传的资源备份退出临界区，再解压与覆盖本地目录
+                AssetsBackupManager.awaitIdle()
+                prepare?.invoke(warnings)
+                val effectiveAssetsOnly = assetsOnly
+                    ?: (routePackageType(sourceFileName, collectPackageEntries(File(path))) == PackageType.ASSETS_ONLY)
                 // 简单快照兑底：恢复前把将被覆盖的目标复制到临时快照，
                 // 失败时尽力复制回去；无状态机、无原子发布。
                 val snapshot = RestoreSnapshot.create(path)
                 try {
-                    restore(path) {
-                        io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
-                        snapshot.delete()
-                        isRestoring = false
-                    }
+                    restore(
+                        path = path,
+                        assetsOnly = effectiveAssetsOnly,
+                        warnings = warnings,
+                        onDbCommitted = { fileRollbackSafe = false },
+                        onBeforeRestart = {
+                            io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
+                            snapshot.delete()
+                            cleanupTempFiles()
+                            isRestoring = false
+                        }
+                    )
                     io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
                 } catch (e: Throwable) {
-                    snapshot.rollback(appCtx.getString(R.string.misc_restore_failed_2, e.localizedMessage))
+                    if (fileRollbackSafe) {
+                        snapshot.rollback(appCtx.getString(R.string.misc_restore_failed_2, e.localizedMessage))
+                    } else {
+                        AppLog.put("数据库已提交但后续恢复步骤失败，跳过文件回滚：${e.localizedMessage}", e)
+                        if (e !is CancellationException) {
+                            appCtx.toastOnUi(R.string.restore_partial_rerun)
+                        }
+                    }
                     io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
                     throw e
                 } finally {
                     snapshot.delete()
                 }
             } finally {
+                cleanupTempFiles()
                 isRestoring = false
             }
         }
@@ -280,66 +457,71 @@ object Restore {
 
     private suspend fun restore(
         path: String,
+        assetsOnly: Boolean = false,
+        warnings: MutableList<String> = mutableListOf(),
+        onDbCommitted: (() -> Unit)? = null,
         onBeforeRestart: (() -> Unit)? = null
     ) {
-        val aes = BackupAES()
+        val aes = if (!assetsOnly) BackupAES() else null
         // Phase 1：先恢复不依赖本次 DB 恢复行的文件、配置与外观包。
         // 若此阶段失败，RestoreSnapshot 会回滚文件，SQLite 尚未写入。
-        File(path, DirectLinkUpload.ruleFileName).takeIf {
-            it.isFile
-        }?.let { ruleFile ->
-            runCatching {
-                require(ruleFile.length() <= DirectLinkUpload.MAX_RULE_JSON_BYTES.toLong()) {
-                    appCtx.getString(R.string.svc_direct_link_upload_rule_backup)
+        if (!assetsOnly) {
+            File(path, DirectLinkUpload.ruleFileName).takeIf {
+                it.isFile
+            }?.let { ruleFile ->
+                runCatching {
+                    require(ruleFile.length() <= DirectLinkUpload.MAX_RULE_JSON_BYTES.toLong()) {
+                        appCtx.getString(R.string.svc_direct_link_upload_rule_backup)
+                    }
+                    ruleFile.readText(Charsets.UTF_8)
                 }
-                ruleFile.readText(Charsets.UTF_8)
+                    .mapCatching { json -> DirectLinkUpload.importRule(json).getOrThrow() }
+                    .onFailure { error ->
+                        AppLog.put(
+                            appCtx.getString(R.string.svc_direct_link_upload_rule_backup_2) +
+                                (error.localizedMessage ?: "未知错误"),
+                            error
+                        )
+                        appCtx.toastOnUi(appCtx.getString(R.string.svc_direct_link_upload_rule_backup_3))
+                    }
             }
-                .mapCatching { json -> DirectLinkUpload.importRule(json).getOrThrow() }
-                .onFailure { error ->
-                    AppLog.put(
-                        appCtx.getString(R.string.svc_direct_link_upload_rule_backup_2) +
-                            (error.localizedMessage ?: "未知错误"),
-                        error
-                    )
-                    appCtx.toastOnUi(appCtx.getString(R.string.svc_direct_link_upload_rule_backup_3))
+            //恢复主题配置
+            restoreFile(File(path, ThemeConfig.configFileName), File(ThemeConfig.configFilePath)) {
+                ThemeConfig.upConfig()
+            }
+            File(path, BookCover.configFileName).takeIf {
+                it.exists()
+            }?.runCatching {
+                val json = readText()
+                BookCover.saveCoverRule(json)
+            }?.onFailure {
+                AppLog.put("恢复封面规则出错\n${it.localizedMessage}", it)
+            }
+            restoreFile(
+                File(path, CoverHtmlTemplateConfig.configFileName),
+                File(CoverHtmlTemplateConfig.configFilePath)
+            ) {
+                CoverHtmlTemplateConfig.reload()
+            }
+            if (!BackupConfig.ignoreReadConfig) {
+                //恢复阅读界面配置
+                File(path, EpubReaderTemplateStore.fileName).takeIf { it.isFile }?.let {
+                    EpubReaderTemplateStore.restoreJson(it.readText(Charsets.UTF_8))
                 }
-        }
-        //恢复主题配置
-        restoreFile(File(path, ThemeConfig.configFileName), File(ThemeConfig.configFilePath)) {
-            ThemeConfig.upConfig()
-        }
-        File(path, BookCover.configFileName).takeIf {
-            it.exists()
-        }?.runCatching {
-            val json = readText()
-            BookCover.saveCoverRule(json)
-        }?.onFailure {
-            AppLog.put("恢复封面规则出错\n${it.localizedMessage}", it)
-        }
-        restoreFile(
-            File(path, CoverHtmlTemplateConfig.configFileName),
-            File(CoverHtmlTemplateConfig.configFilePath)
-        ) {
-            CoverHtmlTemplateConfig.reload()
-        }
-        if (!BackupConfig.ignoreReadConfig) {
-            //恢复阅读界面配置
-            File(path, EpubReaderTemplateStore.fileName).takeIf { it.isFile }?.let {
-                EpubReaderTemplateStore.restoreJson(it.readText(Charsets.UTF_8))
+                restoreFile(File(path, ReadBookConfig.configFileName), File(ReadBookConfig.configFilePath)) {
+                    ReadBookConfig.initConfigs()
+                }
+                restoreFile(File(path, ReadBookConfig.shareConfigFileName), File(ReadBookConfig.shareConfigFilePath)) {
+                    ReadBookConfig.initShareConfig()
+                }
             }
-            restoreFile(File(path, ReadBookConfig.configFileName), File(ReadBookConfig.configFilePath)) {
+            if (!BackupConfig.ignoreReadConfig) {
+                listOf(ReadBookConfig.epubConfigFileName, ReadBookConfig.epubShareConfigFileName).forEach { name ->
+                    restoreFile(File(path, name), File(appCtx.filesDir, name))
+                }
                 ReadBookConfig.initConfigs()
-            }
-            restoreFile(File(path, ReadBookConfig.shareConfigFileName), File(ReadBookConfig.shareConfigFilePath)) {
                 ReadBookConfig.initShareConfig()
             }
-        }
-        if (!BackupConfig.ignoreReadConfig) {
-            listOf(ReadBookConfig.epubConfigFileName, ReadBookConfig.epubShareConfigFileName).forEach { name ->
-                restoreFile(File(path, name), File(appCtx.filesDir, name))
-            }
-            ReadBookConfig.initConfigs()
-            ReadBookConfig.initShareConfig()
         }
         val unifiedBackupDir = File(path, Backup.unifiedPackagesDirName)
         val backupHasArtDir = File(unifiedBackupDir, UiPackageBackup.UNIFIED_ART).isDirectory
@@ -347,27 +529,62 @@ object Restore {
         val backupHasFontsDir = File(path, Backup.fontsDirName).isDirectory
         val localUiSnapshot = captureLocalUiStateSnapshot()
         restoreBackgroundAssets(path)
-        restoreFonts(path)
-        restoreBookFiles(path)
+        restoreFonts(path, warnings)
+        if (!assetsOnly) {
+            restoreBookFiles(path, warnings)
+        }
         // 资源目录拷贝必须在事务外：Phase 2 全程持有整库写锁，文件 IO 不能落进去。
-        restoreBookCharacterAvatars(path)
-        restoreBookIllustrationAssets(path)
-        restoreReadMenuIconAssets(path)
-        restoreReadAloudAudioAssets(path)
-        restoreAiImageAssets(path)
+        restoreBookCharacterAvatars(path, warnings)
+        restoreBookIllustrationAssets(path, warnings)
+        restoreReadMenuIconAssets(path, warnings)
+        restoreReadAloudAudioAssets(path, warnings)
+        restoreAiImageAssets(path, warnings)
         // AES 解密同样挪到事务外；解不开（备份密码不同）只跳过这一段，不该让整库回滚。
         // shortcut: 各段 JSON 仍在事务内解析（本地读盘），锁时长若成问题再改成先解析后写入。
-        val restoredServers =
-            readEncryptedJsonList<Server>(path, "servers.json", aes, "恢复服务器配置出错")
-        val restoredCookies =
-            readEncryptedJsonList<Cookie>(path, "cookies.json", aes, "恢复 Cookie 出错")
+        val restoredServers = if (!assetsOnly) {
+            readEncryptedJsonList<Server>(path, "servers.json", aes!!, "恢复服务器配置出错")
+        } else {
+            null
+        }
+        val restoredCookies = if (!assetsOnly) {
+            readEncryptedJsonList<Cookie>(path, "cookies.json", aes!!, "恢复 Cookie 出错")
+        } else {
+            null
+        }
         restoreThemePackages(path)
         restoreNavigationIcons(path)
         restoreTopBarPackages(path)
-        restoreCoverCollections(path)
-        restoreAppearanceKits(path)
-        restoreUnifiedPackages(path)
-        restoreVisualResourcePackages(path)
+        restoreCoverCollections(path, warnings)
+        restoreAppearanceKits(path, warnings)
+        restoreUnifiedPackages(path, warnings)
+        restoreVisualResourcePackages(path, includeHighlightRules = !assetsOnly)
+
+        if (assetsOnly) {
+            restoreCoversFromBackup(path, warnings)
+            normalizeBackgroundPrefs(path, localUiSnapshot.backgroundPaths)
+            normalizeUiFontPathPrefs(backupHasFontsDir, localUiSnapshot.uiFontPaths)
+            restoreReadingBackgrounds(path, allowCloudFallback = false, warnings = warnings)
+            io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
+            io.legado.app.help.AppFont.invalidateFontList()
+            withContext(IO) {
+                runCatching {
+                    Glide.get(appCtx).clearDiskCache()
+                }.onFailure {
+                    AppLog.put("清理 Glide 磁盘缓存出错\n${it.localizedMessage}", it)
+                }
+            }
+            ReaderDataRepair.repairAfterRestore()
+            restoreAppliedUiPackages()
+            LocalConfig.lastAssetsFingerprint = ""
+            LocalConfig.lastAssetsTarget = ""
+            LocalConfig.edit().commit()
+            if (warnings.isNotEmpty()) {
+                appCtx.toastOnUi(appCtx.getString(R.string.restore_completed_with_warnings, warnings.size))
+            } else {
+                appCtx.toastOnUi(R.string.restore_assets_success)
+            }
+            return
+        }
 
         // Phase 2：把数据库恢复收进单个事务，失败时整库回滚，再由 RestoreSnapshot 回滚 Phase 1 文件。
         val readMenuButtonIdMap = appDb.withTransaction {
@@ -460,19 +677,21 @@ object Restore {
             restoredCookies?.let { insertRestored(it) { items -> appDb.cookieDao.insert(*items) } }
             buttonIdMap
         }
+        onDbCommitted?.invoke()
 
         // Phase 3：依赖 DB 恢复状态的后续索引、运行时与偏好收口
-        restoreCoversFromBackup(path)
+        restoreCoversFromBackup(path, warnings)
         runCatching {
             // 兼容带书籍缓存索引的备份包（Legado_Max 语义）：恢复书架与章节目录
             BookCacheZip.restoreIndexedBookCache(File(path))
         }.onFailure {
             AppLog.put("恢复书籍缓存索引出错\n${it.localizedMessage}", it)
         }
-        restoreSourceRuntime(path, aes)
+        restoreSourceRuntime(path, aes!!)
         // 直接以文件形式读取 config.xml：SharedPreferences 进程级缓存只在首次
         // 创建时读盘，本机此前若做过备份，缓存里还是本机上次备份的旧值，
         // 直接读文件才能拿到刚解压出来的备份内容
+        val configRestoredKeys = hashSetOf<String>()
         BackupPrefsFile.read(File(path, "config.xml"))?.let { map ->
             val edit = appCtx.defaultSharedPreferences.edit()
 
@@ -492,33 +711,55 @@ object Restore {
                             }
                             if (decrypted != null) {
                                 SecurePrefs.write(key, decrypted)
+                                configRestoredKeys.add(key)
                             }
                         }
 
                         PreferKey.s3Containers -> {
                             edit.putString(key, S3ContainerManager.restoreEncryptedBackupJson(value.toString(), aes))
+                            configRestoredKeys.add(key)
                         }
 
                         PreferKey.aiProviderList, PreferKey.aiImageProviderList, PreferKey.aiMcpServerList -> {
                             val rawJson = value?.toString().orEmpty()
                             if (rawJson.isNotEmpty()) {
                                 edit.putString(key, decodeAiSecretsFromBackup(key, rawJson, aes))
+                                configRestoredKeys.add(key)
                             }
                         }
 
                         else -> when (value) {
-                            is Int -> edit.putInt(key, value)
-                            is Boolean -> edit.putBoolean(key, value)
-                            is Long -> edit.putLong(key, value)
-                            is Float -> edit.putFloat(key, value)
-                            is String -> edit.putString(key, value)
-                            is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+                            is Int -> {
+                                edit.putInt(key, value)
+                                configRestoredKeys.add(key)
+                            }
+                            is Boolean -> {
+                                edit.putBoolean(key, value)
+                                configRestoredKeys.add(key)
+                            }
+                            is Long -> {
+                                edit.putLong(key, value)
+                                configRestoredKeys.add(key)
+                            }
+                            is Float -> {
+                                edit.putFloat(key, value)
+                                configRestoredKeys.add(key)
+                            }
+                            is String -> {
+                                edit.putString(key, value)
+                                configRestoredKeys.add(key)
+                            }
+                            is Set<*> -> {
+                                edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+                                configRestoredKeys.add(key)
+                            }
                         }
                     }
                 }
             }
             edit.commit()
         }
+        importUnifiedActivePrefsAfterConfig(path, configRestoredKeys)
         normalizeBackgroundPrefs(path, localUiSnapshot.backgroundPaths)
         normalizeUiFontPathPrefs(backupHasFontsDir, localUiSnapshot.uiFontPaths)
         normalizeReadMenuButtonLayoutPrefs(readMenuButtonIdMap)
@@ -533,7 +774,7 @@ object Restore {
         ReaderDataRepair.repairAfterRestore()
         refreshWebDavAfterRestore()
         restoreBookCovers()
-        restoreReadingBackgrounds(path)
+        restoreReadingBackgrounds(path, allowCloudFallback = true, warnings = warnings)
         // restoreBookCovers/restoreReadingBackgrounds 恢复的资源可能再次引入
         // 待修复状态（封面引用/背景文件），故在资源恢复完成后再次执行修复
         ReaderDataRepair.repairAfterRestore()
@@ -547,7 +788,11 @@ object Restore {
         // 后续步骤失败触发回滚时书已被永久删除——「看起来恢复失败，书其实已经没了」。
         overwriteShelfIfNeeded(path)
         bookshelfRebuildPending = true
-        appCtx.toastOnUi(R.string.restore_success)
+        if (warnings.isNotEmpty()) {
+            appCtx.toastOnUi(appCtx.getString(R.string.restore_completed_with_warnings, warnings.size))
+        } else {
+            appCtx.toastOnUi(R.string.restore_success)
+        }
         withContext(IO) {
             runCatching {
                 Glide.get(appCtx).clearDiskCache()
@@ -716,7 +961,10 @@ object Restore {
      * 恢复备份包内 covers/ 目录：复制到应用 externalFiles/covers/，
      * 并修正指向旧设备绝对路径的分组封面与书籍本地/自定义封面路径。
      */
-    private fun restoreCoversFromBackup(path: String) {
+    private fun restoreCoversFromBackup(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, "covers")
         if (!sourceDir.isDirectory) return
         val coversDir = appCtx.externalFiles.getFile("covers")
@@ -724,6 +972,7 @@ object Restore {
             copyDir(sourceDir, coversDir)
         }.onFailure {
             AppLog.put("恢复封面目录出错\n${it.localizedMessage}", it)
+            warnings.add("封面目录")
             return
         }
         runCatching {
@@ -750,7 +999,10 @@ object Restore {
         }
     }
 
-    private fun restoreBookCharacterAvatars(path: String) {
+    private fun restoreBookCharacterAvatars(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.bookCharacterAvatarsDirName)
         if (!sourceDir.exists() || !sourceDir.isDirectory) return
         val targetDir = appCtx.externalFiles.getFile("bookCharacters", "avatars")
@@ -758,47 +1010,64 @@ object Restore {
             copyDir(sourceDir, targetDir)
         }.onFailure {
             AppLog.put("恢复角色头像目录出错\n${it.localizedMessage}", it)
+            warnings.add("角色头像")
         }
     }
 
     // 以下四个只做目录拷贝，在 Phase 1 调用；拷不动只记日志，不影响后续 DB 恢复。
-    private fun restoreBookIllustrationAssets(path: String) {
+    private fun restoreBookIllustrationAssets(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.illustrationsDirName)
         if (!sourceDir.isDirectory) return
         runCatching {
             copyDir(sourceDir, appCtx.externalFiles.getFile(Backup.illustrationsDirName))
         }.onFailure {
             AppLog.put("恢复书籍插图目录出错\n${it.localizedMessage}", it)
+            warnings.add("书籍插图")
         }
     }
 
-    private fun restoreReadMenuIconAssets(path: String) {
+    private fun restoreReadMenuIconAssets(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.readMenuIconsDirName)
         if (!sourceDir.isDirectory) return
         runCatching {
             copyDir(sourceDir, appCtx.externalFiles.getFile(Backup.readMenuIconsDirName))
         }.onFailure {
             AppLog.put("恢复阅读菜单图标出错\n${it.localizedMessage}", it)
+            warnings.add("阅读菜单图标")
         }
     }
 
-    private fun restoreReadAloudAudioAssets(path: String) {
+    private fun restoreReadAloudAudioAssets(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.readAloudAudioDirName)
         if (!sourceDir.isDirectory) return
         runCatching {
             copyDir(sourceDir, File(appCtx.filesDir, Backup.readAloudAudioDirName))
         }.onFailure {
             AppLog.put("恢复听书音效目录出错\n${it.localizedMessage}", it)
+            warnings.add("听书音效")
         }
     }
 
-    private fun restoreAiImageAssets(path: String) {
+    private fun restoreAiImageAssets(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.aiImagesDirName)
         if (!sourceDir.isDirectory) return
         runCatching {
             copyDir(sourceDir, File(appCtx.filesDir, Backup.aiImagesDirName))
         }.onFailure {
             AppLog.put("恢复 AI 图库图片出错\n${it.localizedMessage}", it)
+            warnings.add("AI 图库")
         }
     }
 
@@ -1003,7 +1272,11 @@ object Restore {
         }
     }
 
-    private suspend fun restoreReadingBackgrounds(path: String) {
+    private suspend fun restoreReadingBackgrounds(
+        path: String,
+        allowCloudFallback: Boolean = true,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val bgDir = appCtx.externalFiles.getFile("bg").apply { mkdirs() }
         val backupBgDir = File(path, "bg")
         if (backupBgDir.isDirectory) {
@@ -1011,6 +1284,7 @@ object Restore {
                 copyDir(backupBgDir, bgDir)
             }.onFailure {
                 AppLog.put("恢复正文背景图片出错\n${it.localizedMessage}", it)
+                warnings.add("正文背景图片")
             }
         }
         val names = linkedSetOf<String>()
@@ -1032,7 +1306,12 @@ object Restore {
             }
         }
         if (missingNames.isNotEmpty()) {
-            restored.putAll(AppCloudStorage.downBgs(missingNames))
+            if (allowCloudFallback) {
+                restored.putAll(AppCloudStorage.downBgs(missingNames))
+            } else {
+                AppLog.put("资源恢复跳过联网下载缺失正文背景图：${missingNames.joinToString()}")
+                warnings.add("正文背景图缺失(${missingNames.size})")
+            }
         }
         if (restored.isEmpty()) return
         var changed = false
@@ -1092,7 +1371,10 @@ object Restore {
      * 使 readConfig 中 @font:名 引用重新命中；
      * 旧数据的绝对路径引用若已失效且同名文件可用，改写为 @font:引用。
      */
-    private fun restoreFonts(path: String) {
+    private fun restoreFonts(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.fontsDirName)
         if (!sourceDir.isDirectory) return
         val fontFiles = sourceDir.listFiles()?.filter { it.isFile }.orEmpty()
@@ -1108,6 +1390,7 @@ object Restore {
             io.legado.app.help.AppFont.invalidateFontList()
         }.onFailure {
             AppLog.put("恢复阅读字体出错\n${it.localizedMessage}", it)
+            warnings.add("字体")
             return
         }
         normalizeReaderFontRefs()
@@ -1137,7 +1420,10 @@ object Restore {
      * 恢复书籍文件（已下载书籍本体与正文缓存）：备份里有就还原，
      * 覆盖本地同名文件。
      */
-    private fun restoreBookFiles(path: String) {
+    private fun restoreBookFiles(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.bookCacheBackupDirName)
         if (!sourceDir.isDirectory) return
         runCatching {
@@ -1145,6 +1431,7 @@ object Restore {
             AppLog.put("恢复书籍文件完成")
         }.onFailure {
             AppLog.put("恢复书籍文件出错\n${it.localizedMessage}", it)
+            warnings.add("书籍文件")
         }
     }
 
@@ -1160,13 +1447,18 @@ object Restore {
         restorePackageDirectory(File(path, Backup.topBarPackagesDirName), TopBarConfig.rootDir)
     }
 
-    private fun restoreVisualResourcePackages(path: String) {
+    private fun restoreVisualResourcePackages(
+        path: String,
+        includeHighlightRules: Boolean = true
+    ) {
         io.legado.app.help.reader.ReaderAssets.store.restoreFrom(
             File(path, io.legado.app.help.reader.ReaderAssets.BACKUP_DIR)
         )
-        io.legado.app.help.book.highlight.HighlightRules.store.restoreFrom(
-            File(path, io.legado.app.help.book.highlight.HighlightRules.BACKUP_DIR)
-        )
+        if (includeHighlightRules) {
+            io.legado.app.help.book.highlight.HighlightRules.store.restoreFrom(
+                File(path, io.legado.app.help.book.highlight.HighlightRules.BACKUP_DIR)
+            )
+        }
         File(path, Backup.advancedTitlePackagesDirName)
             .takeIf { it.isDirectory }
             ?.let { sourceDir ->
@@ -1326,7 +1618,10 @@ object Restore {
         postEvent(EventBus.NAVIGATION_BAR_CHANGED, AppConfig.isNightTheme)
     }
 
-    private fun restoreCoverCollections(path: String) {
+    private fun restoreCoverCollections(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val sourceDir = File(path, Backup.coverCollectionsDirName)
         restorePackageDirectory(sourceDir, CoverCollectionManager.rootDir)
         if (sourceDir.exists()) {
@@ -1334,16 +1629,21 @@ object Restore {
                 CoverCollectionManager.migrateAndReloadAfterRestore()
             }.onFailure {
                 AppLog.put("迁移并重载封面集合出错\n${it.localizedMessage}", it)
+                warnings.add("封面集合")
             }
         }
     }
 
-    private suspend fun restoreAppearanceKits(path: String) {
+    private suspend fun restoreAppearanceKits(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         restorePackageDirectory(File(path, Backup.appThemeKitsDirName), AppearanceKitManager.rootDir)
         runCatching {
             AppearanceKitManager.reconcileKitsAfterRestore()
         }.onFailure {
             AppLog.put("对账外观方案索引出错\n${it.localizedMessage}", it)
+            warnings.add("外观方案")
         }
     }
 
@@ -1351,7 +1651,10 @@ object Restore {
      * 恢复 V4 统一双包目录（`unifiedPackages`），并在恢复了任何 V1 旧包目录时
      * 自动触发幂等合成迁移，防止老用户恢复 V1 备份后落入静默黑洞。
      */
-    private suspend fun restoreUnifiedPackages(path: String) {
+    private suspend fun restoreUnifiedPackages(
+        path: String,
+        warnings: MutableList<String> = mutableListOf()
+    ) {
         val backupUnifiedDir = File(path, Backup.unifiedPackagesDirName)
         if (backupUnifiedDir.isDirectory) {
             UiPackageBackup.unifiedKindDirNames.forEach { kindDirName ->
@@ -1365,21 +1668,6 @@ object Restore {
             }
         }
         io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
-        if (backupUnifiedDir.isDirectory) {
-            val edit = appCtx.defaultSharedPreferences.edit()
-            val restored = UiPackageBackup.importUnifiedActivePrefs(
-                sourceRoot = backupUnifiedDir,
-                writeString = { key, value -> edit.putString(key, value) },
-                writeBoolean = { key, value -> edit.putBoolean(key, value) },
-                keyFilter = { key ->
-                    !(BackupConfig.ignoreCoverConfig && key in BackupConfig.coverPrefKeys) &&
-                        !(BackupConfig.ignoreThemeConfig && key in BackupConfig.artParamActivePrefKeys)
-                }
-            )
-            if (restored) {
-                edit.commit()
-            }
-        }
         val hasRestoredUnifiedDir = File(path, Backup.unifiedPackagesDirName).isDirectory
         val hasRestoredLegacyDirs = UiPackageBackup.legacyPackageDirNames.any { dirName ->
             File(path, dirName).isDirectory
@@ -1393,7 +1681,30 @@ object Restore {
                 )
             }.onFailure {
                 AppLog.put("恢复旧版外观包后合成迁移出错\n${it.localizedMessage}", it)
+                warnings.add("旧版外观包迁移")
             }
+        }
+    }
+
+    private fun importUnifiedActivePrefsAfterConfig(
+        path: String,
+        configRestoredKeys: Set<String>
+    ) {
+        val backupUnifiedDir = File(path, Backup.unifiedPackagesDirName)
+        if (!backupUnifiedDir.isDirectory) return
+        val edit = appCtx.defaultSharedPreferences.edit()
+        val restored = UiPackageBackup.importUnifiedActivePrefs(
+            sourceRoot = backupUnifiedDir,
+            writeString = { key, value -> edit.putString(key, value) },
+            writeBoolean = { key, value -> edit.putBoolean(key, value) },
+            keyFilter = { key ->
+                key !in configRestoredKeys &&
+                    !(BackupConfig.ignoreCoverConfig && key in BackupConfig.coverPrefKeys) &&
+                    !(BackupConfig.ignoreThemeConfig && key in BackupConfig.artParamActivePrefKeys)
+            }
+        )
+        if (restored) {
+            edit.commit()
         }
     }
 

@@ -86,6 +86,7 @@ object AssetsBackupManager {
         val uploadCloud: Boolean = true,
         val uploadWebDavFallback: Boolean = false,
         val showUserFeedback: Boolean = false,
+        val force: Boolean = false,
         val mismatchRetryCount: Int = 0
     )
 
@@ -111,12 +112,21 @@ object AssetsBackupManager {
     private val assetsTmpFile: File
         get() = File(appCtx.externalFiles, ASSETS_TMP_FILE_NAME)
 
+    internal fun isAssetsZipName(name: String): Boolean =
+        name.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) &&
+            name.endsWith(".zip", ignoreCase = true)
+
+    internal suspend fun awaitIdle() {
+        assetsMutex.withLock {}
+    }
+
     fun enqueueAsync(
         context: Context,
         path: String?,
         uploadCloud: Boolean = true,
         uploadWebDavFallback: Boolean = false,
-        showUserFeedback: Boolean = false
+        showUserFeedback: Boolean = false,
+        force: Boolean = false
     ) {
         val appContext = context.applicationContext ?: context
         val incoming = Request(
@@ -125,6 +135,7 @@ object AssetsBackupManager {
             uploadCloud = uploadCloud,
             uploadWebDavFallback = uploadWebDavFallback,
             showUserFeedback = showUserFeedback,
+            force = force,
             mismatchRetryCount = 0
         )
         enqueueInternal(incoming)
@@ -137,6 +148,7 @@ object AssetsBackupManager {
             } else {
                 incoming.copy(
                     showUserFeedback = prev.showUserFeedback || incoming.showUserFeedback,
+                    force = prev.force || incoming.force,
                     mismatchRetryCount = if (incoming.mismatchRetryCount > 0) {
                         incoming.mismatchRetryCount
                     } else {
@@ -197,10 +209,14 @@ object AssetsBackupManager {
             val fpBefore = withContext(IO) { computeAssetsFingerprint(sources) }
             val fingerprintMatched = fpBefore.isNotEmpty() && fpBefore == LocalConfig.lastAssetsFingerprint
             val hasLocalTarget = !req.path.isNullOrBlank() || req.context.getExternalFilesDir(null) != null
-            val needLocalSave = hasLocalTarget &&
-                (!fingerprintMatched || !localAssetsZipExists(req.context, req.path, assetsZipName))
+            val needLocalSave = hasLocalTarget && (
+                req.force ||
+                    !fingerprintMatched ||
+                    !localAssetsZipExists(req.context, req.path, assetsZipName)
+                )
             val needCloudUpload = req.uploadCloud && (
-                !fingerprintMatched ||
+                req.force ||
+                    !fingerprintMatched ||
                     LocalConfig.lastAssetsTarget != targetKey ||
                     !AppCloudStorage.assetsBackupExists(assetsZipName, req.uploadWebDavFallback)
                 )
@@ -272,8 +288,12 @@ object AssetsBackupManager {
                 localSaved = localSaved,
                 cloudUploaded = cloudUploaded
             )
-            if (cloudUploaded && req.showUserFeedback) {
-                appCtx.toastOnUi(R.string.assets_backup_synced)
+            if (req.showUserFeedback) {
+                if (cloudUploaded) {
+                    appCtx.toastOnUi(R.string.assets_backup_synced)
+                } else if (localSaved) {
+                    appCtx.toastOnUi(R.string.assets_backup_local_saved)
+                }
             }
         } catch (e: CancellationException) {
             throw e

@@ -2,17 +2,31 @@ package io.legado.app.help.reader
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import android.app.Application
 import io.legado.app.help.book.highlight.HighlightPackageParser
 import io.legado.app.help.book.highlight.HighlightRule
 import io.legado.app.help.book.highlight.HighlightRuleStore
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.util.Base64
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ReaderAssetHighlightPackageTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
 
     @Test fun rulesRoundTripTheirSharedFontAndBackgroundThroughRed() {
         val assets = ReaderAssetStore(temporary.newFolder())

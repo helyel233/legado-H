@@ -11,6 +11,7 @@ import io.legado.app.help.book.CacheCloudIndexStore
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.pkg.PackageKind
+import io.legado.app.help.storage.AssetsBackupManager
 import io.legado.app.help.storage.Backup
 import io.legado.app.help.storage.Restore
 import io.legado.app.lib.cloud.CloudStorageBackend
@@ -100,7 +101,11 @@ object AppCloudStorage {
     suspend fun restore(name: String, assetsFileNames: List<String> = emptyList()) {
         // 主包与资源包的下载解压在 Backup.mutex 锁内执行（prepare），
         // 避免自动备份的删建把已解压内容清掉；主包下载/解压失败即中断恢复。
-        Restore.restoreLocked(Backup.backupPath) {
+        Restore.restoreLocked(
+            path = Backup.backupPath,
+            assetsOnly = false,
+            sourceFileName = name
+        ) { warnings ->
             val location = findBackupLocation(name)
             if (location != null && type == CloudStorageType.S3) {
                 s3Backend.downloadTo(location.containerId, name, File(Backup.zipFilePath), true)
@@ -123,9 +128,32 @@ object AppCloudStorage {
                     BackupArchiveExtractor.extract(assetsZip, File(Backup.backupPath), resetDestination = false)
                 } catch (e: Exception) {
                     io.legado.app.constant.AppLog.put("恢复资源包出错 $assetsName\n${e.localizedMessage}", e)
+                    warnings.add("资源包 $assetsName")
                 } finally {
                     assetsZip.delete()
                 }
+            }
+        }
+    }
+
+    suspend fun restoreAssetsOnly(assetsFileName: String) {
+        ensureNetwork()
+        Restore.restoreLocked(
+            path = Backup.backupPath,
+            assetsOnly = true,
+            sourceFileName = assetsFileName
+        ) {
+            val assetsZip = File(appCtx.cacheDir, "restore_assets_${UUID.randomUUID()}.zip")
+            try {
+                val assetLocation = if (type == CloudStorageType.S3) findAssetLocation(assetsFileName) else null
+                if (assetLocation != null && type == CloudStorageType.S3) {
+                    s3Backend.downloadTo(assetLocation.containerId, assetsFileName, assetsZip, true)
+                } else {
+                    storage(S3ContainerScope.MAIN_BACKUP).downloadTo(assetsFileName, assetsZip, true)
+                }
+                BackupArchiveExtractor.extract(assetsZip, File(Backup.backupPath), resetDestination = true)
+            } finally {
+                assetsZip.delete()
             }
         }
     }
@@ -143,7 +171,7 @@ object AppCloudStorage {
                     .distinct()
             } else {
                 storage(S3ContainerScope.MAIN_BACKUP).listFiles("")
-                    .filter { !it.isDir && it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) }
+                    .filter { !it.isDir && AssetsBackupManager.isAssetsZipName(it.displayName) }
                     .map { it.displayName }
                     .distinct()
             }
@@ -154,44 +182,40 @@ object AppCloudStorage {
      * 按主备份名筛选最匹配的资源包：
      * - 主包带设备后缀（如 `backup2026-11-24-PhoneA.zip`）：优先匹配 `backup_assets-PhoneA.zip`，
      *   若不存在则回退到无后缀 `backup_assets.zip`，若均无则返回空列表（绝不返回其他设备资源包）；
-     * - 主包无设备后缀（如 `backup2026-11-24.zip`）：只返回无后缀 `backup_assets.zip`，
-     *   不存在则返回空列表，避免混压其他设备资源包。
+     * - 主包无设备后缀（如 `backup.zip` / `backup2026-11-24.zip`）：依次尝试本机期望资源包名
+     *   （`AssetsBackupManager.getAssetsZipFileName()`）与无后缀 `backup_assets.zip`，均无则返回空列表。
      */
-    fun filterMatchingAssets(assetsNames: List<String>, mainBackupName: String): List<String> {
+    fun filterMatchingAssets(
+        assetsNames: List<String>,
+        mainBackupName: String,
+        localAssetsFileName: String = AssetsBackupManager.getAssetsZipFileName()
+    ): List<String> {
         if (assetsNames.isEmpty()) return emptyList()
         val deviceSuffix = Regex("^backup\\d{4}-\\d{2}-\\d{2}-(.+)\\.zip$", RegexOption.IGNORE_CASE)
             .matchEntire(mainBackupName.trim())
             ?.groupValues?.getOrNull(1)
             ?.takeIf { it.isNotBlank() }
         val defaultName = "$ASSETS_BACKUP_PREFIX.zip"
-        return if (deviceSuffix != null) {
+        val candidates = if (deviceSuffix != null) {
             val expectedName = "$ASSETS_BACKUP_PREFIX-$deviceSuffix.zip"
-            val normalizedExpectedName = expectedName.normalizeFileName()
-            val deviceMatched = assetsNames.firstOrNull {
-                it.equals(expectedName, ignoreCase = true)
-            } ?: assetsNames.firstOrNull {
-                it.equals(normalizedExpectedName, ignoreCase = true)
-            }
-            if (deviceMatched != null) {
-                listOf(deviceMatched)
-            } else {
-                assetsNames.firstOrNull { it.equals(defaultName, ignoreCase = true) }
-                    ?.let(::listOf)
-                    ?: emptyList()
-            }
+            listOf(expectedName, expectedName.normalizeFileName(), defaultName)
         } else {
-            assetsNames.firstOrNull { it.equals(defaultName, ignoreCase = true) }
-                ?.let(::listOf)
-                ?: emptyList()
+            buildList {
+                val localName = localAssetsFileName.trim()
+                if (localName.isNotEmpty()) {
+                    add(localName)
+                    add(localName.normalizeFileName())
+                }
+                add(defaultName)
+            }
         }
-    }
-
-    suspend fun hasBackup(name: String): Boolean {
-        return if (type == CloudStorageType.S3) {
-            findBackupLocation(name) != null
-        } else {
-            selectBackend().exists(name)
-        }
+        return candidates
+            .distinct()
+            .firstNotNullOfOrNull { candidate ->
+                assetsNames.firstOrNull { it.equals(candidate, ignoreCase = true) }
+            }
+            ?.let(::listOf)
+            ?: emptyList()
     }
 
     suspend fun lastBackup(): Result<CloudStorageFile?> {
@@ -202,18 +226,16 @@ object AppCloudStorage {
 
     suspend fun backup(fileName: String) {
         ensureNetwork()
-        storage(S3ContainerScope.MAIN_BACKUP).upload(fileName, Backup.zipFilePath)
-        // 仅当上传目标为 WebDAV 时才清理，避免 S3 备份误删 WebDAV 上的旧备份
-        if (type == CloudStorageType.WEBDAV) {
-            deleteOldWebDavBackups(fileName)
-        }
+        val targetBackend = storage(S3ContainerScope.MAIN_BACKUP)
+        targetBackend.upload(fileName, Backup.zipFilePath)
+        deleteOldBackups(targetBackend, fileName)
     }
 
     suspend fun backupToWebDav(fileName: String) {
         ensureNetwork()
         webDavBackend.upConfig()
         webDavBackend.upload(fileName, Backup.zipFilePath)
-        deleteOldWebDavBackups(fileName)
+        deleteOldBackups(webDavBackend, fileName)
     }
 
     /**
@@ -249,18 +271,8 @@ object AppCloudStorage {
             }.getOrDefault(false)
         }
         return runCatching {
-            val containers = S3ContainerManager.listContainers().filter { it.enabled }
-            if (containers.isEmpty()) {
-                storage(S3ContainerScope.MAIN_BACKUP).listFiles("")
-                    .any { !it.isDir && it.displayName == fileName }
-            } else {
-                containers.any { container ->
-                    runCatching {
-                        s3Backend.listFiles(container.id, "")
-                            .any { !it.isDir && it.displayName == fileName }
-                    }.getOrDefault(false)
-                }
-            }
+            storage(S3ContainerScope.MAIN_BACKUP).listFiles("")
+                .any { !it.isDir && it.displayName == fileName }
         }.getOrDefault(false)
     }
 
@@ -268,7 +280,7 @@ object AppCloudStorage {
      * 返回用于绑定资源包远端目标（`lastAssetsTarget`）的存储标识键。
      */
     fun assetsStorageKey(useWebDavFallback: Boolean = false): String {
-        return if (useWebDavFallback) {
+        return if (useWebDavFallback || type == CloudStorageType.WEBDAV) {
             listOf(
                 CloudStorageType.WEBDAV.name,
                 AppConfig.webDavDir.orEmpty(),
@@ -276,24 +288,28 @@ object AppCloudStorage {
                 appCtx.getPrefString(PreferKey.webDavAccount).orEmpty()
             ).joinToString("|")
         } else {
-            cacheStorageKey()
+            listOf(
+                type.name,
+                S3ContainerScope.MAIN_BACKUP.key,
+                S3ContainerManager.selectedContainerId(S3ContainerScope.MAIN_BACKUP).orEmpty()
+            ).joinToString("|")
         }
     }
 
     /**
-     * 自动删除 WebDAV 目录中之前的备份，只保留最新备份
+     * 自动删除当前备份目录/容器中之前的旧主包，只保留最新备份（跳过资源包与非 zip 临时文件）
      */
-    private suspend fun deleteOldWebDavBackups(fileName: String) {
+    private suspend fun deleteOldBackups(backend: CloudStorageBackend, fileName: String) {
         if (!AppConfig.webDavDeleteOldBackup) return
-        if (!webDavBackend.isOk) return
+        if (!backend.isOk) return
         runCatching {
-            webDavBackend.listFiles("")
+            backend.listFiles("")
                 .filter { !it.isDir && it.displayName.startsWith("backup") }
-                .filter { !it.displayName.startsWith("backup_assets", ignoreCase = true) }
+                .filter { !it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) }
                 .filter { it.displayName != fileName && it.displayName.endsWith(".zip", ignoreCase = true) }
                 .forEach { file ->
                     runCatching {
-                        webDavBackend.delete(file.displayName)
+                        backend.delete(file.displayName)
                     }.onFailure {
                         io.legado.app.constant.AppLog.put(
                             appCtx.getString(R.string.misc_failed_delete_old_cloud_backup, file.displayName, it.localizedMessage), it
@@ -823,7 +839,8 @@ object AppCloudStorage {
                 .filter {
                     !it.isDir &&
                         it.displayName.startsWith("backup") &&
-                        !it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true)
+                        !it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) &&
+                        it.displayName.endsWith(".zip", ignoreCase = true)
                 }
         }
     }
@@ -846,7 +863,8 @@ object AppCloudStorage {
                     .filter {
                         !it.isDir &&
                             it.displayName.startsWith("backup") &&
-                            !it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true)
+                            !it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) &&
+                            it.displayName.endsWith(".zip", ignoreCase = true)
                     }
                     .map { file ->
                         S3BackupIndexItem(file.displayName, file.lastModify, file.size, container.id)
@@ -860,7 +878,7 @@ object AppCloudStorage {
         return S3ContainerManager.listContainers().filter { it.enabled }.flatMap { container ->
             runCatching {
                 s3Backend.listFiles(container.id, "")
-                    .filter { !it.isDir && it.displayName.startsWith(ASSETS_BACKUP_PREFIX, ignoreCase = true) }
+                    .filter { !it.isDir && AssetsBackupManager.isAssetsZipName(it.displayName) }
                     .map { file ->
                         S3BackupIndexItem(file.displayName, file.lastModify, file.size, container.id)
                     }

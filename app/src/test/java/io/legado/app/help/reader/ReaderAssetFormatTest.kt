@@ -1,11 +1,25 @@
 package io.legado.app.help.reader
 
+import android.app.Application
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.nio.ByteBuffer
 import java.util.Base64
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ReaderAssetFormatTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     @Test fun recognizesPngDimensionsAndTableBasedFontsWithoutTrustingFileNames() {
         assertEquals(ReaderAssetFormat.Format("image", "image/png", "png", 1, 1), ReaderAssetFormat.inspect(ReaderAssetFixtures.png()))
         assertEquals("font/ttf", ReaderAssetFormat.inspect(ReaderAssetFixtures.sfnt()).mime)

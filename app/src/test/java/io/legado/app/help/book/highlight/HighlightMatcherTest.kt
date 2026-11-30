@@ -1,9 +1,24 @@
 package io.legado.app.help.book.highlight
 
+import android.app.Application
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class HighlightMatcherTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
+
     @Test fun literalSpecialCharactersAreNotRegularExpressions() {
         val matcher = HighlightMatcher(listOf(HighlightRule(keyword = "[a].")))
         assertEquals(listOf(2 to 6), matcher.matches("x [a]. y").map { it.start to it.end })

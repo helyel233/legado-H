@@ -329,6 +329,7 @@ object Backup {
         uploadCloud: Boolean = true,
         uploadWebDavFallback: Boolean = false,
         isManual: Boolean = false,
+        includeAssets: Boolean = true,
         onProgress: ((BackupProgress) -> Unit)? = null
     ) {
         val appContext = context.applicationContext ?: context
@@ -338,7 +339,7 @@ object Backup {
                 mainSucceeded = backup(appContext, path, uploadCloud, uploadWebDavFallback, onProgress)
             }
         }
-        if (mainSucceeded && AppConfig.backupAssetsSeparately) {
+        if (mainSucceeded && includeAssets && AppConfig.backupAssetsSeparately) {
             AssetsBackupManager.enqueueAsync(
                 context = appContext,
                 path = path,
@@ -809,6 +810,24 @@ object Backup {
         treeDoc.findFile(tmpName)?.delete()
         val tmpDoc = treeDoc.createFile("", tmpName)
             ?: throw NoStackTraceException("创建临时文件失败")
+        var keepTmpOnFailure = false
+        fun copyDocStream(targetDoc: DocumentFile, mode: String? = null) {
+            val input = context.contentResolver.openInputStream(tmpDoc.uri)
+                ?: throw NoStackTraceException("读取临时文件失败")
+            input.use { inStream ->
+                val output = if (mode != null) {
+                    context.contentResolver.openOutputStream(targetDoc.uri, mode)
+                } else {
+                    targetDoc.openOutputStream()
+                } ?: throw NoStackTraceException("打开目标文件失败")
+                output.use { outStream ->
+                    inStream.copyTo(outStream, COPY_BUFFER_SIZE)
+                }
+            }
+            if (sourceFile.length() > 0L && targetDoc.length() == 0L) {
+                throw NoStackTraceException("写入目标文件后大小为 0")
+            }
+        }
         try {
             val outputS = tmpDoc.openOutputStream()
                 ?: throw NoStackTraceException("打开OutputStream失败")
@@ -818,35 +837,69 @@ object Backup {
                 }
             }
             val oldDoc = treeDoc.findFile(fileName)
-            oldDoc?.delete()
-            val renamed = runCatching {
-                DocumentsContract.renameDocument(context.contentResolver, tmpDoc.uri, fileName)
-            }.getOrNull()
-            if (renamed == null) {
-                // provider 不支持重命名：退回复制临时文件内容到目标，失败必抛异常并清理残余空文件
-                val fileDoc = treeDoc.createFile("", fileName)
-                    ?: throw NoStackTraceException("创建文件失败")
-                try {
-                    val input = context.contentResolver.openInputStream(tmpDoc.uri)
-                        ?: throw NoStackTraceException("读取临时文件失败")
-                    val output = fileDoc.openOutputStream()
-                        ?: throw NoStackTraceException("打开目标文件失败")
-                    input.use { inStream ->
-                        output.use { outStream ->
-                            inStream.copyTo(outStream, COPY_BUFFER_SIZE)
+            if (oldDoc == null) {
+                val renamed = runCatching {
+                    DocumentsContract.renameDocument(context.contentResolver, tmpDoc.uri, fileName)
+                }.getOrNull()
+                if (renamed == null) {
+                    val fileDoc = treeDoc.createFile("", fileName)
+                        ?: throw NoStackTraceException("创建文件失败")
+                    try {
+                        copyDocStream(fileDoc)
+                    } catch (t: Throwable) {
+                        runCatching { fileDoc.delete() }
+                        keepTmpOnFailure = true
+                        AppLog.put("SAF 写入新备份失败，已保留临时文件 $tmpName：${t.localizedMessage}", t)
+                        throw t
+                    }
+                }
+            } else {
+                val bakName = "$fileName.bak"
+                runCatching { treeDoc.findFile(bakName)?.delete() }
+                val bakUri = runCatching {
+                    DocumentsContract.renameDocument(context.contentResolver, oldDoc.uri, bakName)
+                }.getOrNull()
+                if (bakUri != null) {
+                    try {
+                        val renamed = runCatching {
+                            DocumentsContract.renameDocument(context.contentResolver, tmpDoc.uri, fileName)
+                        }.getOrNull()
+                        if (renamed == null) {
+                            val fileDoc = treeDoc.createFile("", fileName)
+                                ?: throw NoStackTraceException("创建文件失败")
+                            try {
+                                copyDocStream(fileDoc)
+                            } catch (t: Throwable) {
+                                runCatching { fileDoc.delete() }
+                                throw t
+                            }
                         }
+                        val published = treeDoc.findFile(fileName)
+                        if (published == null || (sourceFile.length() > 0L && published.length() == 0L)) {
+                            throw NoStackTraceException("写入目标文件后大小为 0")
+                        }
+                        runCatching { DocumentFile.fromSingleUri(context, bakUri)?.delete() }
+                    } catch (t: Throwable) {
+                        runCatching { treeDoc.findFile(fileName)?.delete() }
+                        runCatching {
+                            DocumentsContract.renameDocument(context.contentResolver, bakUri, fileName)
+                        }
+                        throw t
                     }
-                    if (sourceFile.length() > 0L && fileDoc.length() == 0L) {
-                        throw NoStackTraceException("写入目标文件后大小为 0")
+                } else {
+                    try {
+                        copyDocStream(oldDoc, mode = "wt")
+                    } catch (t: Throwable) {
+                        keepTmpOnFailure = true
+                        AppLog.put("SAF 原地覆写旧备份失败，已保留临时文件 $tmpName：${t.localizedMessage}", t)
+                        throw t
                     }
-                } catch (t: Throwable) {
-                    runCatching { fileDoc.delete() }
-                    throw t
                 }
             }
         } finally {
-            // 成功（tmp 已改名）或失败都清理临时文件
-            runCatching { treeDoc.findFile(tmpName)?.delete() }
+            if (!keepTmpOnFailure) {
+                runCatching { treeDoc.findFile(tmpName)?.delete() }
+            }
         }
     }
 

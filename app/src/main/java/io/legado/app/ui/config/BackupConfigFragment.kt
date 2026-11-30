@@ -92,12 +92,19 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         const val KEY_IMPORT_OLD = "import_old"
     }
 
+    private enum class PendingBackupMode {
+        ALL,
+        PARAMS_ONLY,
+        ASSETS_ONLY
+    }
+
     private val viewModel by activityViewModels<ConfigViewModel>()
     private var _waitDialog: WaitDialog? = null
     private var _backupProgressDialog: BackupProgressDialog? = null
     private var restoreJob: Job? = null
     private var activeBackupPath: String? = null
     private var pendingS3FullBackupPath: String? = null
+    private var pendingBackupMode = PendingBackupMode.ALL
     private var assetsBackupState: AssetsBackupManager.AssetsBackupState =
         AssetsBackupManager.state.value
 
@@ -124,30 +131,61 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         }
     }
     private val backupDir = registerForActivityResult(HandleFileContract()) { result ->
+        val mode = pendingBackupMode
+        pendingBackupMode = PendingBackupMode.ALL
         result.uri?.let { uri ->
             if (uri.isContentScheme()) {
                 AppConfig.backupPath = uri.toString()
-                backup(uri.toString())
+                dispatchBackupAfterDir(uri.toString(), mode)
             } else {
                 uri.path?.let { path ->
                     AppConfig.backupPath = path
-                    backup(path)
+                    dispatchBackupAfterDir(path, mode)
                 }
             }
         }
     }
     private val restoreDoc = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
+            val selectedName = Restore.resolveUriFileName(appCtx, uri)
+            if (selectedName?.startsWith("backup_assets", ignoreCase = true) == true) {
+                startLocalRestore(uri, emptyList(), assetsOnly = true)
+                return@let
+            }
             obtainWaitDialog().setText(R.string.restore)
             obtainWaitDialog().show()
             val task = Coroutine.async(Coroutine.defaultScope) {
-                findLocalAssetsUris(uri)
-            }.onSuccess { assetsUris ->
+                val packageType = Restore.peekPackageType(appCtx, uri)
+                val assetsUris = if (packageType == Restore.PackageType.FULL) {
+                    findLocalAssetsUris(uri)
+                } else {
+                    emptyList()
+                }
+                packageType to assetsUris
+            }.onSuccess { (packageType, assetsUris) ->
                 _waitDialog?.dismiss()
-                askLocalRestore(uri, assetsUris)
+                when (packageType) {
+                    Restore.PackageType.ASSETS_ONLY -> {
+                        startLocalRestore(uri, emptyList(), assetsOnly = true)
+                    }
+                    Restore.PackageType.UNKNOWN -> {
+                        view?.post {
+                            showComposeConfirmDialog(
+                                title = str(R.string.restore),
+                                message = str(R.string.restore_unknown_package_confirm),
+                                onPositive = {
+                                    startLocalRestore(uri, emptyList(), assetsOnly = false)
+                                }
+                            )
+                        }
+                    }
+                    Restore.PackageType.FULL -> {
+                        askLocalRestore(uri, assetsUris)
+                    }
+                }
             }.onError {
                 _waitDialog?.dismiss()
-                askLocalRestore(uri, emptyList())
+                askLocalRestore(uri, emptyList(), assetsOnly = null)
             }
             obtainWaitDialog().setOnCancelListener {
                 task.cancel()
@@ -258,7 +296,6 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                             key = PreferKey.webDavDeviceName,
                             title = str(R.string.webdav_device_name),
                             summary = ctx.getPrefString(PreferKey.webDavDeviceName),
-                            visible = webDavVisible,
                             onClick = {
                                 showTextSettingDialog(
                                     key = PreferKey.webDavDeviceName,
@@ -352,7 +389,12 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                             key = KEY_WEB_DAV_BACKUP,
                             title = str(R.string.backup),
                             summary = backupActionSummary(),
-                            onClick = { backup() }
+                            onClick = { backup() },
+                            onLongClick = if (AppConfig.backupAssetsSeparately) {
+                                { showSplitBackupDialog() }
+                            } else {
+                                null
+                            }
                         ),
                         SettingActionSpec(
                             key = KEY_WEB_DAV_RESTORE,
@@ -635,9 +677,76 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     }
 
 
-    fun backup(ignoreS3FullPrompt: Boolean = false) {
+    private fun showSplitBackupDialog() {
+        val options = listOf(
+            str(R.string.backup_params_only),
+            str(R.string.backup_assets_only)
+        )
+        ctx.showComposeChoiceListDialog(
+            title = str(R.string.backup),
+            labels = options
+        ) { index ->
+            when (index) {
+                0 -> backup(includeAssets = false)
+                1 -> backupAssetsOnly()
+            }
+        }
+    }
+
+    private fun dispatchBackupAfterDir(backupPath: String, mode: PendingBackupMode) {
+        when (mode) {
+            PendingBackupMode.ALL -> backup(backupPath, includeAssets = true)
+            PendingBackupMode.PARAMS_ONLY -> backup(backupPath, includeAssets = false)
+            PendingBackupMode.ASSETS_ONLY -> enqueueAssetsOnlyBackup(backupPath)
+        }
+    }
+
+    private fun backupAssetsOnly() {
         val backupPath = AppConfig.backupPath
         if (backupPath.isNullOrEmpty()) {
+            pendingBackupMode = PendingBackupMode.ASSETS_ONLY
+            backupDir.launch()
+            return
+        }
+        if (backupPath.isContentScheme()) {
+            lifecycleScope.launch {
+                val canWrite = withContext(IO) {
+                    FileDoc.fromDir(backupPath).checkWrite()
+                }
+                if (canWrite) {
+                    enqueueAssetsOnlyBackup(backupPath)
+                } else {
+                    pendingBackupMode = PendingBackupMode.ASSETS_ONLY
+                    backupDir.launch()
+                }
+            }
+        } else {
+            PermissionsCompat.Builder()
+                .addPermissions(*Permissions.Group.STORAGE)
+                .rationale(R.string.tip_perm_request_storage)
+                .onGranted {
+                    enqueueAssetsOnlyBackup(backupPath)
+                }
+                .request()
+        }
+    }
+
+    private fun enqueueAssetsOnlyBackup(backupPath: String) {
+        AssetsBackupManager.enqueueAsync(
+            context = ctx.applicationContext,
+            path = backupPath,
+            uploadCloud = hasCloudStorageAccount(),
+            uploadWebDavFallback = false,
+            showUserFeedback = true,
+            force = true
+        )
+    }
+
+    fun backup(ignoreS3FullPrompt: Boolean = false, includeAssets: Boolean = true) {
+        val backupPath = AppConfig.backupPath
+        val mode = if (includeAssets) PendingBackupMode.ALL else PendingBackupMode.PARAMS_ONLY
+        if (backupPath.isNullOrEmpty()) {
+            pendingBackupMode = mode
             backupDir.launch()
         } else {
             if (backupPath.isContentScheme()) {
@@ -646,13 +755,23 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                         FileDoc.fromDir(backupPath).checkWrite()
                     }
                     if (canWrite) {
-                        backup(backupPath, uploadCloud = true, checkS3FullPrompt = !ignoreS3FullPrompt)
+                        backup(
+                            backupPath,
+                            uploadCloud = true,
+                            checkS3FullPrompt = !ignoreS3FullPrompt,
+                            includeAssets = includeAssets
+                        )
                     } else {
+                        pendingBackupMode = mode
                         backupDir.launch()
                     }
                 }
             } else {
-                backupUsePermission(backupPath, checkS3FullPrompt = !ignoreS3FullPrompt)
+                backupUsePermission(
+                    backupPath,
+                    checkS3FullPrompt = !ignoreS3FullPrompt,
+                    includeAssets = includeAssets
+                )
             }
         }
     }
@@ -661,8 +780,10 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         backupPath: String,
         uploadCloud: Boolean = true,
         uploadWebDavFallback: Boolean = false,
-        checkS3FullPrompt: Boolean = true
+        checkS3FullPrompt: Boolean = true,
+        includeAssets: Boolean = true
     ) {
+        pendingBackupMode = if (includeAssets) PendingBackupMode.ALL else PendingBackupMode.PARAMS_ONLY
         if (uploadCloud && checkS3FullPrompt && shouldShowS3FullWebDavFallback()) {
             showS3FullWebDavFallbackDialog(backupPath)
             return
@@ -683,14 +804,15 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                 path = backupPath,
                 uploadCloud = uploadCloud,
                 uploadWebDavFallback = uploadWebDavFallback,
-                isManual = true
+                isManual = true,
+                includeAssets = includeAssets
             ) { progress ->
                 BackupProgressHolder.update(progress)
             }
         }.onSuccess {
             BackupProgressHolder.update(null)
             dismissBackupProgressDialog()
-            notifyBackupResult(success = true, detail = null)
+            notifyBackupResult(success = true, detail = null, includeAssets = includeAssets)
         }.onError { e ->
             BackupProgressHolder.update(null)
             dismissBackupProgressDialog()
@@ -699,7 +821,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
             }
             val detail = e.localizedMessage.orEmpty()
             AppLog.put(appCtx.getString(R.string.backup_fail, detail), e)
-            notifyBackupResult(success = false, detail = detail)
+            notifyBackupResult(success = false, detail = detail, includeAssets = includeAssets)
         }.onFinally {
             activeBackupPath = null
         }
@@ -716,9 +838,13 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
      * 这里不做前台服务保活（方案 A 边界）：进程被系统回收时备份仍会中断，通知也不会发出——
      * 这是保守方案的已知取舍，需要「保证跑完」时再升级为前台服务（方案 B）。
      */
-    private fun notifyBackupResult(success: Boolean, detail: String?) {
+    private fun notifyBackupResult(
+        success: Boolean,
+        detail: String?,
+        includeAssets: Boolean = true
+    ) {
         val message = if (success) {
-            if (AppConfig.backupAssetsSeparately) {
+            if (includeAssets && AppConfig.backupAssetsSeparately) {
                 appCtx.getString(R.string.backup_success_async_assets)
             } else {
                 appCtx.getString(R.string.backup_success)
@@ -860,24 +986,35 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
 
     private fun retryActiveBackup(uploadCloud: Boolean, uploadWebDavFallback: Boolean) {
         val path = pendingS3FullBackupPath ?: activeBackupPath
+        val includeAssets = pendingBackupMode != PendingBackupMode.PARAMS_ONLY
         pendingS3FullBackupPath = null
         if (path.isNullOrBlank()) {
-            backup(ignoreS3FullPrompt = true)
+            backup(ignoreS3FullPrompt = true, includeAssets = includeAssets)
         } else {
             backup(
                 path,
                 uploadCloud = uploadCloud,
                 uploadWebDavFallback = uploadWebDavFallback,
-                checkS3FullPrompt = false
+                checkS3FullPrompt = false,
+                includeAssets = includeAssets
             )
         }
     }
-    private fun backupUsePermission(path: String, checkS3FullPrompt: Boolean = true) {
+    private fun backupUsePermission(
+        path: String,
+        checkS3FullPrompt: Boolean = true,
+        includeAssets: Boolean = true
+    ) {
         PermissionsCompat.Builder()
             .addPermissions(*Permissions.Group.STORAGE)
             .rationale(R.string.tip_perm_request_storage)
             .onGranted {
-                backup(path, uploadCloud = true, checkS3FullPrompt = checkS3FullPrompt)
+                backup(
+                    path,
+                    uploadCloud = true,
+                    checkS3FullPrompt = checkS3FullPrompt,
+                    includeAssets = includeAssets
+                )
             }
             .request()
     }
@@ -909,29 +1046,73 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     }
 
     private suspend fun showRestoreDialog(context: Context) {
-        val names = withContext(IO) {
+        val (names, assetsNames) = withContext(IO) {
             ensureCloudStorageForRestore()
-            AppCloudStorage.getBackupNames()
+            AppCloudStorage.getBackupNames() to AppCloudStorage.listAssetsBackupNames()
         }
         if (AppCloudStorage.isJianGuoYun && names.size > 700) {
             context.toastOnUi(str(R.string.backup_nutstore_limit))
         }
-        if (names.isNotEmpty()) {
-            currentCoroutineContext().ensureActive()
-                withContext(Main) {
-                    context.showComposeChoiceListDialog(
-                        title = context.getString(R.string.select_restore_file),
-                        labels = names
-                    ) { index ->
-                        if (index in 0 until names.size) {
-                            view?.post {
-                                restoreWebDav(names[index])
-                            }
+        if (names.isEmpty() && assetsNames.isEmpty()) {
+            throw NoStackTraceException("Cloud storage backup file not found")
+        }
+        currentCoroutineContext().ensureActive()
+        withContext(Main) {
+            if (assetsNames.isNotEmpty()) {
+                val labels = listOf(context.getString(R.string.restore_assets_only)) + names
+                context.showComposeChoiceListDialog(
+                    title = context.getString(R.string.select_restore_file),
+                    labels = labels
+                ) { index ->
+                    if (index == 0) {
+                        view?.post {
+                            showCloudAssetsRestoreDialog(context, assetsNames)
+                        }
+                    } else if (index in 1 until labels.size) {
+                        view?.post {
+                            restoreWebDav(names[index - 1])
                         }
                     }
                 }
-        } else {
-            throw NoStackTraceException("Cloud storage backup file not found")
+            } else {
+                context.showComposeChoiceListDialog(
+                    title = context.getString(R.string.select_restore_file),
+                    labels = names
+                ) { index ->
+                    if (index in 0 until names.size) {
+                        view?.post {
+                            restoreWebDav(names[index])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showCloudAssetsRestoreDialog(context: Context, assetsNames: List<String>) {
+        context.showComposeChoiceListDialog(
+            title = context.getString(R.string.restore_assets_only),
+            labels = assetsNames
+        ) { index ->
+            if (index in assetsNames.indices) {
+                startCloudAssetsRestore(assetsNames[index])
+            }
+        }
+    }
+
+    private fun startCloudAssetsRestore(assetsFileName: String) {
+        obtainWaitDialog().setText(R.string.restore)
+        obtainWaitDialog().show()
+        val task = Coroutine.async(Coroutine.defaultScope) {
+            AppCloudStorage.restoreAssetsOnly(assetsFileName)
+        }.onError {
+            AppLog.put(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage), it)
+            appCtx.toastOnUi(appCtx.getString(R.string.backup_cloud_restore_fail, it.localizedMessage))
+        }.onFinally {
+            _waitDialog?.dismiss()
+        }
+        obtainWaitDialog().setOnCancelListener {
+            task.cancel()
         }
     }
 
@@ -1048,7 +1229,7 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     private fun scanLocalAssetsInDir(dir: File): List<Pair<Uri, String>> {
         if (!dir.isDirectory) return emptyList()
         return dir.listFiles()
-            ?.filter { it.isFile && it.length() > 0L && it.name.startsWith("backup_assets", ignoreCase = true) }
+            ?.filter { it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(it.name) }
             ?.map { Uri.fromFile(it) to it.name }
             .orEmpty()
     }
@@ -1056,7 +1237,10 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
     private fun scanLocalAssetsInTree(treeUri: Uri): List<Pair<Uri, String>> {
         return runCatching {
             DocumentFile.fromTreeUri(appCtx, treeUri)?.listFiles()
-                ?.filter { it.isFile && it.length() > 0L && it.name?.startsWith("backup_assets", ignoreCase = true) == true }
+                ?.filter {
+                    val name = it.name ?: return@filter false
+                    it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(name)
+                }
                 ?.mapNotNull { doc -> doc.name?.let { doc.uri to it } }
                 .orEmpty()
         }.getOrDefault(emptyList())
@@ -1087,16 +1271,23 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                     }
                 }
                 return dirDoc.listFiles()
-                    .filter { it.isFile && it.length() > 0L && it.name?.startsWith("backup_assets", ignoreCase = true) == true }
+                    .filter {
+                        val name = it.name ?: return@filter false
+                        it.isFile && it.length() > 0L && AssetsBackupManager.isAssetsZipName(name)
+                    }
                     .mapNotNull { doc -> doc.name?.let { doc.uri to it } }
             }
             null
         }.getOrNull()
     }
 
-    private fun askLocalRestore(uri: Uri, assetsUris: List<Pair<Uri, String>>) {
+    private fun askLocalRestore(
+        uri: Uri,
+        assetsUris: List<Pair<Uri, String>>,
+        assetsOnly: Boolean? = false
+    ) {
         if (assetsUris.isEmpty()) {
-            startLocalRestore(uri, emptyList())
+            startLocalRestore(uri, emptyList(), assetsOnly = assetsOnly)
             return
         }
         view?.post {
@@ -1105,17 +1296,21 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                 message = str(R.string.backup_assets_restore_path_message, assetsUris.joinToString("\n") { it.second }),
                 positiveText = str(R.string.ui_main_restore_all),
                 negativeText = str(R.string.ui_main_main_package_only),
-                onPositive = { startLocalRestore(uri, assetsUris.map { it.first }) },
-                onNegative = { startLocalRestore(uri, emptyList()) }
+                onPositive = { startLocalRestore(uri, assetsUris.map { it.first }, assetsOnly = assetsOnly) },
+                onNegative = { startLocalRestore(uri, emptyList(), assetsOnly = assetsOnly) }
             )
         }
     }
 
-    private fun startLocalRestore(uri: Uri, assetsUris: List<Uri>) {
+    private fun startLocalRestore(
+        uri: Uri,
+        assetsUris: List<Uri>,
+        assetsOnly: Boolean? = null
+    ) {
         obtainWaitDialog().setText(R.string.restore)
         obtainWaitDialog().show()
         val task = Coroutine.async(Coroutine.defaultScope) {
-            Restore.restore(appCtx, uri, assetsUris)
+            Restore.restore(appCtx, uri, assetsUris, assetsOnly)
         }.onFinally {
             _waitDialog?.dismiss()
         }

@@ -1,15 +1,29 @@
 package io.legado.app.model.localBook.epubcore.direct
 
+import android.app.Application
 import android.text.TextPaint
 import io.legado.app.model.localBook.epubcore.layout.EpubCoreLayoutConfig
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.File
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE, qualifiers = "zh")
 class TextReaderFoundationTest {
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     private val imageData = "data:image/png;base64," +
         "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAi0lEQVR4nO3ZwQ2AMAwEQaqjHMqhXfgjwAEUVrH3pPyi6DxPZ5qCzMu6jXyi+VIO/RqDLohC0KVwBLoQCkCXwRHoIgKQAHQJ+nQDOObJ3asIIEBSgNZ3BBAgKUBrBBCgAECvPgIIMAjAXQQYCeAL1q8AlXcCboQEKLwZ9l+g8u/Q6fAVIMLBM2JE8+3HV41/URvfSgAAAABJRU5ErkJggg=="
 

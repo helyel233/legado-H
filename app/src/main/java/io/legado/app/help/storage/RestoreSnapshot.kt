@@ -179,6 +179,16 @@ internal object RestoreSnapshot {
         if (File(backupDir, io.legado.app.help.reader.ReaderAssets.BACKUP_DIR).isDirectory) {
             targets.add(io.legado.app.help.reader.ReaderAssets.store.directory)
         }
+        if (File(backupDir, Backup.fontsDirName).isDirectory) {
+            targets.add(appCtx.externalFiles.getFile("font"))
+        }
+        if (File(backupDir, "covers").isDirectory) {
+            targets.add(appCtx.externalFiles.getFile("covers"))
+        }
+        if (File(backupDir, "bg").isDirectory) {
+            targets.add(appCtx.externalFiles.getFile("bg"))
+        }
+        // shortcut: book_cache/ 可能很大，不做快照回滚；后续需要大文件增量回滚时再补
         return targets.distinctBy { it.absolutePath }
     }
 

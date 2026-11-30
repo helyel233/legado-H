@@ -150,7 +150,10 @@
     <string name="backup_success_async_assets">备份成功（美术/封面资源包如有变更将在后台同步）</string>
     <string name="assets_backup_failed">美术/封面资源包备份失败：%s</string>
     <string name="assets_backup_auto_failed">后台美术/封面资源包备份失败：%s</string>
+    <string name="backup_params_only">仅备份参数包</string>
+    <string name="backup_assets_only">仅备份资源包</string>
     <string name="assets_backup_synced">美术/封面资源包后台同步完成</string>
+    <string name="assets_backup_local_saved">美术/封面资源包已保存至本地</string>
     <string name="assets_backup_status_checking">正在检查美术/封面资源变更…</string>
     <string name="assets_backup_status_packing">正在打包美术/封面资源…</string>
     <string name="assets_backup_status_uploading">后台同步美术/封面资源中…</string>
@@ -168,6 +171,11 @@
     <string name="backup_fail">备份失败\n%s</string>
     <string name="on_restore">正在恢复</string>
     <string name="restore_success">恢复成功，即将自动重启应用</string>
+    <string name="restore_assets_only">仅恢复资源包…</string>
+    <string name="restore_assets_success">资源已恢复，如主题未生效请手动重启</string>
+    <string name="restore_completed_with_warnings">恢复完成，%1$d 项资源失败（详见日志）</string>
+    <string name="restore_partial_rerun">已恢复数据但资源未完成，请重跑恢复</string>
+    <string name="restore_unknown_package_confirm">未能识别备份包类型，是否按全量恢复继续？</string>
     <string name="restore_fail">恢复失败</string>
     <string name="screen_direction">屏幕方向</string>
     <string name="screen_sensor">跟随传感器</string>
@@ -1442,7 +1450,7 @@
     <string name="backup_assets_separately_s">将字体、背景图、角色头像拆分为独立的 backup_assets.zip；内容未变化时自动跳过上传，主备份包保持轻量。恢复时先恢复主包，再按需恢复资源包</string>
     <string name="webdav_delete_old_backup_t">自动删除旧备份</string>
     <string name="custom_group_add_suffix">（添加分组）</string>
-    <string name="webdav_delete_old_backup_s">上传备份成功后自动删除 WebDAV 目录中之前的备份文件，只保留最新备份</string>
+    <string name="webdav_delete_old_backup_s">上传备份成功后自动删除云端备份目录中之前的备份文件，只保留最新备份（对 WebDAV 与 S3 均生效）</string>
     <string name="webdav_backup_cover_t">备份书架封面</string>
     <string name="webdav_backup_cover_s">将书架中本地存储的封面文件上传到 WebDAV 的 covers 目录，恢复备份时自动下载还原</string>
     <string name="webdav_application_authorization_error">webDav应用验证失败</string>

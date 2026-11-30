@@ -1,15 +1,29 @@
 package io.legado.app.help.reader
 
+import android.app.Application
 import com.google.gson.Gson
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 import java.io.File
 import java.io.InputStream
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ReaderAssetStoreTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Before
+    fun setUpAppCtx() {
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
     private fun store() = ReaderAssetStore(temporary.newFolder())
 
     @Test fun importsByContentAndKeepsReferencesStableAcrossRename() {
