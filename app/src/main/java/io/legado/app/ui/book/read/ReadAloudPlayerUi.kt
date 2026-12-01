@@ -65,8 +65,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,7 +105,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.LegadoMiuixSlider
 import io.legado.app.ui.widget.compose.releaseComposeImage
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.R
 import io.legado.app.help.ai.AiReadAloudRolePreviewSegment
 import io.legado.app.help.config.AppConfig
@@ -2104,31 +2105,29 @@ private fun MinimalProgress(
             .coerceIn(0f, 1f)
     }
     val progress = draggingProgress ?: state.progress
+    val sliderPalette = rememberAppDialogStyle().toMiuixPalette().copy(
+        accent = colors.primaryText,
+        surfaceVariant = colors.panel
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(32.dp)
     ) {
-        Slider(
+        LegadoMiuixSlider(
             value = progress.coerceIn(0f, 1f),
             onValueChange = { draggingProgress = snapProgress(it) },
+            palette = sliderPalette,
+            valueRange = 0f..1f,
+            enabled = state.paragraphCount > 1,
             onValueChangeFinished = {
                 draggingProgress?.let(onProgressSeek)
                 draggingProgress = null
             },
-            enabled = state.paragraphCount > 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
-                .clip(actionShape),
-            colors = SliderDefaults.colors(
-                thumbColor = colors.primaryText,
-                activeTrackColor = colors.primaryText,
-                inactiveTrackColor = colors.panel,
-                disabledThumbColor = colors.subtleText,
-                disabledActiveTrackColor = colors.panel,
-                disabledInactiveTrackColor = colors.panel
-            )
+                .clip(actionShape)
         )
         if (false) {
         Row(

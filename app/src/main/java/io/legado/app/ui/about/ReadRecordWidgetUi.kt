@@ -2,20 +2,31 @@ package io.legado.app.ui.about
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
-import android.text.InputType
+import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageView
-import android.widget.LinearLayout
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.Book
@@ -23,22 +34,24 @@ import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.help.config.CoverCollectionManager.isRealCoverPath
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.applyUiInputStyle
-import io.legado.app.lib.theme.applyUiSectionTitleStyle
-import io.legado.app.lib.theme.applyUiSubtleButtonStyle
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.BookCover
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.ui.book.info.BookInfoNavigator
 import io.legado.app.ui.book.search.SearchActivity
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.findAppCompatActivity
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.ColorUtils
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 
@@ -139,62 +152,91 @@ object ReadRecordRankDialog {
         formatDuring: (Long) -> String,
         onDeleteRecord: ((ReadRecordRankItem) -> Unit)? = null
     ) {
-        val container = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20.dpToPx(), 20.dpToPx(), 20.dpToPx(), 8.dpToPx())
-            addView(
-                androidx.appcompat.widget.AppCompatTextView(context).apply {
-                    text = context.getString(R.string.read_record_read_rank)
-                    applyUiSectionTitleStyle(context)
-                    textSize = 18f
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-            addView(
-                ComposeView(context).apply {
-                    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                    setContent {
-                        LegadoComposeTheme {
-                            Box(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                ReadRecordRankDialogContent(
-                                    items = items,
-                                    formatDuring = formatDuring,
-                                    onClick = {
-                                        context.openReadRecordBook(it.book, it.displayName)
-                                    },
-                                    onLongClick = { item, removeItem ->
-                                        context.showReadRecordBookActionDialog(
-                                            title = item.book?.name ?: item.snapshot?.name ?: item.displayName,
-                                            book = item.book,
-                                            fallbackName = item.displayName
-                                        ) {
-                                            onDeleteRecord?.invoke(item)
-                                            removeItem()
-                                        }
-                                    },
-                                    modifier = Modifier.height(420.dp)
+        val activity = context.findAppCompatActivity() ?: return
+        activity.showDialogFragment(
+            ReadRecordRankDialogFragment.create(items, formatDuring, onDeleteRecord)
+        )
+    }
+}
+
+class ReadRecordRankDialogFragment : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    private var items: List<ReadRecordRankItem>? = null
+    private var formatDuring: ((Long) -> String)? = null
+    private var onDeleteRecord: ((ReadRecordRankItem) -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val context = requireContext()
+        return ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val rankItems = items
+                    val formatter = formatDuring
+                    DismissWhenCallbackMissing(
+                        missing = rankItems == null || formatter == null,
+                        dismiss = ::dismissAllowingStateLoss
+                    )
+                    if (rankItems != null && formatter != null) {
+                        val palette = rememberAppDialogStyle().toMiuixPalette()
+                        AppDialogFrame(
+                            title = stringResource(R.string.read_record_read_rank),
+                            scrollContent = false,
+                            content = {
+                                Box(modifier = Modifier.padding(horizontal = 4.dp)) {
+                                    ReadRecordRankDialogContent(
+                                        items = rankItems,
+                                        formatDuring = formatter,
+                                        onClick = {
+                                            context.openReadRecordBook(it.book, it.displayName)
+                                        },
+                                        onLongClick = { item, removeItem ->
+                                            context.showReadRecordBookActionDialog(
+                                                title = item.book?.name ?: item.snapshot?.name ?: item.displayName,
+                                                book = item.book,
+                                                fallbackName = item.displayName
+                                            ) {
+                                                onDeleteRecord?.invoke(item)
+                                                removeItem()
+                                            }
+                                        },
+                                        modifier = Modifier.height(420.dp)
+                                    )
+                                }
+                            },
+                            actions = {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(android.R.string.ok),
+                                    palette = palette,
+                                    primary = true,
+                                    onClick = ::dismissAllowingStateLoss
                                 )
                             }
-                        }
+                        )
                     }
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    420.dpToPx()
-                ).apply {
-                    topMargin = 14.dpToPx()
                 }
-            )
+            }
         }
-        AlertDialog.Builder(context)
-            .setView(container)
-            .setPositiveButton(android.R.string.ok, null)
-            .create()
-            .applyTint()
-            .show()
+    }
+
+    companion object {
+        fun create(
+            items: List<ReadRecordRankItem>,
+            formatDuring: (Long) -> String,
+            onDeleteRecord: ((ReadRecordRankItem) -> Unit)?
+        ): ReadRecordRankDialogFragment {
+            return ReadRecordRankDialogFragment().apply {
+                this.items = items
+                this.formatDuring = formatDuring
+                this.onDeleteRecord = onDeleteRecord
+            }
+        }
     }
 }
 
@@ -203,92 +245,132 @@ fun Context.showReadRecordGoalDialog(
     onPickAvatarRequest: (((String) -> Unit) -> Unit)? = null,
     onSave: (ReadRecordGoalConfig) -> Unit
 ) {
-    val container = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(20.dpToPx(), 12.dpToPx(), 20.dpToPx(), 0)
-    }
-    container.applyUiBodyTypefaceDeep(uiTypeface())
-    val userNameInput = EditText(this).apply {
-        hint = getString(R.string.read_record_goal_user_name_hint)
-        setText(initial.userName.orEmpty())
-        inputType = InputType.TYPE_CLASS_TEXT
-        applyUiInputStyle(this@showReadRecordGoalDialog)
-    }
-    val avatarInput = EditText(this).apply {
-        hint = getString(R.string.read_record_goal_avatar_hint)
-        setText(initial.avatar.orEmpty())
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        applyUiInputStyle(this@showReadRecordGoalDialog)
-        maxLines = 2
-    }
-    val avatarButton = Button(this).apply {
-        text = getString(R.string.read_record_goal_avatar_pick)
-        applyUiSubtleButtonStyle(this@showReadRecordGoalDialog)
-        setOnClickListener {
-            onPickAvatarRequest?.invoke { value ->
-                avatarInput.setText(value)
-                avatarInput.setSelection(avatarInput.text?.length ?: 0)
+    val activity = findAppCompatActivity() ?: return
+    activity.showDialogFragment(
+        ReadRecordGoalDialogFragment.create(initial, onPickAvatarRequest, onSave)
+    )
+}
+
+class ReadRecordGoalDialogFragment : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    private var initial: ReadRecordGoalConfig? = null
+    private var onPickAvatarRequest: (((String) -> Unit) -> Unit)? = null
+    private var onSave: ((ReadRecordGoalConfig) -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val config = initial
+                    DismissWhenCallbackMissing(
+                        missing = config == null || onSave == null,
+                        dismiss = ::dismissAllowingStateLoss
+                    )
+                    if (config != null) {
+                        val palette = rememberAppDialogStyle().toMiuixPalette()
+                        var userName by remember(config) { mutableStateOf(config.userName.orEmpty()) }
+                        var avatar by remember(config) { mutableStateOf(config.avatar.orEmpty()) }
+                        var goalMinutes by remember(config) { mutableStateOf(config.dailyGoalMinutes.toString()) }
+                        AppDialogFrame(
+                            title = stringResource(R.string.read_record_goal_card),
+                            content = {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    AppDialogTextField(
+                                        value = userName,
+                                        onValueChange = { userName = it },
+                                        label = stringResource(R.string.read_record_goal_user_name),
+                                        placeholder = stringResource(R.string.read_record_goal_user_name_hint),
+                                        singleLine = true
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AppDialogTextField(
+                                            value = avatar,
+                                            onValueChange = { avatar = it },
+                                            label = stringResource(R.string.read_record_goal_avatar),
+                                            placeholder = stringResource(R.string.read_record_goal_avatar_hint),
+                                            maxLines = 2,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (onPickAvatarRequest != null) {
+                                            LegadoMiuixActionButton(
+                                                text = stringResource(R.string.read_record_goal_avatar_pick),
+                                                palette = palette,
+                                                onClick = {
+                                                    onPickAvatarRequest?.invoke { value ->
+                                                        avatar = value
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    AppDialogTextField(
+                                        value = goalMinutes,
+                                        onValueChange = { goalMinutes = it },
+                                        label = stringResource(R.string.read_record_goal_target),
+                                        placeholder = stringResource(R.string.read_record_goal_minutes),
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+                                }
+                            },
+                            actions = {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(android.R.string.cancel),
+                                    palette = palette,
+                                    onClick = ::dismissAllowingStateLoss
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                LegadoMiuixActionButton(
+                                    text = stringResource(android.R.string.ok),
+                                    palette = palette,
+                                    primary = true,
+                                    onClick = {
+                                        val minutes = goalMinutes.trim().toIntOrNull()?.coerceAtLeast(1) ?: 120
+                                        dismissAllowingStateLoss()
+                                        onSave?.invoke(
+                                            ReadRecordGoalConfig(
+                                                userName = userName.trim().ifBlank { null },
+                                                avatar = avatar.trim().ifBlank { null },
+                                                dailyGoalMinutes = minutes
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
             }
         }
     }
-    val goalInput = EditText(this).apply {
-        hint = getString(R.string.read_record_goal_minutes)
-        setText(initial.dailyGoalMinutes.toString())
-        inputType = InputType.TYPE_CLASS_NUMBER
-        applyUiInputStyle(this@showReadRecordGoalDialog)
+
+    companion object {
+        fun create(
+            initial: ReadRecordGoalConfig,
+            onPickAvatarRequest: (((String) -> Unit) -> Unit)?,
+            onSave: (ReadRecordGoalConfig) -> Unit
+        ): ReadRecordGoalDialogFragment {
+            return ReadRecordGoalDialogFragment().apply {
+                this.initial = initial
+                this.onPickAvatarRequest = onPickAvatarRequest
+                this.onSave = onSave
+            }
+        }
     }
-    fun sectionTitle(textRes: Int) =
-        androidx.appcompat.widget.AppCompatTextView(this).apply {
-            text = getString(textRes)
-            applyUiSectionTitleStyle(this@showReadRecordGoalDialog)
-        }
-    container.addView(sectionTitle(R.string.read_record_goal_user_name))
-    container.addView(userNameInput)
-    container.addView(sectionTitle(R.string.read_record_goal_avatar).apply {
-        setPadding(0, 14.dpToPx(), 0, 0)
-    })
-    container.addView(
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(
-                avatarInput,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = 10.dpToPx()
-                }
-            )
-            addView(
-                avatarButton,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-    )
-    container.addView(sectionTitle(R.string.read_record_goal_target).apply {
-        setPadding(0, 14.dpToPx(), 0, 0)
-    })
-    container.addView(goalInput)
-    AlertDialog.Builder(this)
-        .setTitle(R.string.read_record_goal_card)
-        .setView(container)
-        .setPositiveButton(android.R.string.ok) { _, _ ->
-            val minutes = goalInput.text?.toString()?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 120
-            onSave(
-                ReadRecordGoalConfig(
-                    userName = userNameInput.text?.toString()?.trim().orEmpty().ifBlank { null },
-                    avatar = avatarInput.text?.toString()?.trim().orEmpty().ifBlank { null },
-                    dailyGoalMinutes = minutes
-                )
-            )
-        }
-        .setNegativeButton(android.R.string.cancel, null)
-        .create()
-        .apply {
-            setOnShowListener { applyTint() }
-        }
-        .show()
 }
 
 fun buildReadRecordPreviewBackground(context: Context, weight: Float = 1f): GradientDrawable {

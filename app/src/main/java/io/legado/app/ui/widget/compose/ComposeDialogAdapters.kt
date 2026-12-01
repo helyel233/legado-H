@@ -33,7 +33,7 @@ fun Fragment.showComposeConfirmDialog(
             negativeText = negativeText.toString(),
             neutralText = neutralText?.toString(),
             dangerPositive = dangerPositive,
-            positiveRequiresCallback = true,
+            positiveRequiresCallback = onPositive != null || onPositiveWithCheck != null,
             negativeRequiresCallback = false,
             messageInContent = messageInContent,
             showNegative = showNegative,
@@ -120,6 +120,44 @@ fun Fragment.showComposeChoiceListDialog(
             negativeText = negativeText.toString(),
             onSelected = onSelected
         )
+    )
+}
+
+fun Context.showComposeConfirmDialog(
+    title: CharSequence,
+    message: CharSequence? = null,
+    positiveText: CharSequence = getString(android.R.string.ok),
+    negativeText: CharSequence = getString(android.R.string.cancel),
+    neutralText: CharSequence? = null,
+    dangerPositive: Boolean = false,
+    showNegative: Boolean = true,
+    messageInContent: Boolean = false,
+    onPositive: (() -> Unit)? = null,
+    onNegative: (() -> Unit)? = null,
+    onNeutral: (() -> Unit)? = null,
+    onDismissAction: (() -> Unit)? = null,
+    advancedToggleTitle: CharSequence? = null,
+    advancedCheckboxLabel: CharSequence? = null,
+    advancedCheckboxDefault: Boolean = false,
+    onPositiveWithCheck: ((Boolean) -> Unit)? = null
+) {
+    findAppCompatActivity()?.showComposeConfirmDialog(
+        title = title,
+        message = message,
+        positiveText = positiveText,
+        negativeText = negativeText,
+        neutralText = neutralText,
+        dangerPositive = dangerPositive,
+        showNegative = showNegative,
+        messageInContent = messageInContent,
+        onPositive = onPositive,
+        onNegative = onNegative,
+        onNeutral = onNeutral,
+        onDismissAction = onDismissAction,
+        advancedToggleTitle = advancedToggleTitle,
+        advancedCheckboxLabel = advancedCheckboxLabel,
+        advancedCheckboxDefault = advancedCheckboxDefault,
+        onPositiveWithCheck = onPositiveWithCheck
     )
 }
 
@@ -315,7 +353,7 @@ fun AppCompatActivity.showComposeConfirmDialog(
             negativeText = negativeText.toString(),
             neutralText = neutralText?.toString(),
             dangerPositive = dangerPositive,
-            positiveRequiresCallback = true,
+            positiveRequiresCallback = onPositive != null || onPositiveWithCheck != null,
             negativeRequiresCallback = false,
             messageInContent = messageInContent,
             showNegative = showNegative,
@@ -583,7 +621,7 @@ fun AppCompatActivity.showComposeNumberPickerDialog(
     )
 }
 
-private tailrec fun Context.findAppCompatActivity(): AppCompatActivity? {
+internal tailrec fun Context.findAppCompatActivity(): AppCompatActivity? {
     return when (this) {
         is AppCompatActivity -> this
         is androidx.appcompat.view.ContextThemeWrapper -> baseContext.findAppCompatActivity()

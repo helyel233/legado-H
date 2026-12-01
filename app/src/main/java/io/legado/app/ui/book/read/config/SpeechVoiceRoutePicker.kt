@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +49,9 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import splitties.init.appCtx
 
 @Composable
@@ -67,55 +71,48 @@ fun SpeechVoiceRoutePickerDialog(
     var selectedEmotion by remember(selectedGroupKey, currentRoute.emotionTag) {
         mutableStateOf(selectedGroup?.emotions?.firstOrNull { it.emotionTag == currentRoute.emotionTag })
     }
+    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
     Dialog(onDismissRequest = onDismiss) {
-        val context = LocalContext.current
-        CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(context.uiTypeface()))
+        AppSurfaceShell(
+            state = surfaceState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp),
-                color = colors.page,
-                shape = RoundedCornerShape(context.composePanelRadius()),
-                border = BorderStroke(1.dp, colors.stroke)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                if (selectedGroup == null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = title,
-                            color = colors.text,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onDismiss) {
-                            Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText)
-                        }
+            if (selectedGroup == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        color = colors.text,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText)
                     }
                 }
-                if (selectedGroup == null) {
-                    EnginePickerList(
-                        groups = groups,
-                        currentRoute = currentRoute,
-                        colors = colors,
-                        onGroupClick = { selectedGroupKey = it.key }
-                    )
-                } else {
-                    SpeakerPickerList(
-                        group = selectedGroup,
-                        currentRoute = currentRoute,
-                        selectedEmotion = selectedEmotion,
-                        onEmotionChange = { selectedEmotion = it },
-                        colors = colors,
-                        onRouteSelected = onRouteSelected,
-                        onLogin = onLogin
-                    )
-                }
-                }
+            }
+            if (selectedGroup == null) {
+                EnginePickerList(
+                    groups = groups,
+                    currentRoute = currentRoute,
+                    colors = colors,
+                    onGroupClick = { selectedGroupKey = it.key }
+                )
+            } else {
+                SpeakerPickerList(
+                    group = selectedGroup,
+                    currentRoute = currentRoute,
+                    selectedEmotion = selectedEmotion,
+                    onEmotionChange = { selectedEmotion = it },
+                    colors = colors,
+                    onRouteSelected = onRouteSelected,
+                    onLogin = onLogin
+                )
             }
         }
     }

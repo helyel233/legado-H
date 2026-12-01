@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -68,6 +70,8 @@ import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -660,35 +664,42 @@ private fun GroupEditorDialog(
     var enabled by remember(group?.id) { mutableStateOf(group?.enabled ?: true) }
     val switchPalette = rememberAppDialogStyle().toMiuixPalette()
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            color = colors.page,
-            shape = RoundedCornerShape(LocalContext.current.composePanelRadius()),
-            border = BorderStroke(1.dp, colors.stroke)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (group == null) appCtx.getString(R.string.ra_cfg_new_group_2) else appCtx.getString(R.string.group_edit), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(appCtx.getString(R.string.group_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(appCtx.getString(R.string.ra_cfg_enable_group), color = colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    LegadoMiuixSwitch(
-                        checked = enabled,
-                        onCheckedChange = { enabled = it },
-                        palette = switchPalette
+        AppDialogFrame(
+            title = if (group == null) appCtx.getString(R.string.ra_cfg_new_group_2) else appCtx.getString(R.string.group_edit),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(appCtx.getString(R.string.group_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(appCtx.getString(R.string.ra_cfg_enable_group), color = colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        LegadoMiuixSwitch(
+                            checked = enabled,
+                            onCheckedChange = { enabled = it },
+                            palette = switchPalette
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpeakerSubActionButton(appCtx.getString(R.string.dialog_cancel), colors, Modifier.weight(1f), onClick = onDismiss)
-                    SpeakerActionButton(appCtx.getString(R.string.action_save), colors, Modifier.weight(1f)) { onSave(name, enabled) }
-                }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.dialog_cancel),
+                    palette = switchPalette,
+                    onClick = onDismiss
+                )
+                Spacer(Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.action_save),
+                    palette = switchPalette,
+                    primary = true,
+                    onClick = { onSave(name, enabled) }
+                )
             }
-        }
+        )
     }
 }
 
@@ -719,109 +730,99 @@ private fun SpeakerMultiSelectDialog(
         }
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
-            color = colors.page,
-            shape = RoundedCornerShape(LocalContext.current.composePanelRadius()),
-            border = BorderStroke(1.dp, colors.stroke)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(appCtx.getString(R.string.ra_cfg_add_speaker), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(targetGroup.displayName(), color = colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    TextButton(onClick = onDismiss) { Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText) }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    engineGroups.forEach { group ->
-                        EngineChip(
-                            title = group.title,
-                            selected = selectedEngineKey == group.key,
-                            colors = colors,
-                            onClick = { selectedEngineKey = group.key }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    label = { Text(appCtx.getString(R.string.ra_cfg_search_speaker_group_toneid)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 220.dp, max = 430.dp)
-                        .padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (sourceGroups.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(appCtx.getString(R.string.ra_cfg_no_matching_speakers), color = colors.subText, fontSize = 14.sp)
-                            }
+        AppDialogFrame(
+            title = appCtx.getString(R.string.ra_cfg_add_speaker),
+            message = targetGroup.displayName(),
+            scrollContent = false,
+            content = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        engineGroups.forEach { group ->
+                            EngineChip(
+                                title = group.title,
+                                selected = selectedEngineKey == group.key,
+                                colors = colors,
+                                onClick = { selectedEngineKey = group.key }
+                            )
                         }
-                    } else {
-                        sourceGroups.forEach { sourceGroup ->
-                            val visibleKeys = sourceGroup.options.map {
-                                speakerItemKey(it.engineType, it.engineValue, it.toneID, it.speakerName)
+                    }
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        label = { Text(appCtx.getString(R.string.ra_cfg_search_speaker_group_toneid)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 220.dp, max = 430.dp)
+                            .padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (sourceGroups.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(appCtx.getString(R.string.ra_cfg_no_matching_speakers), color = colors.subText, fontSize = 14.sp)
+                                }
                             }
-                            val selectableKeys = visibleKeys.filterNot { it in existingKeys }
-                            val allSelected = selectableKeys.isNotEmpty() && selectableKeys.all { it in selectedKeys }
-                            val expanded = searchText.isNotBlank() || sourceGroup.key in expandedGroupKeys
-                            item(key = "group:${sourceGroup.key}") {
-                                SpeakerSourceGroupHeaderRow(
-                                    sourceGroup = sourceGroup,
-                                    expanded = expanded,
-                                    allSelected = allSelected,
-                                    selectableCount = selectableKeys.size,
-                                    selectedCount = selectableKeys.count { it in selectedKeys },
-                                    colors = colors,
-                                    onExpandToggle = {
-                                        expandedGroupKeys = if (expanded) {
-                                            expandedGroupKeys - sourceGroup.key
-                                        } else {
-                                            expandedGroupKeys + sourceGroup.key
+                        } else {
+                            sourceGroups.forEach { sourceGroup ->
+                                val visibleKeys = sourceGroup.options.map {
+                                    speakerItemKey(it.engineType, it.engineValue, it.toneID, it.speakerName)
+                                }
+                                val selectableKeys = visibleKeys.filterNot { it in existingKeys }
+                                val allSelected = selectableKeys.isNotEmpty() && selectableKeys.all { it in selectedKeys }
+                                val expanded = searchText.isNotBlank() || sourceGroup.key in expandedGroupKeys
+                                item(key = "group:${sourceGroup.key}") {
+                                    SpeakerSourceGroupHeaderRow(
+                                        sourceGroup = sourceGroup,
+                                        expanded = expanded,
+                                        allSelected = allSelected,
+                                        selectableCount = selectableKeys.size,
+                                        selectedCount = selectableKeys.count { it in selectedKeys },
+                                        colors = colors,
+                                        onExpandToggle = {
+                                            expandedGroupKeys = if (expanded) {
+                                                expandedGroupKeys - sourceGroup.key
+                                            } else {
+                                                expandedGroupKeys + sourceGroup.key
+                                            }
+                                        },
+                                        onSelectToggle = {
+                                            selectedKeys = if (allSelected) {
+                                                selectedKeys - selectableKeys.toSet()
+                                            } else {
+                                                selectedKeys + selectableKeys
+                                            }
                                         }
-                                    },
-                                    onSelectToggle = {
-                                        selectedKeys = if (allSelected) {
-                                            selectedKeys - selectableKeys.toSet()
-                                        } else {
-                                            selectedKeys + selectableKeys
+                                    )
+                                }
+                                if (expanded) {
+                                    items(
+                                        sourceGroup.options,
+                                        key = { option ->
+                                            "speaker:${sourceGroup.key}:${speakerItemKey(option.engineType, option.engineValue, option.toneID, option.speakerName)}"
                                         }
-                                    }
-                                )
-                            }
-                            if (expanded) {
-                                items(
-                                    sourceGroup.options,
-                                    key = { option ->
-                                        "speaker:${sourceGroup.key}:${speakerItemKey(option.engineType, option.engineValue, option.toneID, option.speakerName)}"
-                                    }
-                                ) { option ->
-                                    val key = speakerItemKey(option.engineType, option.engineValue, option.toneID, option.speakerName)
-                                    val exists = key in existingKeys
-                                    val selected = key in selectedKeys
-                                    SpeakerOptionSelectRow(
-                                        option = option,
-                                        selected = selected,
-                                        exists = exists,
-                                        colors = colors
-                                    ) {
-                                        if (!exists) {
-                                            selectedKeys = if (selected) selectedKeys - key else selectedKeys + key
+                                    ) { option ->
+                                        val key = speakerItemKey(option.engineType, option.engineValue, option.toneID, option.speakerName)
+                                        val exists = key in existingKeys
+                                        val selected = key in selectedKeys
+                                        SpeakerOptionSelectRow(
+                                            option = option,
+                                            selected = selected,
+                                            exists = exists,
+                                            colors = colors
+                                        ) {
+                                            if (!exists) {
+                                                selectedKeys = if (selected) selectedKeys - key else selectedKeys + key
+                                            }
                                         }
                                     }
                                 }
@@ -829,9 +830,20 @@ private fun SpeakerMultiSelectDialog(
                         }
                     }
                 }
-                Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpeakerSubActionButton(appCtx.getString(R.string.dialog_cancel), colors, Modifier.weight(1f), onClick = onDismiss)
-                    SpeakerActionButton(appCtx.getString(R.string.ra_cfg_add, selectedKeys.size), colors, Modifier.weight(1f)) {
+            },
+            actions = {
+                val actionPalette = rememberAppDialogStyle().toMiuixPalette()
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.dialog_cancel),
+                    palette = actionPalette,
+                    onClick = onDismiss
+                )
+                Spacer(Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.ra_cfg_add, selectedKeys.size),
+                    palette = actionPalette,
+                    primary = true,
+                    onClick = {
                         val picked = engineGroups
                             .flatMap { it.options }
                             .filter { option ->
@@ -839,9 +851,9 @@ private fun SpeakerMultiSelectDialog(
                             }
                         onConfirm(picked)
                     }
-                }
+                )
             }
-        }
+        )
     }
 }
 
@@ -961,21 +973,26 @@ private fun ConfirmDeleteGroupDialog(
     onConfirm: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
-            color = colors.page,
-            shape = RoundedCornerShape(LocalContext.current.composePanelRadius()),
-            border = BorderStroke(1.dp, colors.stroke)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(appCtx.getString(R.string.ra_cfg_delete_group), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(appCtx.getString(R.string.ra_cfg_delete_original_tts_engine_kept, group.displayName()), color = colors.subText, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SpeakerSubActionButton(appCtx.getString(R.string.dialog_cancel), colors, Modifier.weight(1f), onClick = onDismiss)
-                    SpeakerSubActionButton(appCtx.getString(R.string.delete), colors, Modifier.weight(1f), danger = true, onClick = onConfirm)
-                }
+        AppDialogFrame(
+            title = appCtx.getString(R.string.ra_cfg_delete_group),
+            message = appCtx.getString(R.string.ra_cfg_delete_original_tts_engine_kept, group.displayName()),
+            content = {},
+            actions = {
+                val actionPalette = rememberAppDialogStyle().toMiuixPalette()
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.dialog_cancel),
+                    palette = actionPalette,
+                    onClick = onDismiss
+                )
+                Spacer(Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.delete),
+                    palette = actionPalette,
+                    danger = true,
+                    onClick = onConfirm
+                )
             }
-        }
+        )
     }
 }
 

@@ -1,8 +1,11 @@
 package io.legado.app.ui.about
 
 import android.content.Context
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.findAppCompatActivity
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
@@ -44,9 +51,8 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.lib.theme.titleTypeface
 import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.utils.applyModernWindowStyle
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.setLayout
+import io.legado.app.utils.showDialogFragment
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.min
@@ -58,47 +64,68 @@ object ReadRecordComponentConfigDialog {
         initialItems: List<ReadRecordComponentItem>,
         onSaved: (List<ReadRecordComponentItem>) -> Unit
     ) {
-        lateinit var dialog: AlertDialog
+        val activity = context.findAppCompatActivity() ?: return
+        activity.showDialogFragment(
+            ReadRecordComponentConfigDialogFragment.create(initialItems, onSaved)
+        )
+    }
+}
+
+class ReadRecordComponentConfigDialogFragment : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    private var initialItems: List<ReadRecordComponentItem>? = null
+    private var onSaved: ((List<ReadRecordComponentItem>) -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val context = requireContext()
         val fixedListHeight = min(
             420.dpToPx(),
             (context.resources.displayMetrics.heightPixels * 0.48f).toInt()
         ).coerceAtLeast(260.dpToPx())
-        val composeView = ComposeView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                (context.resources.displayMetrics.widthPixels * 0.9f).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+        return ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                    ReadRecordComponentConfigContent(
-                        initialItems = initialItems,
-                        listHeightDp = fixedListHeight / context.resources.displayMetrics.density,
-                        onCancel = { dialog.dismiss() },
-                        onSave = { items ->
-                            val normalized = items.map { it.copy() }.toMutableList()
-                            if (normalized.none { it.enabled }) {
-                                normalized.firstOrNull()?.enabled = true
-                            }
-                            // Applied as it is edited, so the dialog stays open.
-                            onSaved(normalized)
-                        }
+                    val items = initialItems
+                    DismissWhenCallbackMissing(
+                        missing = items == null || onSaved == null,
+                        dismiss = ::dismissAllowingStateLoss
                     )
+                    if (items != null) {
+                        ReadRecordComponentConfigContent(
+                            initialItems = items,
+                            listHeightDp = fixedListHeight / context.resources.displayMetrics.density,
+                            onCancel = ::dismissAllowingStateLoss,
+                            onSave = { updated ->
+                                val normalized = updated.map { it.copy() }.toMutableList()
+                                if (normalized.none { it.enabled }) {
+                                    normalized.firstOrNull()?.enabled = true
+                                }
+                                onSaved?.invoke(normalized)
+                            }
+                        )
+                    }
                 }
             }
         }
-        dialog = AlertDialog.Builder(context)
-            .setView(composeView)
-            .create()
-        dialog.setOnShowListener {
-            dialog.setLayout(0.9f, 0.68f)
+    }
+
+    companion object {
+        fun create(
+            initialItems: List<ReadRecordComponentItem>,
+            onSaved: (List<ReadRecordComponentItem>) -> Unit
+        ): ReadRecordComponentConfigDialogFragment {
+            return ReadRecordComponentConfigDialogFragment().apply {
+                this.initialItems = initialItems
+                this.onSaved = onSaved
+            }
         }
-        dialog.applyModernWindowStyle()
-        // AppDialogFrame 自带圆角面板背景，清掉 AlertDialog 自身窗口背景，避免双层背景。
-        dialog.window?.setBackgroundDrawable(
-            android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
-        )
-        dialog.show()
     }
 }
 

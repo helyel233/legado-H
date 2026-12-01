@@ -56,6 +56,8 @@ import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.glass.glassPageBackgroundColor
@@ -63,6 +65,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixChoiceRow
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.toMiuixPalette
 
@@ -430,21 +433,19 @@ private fun BookTagAddDialog(
             existing = newTags
         )
     }
+    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        GlassSurfaceCard(
+        AppSurfaceShell(
+            state = surfaceState,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.82f)
                 .widthIn(max = 620.dp)
                 .navigationBarsPadding(),
-            fillColor = style.surface,
-            contentColor = style.primaryText,
-            cornerRadius = style.panelRadius,
-            insidePadding = PaddingValues(16.dp),
-            screenAligned = true
+            contentPadding = PaddingValues(16.dp)
         ) {
             Text(
                 text = stringResource(R.string.bookshelf_tag_add_title),
@@ -628,21 +629,19 @@ private fun BookTagAssignmentDialog(
             )
             .toList()
     }
+    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        GlassSurfaceCard(
+        AppSurfaceShell(
+            state = surfaceState,
             modifier = Modifier
                 .fillMaxWidth(0.96f)
                 .fillMaxHeight(0.90f)
                 .widthIn(max = 700.dp)
                 .navigationBarsPadding(),
-            fillColor = style.surface,
-            contentColor = style.primaryText,
-            cornerRadius = style.panelRadius,
-            insidePadding = PaddingValues(16.dp),
-            screenAligned = true
+            contentPadding = PaddingValues(16.dp)
         ) {
             Text(
                 text = "${assignment.groupName} · ${assignment.tag}",

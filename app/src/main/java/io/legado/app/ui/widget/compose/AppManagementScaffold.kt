@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -42,8 +45,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -308,12 +314,12 @@ fun AppComposeTopBar(
                     }
                 }
                 if (onSearchChange != null) {
-                    AppManagementSearchField(
+                    AppSearchField(
                         query = searchQuery.orEmpty(),
-                        hint = searchHint.orEmpty(),
-                        palette = palette,
                         onQueryChange = onSearchChange,
-                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        hint = searchHint.orEmpty(),
+                        palette = palette
                     )
                 }
             }
@@ -429,22 +435,27 @@ private fun AppManagementTopAction(
 }
 
 @Composable
-private fun AppManagementSearchField(
+fun AppSearchField(
     query: String,
-    hint: String,
-    palette: AppManagementPalette,
     onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hint: String = "",
+    palette: AppManagementPalette = rememberAppManagementPalette(),
+    onSearch: (() -> Unit)? = null
 ) {
     LegadoMiuixCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightProminent),
         color = Color(palette.settings.row),
         contentColor = palette.settings.primaryText,
         cornerRadius = palette.miuix.actionRadius ?: 12.dp,
         insidePadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 34.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -458,13 +469,21 @@ private fun AppManagementSearchField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
                 textStyle = TextStyle(
                     color = palette.settings.primaryText,
                     fontSize = 14.sp,
                     fontFamily = palette.settings.bodyFontFamily
                 ),
                 cursorBrush = SolidColor(palette.settings.accent),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        if (hint.isNotBlank()) {
+                            contentDescription = hint
+                        }
+                    },
                 decorationBox = { innerTextField ->
                     Box {
                         if (query.isBlank()) {

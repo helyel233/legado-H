@@ -79,8 +79,12 @@ import io.legado.app.ui.association.ImportHttpTtsDialog
 import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.ACache
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.FileUtils
@@ -517,29 +521,26 @@ private fun ImportChoiceDialog(
     onLocal: () -> Unit,
     onOnline: () -> Unit
 ) {
+    val palette = rememberAppDialogStyle().toMiuixPalette()
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            color = colors.page,
-            shape = RoundedCornerShape(LocalContext.current.composePanelRadius()),
-            border = BorderStroke(1.dp, colors.stroke)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = appCtx.getString(R.string.ra_cfg_import_read_aloud_rules),
-                        color = colors.text,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onDismiss) { Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText) }
+        AppDialogFrame(
+            title = appCtx.getString(R.string.ra_cfg_import_read_aloud_rules),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ImportChoiceRow(appCtx.getString(R.string.ra_cfg_default_rules), appCtx.getString(R.string.ra_cfg_import_built_http_tts_rules), colors, onDefault)
+                    ImportChoiceRow(appCtx.getString(R.string.import_local), appCtx.getString(R.string.ra_cfg_import_from_local_txt_json), colors, onLocal)
+                    ImportChoiceRow(appCtx.getString(R.string.dns_scope_import), appCtx.getString(R.string.ra_cfg_import_read_aloud_rules_from), colors, onOnline)
                 }
-                ImportChoiceRow(appCtx.getString(R.string.ra_cfg_default_rules), appCtx.getString(R.string.ra_cfg_import_built_http_tts_rules), colors, onDefault)
-                ImportChoiceRow(appCtx.getString(R.string.import_local), appCtx.getString(R.string.ra_cfg_import_from_local_txt_json), colors, onLocal)
-                ImportChoiceRow(appCtx.getString(R.string.dns_scope_import), appCtx.getString(R.string.ra_cfg_import_read_aloud_rules_from), colors, onOnline)
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.jf_convert_o),
+                    palette = palette,
+                    primary = true,
+                    onClick = onDismiss
+                )
             }
-        }
+        )
     }
 }
 

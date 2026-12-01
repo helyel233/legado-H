@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -110,8 +111,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.releaseComposeImage
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.constant.AppConst
@@ -1508,23 +1512,27 @@ private fun BookInfoCenterDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
+    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
+        AppSurfaceShell(
+            state = surfaceState,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 520.dp)
-                .heightIn(max = maxHeight)
-                .shadow(10.dp, RoundedCornerShape(style.metrics.panelRadius), clip = false)
-                .clip(RoundedCornerShape(style.metrics.panelRadius))
-                .background(style.colors.surface)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
+                .heightIn(max = maxHeight),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        }
     }
 }
 

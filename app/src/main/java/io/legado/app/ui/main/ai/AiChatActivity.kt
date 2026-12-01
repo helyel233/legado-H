@@ -70,7 +70,10 @@ import io.legado.app.ui.main.ai.compose.AiChatRoute
 import io.legado.app.ui.main.ai.compose.AiChatScreenActions
 import io.legado.app.ui.main.ai.compose.aiComposeStyle
 import io.legado.app.ui.book.character.compose.CharacterAvatar
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -792,142 +795,139 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
                 }
             }
         }
+        val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
         Dialog(onDismissRequest = onDismiss) {
-            Surface(
-                shape = RoundedCornerShape(style.metrics.cardRadius),
-                color = style.colors.composerSurface,
-                tonalElevation = 0.dp,
-                shadowElevation = 14.dp,
+            AppSurfaceShell(
+                state = surfaceState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 620.dp)
-                    .heightIn(max = 720.dp)
+                    .heightIn(max = 720.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = appCtx.getString(R.string.ai_ui_add_character_assistant),
-                                color = style.colors.primaryText,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = selectedGroup?.let { "从《${it.bookName.ifBlank { it.label }}》选择角色" }
-                                    ?: appCtx.getString(R.string.ai_ui_pick_book_first_then_choose),
-                                color = style.colors.secondaryText,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = appCtx.getString(R.string.jf_convert_o),
-                            color = style.colors.accent,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(style.metrics.chipRadius))
-                                .clickable(onClick = onDismiss)
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                            text = appCtx.getString(R.string.ai_ui_add_character_assistant),
+                            color = style.colors.primaryText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = selectedGroup?.let { "从《${it.bookName.ifBlank { it.label }}》选择角色" }
+                                ?: appCtx.getString(R.string.ai_ui_pick_book_first_then_choose),
+                            color = style.colors.secondaryText,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    CharacterPickerSearchFieldV2(
-                        value = query,
-                        onValueChange = {
-                            query = it
-                            selectedGroup = null
-                        }
+                    Text(
+                        text = appCtx.getString(R.string.jf_convert_o),
+                        color = style.colors.accent,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(style.metrics.chipRadius))
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    val current = selectedGroup
-                    if (current == null) {
-                        Text(
-                            text = appCtx.getString(R.string.ai_ui_select_book),
-                            color = style.colors.secondaryText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        if (filteredGroups.isEmpty()) {
-                            CharacterPickerEmptyV2(appCtx.getString(R.string.ai_ui_no_matching_books_characters))
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(3),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 280.dp, max = 460.dp),
-                                contentPadding = PaddingValues(bottom = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                gridItems(filteredGroups, key = { it.bookKey }) { group ->
-                                    CharacterBookGridCardV2(
-                                        group = group,
-                                        onClick = {
-                                            selectedGroup = group
-                                            selectedRole = bestRoleFor(group)
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                CharacterPickerSearchFieldV2(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        selectedGroup = null
+                    }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                val current = selectedGroup
+                if (current == null) {
+                    Text(
+                        text = appCtx.getString(R.string.ai_ui_select_book),
+                        color = style.colors.secondaryText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    if (filteredGroups.isEmpty()) {
+                        CharacterPickerEmptyV2(appCtx.getString(R.string.ai_ui_no_matching_books_characters))
                     } else {
-                        CharacterSelectedBookCardV2(
-                            group = current,
-                            onChangeBook = { selectedGroup = null }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        val addedCharacterIds = remember(current.bookKey, current.characters.size) {
-                            AppConfig.aiChatCompanionList
-                                .mapNotNull { it.characterId.toLongOrNull() }
-                                .toSet()
-                        }
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        ) {
-                            items(characterRoleFilters(current), key = { it.roleLevel }) { filter ->
-                                CharacterRoleFilterChipV2(
-                                    filter = filter,
-                                    selected = filter.roleLevel == selectedRole,
-                                    onClick = { selectedRole = filter.roleLevel }
-                                )
-                            }
-                        }
-                        val filteredCharacters = current.characters.filter { character ->
-                            characterMatchesRole(character, selectedRole)
-                        }
-                        Text(
-                            text = appCtx.getString(R.string.ai_ui_select_character),
-                            color = style.colors.secondaryText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        LazyColumn(
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 360.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .heightIn(min = 280.dp, max = 460.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(filteredCharacters, key = { it.id }) { character ->
-                                CharacterPickRowV2(
-                                    character = character,
-                                    added = character.id in addedCharacterIds,
+                            gridItems(filteredGroups, key = { it.bookKey }) { group ->
+                                CharacterBookGridCardV2(
+                                    group = group,
                                     onClick = {
-                                        onCharacterSelected(current, character)
-                                        onDismiss()
+                                        selectedGroup = group
+                                        selectedRole = bestRoleFor(group)
                                     }
                                 )
                             }
-                            if (filteredCharacters.isEmpty()) {
-                                item {
-                                    CharacterPickerEmptyV2(appCtx.getString(R.string.ai_ui_no_characters_this_group_yet))
+                        }
+                    }
+                } else {
+                    CharacterSelectedBookCardV2(
+                        group = current,
+                        onChangeBook = { selectedGroup = null }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val addedCharacterIds = remember(current.bookKey, current.characters.size) {
+                        AppConfig.aiChatCompanionList
+                            .mapNotNull { it.characterId.toLongOrNull() }
+                            .toSet()
+                    }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        items(characterRoleFilters(current), key = { it.roleLevel }) { filter ->
+                            CharacterRoleFilterChipV2(
+                                filter = filter,
+                                selected = filter.roleLevel == selectedRole,
+                                onClick = { selectedRole = filter.roleLevel }
+                            )
+                        }
+                    }
+                    val filteredCharacters = current.characters.filter { character ->
+                        characterMatchesRole(character, selectedRole)
+                    }
+                    Text(
+                        text = appCtx.getString(R.string.ai_ui_select_character),
+                        color = style.colors.secondaryText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredCharacters, key = { it.id }) { character ->
+                            CharacterPickRowV2(
+                                character = character,
+                                added = character.id in addedCharacterIds,
+                                onClick = {
+                                    onCharacterSelected(current, character)
+                                    onDismiss()
                                 }
+                            )
+                        }
+                        if (filteredCharacters.isEmpty()) {
+                            item {
+                                CharacterPickerEmptyV2(appCtx.getString(R.string.ai_ui_no_characters_this_group_yet))
                             }
                         }
                     }

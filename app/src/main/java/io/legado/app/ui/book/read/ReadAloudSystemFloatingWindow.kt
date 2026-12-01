@@ -52,8 +52,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,6 +97,9 @@ import io.legado.app.lib.theme.composeActionShape
 import io.legado.app.lib.theme.composePanelShape
 import io.legado.app.ui.book.read.config.ReaderSheetStyle
 import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.LegadoMiuixSlider
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.dpToPx
@@ -1447,6 +1448,10 @@ private fun FloatingSettingSlider(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit
 ) {
+    val sliderPalette = rememberAppDialogStyle().toMiuixPalette().copy(
+        accent = colors.accent,
+        surfaceVariant = colors.panel
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -1458,16 +1463,12 @@ private fun FloatingSettingSlider(
             )
             Text(text = valueText, color = colors.secondaryText, fontSize = 13.sp)
         }
-        Slider(
+        LegadoMiuixSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
+            palette = sliderPalette,
             valueRange = range,
-            colors = SliderDefaults.colors(
-                thumbColor = colors.accent,
-                activeTrackColor = colors.accent,
-                inactiveTrackColor = colors.panel
-            )
+            onValueChangeFinished = onValueChangeFinished
         )
     }
 }

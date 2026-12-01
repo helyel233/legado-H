@@ -10,8 +10,16 @@ import android.database.sqlite.SQLiteBlobTooBigException
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.fragment.app.DialogFragment
 import android.os.Bundle
 import android.os.Build
 import android.text.Editable
@@ -26,6 +34,7 @@ import android.widget.TextView
 import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.AutoCompleteTextView
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -114,12 +123,19 @@ import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.SourceSelectDialog
 import io.legado.app.ui.widget.applyGlassDomain
 import io.legado.app.ui.widget.shouldEnableTopBarBackdrop
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeMultiChoiceDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.SearchBookMergeUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.applyMainBottomBarPadding
@@ -2376,9 +2392,8 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private fun showDiscoverKindsDialog() {
         val context = context ?: return
         val source = selectedDiscoverSource ?: return
-        var dialog: AlertDialog? = null
+        var dialog: DiscoverKindsDialogFragment? = null
         val screenSize = requireActivity().windowManager.windowSize
-        val dialogWidth = (screenSize.widthPixels * DISCOVER_DIALOG_WIDTH_RATIO).toInt()
         val dialogHeight = (screenSize.heightPixels * DISCOVER_DIALOG_HEIGHT_RATIO).toInt()
         val itemBinding = ItemFindBookBinding.inflate(layoutInflater, null, false)
         val flexbox = itemBinding.flexbox
@@ -2411,12 +2426,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
         val dialogContent = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(dialogWidth, dialogHeight)
-            background = UiCorner.opaqueRounded(
-                context.themeCardColorOrDefault(),
-                UiCorner.panelRadius(context)
-            )
-            setPadding(8.dpToPx(), 8.dpToPx(), 8.dpToPx(), 10.dpToPx())
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dialogHeight)
             addView(
                 refreshLayout,
                 LinearLayout.LayoutParams(
@@ -2439,20 +2449,20 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             flexbox.visible()
             rotateLoading.visible()
         }
-        dialog = AlertDialog.Builder(context)
-            .setView(dialogContent)
-            .create()
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setDimAmount(0.45f)
-        dialog.window?.setLayout(dialogWidth, dialogHeight)
-        refreshDiscoverKindsDialog(itemBinding, source, dialog, refreshLayout, clearCache = true)
+        dialog = DiscoverKindsDialogFragment.create(
+            contentViewProvider = { dialogContent },
+            onReady = {
+                refreshDiscoverKindsDialog(itemBinding, source, dialog, refreshLayout, clearCache = true)
+            },
+            dialogHeightPx = dialogHeight
+        )
+        showDialogFragment(dialog)
     }
 
     private fun refreshDiscoverKindsDialog(
         itemBinding: ItemFindBookBinding,
         source: BookSource,
-        dialog: AlertDialog?,
+        dialog: DialogFragment?,
         refreshLayout: SwipeRefreshLayout?,
         clearCache: Boolean
     ) {
@@ -2466,7 +2476,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                     source.exploreKinds()
                 }
             }
-            if (!isAdded || dialog?.isShowing != true) return@launch
+            if (!isAdded || dialog?.dialog?.isShowing != true) return@launch
             refreshLayout?.isRefreshing = false
             itemBinding.rotateLoading.gone()
             result.onSuccess { kinds ->
@@ -2500,7 +2510,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         itemBinding: ItemFindBookBinding,
         source: BookSource,
         kinds: List<ExploreKind>,
-        dialog: AlertDialog?
+        dialog: DialogFragment?
     ) {
         val flexbox = itemBinding.flexbox
         val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
@@ -2530,7 +2540,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         flexbox: FlexboxLayout,
         source: BookSource,
         kind: ExploreKind,
-        dialog: AlertDialog?,
+        dialog: DialogFragment?,
         infoMap: InfoMap
     ) {
         val tv = createDiscoverDialogTextView(flexbox)
@@ -2834,7 +2844,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     private fun createDiscoverDialogControl(
         item: DiscoverTagItem,
-        dialog: AlertDialog?,
+        dialog: DialogFragment?,
         refresh: () -> Unit
     ): View {
         return when (item.role) {
@@ -2845,7 +2855,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     private fun createDiscoverDialogText(
         item: DiscoverTagItem,
-        dialog: AlertDialog?,
+        dialog: DialogFragment?,
         refresh: () -> Unit
     ): View {
         val binding = ItemFilletTextBinding.inflate(layoutInflater, null, false)
@@ -4228,7 +4238,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     }
 
     private companion object {
-        private const val DISCOVER_DIALOG_WIDTH_RATIO = 0.90f
         private const val DISCOVER_DIALOG_HEIGHT_RATIO = 0.72f
         private const val MAX_SUITE_SELECTOR_SOURCES = 80
         private const val MAX_SUITE_SELECTOR_TARGETS = 160
@@ -4477,5 +4486,73 @@ private fun SearchBook.suiteDeckKey(): String {
         bookUrl.isNotBlank() -> "$origin|$bookUrl"
         author.isNotBlank() -> "$origin|$name|$author"
         else -> "$origin|$name"
+    }
+}
+
+class DiscoverKindsDialogFragment : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Management
+
+    // 调用方传入的目标高度；窗口保持 WRAP_CONTENT，由内层 AndroidView 高度 + AppSurfaceShell padding 自然撑开
+    private var dialogHeightPx = 0
+
+    private var contentViewProvider: (() -> View)? = null
+    private var onReady: (() -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    DismissWhenCallbackMissing(
+                        missing = contentViewProvider == null,
+                        dismiss = ::dismissAllowingStateLoss
+                    )
+                    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        contentPadding = PaddingValues(8.dp)
+                    ) {
+                        val provider = contentViewProvider
+                        if (provider != null) {
+                            AndroidView(
+                                factory = {
+                                    provider().also { view ->
+                                        (view.parent as? ViewGroup)?.removeView(view)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(with(LocalDensity.current) { dialogHeightPx.toDp() })
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        onReady?.invoke()
+        onReady = null
+    }
+
+    companion object {
+        fun create(
+            contentViewProvider: () -> View,
+            onReady: () -> Unit,
+            dialogHeightPx: Int
+        ): DiscoverKindsDialogFragment {
+            return DiscoverKindsDialogFragment().apply {
+                this.contentViewProvider = contentViewProvider
+                this.onReady = onReady
+                this.dialogHeightPx = dialogHeightPx
+            }
+        }
     }
 }

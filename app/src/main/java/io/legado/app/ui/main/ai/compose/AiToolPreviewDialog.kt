@@ -36,8 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.releaseComposeImage
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.ui.window.Dialog
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.ui.book.SearchBookOpenHelper
@@ -55,67 +59,39 @@ fun AiToolPreviewDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val palette = rememberAppDialogStyle().toMiuixPalette()
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(style.metrics.cardRadius),
-            color = style.colors.cardSurface,
-            border = androidx.compose.foundation.BorderStroke(style.metrics.strokeWidth, style.colors.stroke),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = payload.title,
-                            color = style.colors.primaryText,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (payload.summary.isNotBlank()) {
-                            Text(
-                                text = payload.summary,
-                                color = style.colors.secondaryText,
-                                fontSize = 12.5.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 3.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = appCtx.getString(R.string.jf_convert_o),
-                        color = style.colors.accent,
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
+        AppDialogFrame(
+            title = payload.title,
+            message = payload.summary.takeIf { it.isNotBlank() },
+            scrollContent = false,
+            content = {
                 when (payload.type) {
                     AiToolPreviewType.BookResults -> BookResultPreview(payload.books, style, onDismiss)
                     AiToolPreviewType.WebResults -> WebResultPreview(payload.webResults, style)
                     AiToolPreviewType.ImageResult -> ImageResultPreview(payload.images, style, onDismiss)
                     AiToolPreviewType.Generic -> GenericToolPreview(payload.raw, style)
                 }
-                Text(
+            },
+            actions = {
+                LegadoMiuixActionButton(
                     text = appCtx.getString(R.string.ai_ui_copy_raw_data),
-                    color = style.colors.accent,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .padding(top = 14.dp)
-                        .clickable {
-                            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            manager.setPrimaryClip(ClipData.newPlainText(payload.title, payload.raw))
-                            context.toastOnUi(appCtx.getString(R.string.review_error_copied))
-                        }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                    palette = palette,
+                    onClick = {
+                        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        manager.setPrimaryClip(ClipData.newPlainText(payload.title, payload.raw))
+                        context.toastOnUi(appCtx.getString(R.string.review_error_copied))
+                    }
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.jf_convert_o),
+                    palette = palette,
+                    primary = true,
+                    onClick = onDismiss
                 )
             }
-        }
+        )
     }
 }
 

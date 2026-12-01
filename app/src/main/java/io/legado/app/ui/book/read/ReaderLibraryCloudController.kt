@@ -3,13 +3,11 @@ package io.legado.app.ui.book.read
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -46,6 +44,7 @@ import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.GSON
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.fromJsonObject
@@ -271,31 +270,19 @@ internal class ReaderLibraryCloudController(
                     }
                 }
             }
-            val debugTextView = TextView(activity).apply {
-                text = message
-                setTextIsSelectable(true)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setPadding(20.dpToPx(), 12.dpToPx(), 20.dpToPx(), 12.dpToPx())
-            }
-            val debugScrollView = ScrollView(activity).apply {
-                addView(
-                    debugTextView,
-                    ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                )
-            }
-            AlertDialog.Builder(activity)
-                .setTitle(appCtx.getString(R.string.ui_book_library_debug))
-                .setView(debugScrollView)
-                .setNegativeButton(appCtx.getString(R.string.ra_cfg_copy)) { _, _ ->
+            activity.showComposeConfirmDialog(
+                title = appCtx.getString(R.string.ui_book_library_debug),
+                message = message,
+                messageInContent = true,
+                positiveText = activity.getString(android.R.string.ok),
+                negativeText = appCtx.getString(R.string.ra_cfg_copy),
+                onPositive = {},
+                onNegative = {
                     val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText(appCtx.getString(R.string.ui_book_library_debug), message))
                     activity.toastOnUi(appCtx.getString(R.string.review_error_copied))
                 }
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            )
         }
     }
 

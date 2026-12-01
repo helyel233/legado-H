@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +41,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
@@ -54,7 +54,10 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.utils.postEvent
@@ -231,7 +234,13 @@ private fun CoverHtmlTemplateScreen(
                 )
             }
         }
-        FilledTonalButton(
+        LegadoMiuixActionButton(
+            text = "+ " + stringResource(R.string.add),
+            palette = rememberAppManagementPalette().miuix,
+            primary = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             onClick = {
                 val template = CoverHtmlTemplateConfig.Template(
                     id = CoverHtmlTemplateConfig.generateId(),
@@ -242,13 +251,8 @@ private fun CoverHtmlTemplateScreen(
                 CoverHtmlTemplateConfig.addTemplate(template)
                 versionTick++
                 onEdit(template)
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Text(text = "+ " + stringResource(R.string.add))
-        }
+            }
+        )
     }
 
     when (val spec = overlay) {
@@ -380,28 +384,34 @@ private fun TextInputOverlay(
     onDismiss: () -> Unit
 ) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(text) }) {
-                Text(text = stringResource(R.string.ok))
+    val palette = rememberAppManagementPalette().miuix
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = title,
+            content = {
+                AppDialogTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.cancel),
+                    palette = palette,
+                    onClick = onDismiss
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.ok),
+                    palette = palette,
+                    primary = true,
+                    onClick = { onConfirm(text) }
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -411,21 +421,28 @@ private fun ConfirmOverlay(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = { Text(text = message) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = stringResource(R.string.ok))
+    val palette = rememberAppManagementPalette().miuix
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = title,
+            message = message,
+            content = {},
+            actions = {
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.cancel),
+                    palette = palette,
+                    onClick = onDismiss
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.ok),
+                    palette = palette,
+                    primary = true,
+                    onClick = onConfirm
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -433,24 +450,32 @@ private fun PreviewOverlay(
     bitmap: Bitmap?,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.cover_html_preview)) },
-        text = {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth()
+    val palette = rememberAppManagementPalette().miuix
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = stringResource(R.string.cover_html_preview),
+            content = {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.cover_html_empty),
+                        color = palette.secondaryText
+                    )
+                }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.close),
+                    palette = palette,
+                    primary = true,
+                    onClick = onDismiss
                 )
-            } else {
-                Text(text = stringResource(R.string.cover_html_empty))
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.close))
-            }
-        }
-    )
+        )
+    }
 }

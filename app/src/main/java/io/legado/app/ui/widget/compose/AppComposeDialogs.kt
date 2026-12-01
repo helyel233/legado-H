@@ -1,7 +1,6 @@
 package io.legado.app.ui.widget.compose
 
 import android.content.DialogInterface
-import android.graphics.Rect as AndroidRect
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -31,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -38,13 +38,10 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,19 +54,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -98,10 +93,7 @@ import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.utils.ColorUtils
 import io.legado.app.ui.glass.BackdropCropGravity
-import io.legado.app.ui.glass.GlassPanel
-import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.GlassSurface
-import io.legado.app.ui.glass.buildContentGlassBackdrop
 import io.legado.app.ui.glass.findContentBackdropHost
 import io.legado.app.ui.glass.isContentGlassAllowed
 import io.legado.app.ui.glass.rememberGlassConfigSignature
@@ -231,69 +223,12 @@ fun AppDialogFrame(
     content: @Composable () -> Unit,
     actions: @Composable () -> Unit
 ) = LegadoComposeTheme {
-    val dialogTokens = rememberResolvedThemeTokens()
-    val dialogScope = dialogTokens.dialog
-    val style = rememberAppDialogStyle()
-    val frameShape = RoundedCornerShape(style.panelRadius)
-    val density = LocalDensity.current
-    val context = LocalContext.current
-    // 与 View 对话框同一口径：只有宿主页面背后真是壁纸、且处于玻璃档时才铺玻璃；
-    // 阅读页 / 书籍详情封面 / 视频 / 音频等页面弹出时仍用主题实底表面。
-    val glassSignature = rememberGlassConfigSignature()
-    val glassEnabled = remember(context, glassSignature, dialogScope.materialMode, dialogTokens.env.isEInk) {
-        !dialogTokens.env.isEInk &&
-            dialogScope.usesGlassSampling &&
-            GlassSurface.dialogGlassAllowed(context)
-    }
-    // CLEAR 档：内容域宿主（阅读 / 详情 / 视频 / 音频）在 dialogGlassAllowed 被判否，
-    // 但透明无玻璃档本就不采样壁纸，应像 View 弹窗一样铺主题色半透明壳；
-    // 若 DIALOG Scope 显式覆写为 CLEAR，同样走 clearSurfaceColor（CLEAR_SURFACE_ALPHA = 0.86f）。
-    val dialogClear = remember(context, glassSignature, dialogScope.materialMode, dialogScope.isCustomOverride, dialogTokens.env.isEInk) {
-        !dialogTokens.env.isEInk && (
-            dialogScope.isClearMode ||
-                (!dialogScope.isCustomOverride && GlassSurface.dialogClearAllowed(context))
-            )
-    }
-    val contentGlass = remember(
-        context,
-        glassEnabled,
-        dialogClear,
-        dialogTokens.env.isEInk,
-        dialogScope.usesGlassSampling,
-        dialogScope.materialMode,
-        dialogScope.isCustomOverride,
-        glassSignature,
-        style.panelRadius,
-        style.stroke,
-        density
-    ) {
-        if (glassEnabled || dialogClear || dialogTokens.env.isEInk || !dialogScope.usesGlassSampling) {
-            return@remember null
-        }
-        val host = context.findContentBackdropHost() ?: return@remember null
-        val metrics = context.resources.displayMetrics
-        buildContentGlassBackdrop(
-            context = context,
-            host = host,
-            targetWidthPx = (metrics.widthPixels * 0.88f).toInt().coerceAtLeast(1),
-            targetHeightPx = (metrics.heightPixels * 0.45f).toInt().coerceAtLeast(1),
-            cornerRadiusPx = with(density) { style.panelRadius.toPx() },
-            corners = SurfaceCorners.ALL,
-            gravity = BackdropCropGravity.CENTER,
-            strokeColor = style.stroke.toArgb(),
-            strokeWidthPx = with(density) { 1.dp.roundToPx() }.coerceAtLeast(1),
-            modeOverride = dialogScope.materialMode.takeIf { dialogScope.isCustomOverride },
-            includeClearShell = false
-        )
-    }
-    DisposableEffect(contentGlass) {
-        onDispose { contentGlass?.bitmap?.recycle() }
-    }
-    val dialogShadow = when {
-        dialogTokens.env.isEInk -> 0.dp
-        dialogScope.isCustomOverride -> dialogScope.shadowElevationDp.coerceAtLeast(0).dp
-        else -> 14.dp
-    }
+    val surfaceState = rememberAppSurfaceState(
+        domain = AppSurfaceDomain.DIALOG,
+        corners = SurfaceCorners.ALL,
+        gravity = BackdropCropGravity.CENTER
+    )
+    val style = surfaceState.style
     val outerModifier = modifier
         .fillMaxWidth()
         .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -354,79 +289,11 @@ fun AppDialogFrame(
             }
         }
     }
-    val frameSurfaceColor = if (dialogClear) style.clearSurface else style.surface
-    CompositionLocalProvider(
-        LocalLegadoTokens provides dialogTokens,
-        LocalLayoutTokens provides dialogTokens.layout,
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily),
-        LocalMiuixContainerSurfaceColor provides if (glassEnabled || contentGlass != null) Color.Unspecified else frameSurfaceColor
-    ) {
-        if (glassEnabled) {
-            GlassPanel(
-                domain = GlassSamplingDomain.WALLPAPER,
-                cornerRadiusPx = with(density) { style.panelRadius.toPx() },
-                configSignature = "$glassSignature|dlg=${dialogScope.materialMode}:${dialogScope.alphaPercent}:${dialogScope.panelRadiusDp}",
-                // 对话框是独立窗口：采样必须按屏幕对齐，不能用窗口根视图当基准。
-                screenAligned = true,
-                modifier = outerModifier.clip(frameShape)
-            ) {
-                // 玻璃接管表面后卡片必须让出填充色；外层 GlassPanel 已负责描边，禁止双重描边。
-                LegadoMiuixCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color.Transparent,
-                    contentColor = style.primaryText,
-                    cornerRadius = style.panelRadius,
-                    insidePadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-                    outline = false,
-                    content = frame
-                )
-            }
-        } else if (contentGlass != null) {
-            Box(
-                modifier = outerModifier
-                    .then(
-                        if (dialogShadow > 0.dp) Modifier.shadow(dialogShadow, frameShape, clip = false)
-                        else Modifier
-                    )
-                    .clip(frameShape)
-                    .drawBehind {
-                        val drawable = contentGlass.drawable
-                        drawable.bounds = AndroidRect(
-                            0,
-                            0,
-                            size.width.toInt().coerceAtLeast(1),
-                            size.height.toInt().coerceAtLeast(1)
-                        )
-                        drawIntoCanvas { canvas -> drawable.draw(canvas.nativeCanvas) }
-                    }
-            ) {
-                LegadoMiuixCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color.Transparent,
-                    contentColor = style.primaryText,
-                    cornerRadius = style.panelRadius,
-                    insidePadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-                    outline = false,
-                    content = frame
-                )
-            }
-        } else {
-            LegadoMiuixCard(
-                modifier = outerModifier
-                    .then(
-                        if (dialogShadow > 0.dp) Modifier.shadow(dialogShadow, frameShape, clip = false)
-                        else Modifier
-                    )
-                    .border(1.dp, style.stroke, frameShape),
-                color = if (dialogClear) style.clearSurface else style.surface,
-                contentColor = style.primaryText,
-                cornerRadius = style.panelRadius,
-                insidePadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-                outline = false,
-                content = frame
-            )
-        }
-    }
+    AppSurfaceShell(
+        state = surfaceState,
+        modifier = outerModifier,
+        content = frame
+    )
 }
 
 @Composable
@@ -468,7 +335,11 @@ fun AppDialogTextField(
     singleLine: Boolean = false,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    placeholder: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    textStyle: TextStyle? = null
 ) {
     val style = rememberAppDialogStyle()
     val palette = style.toMiuixPalette()
@@ -482,6 +353,11 @@ fun AppDialogTextField(
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(style.actionRadius)
     val borderColor = if (isFocused) style.accent.copy(alpha = 0.55f) else style.stroke
+    val resolvedTextStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(
+        color = style.primaryText,
+        fontFamily = style.bodyFontFamily
+    )
+    val accessibleDesc = label.ifBlank { placeholder.orEmpty() }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -496,34 +372,57 @@ fun AppDialogTextField(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightRegular)
+                .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightProminent)
                 .clip(shape)
                 .background(resolvedFieldColor)
                 .border(1.dp, borderColor, shape)
                 .padding(horizontal = 13.dp, vertical = 10.dp),
-            contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart
+            verticalAlignment = if (minLines > 1) Alignment.Top else Alignment.CenterVertically
         ) {
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { isFocused = it.isFocused },
+                    .weight(1f)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .semantics {
+                        if (accessibleDesc.isNotBlank()) {
+                            contentDescription = accessibleDesc
+                        }
+                    },
                 minLines = minLines,
                 maxLines = if (singleLine) 1 else maxLines,
                 singleLine = singleLine,
                 readOnly = readOnly,
                 visualTransformation = visualTransformation,
                 keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
                 cursorBrush = SolidColor(style.accent),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = style.primaryText,
-                    fontFamily = style.bodyFontFamily
-                )
+                textStyle = resolvedTextStyle,
+                decorationBox = { innerTextField ->
+                    Box(
+                        contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart
+                    ) {
+                        if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = style.secondaryText.copy(alpha = 0.72f),
+                                style = resolvedTextStyle,
+                                maxLines = if (singleLine) 1 else maxLines,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
             )
+            if (trailingIcon != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                trailingIcon()
+            }
         }
     }
 }
@@ -1235,7 +1134,7 @@ class ComposeNumberPickerDialog : ComposeDialogFragment() {
                                         inputText = formatPickerValue(currentValue, isDecimalMode)
                                     }
                                 )
-                                OutlinedTextField(
+                                AppDialogTextField(
                                     value = inputText,
                                     onValueChange = { inputText = it },
                                     modifier = Modifier.weight(1f),
@@ -1252,16 +1151,6 @@ class ComposeNumberPickerDialog : ComposeDialogFragment() {
                                         fontFamily = style.bodyFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         textAlign = TextAlign.Center
-                                    ),
-                                    shape = RoundedCornerShape(style.actionRadius),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = style.primaryText,
-                                        unfocusedTextColor = style.primaryText,
-                                        focusedContainerColor = style.fieldSurface,
-                                        unfocusedContainerColor = style.fieldSurface,
-                                        focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                                        unfocusedBorderColor = style.stroke,
-                                        cursorColor = style.accent
                                     )
                                 )
                                 NumberPickerStepButton(

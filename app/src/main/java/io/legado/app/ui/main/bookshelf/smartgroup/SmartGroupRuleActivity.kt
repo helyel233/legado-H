@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,7 +34,9 @@ import io.legado.app.help.book.SmartGroupEngine
 import io.legado.app.help.book.SmartGroupRule
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
@@ -87,10 +87,10 @@ private fun SmartGroupScreen(viewModel: SmartGroupRuleViewModel) {
                 fontSize = 14.sp,
                 modifier = Modifier.weight(1f)
             )
-            Switch(
+            LegadoMiuixSwitch(
                 checked = autoRun,
                 onCheckedChange = { viewModel.setAutoRun(it) },
-                colors = SwitchDefaults.colors(checkedTrackColor = style.accent)
+                palette = style.toMiuixPalette()
             )
         }
         Row(

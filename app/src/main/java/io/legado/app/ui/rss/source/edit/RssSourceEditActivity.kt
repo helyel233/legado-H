@@ -539,9 +539,9 @@ class RssSourceEditActivity :
 
     override fun onHelpActionSelect(action: String) {
         when (action) {
-            "urlOption" -> UrlOptionDialog(this) {
+            "urlOption" -> UrlOptionDialog.show(this) {
                 sendText(it)
-            }.show()
+            }
 
             "ruleHelp" -> showHelp("rssRuleHelp")
             "jsHelp" -> showHelp("jsHelp")

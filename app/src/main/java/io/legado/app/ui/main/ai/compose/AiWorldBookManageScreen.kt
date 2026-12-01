@@ -25,12 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,10 +57,12 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.ai.AiWorldBookBinding
 import io.legado.app.ui.main.ai.AiWorldBookConfig
 import io.legado.app.ui.main.ai.AiWorldBookEntry
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixActionRow
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.LegadoMiuixPalette
 import io.legado.app.ui.widget.compose.LegadoMiuixSelectField
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
@@ -597,7 +596,11 @@ private fun WorldBookCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Switch(checked = book.isGloballyEnabled(), onCheckedChange = { onToggle() })
+            LegadoMiuixSwitch(
+                checked = book.isGloballyEnabled(),
+                onCheckedChange = { onToggle() },
+                palette = style.toWorldBookMiuixPalette()
+            )
         }
         Row(
             modifier = Modifier
@@ -674,7 +677,11 @@ private fun EntryRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Switch(checked = entry.enabled, onCheckedChange = { onToggle() })
+            LegadoMiuixSwitch(
+                checked = entry.enabled,
+                onCheckedChange = { onToggle() },
+                palette = style.toWorldBookMiuixPalette()
+            )
         }
         Row(
             modifier = Modifier
@@ -1027,7 +1034,11 @@ private fun LabeledSwitch(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = style.colors.primaryText, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        LegadoMiuixSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            palette = style.toWorldBookMiuixPalette()
+        )
     }
 }
 
@@ -1048,13 +1059,13 @@ private fun SaveBar(
             Text(appCtx.getString(R.string.dialog_cancel), color = style.colors.secondaryText)
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Button(
+        LegadoMiuixActionButton(
+            text = appCtx.getString(R.string.action_save),
+            palette = style.toWorldBookMiuixPalette(),
             enabled = enabled,
-            onClick = onSave,
-            colors = ButtonDefaults.buttonColors(containerColor = style.colors.accent)
-        ) {
-            Text(appCtx.getString(R.string.action_save))
-        }
+            primary = true,
+            onClick = onSave
+        )
     }
 }
 

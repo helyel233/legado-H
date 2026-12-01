@@ -9,7 +9,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +87,7 @@ import io.legado.app.help.ai.AiToolRegistry
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.config.AiWorldBookManageActivity
 import io.legado.app.ui.glass.LiquidGlassSpec
 import io.legado.app.ui.glass.applyLiquidGlassSpec
@@ -621,16 +621,19 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
 
     private fun confirmClearHistory() {
         val context = readContext ?: return
-        AlertDialog.Builder(this.context)
-            .setMessage(R.string.ai_read_clear_history_confirm)
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.dialog_confirm) { _, _ ->
+        this.context.showComposeConfirmDialog(
+            title = this.context.getString(R.string.clear),
+            message = this.context.getString(R.string.ai_read_clear_history_confirm),
+            positiveText = this.context.getString(R.string.dialog_confirm),
+            negativeText = this.context.getString(R.string.dialog_cancel),
+            dangerPositive = true,
+            onPositive = {
                 AppConfig.aiReadHistoryList =
                     AppConfig.aiReadHistoryList.filterNot { it.bookUrl == context.bookUrl }
                 currentSessionId = ""
                 if (showingHistory) renderHistory() else renderCurrentSession()
             }
-            .show()
+        )
     }
 
     private fun updateCurrentSession(context: ReadContext, mapper: (ReadAiSession) -> ReadAiSession) {

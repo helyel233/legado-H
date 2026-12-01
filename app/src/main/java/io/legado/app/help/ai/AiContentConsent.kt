@@ -1,11 +1,12 @@
 package io.legado.app.help.ai
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.widget.compose.ComposeConfirmDialog
+import io.legado.app.ui.widget.compose.findAppCompatActivity
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -50,27 +51,28 @@ object AiContentConsent {
                 onDenied?.invoke()
             }
             else -> {
-                val activity = context.findActivity()
-                if (activity == null) {
+                val activity = context.findAppCompatActivity()
+                if (activity == null || activity.isFinishing || activity.isDestroyed || activity.supportFragmentManager.isStateSaved) {
                     context.toastOnUi(appCtx.getString(R.string.ai_state_needs_send_book_content_allow, feature))
                     onDenied?.invoke()
                     return
                 }
-                MaterialAlertDialogBuilder(activity)
-                    .setTitle(R.string.ai_content_consent_title)
-                    .setMessage(activity.getString(R.string.ai_content_consent_message, feature))
-                    .setPositiveButton(R.string.ai_content_consent_allow_once) { _, _ ->
-                        onAllowed()
-                    }
-                    .setNeutralButton(R.string.ai_content_consent_allow_always) { _, _ ->
+                activity.showComposeConfirmDialog(
+                    title = activity.getString(R.string.ai_content_consent_title),
+                    message = activity.getString(R.string.ai_content_consent_message, feature),
+                    positiveText = activity.getString(R.string.ai_content_consent_allow_once),
+                    negativeText = activity.getString(R.string.ai_content_consent_deny_once),
+                    neutralText = activity.getString(R.string.ai_content_consent_allow_always),
+                    onPositive = onAllowed,
+                    onNeutral = {
                         AppConfig.aiExternalContentConsent = AppConfig.AI_CONTENT_CONSENT_ALLOW
                         onAllowed()
-                    }
-                    .setNegativeButton(R.string.ai_content_consent_deny_once) { _, _ ->
+                    },
+                    onNegative = {
                         context.toastOnUi(appCtx.getString(R.string.ai_state_cancelled_you_can_change_permission))
                         onDenied?.invoke()
                     }
-                    .show()
+                )
             }
         }
     }
@@ -85,11 +87,14 @@ object AiContentConsent {
             context.toastOnUi(appCtx.getString(R.string.ai_state_sending_book_content_disabled_ai, feature))
             return false
         }
-        val activity = context.findActivity() ?: run {
+        val activity = context.findAppCompatActivity() ?: run {
             context.toastOnUi(appCtx.getString(R.string.ai_state_needs_send_book_content_allow, feature))
             return false
         }
         return withContext(Dispatchers.Main.immediate) {
+            if (activity.isFinishing || activity.isDestroyed || activity.supportFragmentManager.isStateSaved) {
+                return@withContext false
+            }
             suspendCancellableCoroutine { continuation ->
                 var resumed = false
                 fun resume(value: Boolean) {
@@ -98,30 +103,28 @@ object AiContentConsent {
                         continuation.resume(value)
                     }
                 }
-                val dialog = MaterialAlertDialogBuilder(activity)
-                    .setTitle(R.string.ai_content_consent_title)
-                    .setMessage(activity.getString(R.string.ai_content_consent_message, feature))
-                    .setPositiveButton(R.string.ai_content_consent_allow_once) { _, _ ->
-                        resume(true)
-                    }
-                    .setNeutralButton(R.string.ai_content_consent_allow_always) { _, _ ->
+                val dialog = ComposeConfirmDialog.create(
+                    title = activity.getString(R.string.ai_content_consent_title),
+                    message = activity.getString(R.string.ai_content_consent_message, feature),
+                    positiveText = activity.getString(R.string.ai_content_consent_allow_once),
+                    negativeText = activity.getString(R.string.ai_content_consent_deny_once),
+                    neutralText = activity.getString(R.string.ai_content_consent_allow_always),
+                    positiveRequiresCallback = true,
+                    negativeRequiresCallback = false,
+                    onPositive = { resume(true) },
+                    onNeutral = {
                         AppConfig.aiExternalContentConsent = AppConfig.AI_CONTENT_CONSENT_ALLOW
                         resume(true)
-                    }
-                    .setNegativeButton(R.string.ai_content_consent_deny_once) { _, _ ->
+                    },
+                    onNegative = {
                         activity.toastOnUi(appCtx.getString(R.string.ai_state_cancelled_you_can_change_permission))
                         resume(false)
-                    }
-                    .setOnCancelListener { resume(false) }
-                    .show()
-                continuation.invokeOnCancellation { runCatching { dialog.dismiss() } }
+                    },
+                    onDismissAction = { resume(false) }
+                )
+                activity.showDialogFragment(dialog)
+                continuation.invokeOnCancellation { runCatching { dialog.dismissAllowingStateLoss() } }
             }
         }
-    }
-
-    private tailrec fun Context.findActivity(): Activity? = when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
     }
 }

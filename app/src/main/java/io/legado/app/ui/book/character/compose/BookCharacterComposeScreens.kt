@@ -37,9 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,6 +74,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import androidx.core.content.ContextCompat
 import io.legado.app.R
@@ -479,12 +478,12 @@ private fun CharacterSummaryHeader(count: Int, onAdd: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
-            Button(
-                onClick = onAdd,
-                colors = ButtonDefaults.buttonColors(containerColor = style.colors.accent)
-            ) {
-                Text(appCtx.getString(R.string.add))
-            }
+            LegadoMiuixActionButton(
+                text = appCtx.getString(R.string.add),
+                palette = style.toCharacterMiuixPalette(),
+                primary = true,
+                onClick = onAdd
+            )
         }
     }
 }
@@ -581,19 +580,26 @@ private fun CharacterMoreDialog(
     onDelete: () -> Unit
 ) {
     val style = rememberCharacterStyle()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(style.radius),
-        containerColor = style.colors.card,
-        title = { Text(character.displayName(), color = style.colors.text) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoreActionRow(appCtx.getString(R.string.bchar_edit_character), appCtx.getString(R.string.bchar_change_avatar_identity_skills_biography), onEdit)
-                MoreActionRow(appCtx.getString(R.string.bchar_delete_character), appCtx.getString(R.string.bchar_also_delete_relations_linked_this), onDelete, danger = true)
+    val palette = style.toCharacterMiuixPalette()
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = character.displayName(),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MoreActionRow(appCtx.getString(R.string.bchar_edit_character), appCtx.getString(R.string.bchar_change_avatar_identity_skills_biography), onEdit)
+                    MoreActionRow(appCtx.getString(R.string.bchar_delete_character), appCtx.getString(R.string.bchar_also_delete_relations_linked_this), onDelete, danger = true)
+                }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.jf_convert_o),
+                    palette = palette,
+                    primary = true,
+                    onClick = onDismiss
+                )
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(appCtx.getString(R.string.jf_convert_o), color = style.colors.accent) } }
-    )
+        )
+    }
 }
 
 @Composable
@@ -1859,27 +1865,39 @@ private fun RelationDetailDialog(
     onEdit: () -> Unit
 ) {
     val style = rememberCharacterStyle()
+    val palette = style.toCharacterMiuixPalette()
     val from = characters.firstOrNull { it.id == relation.fromCharacterId }?.displayName().orEmpty()
     val to = characters.firstOrNull { it.id == relation.toCharacterId }?.displayName().orEmpty()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(style.radius),
-        containerColor = style.colors.card,
-        title = { Text(relation.displayName()) },
-        text = {
-            Column {
-                Text("$from → $to")
-                Text(appCtx.getString(R.string.bchar_relation_attribute_value, relation.relationType.ifBlank { appCtx.getString(R.string.bchar_not_set) }))
-                Text(appCtx.getString(R.string.bchar_strength, relation.strength))
-                if (relation.description.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(relation.description)
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = relation.displayName(),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("$from → $to", color = style.colors.text)
+                    Text(appCtx.getString(R.string.bchar_relation_attribute_value, relation.relationType.ifBlank { appCtx.getString(R.string.bchar_not_set) }), color = style.colors.subText)
+                    Text(appCtx.getString(R.string.bchar_strength, relation.strength), color = style.colors.subText)
+                    if (relation.description.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(relation.description, color = style.colors.text)
+                    }
                 }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.jf_convert_o),
+                    palette = palette,
+                    onClick = onDismiss
+                )
+                Spacer(Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.edit),
+                    palette = palette,
+                    primary = true,
+                    onClick = onEdit
+                )
             }
-        },
-        confirmButton = { TextButton(onClick = onEdit) { Text(appCtx.getString(R.string.edit)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(appCtx.getString(R.string.jf_convert_o)) } }
-    )
+        )
+    }
 }
 
 @Composable
@@ -2077,64 +2095,72 @@ private fun CharacterSelectDialog(
     onSelect: (Long) -> Unit
 ) {
     val style = rememberCharacterStyle()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(style.radius),
-        containerColor = style.colors.card,
-        title = { Text(title, color = style.colors.text) },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(characters, key = { it.id }) { character ->
-                    val selected = character.id == selectedId
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(character.id) },
-                        color = if (selected) style.colors.accent.copy(alpha = 0.14f) else style.colors.page,
-                        shape = RoundedCornerShape(style.smallRadius),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (selected) style.colors.accent else style.colors.stroke
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+    val palette = style.toCharacterMiuixPalette()
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = title,
+            scrollContent = false,
+            content = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(characters, key = { it.id }) { character ->
+                        val selected = character.id == selectedId
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(character.id) },
+                            color = if (selected) style.colors.accent.copy(alpha = 0.14f) else style.colors.page,
+                            shape = RoundedCornerShape(style.smallRadius),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) style.colors.accent else style.colors.stroke
+                            )
                         ) {
-                            CharacterAvatar(character.avatar, character.displayName(), 44)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 12.dp)
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    character.displayName(),
-                                    color = style.colors.text,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    character.identity.ifBlank { character.roleLabel() },
-                                    color = style.colors.subText,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (selected) {
-                                Text(appCtx.getString(R.string.ra_panel_selected), color = style.colors.accent, fontSize = 12.sp)
+                                CharacterAvatar(character.avatar, character.displayName(), 44)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 12.dp)
+                                ) {
+                                    Text(
+                                        character.displayName(),
+                                        color = style.colors.text,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        character.identity.ifBlank { character.roleLabel() },
+                                        color = style.colors.subText,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (selected) {
+                                    Text(appCtx.getString(R.string.ra_panel_selected), color = style.colors.accent, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = appCtx.getString(R.string.jf_convert_o),
+                    palette = palette,
+                    primary = true,
+                    onClick = onDismiss
+                )
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(appCtx.getString(R.string.jf_convert_o), color = style.colors.accent) } }
-    )
+        )
+    }
 }
 
 @Composable
