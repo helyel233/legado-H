@@ -383,7 +383,7 @@ interface BookDao {
     fun insertIgnore(book: Book): Long
 
     @Update
-    fun updateRaw(vararg book: Book)
+    fun updateRaw(vararg book: Book): Int
 
     @Transaction
     fun insert(vararg book: Book) {
@@ -399,6 +399,9 @@ interface BookDao {
 
     @Delete
     fun delete(vararg book: Book)
+
+    @Query("UPDATE books SET name = :tempName WHERE bookUrl = :bookUrl")
+    fun updateNameForReplace(bookUrl: String, tempName: String)
 
     @Query("UPDATE OR IGNORE book_collection_items SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
     fun migrateCollectionItems(oldBookUrl: String, newBookUrl: String)
@@ -419,8 +422,14 @@ interface BookDao {
     @Transaction
     fun upsertWithoutCascade(book: Book) {
         book.sanitizeForStorage()
-        if (insertIgnore(book) == -1L) {
-            updateRaw(book)
+        if (insertIgnore(book) == -1L && updateRaw(book) == 0) {
+            val existing = getBook(book.name, book.author)
+            if (existing != null && existing.bookUrl != book.bookUrl) {
+                replace(existing, book)
+            } else {
+                // 冲突行在 insert 与查询之间被并发删除（或同 bookUrl 行刚被删）：补插，避免静默丢书
+                insertIgnore(book)
+            }
         }
     }
 
@@ -451,6 +460,9 @@ interface BookDao {
             upsertWithoutCascade(newBook)
             return
         }
+        // Temporarily release the (name, author) unique index on oldBook while keeping
+        // oldBook.bookUrl alive so child rows are migrated before oldBook is deleted.
+        updateNameForReplace(oldBook.bookUrl, "__replacing__${oldBook.bookUrl}")
         upsertWithoutCascade(newBook)
         migrateCollectionItems(oldBook.bookUrl, newBook.bookUrl)
         migrateIllustrations(oldBook.bookUrl, newBook.bookUrl)
