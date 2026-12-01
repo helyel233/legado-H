@@ -32,7 +32,7 @@
 | --- | --- | --- | --- |
 | 1 | Wave 2 全量迁移 28 个 XML 弹窗 + 121 处 `alert(...)` | 降级为**证据驱动 + on-touch**：门禁锁新增，旧弹窗只在其被功能改动触及时或命中缺陷清单时迁移。全量对齐的前置条件是**截图基线先落地**（§5） | 与 §6 同一纪律：无截图兜底的大批量重写，风险与收益不成比例；且全文未引用任何一条当前用户可见缺陷 |
 | 2 | Wave 0 先造 `AppSheetFrame`（两形态 + 拖拽条 + 标题栏） | `AppSheetFrame` **延到 1D 试点 PR 内诞生**；Wave 0 只出 `rememberAppSurfaceState` / `AppSurfaceShell` 并把 `AppDialogFrame` 改为消费它 | 首个消费者在 1D；提前定义等于把未验证参数冻结进公共 API |
-| 3 | `AppSurfaceState` 只声明 `@Stable` + 内部回收 | 补**位图所有权规则**（只读、禁止 `copy()`、`DisposableEffect` 不以 state 为 key），并把三态判定抽成纯函数 `resolveAppSurfaceState` 供免 Robolectric 单测 | `ContentGlassBackdrop` 含 `Bitmap`；`data class` 的 `copy()` 共享位图；Effect 以 state 为 key 会在重组时回收仍在绘制的位图 |
+| 3 | `AppSurfaceState` 只声明 `@Stable` + 内部回收 | 改为普通 `@Stable class`（编译器消灭 `copy()`）、明确 `DisposableEffect(contentGlass)` 回收（非 `state` 也非 `Unit`），并将纯决策抽成 `resolveAppSurfaceDecision` 供免 Robolectric 单测 | `ContentGlassBackdrop` 含 `Bitmap`；普通 `class` 杜绝共享位图；key 为 `contentGlass` 才能在切主题换图与退场时都正确回收 |
 | 4 | `AppSurfaceShell(state, shape, ...)` 双传圆角 | 去掉 `shape` 参数，形状由 `state.corners` 派生 | 两个圆角来源必然出现「背景 crop 与裁剪不一致」 |
 | 5 | 适配器按 `showComposeConfirmDialog` / `showComposeChoiceListDialog` / `showComposeInputDialog` 使用 | 名称按实测更正为 `showComposeTextInputDialog`；并**补 `Context.showComposeConfirmDialog`**（Wave 0） | 适配器共有 10 个 Fragment 版，但 `Context` 版只有 `showComposeChoiceListDialog`；View/Widget 侧没有 Fragment 可调 |
 | 6 | 基线「与 `ui_layout_baseline.json` 同构（规则→路径→计数）」 | 改为**命中级 key**（`path::RULE::snippet`），与现有工具真正同构；若坚持按文件计数，必须写明「接受更弱的语义」 | `ui_layout_baseline.json` 实测是扁平命中级集合；按文件计数挡不住「一处违规挪到另一行」 |
@@ -119,7 +119,7 @@ Wave 0 体量最小、风险最低，必须在任何业务迁移前先合入。
 | --- | --- | --- | --- |
 | `raw-alert-dialog` | **import 级**：`androidx.compose.material3.AlertDialog` + `AlertDialog(` | `ComposeConfirmDialog` / `AppDialogFrame` | 无 |
 | `raw-modal-bottom-sheet` | `ModalBottomSheet(` | `AppBottomSheetFrame` | 无 |
-| `raw-compose-dialog-without-frame` | `androidx.compose.ui.window.Dialog` 且**该处命中**未配 `AppDialogFrame`/`AppSheetFrame`（按命中行判定，不按文件判定） | `AppDialogFrame` / `AppFloatingSheetFrame` | 全屏图片/媒体预览可单文件白名单注释 |
+| `raw-compose-dialog-without-frame` | `androidx.compose.ui.window.Dialog` 且 `Dialog(` 后固定窗口内（或同文件）未配 `AppDialogFrame`/`AppSheetFrame`（不写微型 Kotlin 括号解析器） | `AppDialogFrame` / `AppFloatingSheetFrame` | 全屏图片/媒体预览可单文件白名单注释 |
 | `raw-android-dialog` | `android.app.Dialog` / `Dialog(context)` | 改 `ComposeDialogFragment`（**不是**包 `AppDialogFrame`） | 无 |
 | `legacy-view-alert-dialog` | `AlertDialog.Builder` / `MaterialAlertDialogBuilder` | `showComposeConfirmDialog` | 基线棘轮 |
 | `raw-m3-button` | import 级 `Button` / `FilledTonalButton` / `OutlinedButton` | `LegadoMiuixActionButton` | **`TextButton` / `IconButton` 白名单**（已拍板） |
@@ -142,25 +142,33 @@ v1 让 `AppSheetFrame` 复用 `rememberAppDialogStyle()`，核对后不可行：
 Wave 0 抽出：
 
 ```kotlin
+internal enum class AppSurfaceMode { WALLPAPER_GLASS, CLEAR, CONTENT_GLASS, SOLID }
+
+internal data class AppSurfaceDecision(
+    val mode: AppSurfaceMode,
+    val shadow: Dp,
+)
+
+/** 纯函数：只做三态与阴影决策，不依赖 Context/Bitmap，可免 Robolectric 单测 */
+internal fun resolveAppSurfaceDecision(
+    domain: AppSurfaceDomain,
+    tokens: ResolvedThemeTokens,
+    wallpaperGlassAllowed: Boolean,
+    clearAllowed: Boolean,
+    hasContentBackdropHost: Boolean,
+): AppSurfaceDecision
+
+/** 普通 class（非 data class）：从编译器层面消灭 copy()，避免共享同一张 Bitmap */
 @Stable
-data class AppSurfaceState(
+class AppSurfaceState(
     val glassEnabled: Boolean,
     val clearOnly: Boolean,                   // CLEAR 档：透底不模糊
     val contentGlass: ContentGlassBackdrop?,  // 内容域弱玻璃（含 Bitmap/Drawable）
     val shadow: Dp,
     val surfaceColor: Color,                  // glass/contentGlass 时 = Color.Unspecified
     val style: AppDialogStyle,
-    val corners: Int
+    val corners: Int,
 )
-
-/** 纯函数：三态判定，免 Robolectric 单测 */
-internal fun resolveAppSurfaceState(
-    domain: AppSurfaceDomain,
-    tokens: ResolvedThemeTokens,
-    flags: SurfaceFlags,
-    style: AppDialogStyle,
-    corners: Int = SurfaceCorners.ALL,
-): AppSurfaceState
 
 @Composable
 fun rememberAppSurfaceState(
@@ -175,9 +183,9 @@ fun AppSurfaceShell(state: AppSurfaceState, content: @Composable () -> Unit)
 
 **所有权规则（写进 KDoc，不可省）**：
 1. `AppSurfaceState` 拥有 `contentGlass.bitmap`，调用方只读，不得自行 recycle；
-2. 回收只发生在 `rememberAppSurfaceState` 所在组合退场时，`DisposableEffect` 的 key **不能是 `state` 本身**（否则每次重组回收仍在绘制的位图）；
-3. 禁止 `copy()` 传播 state（`data class` 的 copy 会共享同一张位图）；
-4. `AppSurfaceShell` 的形状由 `state.corners` 派生，**不再单独传 `shape`**——双传必然出现「背景 crop 与裁剪不一致」。
+2. 在 `rememberAppSurfaceState` 内部使用 `DisposableEffect(contentGlass)` 回收（key 必须是 `contentGlass`，**既不能是 `state` 也不能是 `Unit`**）：`contentGlass` 包在 `remember(...)` 内，普通重组不会触发回收，而切主题/旋转产生新位图或组件退场时都会及时回收旧位图；
+3. `AppSurfaceState` 使用普通 `@Stable class`（不提供 `copy()`），避免浅拷贝共享位图；
+4. `AppSurfaceShell` 的形状由 `state.corners` 与 `state.style.panelRadius` 派生，**不再单独传 `shape`**——双传必然出现「背景 crop 与裁剪不一致」。
 
 `gravity` 保留（对话框居中裁剪、贴底壳底部裁剪是两种真实形态）；`widthFraction` / `heightFraction` 本轮不加，等 1D 试点确有需要再补。
 
@@ -361,7 +369,7 @@ v3 把 28 个 XML 弹窗 + 121 处 `alert(...)` 排成多批迁移，但 §6 用
 | 风险 | 防线 |
 | --- | --- |
 | 原语膨胀成 God Component | 参数 > 8 个或出现业务实体依赖即打回，改插槽 |
-| **表面态位图被提前回收** | 所有权规则写进 KDoc（§3.2）：只读、禁止 `copy()`、`DisposableEffect` 不以 state 为 key |
+| **表面态位图被提前回收或泄漏** | §3.2 约束：普通 `@Stable class`（无 `copy()`）、只读、`DisposableEffect(contentGlass)` 回收 |
 | 焦点/键盘回归 | 1C 与 1A/2A 真机回归「横竖屏 + 键盘弹起 + 返回键 + 三态切换」 |
 | 面板包壳双重采样 | 1D 先单面板试点并采帧耗时，劣化 > 5% 放弃包壳 |
 | 双轨僵尸代码 | 每批 PR 检查项：删旧 XML + 删孤立 Adapter + 收紧基线 |
@@ -386,7 +394,7 @@ v3 把 28 个 XML 弹窗 + 121 处 `alert(...)` 排成多批迁移，但 §6 用
 | 步骤 | 内容 | 依赖 / 说明 |
 | --- | --- | --- |
 | 0 | 按 §3.1 终版规则写 `check_ui_component_governance.py`（import 级、排除原语与 `lib/dialogs/`、Activity 跨行匹配、`legacy-view-alert-dialog`、按钮白名单），`--write-baseline` 生成真实基线；**同 PR 补 `Context.showComposeConfirmDialog`（§3.6）** | 无 |
-| 1 | 抽 `rememberAppSurfaceState` / `AppSurfaceShell` + 纯函数 `resolveAppSurfaceState`；`AppDialogFrame` 改为消费它；提升 `AppSearchField`；`AppDialogTextField` 补三参 | 无（与步骤 0 并行） |
+| 1 | 抽 `rememberAppSurfaceState` / `AppSurfaceShell` + 纯函数 `resolveAppSurfaceDecision`；`AppDialogFrame` 改为消费它；提升 `AppSearchField`；`AppDialogTextField` 补三参 | 无（与步骤 0 并行） |
 | 2 | 1B（裸原语）→ 1C-1（对话框字段） | 步骤 0、1 |
 | 3 | 1A：4 个半迁移弹窗，**4 个 PR**，按行数从小到大 | 步骤 2 |
 | 4 | 1D：`ReadAiSummaryPanel` 试点（`AppSheetFrame` 在此新增）+ 性能数据；达标后再逐个推进其余大面板 | 步骤 2 |

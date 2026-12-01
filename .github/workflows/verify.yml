@@ -90,12 +90,13 @@ jobs:
           python3 tools/check_settings_mapping.py
           python3 tools/check_r58_resources.py
 
-      # 玻璃/位运算治理门禁、日夜双键唯一注册表与 UI 空间契约基线门禁
-      - name: Glass, night-key, and UI layout governance checks
+      # 玻璃/位运算治理门禁、日夜双键唯一注册表、UI 空间契约与 UI 组件收口棘轮门禁
+      - name: Glass, night-key, and UI governance checks
         run: |
           python3 tools/check_glass_governance.py
           python3 tools/check_night_key_pairs.py
           python3 tools/check_ui_layout_tokens.py --baseline tools/ui_layout_baseline.json
+          python3 tools/check_ui_component_governance.py
 
       # lint 目前只是报告，不拦人：这个仓库存量告警不少，先让结果跑出来看看，
       # 等告警清到可控范围再改成阻塞。

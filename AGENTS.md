@@ -9,6 +9,7 @@
   - `python3 tools/check_settings_mapping.py` — whenever adding or modifying settings/preference rows (`PreferKey` / `BackupConfigFragment` / `SettingsSearchIndex`).
   - `python3 tools/check_r58_resources.py` — whenever editing `strings.xml` resources.
   - `python3 tools/check_glass_governance.py` — whenever editing `ui/glass/`, `BitmapUtils`, `ColorUtils`, or `shl 24` alpha bit shifts.
+  - `python3 tools/check_ui_component_governance.py` — whenever adding/modifying Activities, dialogs, or Compose UI components (12 rules lock raw Material3 / legacy dialogs / XML Activities against `tools/ui_component_baseline.json`; a ratchet regression means the touched violating line must be migrated or the baseline explicitly updated).
 - **String locales**: Default `app/src/main/res/values/strings.xml` MUST be English; `app/src/main/res/values-zh/strings.xml` MUST be Chinese.
 - **Commit hygiene**: Keep functional code commits separate from `CHANGELOG.md` / `app/src/main/assets/updateLog.md` release-log commits.
 

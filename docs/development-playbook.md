@@ -72,6 +72,7 @@ python3 tools/check_settings_mapping.py
 python3 tools/check_r58_resources.py
 python3 tools/check_glass_governance.py
 python3 tools/check_compose_theme_coverage.py
+python3 tools/check_ui_component_governance.py
 python3 tools/check_ui_layout_tokens.py        # report-only
 git diff --check
 ```
@@ -101,6 +102,7 @@ git diff --check
 | `tools/check_settings_mapping.py` | 设置项四处映射铁律：`ConfigTag` 常量 → `ConfigActivity.when` 分发 → `breadcrumbOf` 父级同源 → `buildSections` 行 key + `handleRowClick` 跳转 → `SettingsSearchIndex.pages` 的 `PageSource(ownerKey=一级行 key)`；断链漏改不报编译错，运行期静默 | 特殊行白名单按需补；11-24 曾因 eInkMode 特殊行 FAIL |
 | `tools/check_r58_resources.py` + `tools/r58_baseline.json` | R58/R59 文本节点与 locale 基线（629 条节点、10 条显式豁免） | 反面教训：默认 `values` 应为英文、`values-zh` 为中文，曾写反 |
 | `tools/check_glass_governance.py` | alpha 位运算反模式硬门禁 | 已接入 `.github/workflows/verify.yml`，位于设置映射检查步骤之后 |
+| `tools/check_ui_component_governance.py` + `tools/ui_component_baseline.json` | UI 组件收口棘轮门禁：12 类规则（裸 Material3 AlertDialog/Button/Switch/Slider/TextField、`ModalBottomSheet`、无 Frame 的 Compose `Dialog`、`android.app.Dialog`、`AlertDialog.Builder`、`alert{}` DSL、遗留 BaseDialogFragment、无 `setContent` 的 XML Activity）命中级基线 `path::RULE::snippet`，新增命中 FAIL；命中行被改动会换签名触发回归 | 排除 `ui/widget/compose/`、`ui/config/compose/`、`lib/dialogs/`；单文件豁免用 `ui-component-ignore` 注释；已接入 `verify.yml` governance 步骤 |
 | `tools/check_compose_theme_coverage.py` | Compose 主题覆盖，136/136；口径为 161 个 `setContent` 中 112 处直接包 `LegadoComposeTheme`、49 处经 5 个收口点承接 | 「100%」是在收口点定义下成立，不是字面每个 `setContent` 都包 |
 | `tools/check_ui_layout_tokens.py` | UI 布局 token 扫描，report-only，`--strict` 现状必红 | 灵敏度有限（±3 行豁免窗口等），仅作线索 |
 | `tools/architecture_guide.py` | 从源码实时生成架构导读到 stdout | 刻意不落盘静态 md、不新增 CI 门禁，避免文档腐烂 |
