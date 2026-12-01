@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +48,7 @@ import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.BookTagManagement
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.AppListSpacing
 import io.legado.app.ui.widget.compose.AppManagementAction
@@ -462,27 +461,13 @@ private fun BookTagAddDialog(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            AppDialogTextField(
                 value = newTagInput,
                 onValueChange = { newTagInput = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(stringResource(R.string.bookshelf_tag_new_label)) },
-                placeholder = { Text(stringResource(R.string.bookshelf_tag_new_hint)) },
-                shape = RoundedCornerShape(style.actionRadius),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.primaryText,
-                    unfocusedTextColor = style.primaryText,
-                    focusedContainerColor = style.fieldSurface,
-                    unfocusedContainerColor = style.fieldSurface,
-                    focusedBorderColor = style.accent,
-                    unfocusedBorderColor = style.stroke,
-                    cursorColor = style.accent,
-                    focusedLabelColor = style.accent,
-                    unfocusedLabelColor = style.secondaryText,
-                    focusedPlaceholderColor = style.secondaryText,
-                    unfocusedPlaceholderColor = style.secondaryText
-                )
+                label = stringResource(R.string.bookshelf_tag_new_label),
+                placeholder = stringResource(R.string.bookshelf_tag_new_hint)
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -496,24 +481,12 @@ private fun BookTagAddDialog(
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (reusableTags.isNotEmpty()) {
-                OutlinedTextField(
+                AppDialogTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.bookshelf_tag_search_existing)) },
-                    shape = RoundedCornerShape(style.actionRadius),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = style.primaryText,
-                        unfocusedTextColor = style.primaryText,
-                        focusedContainerColor = style.fieldSurface,
-                        unfocusedContainerColor = style.fieldSurface,
-                        focusedBorderColor = style.accent,
-                        unfocusedBorderColor = style.stroke,
-                        cursorColor = style.accent,
-                        focusedPlaceholderColor = style.secondaryText,
-                        unfocusedPlaceholderColor = style.secondaryText
-                    )
+                    placeholder = stringResource(R.string.bookshelf_tag_search_existing)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -652,24 +625,12 @@ private fun BookTagAssignmentDialog(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            AppDialogTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.bookshelf_tag_search_book)) },
-                shape = RoundedCornerShape(style.actionRadius),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.primaryText,
-                    unfocusedTextColor = style.primaryText,
-                    focusedContainerColor = style.fieldSurface,
-                    unfocusedContainerColor = style.fieldSurface,
-                    focusedBorderColor = style.accent,
-                    unfocusedBorderColor = style.stroke,
-                    cursorColor = style.accent,
-                    focusedPlaceholderColor = style.secondaryText,
-                    unfocusedPlaceholderColor = style.secondaryText
-                )
+                placeholder = stringResource(R.string.bookshelf_tag_search_book)
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(

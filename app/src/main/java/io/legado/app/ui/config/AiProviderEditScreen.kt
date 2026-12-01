@@ -28,8 +28,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,6 +50,7 @@ import io.legado.app.R
 import io.legado.app.ui.main.ai.AiModelConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.LegadoMiuixPalette
@@ -271,7 +270,7 @@ private fun AiProviderTextField(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        OutlinedTextField(
+        AppDialogTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
@@ -279,26 +278,7 @@ private fun AiProviderTextField(
             minLines = if (singleLine) 1 else minLines,
             maxLines = if (singleLine) 1 else minLines + 4,
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            shape = RoundedCornerShape(style.actionRadius),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = style.primaryText,
-                unfocusedTextColor = style.primaryText,
-                disabledTextColor = style.secondaryText,
-                focusedContainerColor = style.fieldSurface,
-                unfocusedContainerColor = style.fieldSurface,
-                disabledContainerColor = style.fieldSurface.copy(alpha = 0.58f),
-                cursorColor = style.accent,
-                focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                unfocusedBorderColor = style.stroke,
-                disabledBorderColor = style.stroke.copy(alpha = 0.38f),
-                focusedPlaceholderColor = style.secondaryText,
-                unfocusedPlaceholderColor = style.secondaryText
-            ),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = style.primaryText,
-                fontFamily = style.bodyFontFamily
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
         )
     }
 }
@@ -464,32 +444,12 @@ fun FetchedModelSelectorContent(
         scrollContent = false,
         content = {
             // Search field
-            OutlinedTextField(
+            AppDialogTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.screen_find),
-                        color = style.secondaryText,
-                        fontSize = 14.sp
-                    )
-                },
-                shape = RoundedCornerShape(style.actionRadius),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.primaryText,
-                    unfocusedTextColor = style.primaryText,
-                    focusedContainerColor = style.fieldSurface,
-                    unfocusedContainerColor = style.fieldSurface,
-                    cursorColor = style.accent,
-                    focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                    unfocusedBorderColor = style.stroke
-                ),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = style.primaryText,
-                    fontFamily = style.bodyFontFamily
-                )
+                placeholder = stringResource(R.string.screen_find)
             )
             Spacer(modifier = Modifier.height(6.dp))
             // Summary

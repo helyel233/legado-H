@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +50,7 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
@@ -170,33 +169,13 @@ private fun SearchBar(
     palette: AppSettingPalette,
     dialogStyle: io.legado.app.ui.widget.compose.AppDialogStyle
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+    AppSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = {
-            Text(
-                text = stringResource(R.string.search),
-                color = palette.secondaryText,
-                fontSize = 14.sp
-            )
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(dialogStyle.actionRadius),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.primaryText,
-            unfocusedTextColor = palette.primaryText,
-            focusedContainerColor = Color(palette.row),
-            unfocusedContainerColor = Color(palette.row),
-            focusedBorderColor = palette.accent.copy(alpha = 0.55f),
-            unfocusedBorderColor = Color.Transparent,
-            cursorColor = palette.accent,
-            focusedPlaceholderColor = palette.secondaryText,
-            unfocusedPlaceholderColor = palette.secondaryText
-        ),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+        hint = stringResource(R.string.search)
     )
 }
 

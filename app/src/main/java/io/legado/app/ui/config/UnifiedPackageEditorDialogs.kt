@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +75,7 @@ import java.io.File
 import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -116,10 +116,10 @@ internal fun PackageNamePromptDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    AppDialogTextField(
                         value = draftName,
                         onValueChange = { draftName = it },
-                        label = { Text("包名称（同类型内严禁重复）") },
+                        label = "包名称（同类型内严禁重复）",
                         singleLine = true,
                         isError = isDuplicate || trimmed.isBlank(),
                         modifier = Modifier.fillMaxWidth()
@@ -335,10 +335,10 @@ internal fun ArtPackageEditorDialog(
                                 fontSize = 11.sp
                             )
                         }
-                        OutlinedTextField(
+                        AppDialogTextField(
                             value = nameDraft,
                             onValueChange = { nameDraft = it },
-                            label = { Text("美术包名称（严禁重名）") },
+                            label = "美术包名称（严禁重名）",
                             singleLine = true,
                             isError = !canSave,
                             modifier = Modifier.fillMaxWidth()
@@ -1064,10 +1064,10 @@ internal fun ParamPackageEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(
+                    AppDialogTextField(
                         value = nameDraft,
                         onValueChange = { nameDraft = it },
-                        label = { Text("参数包名称（严禁重名）") },
+                        label = "参数包名称（严禁重名）",
                         singleLine = true,
                         isError = !canSave,
                         modifier = Modifier.fillMaxWidth()
@@ -1765,11 +1765,11 @@ private fun ColorFieldRow(
                 )
             }
         }
-        OutlinedTextField(
+        AppDialogTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(label, fontSize = 12.sp) },
-            placeholder = { Text("#RRGGBB 或留空自动派生", fontSize = 11.sp) },
+            label = label,
+            placeholder = "#RRGGBB 或留空自动派生",
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
@@ -1812,11 +1812,11 @@ private fun AssetPathFieldRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        OutlinedTextField(
+        AppDialogTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(label, fontSize = 12.sp) },
-            placeholder = { Text("本地路径或留空", fontSize = 11.sp) },
+            label = label,
+            placeholder = "本地路径或留空",
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
@@ -1993,10 +1993,10 @@ internal fun CoverSlotPackageEditorDialog(
                                 fontSize = 11.sp
                             )
                         }
-                        OutlinedTextField(
+                        AppDialogTextField(
                             value = nameDraft,
                             onValueChange = { nameDraft = it },
-                            label = { Text("书架封面包名称（严禁重名）") },
+                            label = "书架封面包名称（严禁重名）",
                             singleLine = true,
                             isError = !canSave,
                             modifier = Modifier.fillMaxWidth()

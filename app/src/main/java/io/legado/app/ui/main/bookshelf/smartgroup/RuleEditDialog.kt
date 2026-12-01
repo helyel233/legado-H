@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,7 @@ import io.legado.app.help.book.SmartGroupCondition
 import io.legado.app.help.book.SmartGroupRule
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -159,26 +158,12 @@ private fun StyleTextField(
     label: String,
     style: AppDialogStyle
 ) {
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(style.actionRadius),
-        label = { Text(text = label, color = style.secondaryText, fontSize = 12.sp) },
-        singleLine = true,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = style.primaryText,
-            unfocusedTextColor = style.primaryText,
-            focusedContainerColor = style.fieldSurface,
-            unfocusedContainerColor = style.fieldSurface,
-            cursorColor = style.accent,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent
-        ),
-        textStyle = LocalTextStyle.current.copy(
-            color = style.primaryText,
-            fontFamily = style.bodyFontFamily
-        )
+        label = label,
+        singleLine = true
     )
 }
 

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +31,7 @@ import io.legado.app.R
 import io.legado.app.help.config.NavigationBarIconConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
@@ -73,23 +72,11 @@ internal fun NavigationBarEditDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
+                        AppDialogTextField(
                             value = name,
                             onValueChange = onNameChange,
-                            label = { Text(text = stringResource(R.string.navigation_bar_name)) },
+                            label = stringResource(R.string.navigation_bar_name),
                             singleLine = true,
-                            shape = RoundedCornerShape(style.actionRadius),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = style.accent,
-                                unfocusedBorderColor = style.stroke,
-                                focusedTextColor = style.primaryText,
-                                unfocusedTextColor = style.primaryText,
-                                focusedLabelColor = style.accent,
-                                unfocusedLabelColor = style.secondaryText,
-                                focusedContainerColor = style.fieldSurface,
-                                unfocusedContainerColor = style.fieldSurface,
-                                cursorColor = style.accent
-                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
 

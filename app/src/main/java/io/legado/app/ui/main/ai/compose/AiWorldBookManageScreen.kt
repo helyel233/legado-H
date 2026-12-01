@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +56,8 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.ai.AiWorldBookBinding
 import io.legado.app.ui.main.ai.AiWorldBookConfig
 import io.legado.app.ui.main.ai.AiWorldBookEntry
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixActionRow
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
@@ -535,21 +536,13 @@ private fun SearchField(
     style: AiComposeStyle,
     onQueryChange: (String) -> Unit
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        placeholder = { Text(appCtx.getString(R.string.ai_ui_search_world_books_entries_keywords)) },
-        leadingIcon = {
-            Icon(
-                painter = painterResource(R.drawable.ic_search),
-                contentDescription = null,
-                tint = style.colors.secondaryText
-            )
-        },
+    AppSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            .padding(top = 10.dp),
+        hint = appCtx.getString(R.string.ai_ui_search_world_books_entries_keywords)
     )
 }
 
@@ -985,15 +978,14 @@ private fun LabeledField(
     keyboardType: KeyboardType = KeyboardType.Text,
     onValueChange: (String) -> Unit
 ) {
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = label,
         minLines = minLines,
+        singleLine = minLines == 1,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        modifier = modifier
-            .padding(top = 10.dp)
-            .heightIn(min = if (minLines > 1) 96.dp else 56.dp)
+        modifier = modifier.padding(top = 10.dp)
     )
 }
 

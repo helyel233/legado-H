@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +39,7 @@ import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogSliderRow
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppDialogSwitchRow
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.LegadoSegmentedControl
@@ -104,24 +103,12 @@ internal fun ThemePackageEditDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedTextField(
+                        AppDialogTextField(
                             value = draft.themeName,
                             onValueChange = { callbacks.onDraftChange(draft.copy(themeName = it)) },
                             enabled = draft.nameEditable,
-                            label = { Text(text = stringResource(R.string.theme_name)) },
+                            label = stringResource(R.string.theme_name),
                             singleLine = true,
-                            shape = RoundedCornerShape(style.actionRadius),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = style.accent,
-                                unfocusedBorderColor = style.stroke,
-                                focusedTextColor = style.primaryText,
-                                unfocusedTextColor = style.primaryText,
-                                focusedLabelColor = style.accent,
-                                unfocusedLabelColor = style.secondaryText,
-                                focusedContainerColor = style.fieldSurface,
-                                unfocusedContainerColor = style.fieldSurface,
-                                cursorColor = style.accent
-                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
 

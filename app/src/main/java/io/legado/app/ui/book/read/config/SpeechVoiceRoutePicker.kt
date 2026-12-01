@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +48,7 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.R
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
@@ -226,16 +226,14 @@ private fun SpeakerPickerList(
         }
     }
     Column(modifier = Modifier.padding(top = 10.dp)) {
-        OutlinedTextField(
+        AppDialogTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp),
             singleLine = true,
-            placeholder = {
-                Text(appCtx.getString(R.string.ra_cfg_search_speaker_toneid_emotion), color = colors.subText, fontSize = 13.sp)
-            }
+            placeholder = appCtx.getString(R.string.ra_cfg_search_speaker_toneid_emotion)
         )
         if (group.warning.isNotBlank()) {
             Text(

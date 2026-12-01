@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,11 +28,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,29 +48,25 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.readaloud.speech.SpeechRoute
 import io.legado.app.help.readaloud.speech.SpeechRouteSanitizer
 import io.legado.app.help.source.SourceRecycleBinHelp
 import io.legado.app.help.readaloud.speech.SpeechVoiceCatalogRepository
 import io.legado.app.help.readaloud.speech.SpeechVoiceEngineGroup
 import io.legado.app.help.readaloud.speech.SpeechVoiceOption
-import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.composeActionRadius
-import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.association.ImportHttpTtsDialog
@@ -80,8 +74,13 @@ import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.ComposeSuggestionTextInputDialog
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -112,7 +111,7 @@ import splitties.init.appCtx
 /**
  * TTS 引擎管理。
  */
-class SpeakEngineDialog : BaseDialogFragment(0), SpeakEngineDialogActions {
+class SpeakEngineDialog : ComposeDialogFragment(), SpeakEngineDialogActions {
 
     private val viewModel: SpeakEngineViewModel by viewModels()
     private val ttsUrlKey = "ttsUrlKey"
@@ -168,7 +167,8 @@ class SpeakEngineDialog : BaseDialogFragment(0), SpeakEngineDialogActions {
         }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         lifecycleScope.launch {
             appDb.httpTTSDao.flowAll()
                 .catch { AppLog.put("朗读引擎界面获取数据失败\n${it.localizedMessage}", it) }
@@ -282,26 +282,29 @@ class SpeakEngineDialog : BaseDialogFragment(0), SpeakEngineDialogActions {
             ?.splitNotBlank(",")
             ?.toMutableList()
             ?: mutableListOf()
-        alert(R.string.import_on_line) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "url"
-                editView.setFilterValues(cacheUrls)
-                editView.delCallBack = {
-                    cacheUrls.remove(it)
-                    aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
-                }
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let { url ->
-                    if (url.isAbsUrl() && !cacheUrls.contains(url)) {
-                        cacheUrls.add(0, url)
+        showDialogFragment(
+            ComposeSuggestionTextInputDialog.create(
+                title = getString(R.string.import_on_line),
+                hint = "url",
+                suggestions = cacheUrls.toList(),
+                deletable = true,
+                positiveText = getString(R.string.ok),
+                negativeText = getString(R.string.cancel),
+                validateInput = { it.trim().isNotEmpty() },
+                onPositive = { url ->
+                    val trimmed = url.trim()
+                    if (trimmed.isAbsUrl() && !cacheUrls.contains(trimmed)) {
+                        cacheUrls.add(0, trimmed)
                         aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
                     }
-                    showDialogFragment(ImportHttpTtsDialog(url))
+                    showDialogFragment(ImportHttpTtsDialog(trimmed))
+                },
+                onSuggestionDeleted = { deletedUrl ->
+                    cacheUrls.remove(deletedUrl)
+                    aCache.put(ttsUrlKey, cacheUrls.joinToString(","))
                 }
-            }
-        }
+            )
+        )
     }
 
     override fun exportAll() {
@@ -337,7 +340,7 @@ class SpeakEngineDialog : BaseDialogFragment(0), SpeakEngineDialogActions {
     }
 
     override fun clearCache() {
-        execute {
+        Coroutine.async(lifecycleScope, IO) {
             notifyReadAloudEngineChanged()
             val ttsFolderPath = "${requireContext().cacheDir.absolutePath}${File.separator}httpTTS${File.separator}"
             FileUtils.listDirsAndFiles(ttsFolderPath)?.forEach {
@@ -381,20 +384,20 @@ private fun SpeakEngineScreen(
     pickerGroupKey: String?,
     actions: SpeakEngineDialogActions
 ) {
-    val context = LocalContext.current
     val colors = rememberSpeakEngineColors()
     val groups = rememberSpeechGroups(httpTtsList)
     val currentRoute = SpeechRoute.fromTtsEngineValue(ttsEngine)
     var importDialogVisible by remember { mutableStateOf(false) }
-    CompositionLocalProvider(
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(context.uiTypeface()))
+    val surfaceState = rememberAppSurfaceState(
+        domain = AppSurfaceDomain.DIALOG,
+        corners = SurfaceCorners.ALL
+    )
+    AppSurfaceShell(
+        state = surfaceState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colors.page,
-            shape = RoundedCornerShape(context.composePanelRadius())
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = appCtx.getString(R.string.speak_engine),
@@ -474,7 +477,6 @@ private fun SpeakEngineScreen(
                     actions.importOnline()
                 }
             )
-            }
         }
     }
 }

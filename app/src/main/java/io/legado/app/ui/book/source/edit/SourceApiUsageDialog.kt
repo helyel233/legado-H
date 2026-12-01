@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.source.SourceApiUsage
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
@@ -67,23 +66,12 @@ class SourceApiUsageDialog : ComposeDialogFragment() {
                     scrollContent = false,
                     content = {
                         Column {
-                            OutlinedTextField(
+                            AppDialogTextField(
                                 value = query,
                                 onValueChange = { query = it },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(R.string.source_api_usage_search_hint),
-                                        fontSize = 13.sp,
-                                        color = palette.secondaryText
-                                    )
-                                },
-                                shape = RoundedCornerShape(style.actionRadius ?: 8.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = palette.accent,
-                                    unfocusedBorderColor = palette.surfaceVariant
-                                )
+                                placeholder = stringResource(R.string.source_api_usage_search_hint)
                             )
                             if (filtered.isEmpty()) {
                                 Text(

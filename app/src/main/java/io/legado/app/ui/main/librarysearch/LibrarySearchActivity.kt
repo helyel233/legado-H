@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +48,7 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
@@ -119,37 +118,13 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
                 // 判为可用，画出底栏色不透明壳，把 fieldSurface 的 fallback 顶掉。
                 requireWallpaperHost = true
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { viewModel.updateQuery(it) },
+                AppSearchField(
+                    query = query,
+                    onQueryChange = { viewModel.updateQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.library_search_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(style.actionRadius),
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            Text(
-                                text = "✕",
-                                color = style.secondaryText,
-                                fontSize = 16.sp,
-                                modifier = Modifier
-                                    .clickable { viewModel.updateQuery("") }
-                                    .padding(8.dp)
-                            )
-                        }
-                    },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        imeAction = ImeAction.Search
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = style.primaryText,
-                        unfocusedTextColor = style.primaryText,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        cursorColor = style.accent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
-                    )
+                    hint = stringResource(R.string.library_search_hint),
+                    containerColor = Color.Transparent,
+                    outline = false
                 )
             }
             if (searching || rebuilding) {

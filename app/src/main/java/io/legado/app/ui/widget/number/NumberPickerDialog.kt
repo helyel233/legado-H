@@ -25,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.ui.glass.GlassSurfaceCard
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LegadoMiuixPalette
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -247,7 +246,7 @@ private fun NumberPickerContent(
                             inputText = formatPickerValue(currentValue, isDecimalMode)
                         }
                     )
-                    OutlinedTextField(
+                    AppDialogTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
                         modifier = Modifier.weight(1f),
@@ -264,15 +263,6 @@ private fun NumberPickerContent(
                             fontSize = 24.sp,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = style.primaryText,
-                            unfocusedTextColor = style.primaryText,
-                            focusedContainerColor = style.fieldSurface,
-                            unfocusedContainerColor = style.fieldSurface,
-                            focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                            unfocusedBorderColor = style.stroke,
-                            cursorColor = style.accent
                         )
                     )
                     StepButton(

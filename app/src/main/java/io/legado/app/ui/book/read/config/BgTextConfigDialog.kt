@@ -32,11 +32,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,12 +60,12 @@ import androidx.core.graphics.toColorInt
 import androidx.appcompat.widget.AppCompatImageView
 import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.help.DefaultData
 import io.legado.app.help.book.isImage
 import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallResponse
@@ -75,15 +73,19 @@ import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.imageHttpClient
 import io.legado.app.help.http.importHttpClient as okHttpClient
 import io.legado.app.lib.dialogs.SelectItem
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.epubcore.template.EpubReaderTemplateStore
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.glass.BackdropCropGravity
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
-import io.legado.app.ui.widget.compose.LegadoMiuixCard
-import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -116,10 +118,16 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToInt
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
 
-class BgTextConfigDialog : BaseDialogFragment(0) {
+class BgTextConfigDialog : ComposeDialogFragment() {
+
+    override val dialogGravity: Int = Gravity.BOTTOM
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.WRAP_CONTENT
+    override val dialogWindowAnimations: Int = 0
 
     companion object {
         const val TEXT_COLOR = 121
@@ -153,13 +161,10 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
         super.onStart()
         dialog?.window?.run {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setBackgroundDrawableResource(android.R.color.transparent)
             decorView.setPadding(0, 0, 0, 0)
             val attr = attributes
             attr.dimAmount = 0.0f
-            attr.gravity = Gravity.BOTTOM
             attributes = attr
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
     }
 
@@ -179,18 +184,14 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                val style = rememberAppDialogStyle()
-                CompositionLocalProvider(
-                    LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily)
-                ) {
-                    BgTextConfigContent(style = style)
+                    BgTextConfigContent()
                 }
-                            }
             }
         }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         (activity as ReadBookActivity).bottomDialog++
         presetBgImages = requireContext().assets.list("bg")?.toList().orEmpty()
     }
@@ -202,16 +203,20 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
     }
 
     @Composable
-    private fun BgTextConfigContent(style: AppDialogStyle) {
+    private fun BgTextConfigContent() {
         refreshTick
-        LegadoMiuixCard(
+        val surfaceState = rememberAppSurfaceState(
+            domain = AppSurfaceDomain.DIALOG,
+            corners = SurfaceCorners.ALL,
+            gravity = BackdropCropGravity.BOTTOM
+        )
+        val style = surfaceState.style
+        AppSurfaceShell(
+            state = surfaceState,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 10.dp),
-            color = style.surface,
-            contentColor = style.primaryText,
-            cornerRadius = style.panelRadius,
-            insidePadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -813,7 +818,7 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
         } else {
             "${ReadBookConfig.config.name}.zip"
         }
-        execute {
+        Coroutine.async(lifecycleScope, IO) {
             val exportFiles = arrayListOf<File>()
             val configDir = requireContext().externalCache.getFile("readConfig")
             configDir.createFolderReplace()
@@ -891,7 +896,7 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
     }
 
     private fun importNetConfig(url: String) {
-        execute {
+        Coroutine.async(lifecycleScope, IO) {
             okHttpClient.newCallResponseBody {
                 url(url)
             }.bytes().let {
@@ -903,7 +908,7 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
     }
 
     private fun importConfig(uri: Uri) {
-        execute {
+        Coroutine.async(lifecycleScope, IO) {
             importConfig(uri.readBytes(requireContext()))
         }.onError {
             it.printOnDebug()
@@ -912,7 +917,7 @@ class BgTextConfigDialog : BaseDialogFragment(0) {
     }
 
     private fun importConfig(byteArray: ByteArray) {
-        execute {
+        Coroutine.async(lifecycleScope, IO) {
             ReadBookConfig.import(byteArray)
         }.onSuccess {
             ReadBookConfig.durConfig = it

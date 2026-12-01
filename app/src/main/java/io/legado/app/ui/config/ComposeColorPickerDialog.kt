@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoSegmentedControl
 import io.legado.app.ui.widget.compose.SegmentedControlTone
@@ -185,7 +185,7 @@ internal fun ColorPalettePickerDialog(
                                         .background(Color(selectedArgb))
                                 )
                             }
-                            OutlinedTextField(
+                            AppDialogTextField(
                                 value = hexInput,
                                 onValueChange = { next ->
                                     hexInput = next
@@ -194,8 +194,8 @@ internal fun ColorPalettePickerDialog(
                                             selectArgb(parsed, updateFamily = true, updateHexField = false)
                                         }
                                 },
-                                label = { Text("HEX 色值", fontSize = 11.sp) },
-                                placeholder = { Text("#RRGGBB", fontSize = 12.sp) },
+                                label = "HEX 色值",
+                                placeholder = "#RRGGBB",
                                 singleLine = true,
                                 isError = !isHexValid,
                                 modifier = Modifier.weight(1f)

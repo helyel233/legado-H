@@ -52,14 +52,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -110,6 +105,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.legado.app.ui.widget.compose.AppBottomSheetFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
@@ -1166,7 +1163,6 @@ private fun BookInfoPreviewLine(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BookInfoMoreActionSheet(
     state: BookInfoUiState,
@@ -1176,29 +1172,19 @@ private fun BookInfoMoreActionSheet(
     onSelectCharset: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showCloudOptions by remember { mutableStateOf(false) }
-    ModalBottomSheet(
+    AppBottomSheetFrame(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = style.metrics.panelRadius, topEnd = style.metrics.panelRadius),
-        containerColor = style.colors.surface
+        title = stringResource(if (showCloudOptions) R.string.book_cloud_entry_mode else R.string.more),
+        useDialogWindow = true,
+        contentPadding = PaddingValues(horizontal = AppLayoutTokens.DetailHorizontal, vertical = 10.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = AppLayoutTokens.DetailHorizontal, vertical = 8.dp),
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = stringResource(if (showCloudOptions) R.string.book_cloud_entry_mode else R.string.more),
-                color = style.colors.primaryText,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
             if (showCloudOptions) {
                 BookInfoToggleActionItem(
                     text = stringResource(R.string.book_cloud_cache_package_mode),
@@ -1684,22 +1670,13 @@ private fun BookInfoQuickActionEditRow(
                 Text(text = stringResource(R.string.move_down))
             }
         }
-        OutlinedTextField(
+        AppDialogTextField(
             value = aliasValue,
             onValueChange = onAliasChange,
             singleLine = true,
-            label = { Text(stringResource(R.string.book_info_quick_action_alias)) },
-            placeholder = { Text(item.type.defaultAliasPlaceholder()) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = style.colors.accent,
-                focusedLabelColor = style.colors.accent,
-                cursorColor = style.colors.accent,
-                focusedTextColor = style.colors.primaryText,
-                unfocusedTextColor = style.colors.primaryText,
-                unfocusedBorderColor = style.colors.secondaryText.copy(alpha = 0.42f),
-                unfocusedLabelColor = style.colors.secondaryText
-            )
+            label = stringResource(R.string.book_info_quick_action_alias),
+            placeholder = item.type.defaultAliasPlaceholder(),
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import androidx.core.content.ContextCompat
 import io.legado.app.R
@@ -1099,15 +1099,13 @@ private fun CharacterTextField(
     singleLine: Boolean = false,
     minLines: Int = 2
 ) {
-    val style = rememberCharacterStyle()
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label) },
+        label = label,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else minLines,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(style.smallRadius)
+        modifier = Modifier.fillMaxWidth()
     )
 }
 

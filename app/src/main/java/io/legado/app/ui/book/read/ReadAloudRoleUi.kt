@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +56,7 @@ import io.legado.app.model.ReadBook
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelShape
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -654,11 +654,11 @@ internal fun RoleSegmentEditDialog(
                 }
                 AnimatedVisibility(visible = roleType != "narrator") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
+                        AppDialogTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            label = { Text(appCtx.getString(R.string.ra_panel_search_characters)) },
+                            label = appCtx.getString(R.string.ra_panel_search_characters),
                             modifier = Modifier.fillMaxWidth()
                         )
                         LazyColumn(

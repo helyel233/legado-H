@@ -16,8 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +36,7 @@ import io.legado.app.R
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -339,26 +338,11 @@ private fun DirectLinkTextField(
     label: String,
     style: AppDialogStyle
 ) {
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(text = label, fontSize = 13.sp) },
-        textStyle = androidx.compose.ui.text.TextStyle(
-            fontSize = 15.sp,
-            fontFamily = style.bodyFontFamily,
-            color = style.primaryText
-        ),
-        shape = RoundedCornerShape(style.actionRadius),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = style.accent,
-            unfocusedBorderColor = style.stroke,
-            focusedLabelColor = style.accent,
-            unfocusedLabelColor = style.secondaryText,
-            cursorColor = style.accent,
-            focusedContainerColor = style.fieldSurface,
-            unfocusedContainerColor = style.fieldSurface
-        ),
+        label = label,
         singleLine = false,
         minLines = 1,
         maxLines = 6

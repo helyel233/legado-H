@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +67,7 @@ import io.legado.app.service.relay.RelayStateRepository
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppManagementPalette
@@ -653,25 +652,14 @@ private fun RelayTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
-    val palette = rememberAppManagementPalette()
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
+        label = label,
+        placeholder = placeholder,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,
-        shape = RoundedCornerShape(palette.miuix.actionRadius ?: 12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.settings.primaryText,
-            unfocusedTextColor = palette.settings.primaryText,
-            focusedBorderColor = palette.settings.accent,
-            unfocusedBorderColor = palette.settings.secondaryText.copy(alpha = 0.45f),
-            focusedLabelColor = palette.settings.accent,
-            unfocusedLabelColor = palette.settings.secondaryText,
-            cursorColor = palette.settings.accent
-        ),
         modifier = Modifier.fillMaxWidth()
     )
 }

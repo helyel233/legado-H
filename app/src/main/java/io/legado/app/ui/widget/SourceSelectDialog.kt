@@ -23,11 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.glass.GlassSurfaceCard
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.LegadoMiuixChoiceRow
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -185,39 +182,12 @@ private fun <T> SourceSelectContent(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+            AppSearchField(
+                query = query,
+                onQueryChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.screen_find)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_clear),
-                                contentDescription = null,
-                                tint = style.secondaryText
-                            )
-                        }
-                    }
-                },
-                textStyle = LocalTextStyle.current.copy(
-                    color = style.primaryText,
-                    fontSize = 15.sp
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.primaryText,
-                    unfocusedTextColor = style.primaryText,
-                    focusedContainerColor = style.fieldSurface,
-                    unfocusedContainerColor = style.fieldSurface,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                    focusedLabelColor = style.accent,
-                    unfocusedLabelColor = style.secondaryText,
-                    cursorColor = style.accent
-                )
+                hint = stringResource(R.string.screen_find),
+                containerColor = style.fieldSurface
             )
             Spacer(modifier = Modifier.height(10.dp))
             if (filteredItems.isEmpty()) {

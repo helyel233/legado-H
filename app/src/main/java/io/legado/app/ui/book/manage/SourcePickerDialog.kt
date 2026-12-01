@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +46,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -137,28 +136,12 @@ private fun SourcePickerContent(
         scrollContent = false,
         content = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                AppDialogTextField(
                     value = query,
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.search_book_source)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(style.actionRadius),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = style.primaryText,
-                        unfocusedTextColor = style.primaryText,
-                        focusedContainerColor = style.fieldSurface,
-                        unfocusedContainerColor = style.fieldSurface,
-                        cursorColor = style.accent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedLabelColor = style.accent,
-                        unfocusedLabelColor = style.secondaryText
-                    ),
-                    textStyle = LocalTextStyle.current.copy(
-                        color = style.primaryText,
-                        fontFamily = style.bodyFontFamily
-                    )
+                    label = stringResource(R.string.search_book_source),
+                    singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(

@@ -41,8 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +85,7 @@ import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.AppManagementListRow
@@ -1689,29 +1688,12 @@ private fun SuiteEditorTextField(
     label: String,
     renderConfig: BookshelfListRenderConfig
 ) {
-    val palette = renderConfig.palette
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        shape = RoundedCornerShape(palette.actionRadius),
-        label = {
-            Text(
-                text = label,
-                fontFamily = palette.bodyFontFamily
-            )
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.primaryText,
-            unfocusedTextColor = palette.primaryText,
-            cursorColor = palette.accent,
-            focusedBorderColor = palette.accent,
-            unfocusedBorderColor = palette.borderColor?.let { Color(it) }
-                ?: palette.secondaryText.copy(alpha = 0.28f),
-            focusedLabelColor = palette.accent,
-            unfocusedLabelColor = palette.secondaryText
-        )
+        label = label
     )
 }
 

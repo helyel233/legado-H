@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +27,7 @@ import androidx.fragment.app.viewModels
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
@@ -80,24 +79,11 @@ class VariableDialog() : ComposeDialogFragment() {
                                     Text(text = comment, color = style.secondaryText)
                                     Spacer(modifier = Modifier.height(10.dp))
                                 }
-                                OutlinedTextField(
+                                AppDialogTextField(
                                     value = variable,
                                     onValueChange = { variable = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(style.actionRadius),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = style.primaryText,
-                                        unfocusedTextColor = style.primaryText,
-                                        focusedContainerColor = style.fieldSurface,
-                                        unfocusedContainerColor = style.fieldSurface,
-                                        cursorColor = style.accent,
-                                        focusedBorderColor = Color.Transparent,
-                                        unfocusedBorderColor = Color.Transparent
-                                    ),
-                                    textStyle = LocalTextStyle.current.copy(
-                                        color = style.primaryText,
-                                        fontFamily = style.bodyFontFamily
-                                    )
+                                    maxLines = Int.MAX_VALUE
                                 )
                             }
                         },

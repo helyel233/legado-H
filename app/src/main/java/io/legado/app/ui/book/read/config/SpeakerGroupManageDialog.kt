@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +51,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.entities.ReadAloudSpeakerGroup
@@ -69,11 +68,17 @@ import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.setLayout
@@ -256,7 +261,7 @@ class SpeakerGroupManageActivity : BaseActivity<ViewBinding>(
     }
 }
 
-class SpeakerGroupManageDialog : BaseDialogFragment(0), SpeakerGroupManageActions {
+class SpeakerGroupManageDialog : ComposeDialogFragment(), SpeakerGroupManageActions {
 
     private var groups by mutableStateOf<List<ReadAloudSpeakerGroup>>(emptyList())
     private var items by mutableStateOf<List<ReadAloudSpeakerGroupItem>>(emptyList())
@@ -288,6 +293,7 @@ class SpeakerGroupManageDialog : BaseDialogFragment(0), SpeakerGroupManageAction
                     editingNew = editingNew,
                     pickerTarget = pickerTarget,
                     deleteTarget = deleteTarget,
+                    inDialog = true,
                     actions = this@SpeakerGroupManageDialog
                 )
                             }
@@ -295,7 +301,8 @@ class SpeakerGroupManageDialog : BaseDialogFragment(0), SpeakerGroupManageAction
         }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         lifecycleScope.launch {
             combine(
                 appDb.readAloudSpeakerGroupDao.flowGroups(),
@@ -460,6 +467,7 @@ private fun SpeakerGroupManageScreen(
     editingNew: Boolean,
     pickerTarget: ReadAloudSpeakerGroup?,
     deleteTarget: ReadAloudSpeakerGroup?,
+    inDialog: Boolean = false,
     actions: SpeakerGroupManageActions
 ) {
     val colors = rememberSpeakerManageColors()
@@ -467,15 +475,8 @@ private fun SpeakerGroupManageScreen(
     val engineGroups = remember(httpTtsList) {
         SpeechVoiceCatalogRepository.allGroups(context, httpTtsList, includeSystem = true)
     }
-    CompositionLocalProvider(
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(context.uiTypeface()))
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colors.page,
-            shape = RoundedCornerShape(0.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    val mainContent: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(appCtx.getString(R.string.ra_speaker_manage), color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -514,33 +515,59 @@ private fun SpeakerGroupManageScreen(
                 }
             }
         }
-        if (editingNew || editorTarget != null) {
-            GroupEditorDialog(
-                group = editorTarget,
-                colors = colors,
-                onDismiss = actions::closeGroupEditor,
-                onSave = { name, enabled -> actions.saveGroup(editorTarget, name, enabled) }
-            )
+    }
+    if (inDialog) {
+        val surfaceState = rememberAppSurfaceState(
+            domain = AppSurfaceDomain.DIALOG,
+            corners = SurfaceCorners.ALL
+        )
+        AppSurfaceShell(
+            state = surfaceState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            mainContent()
         }
-        pickerTarget?.let { group ->
-            SpeakerMultiSelectDialog(
-                targetGroup = group,
-                engineGroups = engineGroups,
-                existingItems = speakerItems.filter { it.groupId == group.id },
-                colors = colors,
-                onDismiss = actions::closeSpeakerPicker,
-                onConfirm = { actions.addSpeakers(group, it) }
-            )
-        }
-        deleteTarget?.let { group ->
-            ConfirmDeleteGroupDialog(
-                group = group,
-                colors = colors,
-                onDismiss = actions::closeDeleteGroup,
-                onConfirm = { actions.deleteGroup(group) }
-            )
+    } else {
+        CompositionLocalProvider(
+            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(context.uiTypeface()))
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = colors.page,
+                shape = RoundedCornerShape(0.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                    mainContent()
+                }
             }
         }
+    }
+    if (editingNew || editorTarget != null) {
+        GroupEditorDialog(
+            group = editorTarget,
+            colors = colors,
+            onDismiss = actions::closeGroupEditor,
+            onSave = { name, enabled -> actions.saveGroup(editorTarget, name, enabled) }
+        )
+    }
+    pickerTarget?.let { group ->
+        SpeakerMultiSelectDialog(
+            targetGroup = group,
+            engineGroups = engineGroups,
+            existingItems = speakerItems.filter { it.groupId == group.id },
+            colors = colors,
+            onDismiss = actions::closeSpeakerPicker,
+            onConfirm = { actions.addSpeakers(group, it) }
+        )
+    }
+    deleteTarget?.let { group ->
+        ConfirmDeleteGroupDialog(
+            group = group,
+            colors = colors,
+            onDismiss = actions::closeDeleteGroup,
+            onConfirm = { actions.deleteGroup(group) }
+        )
     }
 }
 
@@ -668,10 +695,10 @@ private fun GroupEditorDialog(
             title = if (group == null) appCtx.getString(R.string.ra_cfg_new_group_2) else appCtx.getString(R.string.group_edit),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    AppDialogTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text(appCtx.getString(R.string.group_name)) },
+                        label = appCtx.getString(R.string.group_name),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -749,10 +776,10 @@ private fun SpeakerMultiSelectDialog(
                             )
                         }
                     }
-                    OutlinedTextField(
+                    AppDialogTextField(
                         value = searchText,
                         onValueChange = { searchText = it },
-                        label = { Text(appCtx.getString(R.string.ra_cfg_search_speaker_group_toneid)) },
+                        label = appCtx.getString(R.string.ra_cfg_search_speaker_group_toneid),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                     )

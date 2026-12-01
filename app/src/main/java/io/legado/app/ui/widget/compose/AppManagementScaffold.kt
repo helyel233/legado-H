@@ -441,16 +441,19 @@ fun AppSearchField(
     modifier: Modifier = Modifier,
     hint: String = "",
     palette: AppManagementPalette = rememberAppManagementPalette(),
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    containerColor: Color = Color(palette.settings.row),
+    outline: Boolean = true
 ) {
     LegadoMiuixCard(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightProminent),
-        color = Color(palette.settings.row),
+        color = containerColor,
         contentColor = palette.settings.primaryText,
         cornerRadius = palette.miuix.actionRadius ?: 12.dp,
-        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+        outline = outline
     ) {
         Row(
             modifier = Modifier

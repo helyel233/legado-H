@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +30,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.Server
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
@@ -167,28 +166,12 @@ private fun ServerField(
     style: AppDialogStyle,
     password: Boolean = false
 ) {
-    OutlinedTextField(
+    AppDialogTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        label = { Text(label) },
-        shape = RoundedCornerShape(style.actionRadius),
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = style.primaryText,
-            unfocusedTextColor = style.primaryText,
-            focusedContainerColor = style.fieldSurface,
-            unfocusedContainerColor = style.fieldSurface,
-            cursorColor = style.accent,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
-            focusedLabelColor = style.accent,
-            unfocusedLabelColor = style.secondaryText
-        ),
-        textStyle = LocalTextStyle.current.copy(
-            color = style.primaryText,
-            fontFamily = style.bodyFontFamily
-        )
+        label = label,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None
     )
 }

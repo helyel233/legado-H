@@ -331,7 +331,7 @@ fun AppDialogTextField(
     modifier: Modifier = Modifier,
     label: String = "",
     minLines: Int = 1,
-    maxLines: Int = 1,
+    maxLines: Int = if (minLines > 1) Int.MAX_VALUE else 1,
     singleLine: Boolean = false,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -339,7 +339,9 @@ fun AppDialogTextField(
     placeholder: String? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    textStyle: TextStyle? = null
+    textStyle: TextStyle? = null,
+    enabled: Boolean = true,
+    isError: Boolean = false
 ) {
     val style = rememberAppDialogStyle()
     val palette = style.toMiuixPalette()
@@ -349,14 +351,24 @@ fun AppDialogTextField(
         palette = palette,
         isNight = AppConfig.isNightTheme,
         isEInk = AppConfig.isEInkMode
-    )
+    ).let { if (enabled) it else it.copy(alpha = it.alpha * 0.65f) }
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(style.actionRadius)
-    val borderColor = if (isFocused) style.accent.copy(alpha = 0.55f) else style.stroke
-    val resolvedTextStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(
+    val borderColor = when {
+        isError -> style.danger
+        isFocused && enabled -> style.accent.copy(alpha = 0.55f)
+        else -> style.stroke
+    }
+    val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(minLines)
+    val baseTextStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(
         color = style.primaryText,
         fontFamily = style.bodyFontFamily
     )
+    val resolvedTextStyle = if (enabled) {
+        baseTextStyle
+    } else {
+        baseTextStyle.copy(color = baseTextStyle.color.copy(alpha = 0.55f))
+    }
     val accessibleDesc = label.ifBlank { placeholder.orEmpty() }
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -394,8 +406,9 @@ fun AppDialogTextField(
                         }
                     },
                 minLines = minLines,
-                maxLines = if (singleLine) 1 else maxLines,
+                maxLines = resolvedMaxLines,
                 singleLine = singleLine,
+                enabled = enabled,
                 readOnly = readOnly,
                 visualTransformation = visualTransformation,
                 keyboardOptions = keyboardOptions,
@@ -411,7 +424,7 @@ fun AppDialogTextField(
                                 text = placeholder,
                                 color = style.secondaryText.copy(alpha = 0.72f),
                                 style = resolvedTextStyle,
-                                maxLines = if (singleLine) 1 else maxLines,
+                                maxLines = resolvedMaxLines,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +66,7 @@ import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -1331,27 +1330,12 @@ private class SourceGroupFilterDialog : ComposeDialogFragment() {
                                 fontFamily = style.bodyFontFamily
                             )
                         ) {
-                            OutlinedTextField(
+                            AppDialogTextField(
                                 value = query,
                                 onValueChange = { query = it },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
-                                label = { Text(stringResource(R.string.search)) },
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = style.primaryText,
-                                    unfocusedTextColor = style.primaryText,
-                                    focusedContainerColor = style.fieldSurface,
-                                    unfocusedContainerColor = style.fieldSurface,
-                                    cursorColor = style.accent,
-                                    focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                                    unfocusedBorderColor = style.stroke,
-                                    focusedLabelColor = style.accent,
-                                    unfocusedLabelColor = style.secondaryText
-                                ),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = style.primaryText,
-                                    fontFamily = style.bodyFontFamily
-                                )
+                                label = stringResource(R.string.search)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(

@@ -2,20 +2,16 @@ package io.legado.app.ui.book.read
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.content.Context
-import android.os.Build
 import android.util.AttributeSet
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,14 +31,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,18 +52,11 @@ import io.legado.app.help.ai.AiContentConsent
 import io.legado.app.help.ai.AiTaskKeepAlive
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
-import io.legado.app.ui.glass.LiquidGlassSpec
-import io.legado.app.ui.glass.applyLiquidGlassSpec
-import io.legado.app.ui.glass.contentLiquidGlassSpec
-import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.main.ai.AiMarkdownRender
 import io.legado.app.ui.main.ai.compose.AiComposeStyle
 import io.legado.app.ui.main.ai.compose.aiComposeStyle
-import io.legado.app.ui.main.explore.ExploreGlassBackdrop
-import io.legado.app.ui.main.explore.resolvedExploreGlassMode
-import io.legado.app.ui.widget.StableLiquidGlassView
-import io.legado.app.utils.dpToPx
+import io.legado.app.ui.widget.compose.AppBottomSheetFrame
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.utils.toastOnUi
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.CancellationException
@@ -82,17 +67,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import kotlin.math.max
-import kotlin.math.min
 import splitties.init.appCtx
-
-/**
- * 章节摘要面板的玻璃层参数（内容域）：采样源同 `read_view`，与面板同级。
- */
-private data class SummaryPanelGlass(
-    val spec: LiquidGlassSpec,
-    val source: ViewGroup
-)
 
 class ReadAiSummaryPanel @JvmOverloads constructor(
     context: Context,
@@ -112,33 +87,29 @@ class ReadAiSummaryPanel @JvmOverloads constructor(
     private val markwon: Markwon by lazy { AiMarkdownRender.createMarkwon(context) }
     private var input: AiChapterSummaryService.SummaryInput? = null
     private var job: Job? = null
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var startX = 0f
-    private var startY = 0f
 
+    private var visible by mutableStateOf(false)
     private var uiState by mutableStateOf(SummaryUiState())
-    private var panelGlass by mutableStateOf<SummaryPanelGlass?>(null)
 
     init {
         orientation = VERTICAL
         clipChildren = false
         clipToPadding = false
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         composeView.setContent {
-            LegadoComposeTheme {
-            ReadAiSummaryContent(
-                state = uiState,
-                markwon = markwon,
-                panelGlass = panelGlass,
-                onTopDrag = ::handleDrag,
-                onSelectModel = ::selectModel,
-                onRefresh = { loadSummary(forceRefresh = true) },
-                onStop = ::stop,
-                onClose = ::close
-            )
-                    }
+            if (visible) {
+                LegadoComposeTheme {
+                    ReadAiSummaryContent(
+                        state = uiState,
+                        markwon = markwon,
+                        onSelectModel = ::selectModel,
+                        onRefresh = { loadSummary(forceRefresh = true) },
+                        onStop = ::stop,
+                        onClose = ::close
+                    )
+                }
+            }
         }
     }
 
@@ -147,23 +118,12 @@ class ReadAiSummaryPanel @JvmOverloads constructor(
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
     }
 
-    /** 与 AI 浮窗同一口径：正文 `read_view` 兄弟子树采样，否决条件交给 `contentLiquidGlassSpec`。 */
-    private fun refreshGlass() {
-        val source = (parent as? ViewGroup)
-            ?.findViewById<ViewGroup>(R.id.read_view)
-            ?.takeIf { it.isShown && it.width > 0 && it.height > 0 }
-        val spec = contentLiquidGlassSpec(
-            params = GlassMaterialPreset.current(resolvedExploreGlassMode()),
-            density = resources.displayMetrics.density,
-            sdkInt = Build.VERSION.SDK_INT,
-            sourceAvailable = source != null,
-            isLowRam = ExploreGlassBackdrop.isLowRamDevice(context),
-            isEInk = AppConfig.isEInkMode
-        )
-        panelGlass = if (spec != null && source != null) SummaryPanelGlass(spec, source) else null
-    }
-
-    fun open(book: Book, chapter: BookChapter, content: String, anchor: ReadAiFloatingPanel.Anchor? = null) {
+    fun open(
+        book: Book,
+        chapter: BookChapter,
+        content: String,
+        @Suppress("UNUSED_PARAMETER") anchor: ReadAiFloatingPanel.Anchor? = null
+    ) {
         input = AiChapterSummaryService.SummaryInput(book, chapter, content)
         uiState = SummaryUiState(
             title = "${book.name.ifBlank { "当前书籍" }} - ${chapter.title.ifBlank { "当前章节" }}",
@@ -171,28 +131,14 @@ class ReadAiSummaryPanel @JvmOverloads constructor(
             summary = appCtx.getString(R.string.ai_ui_reading_cache),
             requesting = false
         )
-        animate().cancel()
-        translationY = 0f
-        if (visibility != VISIBLE) {
-            alpha = 0f
-            visibility = VISIBLE
-        } else {
-            visibility = VISIBLE
-        }
-        refreshGlass()
+        visibility = VISIBLE
+        visible = true
         bringToFront()
-        doOnLayoutCompat {
-            if (anchor != null) placeNearAnchor(anchor)
-            ensureInsideParent()
-            if (alpha < 1f) {
-                animate().alpha(1f).setDuration(160L).start()
-            }
-        }
         loadSummary(forceRefresh = false)
     }
 
     fun close() {
-        panelGlass = null
+        visible = false
         visibility = GONE
     }
 
@@ -337,81 +283,6 @@ class ReadAiSummaryPanel @JvmOverloads constructor(
         return providerName?.let { "${model.modelId} - $it" } ?: model.modelId
     }
 
-    private fun handleDrag(event: MotionEvent): Boolean {
-        val parentView = parent as? ViewGroup ?: return false
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downRawX = event.rawX
-                downRawY = event.rawY
-                startX = x
-                startY = y
-                parentView.requestDisallowInterceptTouchEvent(true)
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                x = (startX + event.rawX - downRawX)
-                    .coerceIn(0f, max(0, parentView.width - width).toFloat())
-                y = (startY + event.rawY - downRawY)
-                    .coerceIn(0f, max(0, parentView.height - height).toFloat())
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                ensureInsideParent()
-                parentView.requestDisallowInterceptTouchEvent(false)
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun ensureInsideParent() {
-        val parentView = parent as? ViewGroup ?: return
-        if (width <= 0 || height <= 0 || parentView.width <= 0 || parentView.height <= 0) return
-        x = min(max(0f, x), max(0, parentView.width - width).toFloat())
-        y = min(max(0f, y), max(0, parentView.height - height).toFloat())
-    }
-
-    private fun placeNearAnchor(anchor: ReadAiFloatingPanel.Anchor) {
-        val parentView = parent as? ViewGroup ?: return
-        if (width <= 0 || height <= 0 || parentView.width <= 0 || parentView.height <= 0) return
-        val margin = 10.dpToPx()
-        val preferredX = anchor.centerX - width / 2
-        val maxX = (parentView.width - width - margin).coerceAtLeast(margin)
-        x = preferredX.toFloat().coerceIn(margin.toFloat(), maxX.toFloat())
-        val spaceAbove = anchor.topY - margin
-        val spaceBelow = parentView.height - anchor.bottomY - margin
-        y = if (spaceBelow >= height || spaceBelow >= spaceAbove) {
-            (anchor.bottomY + margin).toFloat()
-                .coerceAtMost((parentView.height - height - margin).toFloat())
-        } else {
-            (anchor.topY - height - margin).toFloat()
-                .coerceAtLeast(margin.toFloat())
-        }
-    }
-
-    private fun doOnLayoutCompat(action: () -> Unit) {
-        if (isLaidOut) {
-            action()
-        } else {
-            addOnLayoutChangeListener(object : OnLayoutChangeListener {
-                override fun onLayoutChange(
-                    v: View,
-                    left: Int,
-                    top: Int,
-                    right: Int,
-                    bottom: Int,
-                    oldLeft: Int,
-                    oldTop: Int,
-                    oldRight: Int,
-                    oldBottom: Int
-                ) {
-                    removeOnLayoutChangeListener(this)
-                    action()
-                }
-            })
-        }
-    }
-
     companion object {
         private const val CONSENT_DENIED_MESSAGE = "已取消，未发送正文"
         private val requestScope = CoroutineScope(SupervisorJob() + IO)
@@ -422,8 +293,6 @@ class ReadAiSummaryPanel @JvmOverloads constructor(
 private fun ReadAiSummaryContent(
     state: ReadAiSummaryPanel.SummaryUiState,
     markwon: Markwon,
-    panelGlass: SummaryPanelGlass?,
-    onTopDrag: (MotionEvent) -> Boolean,
     onSelectModel: () -> Unit,
     onRefresh: () -> Unit,
     onStop: () -> Unit,
@@ -431,86 +300,51 @@ private fun ReadAiSummaryContent(
 ) {
     val context = LocalContext.current
     val style = aiComposeStyle(context)
-    val panelShape = RoundedCornerShape(20.dp)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, panelShape, clip = false)
-            .clip(panelShape),
-        shape = panelShape,
-        color = if (panelGlass != null) Color.Transparent else style.colors.background,
-        shadowElevation = 0.dp,
-        border = BorderStroke(style.metrics.strokeWidth, style.colors.stroke)
+    AppBottomSheetFrame(
+        onDismissRequest = onClose,
+        useDialogWindow = false,
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp)
     ) {
-        Box {
-            // 与 AI 浮窗同一接法：玻璃同尺寸同圆角垫底，面板只在无玻璃时保留实底。
-            val glass = panelGlass
-            if (glass != null) {
-                val cornerRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-                AndroidView(
-                    factory = { ctx ->
-                        StableLiquidGlassView(ctx).apply {
-                            isClickable = false
-                            isFocusable = false
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        }
-                    },
-                    update = { view ->
-                        view.setCornerRadius(cornerRadiusPx)
-                        view.applyLiquidGlassSpec(glass.spec)
-                        view.bind(glass.source)
-                    },
-                    modifier = Modifier.matchParentSize()
-                )
-            }
-            Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = onSelectModel,
-                        enabled = !state.requesting,
-                        shape = RoundedCornerShape(style.metrics.chipRadius),
-                        color = style.colors.accent.copy(alpha = if (state.requesting) 0.06f else 0.10f)
-                    ) {
-                        Text(
-                            text = state.modelLabel.ifBlank { appCtx.getString(R.string.ai_ui_select_model) },
-                            color = if (state.requesting) style.colors.secondaryText else style.colors.accent,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = 150.dp)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .pointerInteropFilter(onTouchEvent = onTopDrag)
-                    )
-                    SummaryIconButton(R.drawable.ic_refresh_black_24dp, appCtx.getString(R.string.ai_ui_regenerate_summary), style, onRefresh)
-                    if (state.requesting) {
-                        SummaryIconButton(R.drawable.ic_stop_black_24dp, appCtx.getString(R.string.stop), style, onStop)
-                    }
-                    SummaryIconButton(R.drawable.ic_close_x, appCtx.getString(R.string.jf_convert_o), style, onClose)
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onSelectModel,
+                enabled = !state.requesting,
+                shape = RoundedCornerShape(style.metrics.chipRadius),
+                color = style.colors.accent.copy(alpha = if (state.requesting) 0.06f else 0.10f)
+            ) {
                 Text(
-                    text = state.title,
-                    color = style.colors.secondaryText,
+                    text = state.modelLabel.ifBlank { appCtx.getString(R.string.ai_ui_select_model) },
+                    color = if (state.requesting) style.colors.secondaryText else style.colors.accent,
                     fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier
+                        .widthIn(max = 150.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
-                SummaryBody(state, markwon, style)
             }
+            Spacer(modifier = Modifier.weight(1f))
+            SummaryIconButton(R.drawable.ic_refresh_black_24dp, appCtx.getString(R.string.ai_ui_regenerate_summary), style, onRefresh)
+            if (state.requesting) {
+                SummaryIconButton(R.drawable.ic_stop_black_24dp, appCtx.getString(R.string.stop), style, onStop)
+            }
+            SummaryIconButton(R.drawable.ic_close_x, appCtx.getString(R.string.jf_convert_o), style, onClose)
         }
+        Text(
+            text = state.title,
+            color = style.colors.secondaryText,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        SummaryBody(state, markwon, style)
     }
 }
 
@@ -523,7 +357,7 @@ private fun SummaryIconButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(38.dp),
+        modifier = Modifier.size(48.dp),
         shape = CircleShape,
         color = Color.Transparent
     ) {

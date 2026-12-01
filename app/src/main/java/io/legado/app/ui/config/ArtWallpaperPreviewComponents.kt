@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +67,7 @@ import io.legado.app.help.config.pkg.buildWallpaperMatrix
 import io.legado.app.help.config.pkg.computeWallpaperPanBounds
 import io.legado.app.help.config.pkg.drawTransformedBitmap
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
@@ -370,10 +370,10 @@ internal fun ArtWallpaperSlotRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OutlinedTextField(
+            AppDialogTextField(
                 value = value,
                 onValueChange = onValueChange,
-                placeholder = { Text("本地路径或留空", fontSize = 11.sp) },
+                placeholder = "本地路径或留空",
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

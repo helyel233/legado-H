@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,13 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,25 +37,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.composeActionRadius
-import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.GSON
 import io.legado.app.utils.ColorUtils
@@ -65,14 +65,16 @@ import io.legado.app.utils.dpToPx
 import io.legado.app.utils.isJsonArray
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
 
-class HttpTtsEditDialog() : BaseDialogFragment(0) {
+class HttpTtsEditDialog() : ComposeDialogFragment() {
+
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
 
     constructor(id: Long) : this() {
         arguments = Bundle().apply {
@@ -90,11 +92,6 @@ class HttpTtsEditDialog() : BaseDialogFragment(0) {
                 draft = draft.withField(focusedField, text)
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     override fun onCreateView(
@@ -130,7 +127,8 @@ class HttpTtsEditDialog() : BaseDialogFragment(0) {
         }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         viewModel.initData(arguments) {
             draft = it.toDraft()
         }
@@ -337,16 +335,16 @@ private fun HttpTtsEditScreen(
     onClose: () -> Unit
 ) {
     val colors = rememberHttpTtsEditColors()
-    val context = LocalContext.current
-    CompositionLocalProvider(
-        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(context.uiTypeface()))
+    val surfaceState = rememberAppSurfaceState(
+        domain = AppSurfaceDomain.DIALOG,
+        corners = SurfaceCorners.ALL
+    )
+    AppSurfaceShell(
+        state = surfaceState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colors.page,
-            shape = RoundedCornerShape(context.composePanelRadius())
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp).imePadding()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             Row {
                 Text(
                     text = appCtx.getString(R.string.ra_cfg_http_read_aloud_rules),
@@ -400,7 +398,6 @@ private fun HttpTtsEditScreen(
                 EditField(HttpTtsField.JsLib, draft.jsLib, { onDraftChange(draft.copy(jsLib = it)) }, onFocus, minLines = 4)
                 Spacer(modifier = Modifier.height(18.dp))
             }
-            }
         }
     }
 }
@@ -427,24 +424,33 @@ private fun EditField(
     minLines: Int = 2
 ) {
     val colors = rememberHttpTtsEditColors()
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(field.label) },
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else minLines,
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged {
-                if (it.isFocused) onFocus(field)
-            },
-        shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        supportingText = when (field) {
-            HttpTtsField.Speakers -> ({ Text(appCtx.getString(R.string.ra_cfg_optional_when_empty_this_http), color = colors.subText) })
-            HttpTtsField.Emotions -> ({ Text(appCtx.getString(R.string.ra_cfg_optional_when_set_characters_quick), color = colors.subText) })
-            else -> null
+    val supporting = when (field) {
+        HttpTtsField.Speakers -> appCtx.getString(R.string.ra_cfg_optional_when_empty_this_http)
+        HttpTtsField.Emotions -> appCtx.getString(R.string.ra_cfg_optional_when_set_characters_quick)
+        else -> null
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AppDialogTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = field.label,
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else minLines,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged {
+                    if (it.hasFocus) onFocus(field)
+                }
+        )
+        if (supporting != null) {
+            Text(
+                text = supporting,
+                color = colors.subText,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+            )
         }
-    )
+    }
 }
 
 private data class HttpTtsEditColors(
