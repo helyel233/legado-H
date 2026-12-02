@@ -1,5 +1,6 @@
 package io.legado.app.ui.widget.compose
 
+import android.content.DialogInterface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
@@ -28,6 +29,17 @@ abstract class ComposeDialogFragment : DialogFragment() {
     protected open val maxWidthDp: Int? get() = dialogSize?.maxWidthDp
     protected open val dialogGravity: Int = Gravity.CENTER
     protected open val dialogWindowAnimations: Int = R.style.AnimDialogCenter
+
+    private var onDismissListener: DialogInterface.OnDismissListener? = null
+
+    fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
+        onDismissListener = listener
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        onDismissListener?.onDismiss(dialog)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +98,7 @@ abstract class ComposeDialogFragment : DialogFragment() {
         }
     }
 
-    private fun handleDialogBack(): Boolean {
+    protected open fun handleDialogBack(): Boolean {
         if (isCancelable) {
             dismissAllowingStateLoss()
         }

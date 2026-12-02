@@ -1,22 +1,47 @@
 package io.legado.app.ui.widget.dialog
 
 import android.os.Bundle
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.doAfterTextChanged
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModel
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogCodeViewBinding
 import io.legado.app.help.IntentData
-import io.legado.app.lib.theme.primaryColor
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.code.CodeView
 import io.legado.app.ui.widget.code.addJsPattern
 import io.legado.app.ui.widget.code.addJsonPattern
 import io.legado.app.ui.widget.code.addLegadoPattern
-import io.legado.app.utils.applyTint
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.utils.disableEdit
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
-class CodeDialog() : BaseDialogFragment(R.layout.dialog_code_view) {
+class CodeDialog() : ComposeDialogFragment() {
 
     constructor(code: String, disableEdit: Boolean = true, requestId: String? = null) : this() {
         arguments = Bundle().apply {
@@ -26,52 +51,128 @@ class CodeDialog() : BaseDialogFragment(R.layout.dialog_code_view) {
         }
     }
 
-    val binding by viewBinding(DialogCodeViewBinding::bind)
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
-    }
+    private val viewModel by viewModels<CodeViewModel>()
+    private var codeViewRef: CodeView? = null
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        if (arguments?.getBoolean("disableEdit") == true) {
-            binding.toolBar.title = "code view"
-            binding.codeView.disableEdit()
-        } else {
-            initMenu()
-        }
-        binding.codeView.addLegadoPattern()
-        binding.codeView.addJsonPattern()
-        binding.codeView.addJsPattern()
-        arguments?.getString("code")?.let {
-            binding.codeView.text = IntentData.get(it)
-        }
-    }
-
-    private fun initMenu() {
-        binding.toolBar.inflateMenu(R.menu.code_edit)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener {
-            when (it.itemId) {
-                R.id.menu_save -> {
-                    binding.codeView.text?.toString()?.let { code ->
-                        val requestId = arguments?.getString("requestId")
-                        (parentFragment as? Callback)?.onCodeSave(code, requestId)
-                            ?: (activity as? Callback)?.onCodeSave(code, requestId)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val disableEdit = arguments?.getBoolean("disableEdit") == true
+        val initialCode = viewModel.resolveInitialCode(arguments?.getString("code"))
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .imePadding()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (disableEdit) R.string.code_view else R.string.code_edit
+                                    ),
+                                    color = style.primaryText,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (!disableEdit) {
+                                    TextButton(
+                                        onClick = {
+                                            val code = codeViewRef?.text?.toString()
+                                            if (code != null) {
+                                                val requestId = arguments?.getString("requestId")
+                                                (parentFragment as? Callback)?.onCodeSave(code, requestId)
+                                                    ?: (activity as? Callback)?.onCodeSave(code, requestId)
+                                            }
+                                            dismissAllowingStateLoss()
+                                        }
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_save),
+                                            color = style.accent
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                    Text(
+                                        text = stringResource(R.string.close),
+                                        color = style.secondaryText
+                                    )
+                                }
+                            }
+                            AndroidView(
+                                factory = { ctx ->
+                                    CodeView(ctx).apply {
+                                        background = null
+                                        gravity = Gravity.TOP or Gravity.START
+                                        setTextColor(style.primaryText.toArgb())
+                                        if (disableEdit) {
+                                            disableEdit()
+                                        }
+                                        addLegadoPattern()
+                                        addJsonPattern()
+                                        addJsPattern()
+                                        setText(initialCode)
+                                        // 随改随存，配置变更后不依赖 onDestroyView 的时机
+                                        doAfterTextChanged { editable ->
+                                            viewModel.code = editable?.toString().orEmpty()
+                                        }
+                                        codeViewRef = this
+                                    }
+                                },
+                                update = { view ->
+                                    view.setTextColor(style.primaryText.toArgb())
+                                    codeViewRef = view
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                        }
                     }
-                    dismiss()
                 }
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
+    override fun onDestroyView() {
+        codeViewRef = null
+        super.onDestroyView()
+    }
+
+    class CodeViewModel : ViewModel() {
+        var code: String? = null
+
+        /** IntentData.get 读走即删，命中缓存后不再回读，否则配置变更后编辑器会清空 */
+        fun resolveInitialCode(rawKey: String?): String =
+            code ?: rawKey?.let { IntentData.get<String>(it) }.orEmpty().also { code = it }
+    }
 
     interface Callback {
 
         fun onCodeSave(code: String, requestId: String?)
 
     }
-
 }

@@ -333,7 +333,7 @@ class CodeEditActivity :
             R.id.menu_save -> save(false)
             R.id.menu_format_code -> viewModel.formatCode(editor)
             R.id.menu_change_theme -> showDialogFragment(ChangeThemeDialog())
-            R.id.menu_config_settings -> showDialogFragment(SettingsDialog(this, this))
+            R.id.menu_config_settings -> showDialogFragment(SettingsDialog())
             R.id.menu_auto_wrap -> {
                 item.isChecked = !AppConfig.editAutoWrap
                 upEdit(autoWarp = !AppConfig.editAutoWrap)

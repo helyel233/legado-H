@@ -3,32 +3,65 @@ package io.legado.app.ui.book.read
 import android.app.Application
 import android.content.DialogInterface
 import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.BaseViewModel
+import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.DialogContentEditBinding
-import io.legado.app.databinding.DialogEditTextBinding
-import io.legado.app.constant.EventBus
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.primaryColor
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.lib.theme.view.ThemeEditText
 import io.legado.app.model.ReadBook
 import io.legado.app.model.webBook.WebBook
-import io.legado.app.utils.applyTint
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,94 +69,219 @@ import kotlinx.coroutines.withContext
 /**
  * 内容编辑
  */
-class ContentEditDialog : BaseDialogFragment(R.layout.dialog_content_edit) {
+class ContentEditDialog : ComposeDialogFragment() {
 
-    val binding by viewBinding(DialogContentEditBinding::bind)
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     val viewModel by viewModels<ContentEditViewModel>()
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
+    private var titleText by mutableStateOf("")
+    private var isLoading by mutableStateOf(false)
+    private var pendingContent: String? = null
+    private var pendingJumpToCursor = false
+    private var contentEditRef: ThemeEditText? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .imePadding()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = titleText.ifBlank { "edit" },
+                                    color = style.primaryText,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable(onClick = ::openTitleEditor)
+                                )
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            save()
+                                            dismissAllowingStateLoss()
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.action_save), color = style.accent)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.initContent(true) { content ->
+                                                applyContent(content, jumpToCursor = false)
+                                                refreshCurrentChapter()
+                                            }
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.reset), color = style.secondaryText)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            val text = contentEditRef?.text?.toString().orEmpty()
+                                            requireContext().sendToClip("${titleText}\n$text")
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.copy_all), color = style.secondaryText)
+                                    }
+                                    TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                        Text(stringResource(R.string.close), color = style.secondaryText)
+                                    }
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        ThemeEditText(ctx).apply {
+                                            background = null
+                                            gravity = Gravity.TOP or Gravity.START
+                                            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                                            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                                            setTextColor(style.primaryText.toArgb())
+                                            typeface = ctx.uiTypeface()
+                                            contentEditRef = this
+                                            pendingContent?.let { content ->
+                                                val jump = pendingJumpToCursor
+                                                pendingContent = null
+                                                pendingJumpToCursor = false
+                                                applyToEditText(this, content, jump)
+                                            }
+                                        }
+                                    },
+                                    update = { edit ->
+                                        edit.setTextColor(style.primaryText.toArgb())
+                                        contentEditRef = edit
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        color = style.accent,
+                                        modifier = Modifier.align(Alignment.Center)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.title = ReadBook.curTextChapter?.title
-        initMenu()
-        binding.toolBar.setOnClickListener {
-            lifecycleScope.launch {
-                val book = ReadBook.book ?: return@launch
-                val chapter = withContext(IO) {
-                    appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex)
-                } ?: return@launch
-                editTitle(chapter)
-            }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        titleText = ReadBook.curTextChapter?.title.orEmpty()
+        viewModel.loadStateLiveData.observe(viewLifecycleOwner) { loading ->
+            isLoading = loading
         }
-        viewModel.loadStateLiveData.observe(viewLifecycleOwner) {
-            if (it) {
-                binding.rlLoading.visible()
-            } else {
-                binding.rlLoading.gone()
-            }
+        viewModel.initContent { content ->
+            applyContent(content, jumpToCursor = true)
         }
-        viewModel.initContent {
-            binding.contentView.setText(it)
-            binding.contentView.post {
-                binding.contentView.apply {
-                    val lineIndex = layout.getLineForOffset(ReadBook.durChapterPos)
-                    val lineHeight = layout.getLineTop(lineIndex)
-                    scrollTo(0, lineHeight)
-                }
+    }
+
+    private fun applyContent(content: String, jumpToCursor: Boolean) {
+        val edit = contentEditRef
+        if (edit == null) {
+            pendingContent = content
+            pendingJumpToCursor = jumpToCursor
+            return
+        }
+        applyToEditText(edit, content, jumpToCursor)
+    }
+
+    private fun applyToEditText(
+        edit: ThemeEditText,
+        content: String,
+        jumpToCursor: Boolean
+    ) {
+        edit.setText(content)
+        if (jumpToCursor) {
+            edit.post {
+                val layout = edit.layout ?: return@post
+                val lineIndex = layout.getLineForOffset(ReadBook.durChapterPos)
+                val lineHeight = layout.getLineTop(lineIndex)
+                edit.scrollTo(0, lineHeight)
             }
         }
     }
 
-    private fun initMenu() {
-        binding.toolBar.inflateMenu(R.menu.content_edit)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener {
-            when (it.itemId) {
-                R.id.menu_save -> {
-                    save()
-                    dismiss()
-                }
-                R.id.menu_reset -> viewModel.initContent(true) { content ->
-                    binding.contentView.setText(content)
-                    refreshCurrentChapter()
-                }
-                R.id.menu_copy_all -> requireContext()
-                    .sendToClip("${binding.toolBar.title}\n${binding.contentView.text}")
-            }
-            return@setOnMenuItemClickListener true
+    private fun openTitleEditor() {
+        lifecycleScope.launch {
+            val book = ReadBook.book ?: return@launch
+            val chapter = withContext(IO) {
+                appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex)
+            } ?: return@launch
+            editTitle(chapter)
         }
     }
 
     private fun editTitle(chapter: BookChapter) {
-        alert {
-            setTitle(R.string.edit)
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater)
-            alertBinding.editView.setText(chapter.title)
-            setCustomView(alertBinding.root)
-            okButton {
-                chapter.title = alertBinding.editView.text.toString()
+        showComposeTextInputDialog(
+            title = getString(R.string.edit),
+            initialValue = chapter.title,
+            onPositive = { newTitle ->
+                chapter.title = newTitle
                 lifecycleScope.launch {
                     withContext(IO) {
                         chapter.update()
                     }
-                    binding.toolBar.title = chapter.getDisplayTitle()
+                    titleText = chapter.getDisplayTitle()
                     refreshCurrentChapter()
                 }
             }
-        }
+        )
+    }
+
+    override fun handleDialogBack(): Boolean {
+        save()
+        return super.handleDialogBack()
     }
 
     override fun onCancel(dialog: DialogInterface) {
-        super.onCancel(dialog)
+        // save() 依赖 contentEditRef，super.onCancel 会触发 dismiss 并销毁视图，必须先保存
         save()
+        super.onCancel(dialog)
+    }
+
+    override fun onDestroyView() {
+        contentEditRef = null
+        super.onDestroyView()
     }
 
     private fun save() {
-        val content = binding.contentView.text?.toString() ?: return
+        val content = contentEditRef?.text?.toString() ?: return
         Coroutine.async(Coroutine.defaultScope) {
             val book = ReadBook.book ?: return@async
             val chapter = appDb.bookChapterDao
@@ -158,8 +316,8 @@ class ContentEditDialog : BaseDialogFragment(R.layout.dialog_content_edit) {
                 }
                 return@execute content ?: let {
                     val contentProcessor = ContentProcessor.get(book.name, book.origin)
-                    val content = BookHelp.getContent(book, chapter) ?: return@let null
-                    contentProcessor.getContent(book, chapter, content, includeTitle = false)
+                    val raw = BookHelp.getContent(book, chapter) ?: return@let null
+                    contentProcessor.getContent(book, chapter, raw, includeTitle = false)
                         .toString()
                 }
             }.onStart {
@@ -171,7 +329,5 @@ class ContentEditDialog : BaseDialogFragment(R.layout.dialog_content_edit) {
                 loadStateLiveData.postValue(false)
             }
         }
-
     }
-
 }

@@ -1,154 +1,276 @@
 package io.legado.app.ui.main.homepage
 
 import android.os.Bundle
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import androidx.core.view.isVisible
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogHomepageModuleEditBinding
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
-import io.legado.app.utils.PopupMenuAction
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.showPopupMenu
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 主页模块新建/编辑弹窗：
  * 默认只展示标题、样式选择（附样式说明）与分类摘要，高级规则（URL / 参数 JSON）按需折叠展开。
  */
-class HomepageModuleEditDialog : BaseDialogFragment(R.layout.dialog_homepage_module_edit) {
+class HomepageModuleEditDialog : ComposeDialogFragment() {
 
-    private val binding by viewBinding(DialogHomepageModuleEditBinding::bind)
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
 
     private val viewModel: HomepageViewModel
         get() = (parentFragment as HomepageModuleManageSheet).viewModel
 
-    private var selectedType: String = HomepageModuleType.Grid.key
-
     private val typeEntries: List<HomepageModuleType>
         get() = HomepageModuleType.entries.filter { it != HomepageModuleType.Unknown }
 
-    override fun onStart() {
-        super.onStart()
-        dialog?.window?.let { window: Window ->
-            window.attributes.gravity = Gravity.CENTER
-            window.attributes.width = ViewGroup.LayoutParams.MATCH_PARENT
+    private var isCreate by mutableStateOf(false)
+    private var selectedType by mutableStateOf(HomepageModuleType.Grid.key)
+    private var titleText by mutableStateOf("")
+    private var urlText by mutableStateOf("")
+    private var argsText by mutableStateOf("")
+    private var categorySummary by mutableStateOf<String?>(null)
+    private var advancedExpanded by mutableStateOf(false)
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    val entry = typeEntries.find { it.key == selectedType }
+                    val typeValueText = entry?.let { stringResource(it.titleRes) } ?: selectedType
+                    val typeDescText = entry?.let {
+                        stringResource(HomepageModuleBuilder.styleDescriptionRes(it))
+                    }
+                    AppDialogFrame(
+                        title = stringResource(
+                            if (isCreate) R.string.homepage_add_custom_module else R.string.homepage_edit_module
+                        ),
+                        content = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AppDialogTextField(
+                                    value = titleText,
+                                    onValueChange = { titleText = it },
+                                    label = stringResource(R.string.homepage_module_title),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Surface(
+                                    onClick = ::openTypePicker,
+                                    shape = RoundedCornerShape(style.actionRadius),
+                                    color = style.fieldSurface,
+                                    border = BorderStroke(1.dp, style.stroke)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.homepage_module_type),
+                                                color = style.secondaryText,
+                                                fontSize = 12.sp
+                                            )
+                                            Text(
+                                                text = typeValueText,
+                                                color = style.primaryText,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                            if (!typeDescText.isNullOrBlank()) {
+                                                Text(
+                                                    text = typeDescText,
+                                                    color = style.secondaryText,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(top = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "▾",
+                                            color = style.secondaryText,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.padding(start = 8.dp)
+                                        )
+                                    }
+                                }
+                                categorySummary?.let { summary ->
+                                    Text(
+                                        text = summary,
+                                        color = style.secondaryText,
+                                        fontSize = 12.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                TextButton(onClick = { advancedExpanded = !advancedExpanded }) {
+                                    Text(
+                                        text = "${stringResource(R.string.homepage_advanced_options)} ${if (advancedExpanded) "▴" else "▾"}",
+                                        color = style.secondaryText,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                if (advancedExpanded) {
+                                    AppDialogTextField(
+                                        value = urlText,
+                                        onValueChange = { urlText = it },
+                                        label = stringResource(R.string.homepage_module_url),
+                                        maxLines = 2,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    AppDialogTextField(
+                                        value = argsText,
+                                        onValueChange = { argsText = it },
+                                        label = stringResource(R.string.homepage_module_args),
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.cancel),
+                                palette = palette,
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = ::submit
+                            )
+                        }
+                    )
+                }
+            }
         }
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         val args = arguments ?: Bundle()
-        val isCreate = args.getBoolean("isCreate")
+        isCreate = args.getBoolean("isCreate")
         selectedType = args.getString("type")?.takeIf { it.isNotBlank() }
             ?: HomepageModuleType.Grid.key
-
+        titleText = args.getString("title") ?: ""
         val rawUrl = args.getString("url") ?: ""
         val rawArgs = args.getString("args") ?: ""
+        urlText = rawUrl
+        argsText = rawArgs
         val kindTitles = HomepageModuleBuilder.parseKindTitles(rawArgs)
-
-        binding.run {
-            tvTitle.text = if (isCreate) {
-                getString(R.string.homepage_add_custom_module)
-            } else {
-                getString(R.string.homepage_edit_module)
-            }
-            etTitle.setText(args.getString("title") ?: "")
-            etUrl.setText(rawUrl)
-            etArgs.setText(rawArgs)
-
-            if (!kindTitles.isNullOrEmpty()) {
-                tvCategoriesSummary.isVisible = true
-                tvCategoriesSummary.text = getString(
-                    R.string.homepage_selected_categories_label,
-                    kindTitles.joinToString("、")
-                )
-            }
-
-            // 手动新建（无预填分类与 URL）时默认展开高级区，其余场景默认折叠隐藏原始规则
-            val openAdvancedByDefault = isCreate && rawUrl.isBlank() && rawArgs.isBlank()
-            setAdvancedExpanded(openAdvancedByDefault)
-            tvToggleAdvanced.setOnClickListener {
-                setAdvancedExpanded(!llAdvancedContainer.isVisible)
-            }
-
-            upTypeLabel()
-            llTypeField.setOnClickListener { fieldType ->
-                fieldType.showPopupMenu(typeEntries.map { entry ->
-                    val label = "${getString(entry.titleRes)} · ${
-                        getString(HomepageModuleBuilder.styleDescriptionRes(entry))
-                    }"
-                    PopupMenuAction(label) {
-                        selectedType = entry.key
-                        upTypeLabel()
-                    }
-                })
-            }
-
-            tvCancel.setOnClickListener { dismiss() }
-            tvOk.setOnClickListener { submit(args, isCreate) }
-        }
-    }
-
-    private fun setAdvancedExpanded(expanded: Boolean) {
-        binding.llAdvancedContainer.isVisible = expanded
-        val arrow = if (expanded) "▴" else "▾"
-        binding.tvToggleAdvanced.text = "${getString(R.string.homepage_advanced_options)} $arrow"
-    }
-
-    private fun upTypeLabel() {
-        val entry = HomepageModuleType.entries.find { it.key == selectedType }
-        if (entry == null || entry == HomepageModuleType.Unknown) {
-            binding.tvTypeValue.text = selectedType
-            binding.tvTypeDesc.isVisible = false
-        } else {
-            binding.tvTypeValue.text = getString(entry.titleRes)
-            binding.tvTypeDesc.isVisible = true
-            binding.tvTypeDesc.setText(HomepageModuleBuilder.styleDescriptionRes(entry))
-        }
-    }
-
-    private fun submit(args: Bundle, isCreate: Boolean) {
-        binding.run {
-            val title = etTitle.text.toString().trim()
-            val url = etUrl.text.toString().trim()
-            val moduleArgs = etArgs.text.toString().trim().ifBlank { null }
-            val layoutConfig = args.getString("layoutConfig")?.takeIf { it.isNotBlank() }
-            val sourceUrl = args.getString("sourceUrl") ?: return
-            val setId = args.getString("setId")
-            val sourceName = args.getString("sourceName") ?: ""
-            val sourceType = args.getString("sourceType") ?: "book"
-
-            if (title.isBlank()) {
-                requireContext().toastOnUi(getString(R.string.homepage_module_title))
-                return
-            }
-
-            val def = ModuleDef(
-                key = args.getString("moduleKey") ?: "",
-                type = selectedType,
-                title = title,
-                args = moduleArgs,
-                layoutConfig = layoutConfig,
-                url = url.ifBlank { null },
-                sourceUrl = sourceUrl,
+        categorySummary = if (!kindTitles.isNullOrEmpty()) {
+            getString(
+                R.string.homepage_selected_categories_label,
+                kindTitles.joinToString("、")
             )
-            if (isCreate) {
-                if (sourceType == "rss") {
-                    viewModel.addRssCustomModule(sourceUrl, setId, def, sourceName)
-                } else {
-                    viewModel.addCustomModule(sourceUrl, setId, def)
-                }
-            } else {
-                viewModel.updateModule(args.getString("id") ?: "", def)
-            }
-            requireContext().toastOnUi(getString(R.string.homepage_module_added))
-            dismiss()
+        } else {
+            null
         }
+        advancedExpanded = isCreate && rawUrl.isBlank() && rawArgs.isBlank()
+    }
+
+    private fun openTypePicker() {
+        val entries = typeEntries
+        showComposeChoiceListDialog(
+            title = getString(R.string.homepage_module_type),
+            labels = entries.map { entry ->
+                "${getString(entry.titleRes)} · ${
+                    getString(HomepageModuleBuilder.styleDescriptionRes(entry))
+                }"
+            },
+            selectedIndex = entries.indexOfFirst { it.key == selectedType }
+        ) { index ->
+            selectedType = entries[index].key
+        }
+    }
+
+    private fun submit() {
+        val args = arguments ?: Bundle()
+        val title = titleText.trim()
+        val url = urlText.trim()
+        val moduleArgs = argsText.trim().ifBlank { null }
+        val layoutConfig = args.getString("layoutConfig")?.takeIf { it.isNotBlank() }
+        val sourceUrl = args.getString("sourceUrl") ?: return
+        val setId = args.getString("setId")
+        val sourceName = args.getString("sourceName") ?: ""
+        val sourceType = args.getString("sourceType") ?: "book"
+
+        if (title.isBlank()) {
+            requireContext().toastOnUi(getString(R.string.homepage_module_title))
+            return
+        }
+
+        val def = ModuleDef(
+            key = args.getString("moduleKey") ?: "",
+            type = selectedType,
+            title = title,
+            args = moduleArgs,
+            layoutConfig = layoutConfig,
+            url = url.ifBlank { null },
+            sourceUrl = sourceUrl,
+        )
+        if (isCreate) {
+            if (sourceType == "rss") {
+                viewModel.addRssCustomModule(sourceUrl, setId, def, sourceName)
+            } else {
+                viewModel.addCustomModule(sourceUrl, setId, def)
+            }
+        } else {
+            viewModel.updateModule(args.getString("id") ?: "", def)
+        }
+        requireContext().toastOnUi(getString(R.string.homepage_module_added))
+        dismissAllowingStateLoss()
     }
 }

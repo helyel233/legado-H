@@ -5,23 +5,45 @@ import android.content.ContextWrapper
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.AttributeSet
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceViewHolder
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
-import io.legado.app.databinding.DialogRecyclerViewBinding
-import io.legado.app.databinding.ItemIconPreferenceBinding
-import io.legado.app.lib.theme.primaryColor
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.getCompatDrawable
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 
 class IconListPreference(context: Context, attrs: AttributeSet) : ListPreference(context, attrs) {
@@ -132,96 +154,108 @@ class IconListPreference(context: Context, attrs: AttributeSet) : ListPreference
         return "icon_$key"
     }
 
-    class IconDialog : BaseDialogFragment(R.layout.dialog_recycler_view) {
+    class IconDialog : ComposeDialogFragment() {
+
+        override val dialogSize: AppDialogSize = AppDialogSize.Confirm
 
         var onChanged: ((value: String) -> Unit)? = null
         var dialogValue: String? = null
         var dialogEntries: Array<CharSequence>? = null
         var dialogEntryValues: Array<CharSequence>? = null
         var dialogIconNames: Array<CharSequence>? = null
-        private val binding by viewBinding(DialogRecyclerViewBinding::bind)
 
-        override fun onStart() {
-            super.onStart()
-            setLayout(0.8f, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-
-        override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-            binding.toolBar.setBackgroundColor(primaryColor)
-            binding.toolBar.setTitle(R.string.change_icon)
-            binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-            val adapter = Adapter(requireContext())
-            binding.recyclerView.adapter = adapter
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
             arguments?.let {
                 dialogValue = it.getString("value")
                 dialogEntries = it.getCharSequenceArray("entries")
                 dialogEntryValues = it.getCharSequenceArray("entryValues")
                 dialogIconNames = it.getCharSequenceArray("iconNames")
-                dialogEntryValues?.let { values ->
-                    adapter.setItems(values.toList())
-                }
             }
         }
 
-
-        inner class Adapter(context: Context) :
-            RecyclerAdapter<CharSequence, ItemIconPreferenceBinding>(context) {
-
-            override fun getViewBinding(parent: ViewGroup): ItemIconPreferenceBinding {
-                return ItemIconPreferenceBinding.inflate(inflater, parent, false)
-            }
-
-            override fun convert(
-                holder: ItemViewHolder,
-                binding: ItemIconPreferenceBinding,
-                item: CharSequence,
-                payloads: MutableList<Any>
-            ) {
-                binding.run {
-                    val index = findIndexOfValue(item.toString())
-                    dialogEntries?.let {
-                        label.text = it[index]
-                    }
-                    dialogIconNames?.let {
-                        val resId = context.resources
-                            .getIdentifier(it[index].toString(), "mipmap", context.packageName)
-                        val d = try {
-                            context.getCompatDrawable(resId)
-                        } catch (e: Exception) {
-                            null
-                        }
-                        d?.let {
-                            icon.setImageDrawable(d)
-                        }
-                    }
-                    label.isChecked = item.toString() == dialogValue
-                    root.setOnClickListener {
-                        onChanged?.invoke(item.toString())
-                        this@IconDialog.dismissAllowingStateLoss()
+        override fun onCreateView(
+            inflater: LayoutInflater,
+            container: ViewGroup?,
+            savedInstanceState: Bundle?
+        ): View {
+            val values = dialogEntryValues?.map { it.toString() }.orEmpty()
+            return ComposeView(requireContext()).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    LegadoComposeTheme {
+                        val style = rememberAppDialogStyle()
+                        val palette = style.toMiuixPalette()
+                        AppDialogFrame(
+                            title = stringResource(R.string.change_icon),
+                            content = {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    values.forEachIndexed { index, entryValue ->
+                                        val labelText = dialogEntries?.getOrNull(index)?.toString()
+                                            ?: entryValue
+                                        val iconName = dialogIconNames?.getOrNull(index)?.toString()
+                                        val selected = entryValue == dialogValue
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(style.actionRadius))
+                                                .background(
+                                                    if (selected) style.accent.copy(alpha = 0.12f)
+                                                    else Color.Transparent
+                                                )
+                                                .clickable {
+                                                    onChanged?.invoke(entryValue)
+                                                    dismissAllowingStateLoss()
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (!iconName.isNullOrBlank()) {
+                                                AndroidView(
+                                                    factory = { ctx ->
+                                                        ImageView(ctx).apply {
+                                                            contentDescription = labelText
+                                                            scaleType = ImageView.ScaleType.FIT_CENTER
+                                                        }
+                                                    },
+                                                    update = { iv ->
+                                                        val resId = iv.context.resources.getIdentifier(
+                                                            iconName,
+                                                            "mipmap",
+                                                            iv.context.packageName
+                                                        )
+                                                        val drawable = runCatching {
+                                                            if (resId != 0) iv.context.getCompatDrawable(resId) else null
+                                                        }.getOrNull()
+                                                        iv.setImageDrawable(drawable)
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                            }
+                                            Text(
+                                                text = labelText,
+                                                color = if (selected) style.accent else style.primaryText,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            actions = {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.cancel),
+                                    palette = palette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
+                            }
+                        )
                     }
                 }
-            }
-
-            override fun registerListener(
-                holder: ItemViewHolder,
-                binding: ItemIconPreferenceBinding
-            ) {
-                holder.itemView.setOnClickListener {
-                    getItem(holder.layoutPosition)?.let {
-                        onChanged?.invoke(it.toString())
-                    }
-                }
-            }
-
-            private fun findIndexOfValue(value: String?): Int {
-                dialogEntryValues?.let { values ->
-                    for (i in values.indices.reversed()) {
-                        if (values[i] == value) {
-                            return i
-                        }
-                    }
-                }
-                return -1
             }
         }
     }

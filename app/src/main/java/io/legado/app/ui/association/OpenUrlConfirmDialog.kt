@@ -2,29 +2,42 @@ package io.legado.app.ui.association
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.fragment.app.viewModels
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.DialogOpenUrlConfirmBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.dialogSurfaceBackground
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.setLayout
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import splitties.init.appCtx
 
-class OpenUrlConfirmDialog() : BaseDialogFragment(R.layout.dialog_open_url_confirm),
-    Toolbar.OnMenuItemClickListener {
+class OpenUrlConfirmDialog() : ComposeDialogFragment() {
 
     constructor(
         uri: String,
@@ -42,54 +55,113 @@ class OpenUrlConfirmDialog() : BaseDialogFragment(R.layout.dialog_open_url_confi
         }
     }
 
-    val binding by viewBinding(DialogOpenUrlConfirmBinding::bind)
-    val viewModel by viewModels<OpenUrlConfirmViewModel>()
+    override val dialogSize: AppDialogSize = AppDialogSize.Confirm
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.WRAP_CONTENT)
+    val viewModel by viewModels<OpenUrlConfirmViewModel>()
+    private var sourceName by mutableStateOf<String?>(null)
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    AppDialogFrame(
+                        title = stringResource(R.string.jump_to_another_app),
+                        message = appCtx.getString(R.string.ui_main_redirect_link_or_app_was),
+                        content = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                sourceName?.takeIf { it.isNotBlank() }?.let { name ->
+                                    Text(
+                                        text = name,
+                                        color = style.secondaryText,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.disableSource {
+                                                dismissAllowingStateLoss()
+                                            }
+                                        }
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.disable_source),
+                                            color = style.secondaryText
+                                        )
+                                    }
+                                    TextButton(onClick = ::confirmDeleteSource) {
+                                        Text(
+                                            text = stringResource(R.string.delete_source),
+                                            color = style.danger
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.cancel),
+                                palette = palette,
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = {
+                                    openUrl()
+                                    dismissAllowingStateLoss()
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        initMenu()
-        val arguments = arguments ?: return
-        viewModel.initData(arguments)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val args = arguments ?: return
+        viewModel.initData(args)
         if (viewModel.uri.isBlank()) {
-            dismiss()
+            dismissAllowingStateLoss()
             return
         }
-        // 卡片描边统一取主题包「边框线色」，与导入弹窗 / 底栏同一口径；填充不变，
-        // 只在实底 drawable 上补 1dp 主题描边（玻璃档的描边由 GlassSurface 自带）。
-        binding.root.background = requireContext().dialogSurfaceBackground.apply {
-            setStroke(1.dpToPx(), UiCorner.borderLineColor(requireContext()))
-        }
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.subtitle = viewModel.sourceName
-        initView()
+        sourceName = viewModel.sourceName
     }
 
-    private fun initMenu() {
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.inflateMenu(R.menu.open_url_confirm)
-        binding.toolBar.menu.applyTint(requireContext())
-    }
-
-    private fun initView() {
-        binding.message.text = appCtx.getString(R.string.ui_main_redirect_link_or_app_was)
-        binding.btnNegative.setOnClickListener { dismiss() }
-        binding.btnPositive.setOnClickListener {
-            openUrl()
-            dismiss()
-        }
+    private fun confirmDeleteSource() {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n" + viewModel.sourceName,
+            dangerPositive = true,
+            onPositive = {
+                viewModel.deleteSource {
+                    dismissAllowingStateLoss()
+                }
+            }
+        )
     }
 
     private fun openUrl() {
         try {
             val uri = viewModel.uri.toUri()
             val mimeType = viewModel.mimeType
-            // 创建目标 Intent 并设置类型
             val targetIntent = Intent(Intent.ACTION_VIEW).apply {
-                // 同时设置 Data 和 Type
                 if (!mimeType.isNullOrBlank()) {
                     setDataAndType(uri, mimeType)
                 } else {
@@ -98,7 +170,6 @@ class OpenUrlConfirmDialog() : BaseDialogFragment(R.layout.dialog_open_url_confi
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
-            // 验证是否有应用可以处理
             if (targetIntent.resolveActivity(appCtx.packageManager) != null) {
                 startActivity(targetIntent)
             } else {
@@ -109,32 +180,8 @@ class OpenUrlConfirmDialog() : BaseDialogFragment(R.layout.dialog_open_url_confi
         }
     }
 
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_disable_source -> {
-                viewModel.disableSource {
-                    dismiss()
-                }
-            }
-
-            R.id.menu_delete_source -> {
-                alert(R.string.draw) {
-                    setMessage(getString(R.string.sure_del) + "\n" + viewModel.sourceName)
-                    noButton()
-                    yesButton {
-                        viewModel.deleteSource {
-                            dismiss()
-                        }
-                    }
-                }
-            }
-        }
-        return false
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         activity?.finish()
     }
-
 }

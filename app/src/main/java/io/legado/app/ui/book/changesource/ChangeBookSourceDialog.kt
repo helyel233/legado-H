@@ -1,22 +1,35 @@
 package io.legado.app.ui.book.changesource
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
-import androidx.appcompat.widget.SearchView
-import androidx.appcompat.widget.Toolbar
-import androidx.core.os.bundleOf
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
@@ -24,32 +37,27 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
-import io.legado.app.databinding.DialogBookChangeSourceBinding
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.elevation
-import io.legado.app.lib.theme.getPrimaryTextColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
-import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.StartActivityContract
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.getCompatDrawable
+import io.legado.app.utils.launch
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
@@ -60,9 +68,7 @@ import splitties.init.appCtx
 /**
  * 换源界面
  */
-class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_source),
-    Toolbar.OnMenuItemClickListener,
-    ChangeBookSourceAdapter.CallBack {
+class ChangeBookSourceDialog() : ComposeDialogFragment() {
 
     constructor(name: String, author: String) : this() {
         arguments = Bundle().apply {
@@ -71,35 +77,49 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
         }
     }
 
-    private val binding by viewBinding(DialogBookChangeSourceBinding::bind)
-    private val groups = linkedSetOf<String>()
     private val callBack: CallBack? get() = activity as? CallBack
     private val viewModel: ChangeBookSourceViewModel by viewModels()
     private val waitDialog by lazy { WaitDialog(requireContext()) }
-    private val adapter by lazy { ChangeBookSourceAdapter(requireContext(), viewModel, this) }
-    private var adapterDataObserver: RecyclerView.AdapterDataObserver? = null
+
+    private var searchBooks by mutableStateOf<List<SearchBook>>(emptyList())
+    private var isSearching by mutableStateOf(false)
+    private var showSearch by mutableStateOf(false)
+    private var searchQuery by mutableStateOf("")
+    private var durText by mutableStateOf("")
+    private var curBookUrl by mutableStateOf<String?>(null)
+    private var scoreRevision by mutableStateOf(0)
+    private var checkAuthor by mutableStateOf(AppConfig.changeSourceCheckAuthor)
+    private var loadWordCount by mutableStateOf(AppConfig.changeSourceLoadWordCount)
+    private var loadInfo by mutableStateOf(AppConfig.changeSourceLoadInfo)
+    private var loadToc by mutableStateOf(AppConfig.changeSourceLoadToc)
+    private var selectedGroup by mutableStateOf(AppConfig.searchGroup)
+    private var groups by mutableStateOf<List<String>>(emptyList())
+
     private val editSourceResult =
         registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
             val origin = it.data?.getStringExtra("origin") ?: return@registerForActivityResult
             viewModel.startSearch(origin)
         }
+
     private val searchFinishCallback: (isEmpty: Boolean) -> Unit = callback@{ isEmpty ->
         if (!isEmpty) return@callback
         val searchGroup = AppConfig.searchGroup
         if (searchGroup.isNotEmpty()) {
             val owner = viewLifecycleOwnerLiveData.value ?: return@callback
             owner.lifecycleScope.launch {
-                context?.alert(appCtx.getString(R.string.ui_book_no_search_results)) {
-                    setMessage(appCtx.getString(R.string.ui_book_no_results_group_switch_all_2, searchGroup))
-                    cancelButton()
-                    okButton {
+                if (!isAdded || isDetached) return@launch
+                showComposeConfirmDialog(
+                    title = appCtx.getString(R.string.ui_book_no_search_results),
+                    message = appCtx.getString(
+                        R.string.ui_book_no_results_group_switch_all_2,
+                        searchGroup
+                    ),
+                    onPositive = {
                         AppConfig.searchGroup = ""
-                        if (isViewAlive()) {
-                            upGroupMenuName()
-                        }
+                        selectedGroup = ""
                         viewModel.startSearch()
                     }
-                }
+                )
             }
         }
     }
@@ -109,26 +129,199 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
         setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        val context = requireContext()
-        val surfaceColor = context.changeSourceSurfaceColor()
-        val mutedColor = context.changeSourceMutedColor()
-        binding.toolBar.setBackgroundColor(primaryColor.forceOpaque())
-        view.background = context.changeSourceDialogBackground().apply {
-            setStroke(1.dpToPx(), UiCorner.borderLineColor(context))
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val listState = rememberLazyListState()
+                    val scope = rememberCoroutineScope()
+                    val firstBookUrl = searchBooks.firstOrNull()?.bookUrl
+                    val currentScoreRevision = scoreRevision
+
+                    LaunchedEffect(firstBookUrl) {
+                        if (searchBooks.isNotEmpty()) {
+                            listState.scrollToItem(0)
+                        }
+                    }
+
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            ChangeSourceHeader(
+                                title = viewModel.name.ifEmpty { arguments?.getString("name").orEmpty() },
+                                subtitle = viewModel.author.ifEmpty { arguments?.getString("author").orEmpty() },
+                                showBack = true,
+                                showSearch = showSearch,
+                                searchQuery = searchQuery,
+                                isSearching = isSearching,
+                                style = style,
+                                onBack = { dismissAllowingStateLoss() },
+                                onToggleSearch = {
+                                    if (showSearch) {
+                                        showSearch = false
+                                        if (searchQuery.isNotEmpty()) {
+                                            searchQuery = ""
+                                            viewModel.screen(null)
+                                        }
+                                    } else {
+                                        showSearch = true
+                                    }
+                                },
+                                onSearchQueryChange = { query ->
+                                    searchQuery = query
+                                    viewModel.screen(query)
+                                },
+                                onStartStopSearch = { viewModel.startOrStopSearch() },
+                                onOpenMoreMenu = ::openMoreMenu
+                            )
+
+                            if (searchBooks.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.empty),
+                                        color = style.secondaryText,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                ) {
+                                    items(
+                                        items = searchBooks,
+                                        key = { it.bookUrl }
+                                    ) { item ->
+                                        @Suppress("UNUSED_EXPRESSION")
+                                        currentScoreRevision
+                                        val isCurrent = item.bookUrl == curBookUrl
+                                        ChangeSourceItemRow(
+                                            item = item,
+                                            isCurrent = isCurrent,
+                                            score = viewModel.getBookScore(item),
+                                            showWordCount = loadWordCount,
+                                            style = style,
+                                            onClick = {
+                                                if (!isCurrent) {
+                                                    changeTo(item)
+                                                } else {
+                                                    // 该行就是当前书源（右侧带勾）。直接静默返回会让用户
+                                                    // 分不清是设计如此还是程序坏了，必须给出可见反馈。
+                                                    onCurrentSourceClick()
+                                                }
+                                            },
+                                            onLongClick = { showItemMenu(item) },
+                                            onSetScore = { score ->
+                                                viewModel.setBookScore(item, score)
+                                                scoreRevision++
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            ChangeSourceBottomBar(
+                                durText = durText,
+                                style = style,
+                                onScrollToDur = {
+                                    val idx = searchBooks.indexOfFirst { it.bookUrl == curBookUrl }
+                                    if (idx >= 0) {
+                                        scope.launch {
+                                            listState.scrollToItem(idx)
+                                        }
+                                    }
+                                },
+                                onScrollToTop = {
+                                    if (searchBooks.isNotEmpty()) {
+                                        scope.launch { listState.scrollToItem(0) }
+                                    }
+                                },
+                                onScrollToBottom = {
+                                    if (searchBooks.isNotEmpty()) {
+                                        scope.launch {
+                                            listState.scrollToItem((searchBooks.size - 1).coerceAtLeast(0))
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
-        view.clipToOutline = true
-        binding.recyclerView.setBackgroundColor(surfaceColor)
-        binding.llBottomBar.setBackgroundColor(mutedColor)
-        viewModel.initData(arguments, callBack?.oldBook, activity is ReadBookActivity)
-        showTitle()
-        initMenu()
-        initRecyclerView()
-        initNavigationView()
-        initSearchView()
-        initBottomBar()
-        initLiveData()
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        curBookUrl = callBack?.oldBook?.bookUrl
+        durText = callBack?.oldBook?.originName.orEmpty()
+        if (savedInstanceState == null || viewModel.name.isEmpty()) {
+            viewModel.initData(arguments, callBack?.oldBook, activity is ReadBookActivity)
+        }
         viewModel.searchFinishCallback = searchFinishCallback
+        viewModel.searchStateData.observe(viewLifecycleOwner) {
+            isSearching = it
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
+                viewModel.searchDataFlow.conflate().collect {
+                    searchBooks = it.distinctBy { book -> book.bookUrl }
+                    delay(1000)
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
+                viewModel.changeSourceProgress
+                    .drop(1)
+                    .collect { (count, name) ->
+                        durText = getString(
+                            R.string.change_source_progress,
+                            searchBooks.size,
+                            count,
+                            viewModel.totalSourceCount,
+                            name
+                        )
+                        delay(500)
+                    }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
+                appDb.bookSourceDao.flowEnabledGroups().conflate().collect {
+                    groups = it
+                }
+            }
+        }
+        observeEvent<String>(EventBus.SOURCE_CHANGED) {
+            curBookUrl = callBack?.oldBook?.bookUrl
+        }
+    }
+
+    override fun onDestroyView() {
+        viewModel.searchFinishCallback = null
+        waitDialog.dismiss()
+        super.onDestroyView()
     }
 
     override fun onDestroy() {
@@ -136,213 +329,87 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
         viewModel.searchFinishCallback = null
     }
 
-    override fun onDestroyView() {
-        viewModel.searchFinishCallback = null
-        adapterDataObserver?.let { adapter.unregisterAdapterDataObserver(it) }
-        adapterDataObserver = null
-        binding.recyclerView.adapter = null
-        super.onDestroyView()
-    }
-
-    private fun showTitle() {
-        binding.toolBar.title = viewModel.name
-        binding.toolBar.subtitle = viewModel.author
-        binding.toolBar.navigationIcon =
-            getCompatDrawable(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
-        binding.toolBar.elevation = requireContext().elevation
-    }
-
-    private fun initMenu() {
-        binding.toolBar.inflateMenu(R.menu.change_source)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.menu.findItem(R.id.menu_check_author)
-            ?.isChecked = AppConfig.changeSourceCheckAuthor
-        binding.toolBar.menu.findItem(R.id.menu_load_info)
-            ?.isChecked = AppConfig.changeSourceLoadInfo
-        binding.toolBar.menu.findItem(R.id.menu_load_toc)
-            ?.isChecked = AppConfig.changeSourceLoadToc
-        binding.toolBar.menu.findItem(R.id.menu_load_word_count)
-            ?.isChecked = AppConfig.changeSourceLoadWordCount
-    }
-
-    private fun initRecyclerView() {
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = adapter
-        adapterDataObserver = object : RecyclerView.AdapterDataObserver() {
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                if (positionStart == 0 && isViewAlive()) {
-                    binding.recyclerView.scrollToPosition(0)
+    private fun openMoreMenu() {
+        val groupLabel = if (selectedGroup.isEmpty()) {
+            getString(R.string.group)
+        } else {
+            "${getString(R.string.group)}($selectedGroup)"
+        }
+        showComposeActionListDialog(
+            title = getString(R.string.more),
+            labels = listOf(
+                getString(R.string.book_source_manage),
+                getString(R.string.refresh_list),
+                getString(R.string.checkAuthor),
+                getString(R.string.load_word_count),
+                getString(R.string.load_info),
+                getString(R.string.load_toc),
+                groupLabel,
+                getString(R.string.close)
+            ),
+            toggleIndices = setOf(2, 3, 4, 5),
+            isChecked = { index ->
+                when (index) {
+                    2 -> checkAuthor
+                    3 -> loadWordCount
+                    4 -> loadInfo
+                    5 -> loadToc
+                    else -> false
                 }
             }
-
-            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
-                if (toPosition == 0 && isViewAlive()) {
-                    binding.recyclerView.scrollToPosition(0)
+        ) { index ->
+            when (index) {
+                0 -> startActivity<BookSourceActivity>()
+                1 -> viewModel.startRefreshList()
+                2 -> {
+                    val next = !checkAuthor
+                    AppConfig.changeSourceCheckAuthor = next
+                    checkAuthor = next
+                    viewModel.refresh()
                 }
-            }
-        }.also(adapter::registerAdapterDataObserver)
-    }
 
-    private fun isViewAlive(): Boolean {
-        val owner = viewLifecycleOwnerLiveData.value ?: return false
-        return view != null && owner.lifecycle.currentState.isAtLeast(STARTED)
-    }
-
-    private fun initSearchView() {
-        val searchView = binding.toolBar.menu.findItem(R.id.menu_screen).actionView as SearchView
-        searchView.setOnCloseListener {
-            showTitle()
-            false
-        }
-        searchView.setOnSearchClickListener {
-            binding.toolBar.title = ""
-            binding.toolBar.subtitle = ""
-            binding.toolBar.navigationIcon = null
-        }
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
-            }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                viewModel.screen(newText)
-                return false
-            }
-
-        })
-    }
-
-    private fun initNavigationView() {
-        binding.toolBar.navigationIcon =
-            getCompatDrawable(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
-        binding.toolBar.setNavigationContentDescription(
-            androidx.appcompat.R.string.abc_action_bar_up_description
-        )
-        binding.toolBar.setNavigationOnClickListener {
-            dismissAllowingStateLoss()
-        }
-        kotlin.runCatching {
-            val mNavButtonViewField = Toolbar::class.java.getDeclaredField("mNavButtonView")
-            mNavButtonViewField.isAccessible = true
-            val navigationView = mNavButtonViewField.get(binding.toolBar) as ImageButton
-            val isLight = ColorUtils.isColorLight(primaryColor)
-            val textColor = requireContext().getPrimaryTextColor(isLight)
-            navigationView.setColorFilter(textColor)
-        }
-    }
-
-    private fun initBottomBar() {
-        val textColor = requireContext().primaryTextColor
-        binding.tvDur.text = callBack?.oldBook?.originName
-        binding.tvDur.typeface = requireContext().uiTypeface()
-        binding.tvDur.setTextColor(textColor)
-        binding.ivTop.setColorFilter(textColor)
-        binding.ivBottom.setColorFilter(textColor)
-        binding.tvDur.setOnClickListener {
-            scrollToDurSource()
-        }
-        binding.ivTop.setOnClickListener {
-            binding.recyclerView.scrollToPosition(0)
-        }
-        binding.ivBottom.setOnClickListener {
-            binding.recyclerView.scrollToPosition(adapter.itemCount - 1)
-        }
-    }
-
-    private fun initLiveData() {
-        viewModel.searchStateData.observe(viewLifecycleOwner) {
-            binding.refreshProgressBar.isAutoLoading = it
-            if (it) {
-                startStopMenuItem?.let { item ->
-                    item.setIcon(R.drawable.ic_stop_black_24dp)
-                    item.setTitle(R.string.stop)
+                3 -> {
+                    val next = !loadWordCount
+                    AppConfig.changeSourceLoadWordCount = next
+                    loadWordCount = next
+                    viewModel.onLoadWordCountChecked(next)
                 }
-            } else {
-                startStopMenuItem?.let { item ->
-                    item.setIcon(R.drawable.ic_refresh_black_24dp)
-                    item.setTitle(R.string.refresh)
-                }
-            }
-            binding.toolBar.menu.applyTint(requireContext())
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
-                viewModel.searchDataFlow.conflate().collect {
-                    adapter.setItems(it)
-                    delay(1000)
-                }
-            }
-        }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
-                viewModel.changeSourceProgress
-                    .drop(1)
-                    .collect { (count, name) ->
-                        binding.tvDur.text =
-                            getString(
-                                R.string.change_source_progress,
-                                adapter.itemCount,
-                                count,
-                                viewModel.totalSourceCount,
-                                name
-                            )
-                        delay(500)
-                    }
-            }
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
-                appDb.bookSourceDao.flowEnabledGroups().conflate().collect {
-                    groups.clear()
-                    groups.addAll(it)
-                    upGroupMenu()
+                4 -> {
+                    val next = !loadInfo
+                    AppConfig.changeSourceLoadInfo = next
+                    loadInfo = next
                 }
+
+                5 -> {
+                    val next = !loadToc
+                    AppConfig.changeSourceLoadToc = next
+                    loadToc = next
+                }
+
+                6 -> openGroupPicker()
+                7 -> dismissAllowingStateLoss()
             }
         }
     }
 
-    private val startStopMenuItem: MenuItem?
-        get() = binding.toolBar.menu.findItem(R.id.menu_start_stop)
-
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_check_author -> {
-                AppConfig.changeSourceCheckAuthor = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.refresh()
-            }
-
-            R.id.menu_load_info -> {
-                AppConfig.changeSourceLoadInfo = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_toc -> {
-                AppConfig.changeSourceLoadToc = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_word_count -> {
-                AppConfig.changeSourceLoadWordCount = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.onLoadWordCountChecked(item.isChecked)
-            }
-
-            R.id.menu_start_stop -> viewModel.startOrStopSearch()
-            R.id.menu_source_manage -> startActivity<BookSourceActivity>()
-            R.id.menu_close -> dismissAllowingStateLoss()
-            R.id.menu_refresh_list -> viewModel.startRefreshList()
-            else -> if (item?.groupId == R.id.source_group && !item.isChecked) {
-                item.isChecked = true
-                if (item.title.toString() == getString(R.string.all_source)) {
-                    AppConfig.searchGroup = ""
-                } else {
-                    AppConfig.searchGroup = item.title.toString()
-                }
-                upGroupMenuName()
+    private fun openGroupPicker() {
+        val allLabel = getString(R.string.all_source)
+        val labels = listOf(allLabel) + groups
+        val selectedIndex = if (selectedGroup.isEmpty()) {
+            0
+        } else {
+            labels.indexOf(selectedGroup).takeIf { it >= 0 } ?: 0
+        }
+        requireContext().showComposeChoiceListDialog(
+            title = getString(R.string.group),
+            labels = labels,
+            selectedIndex = selectedIndex
+        ) { index ->
+            val nextGroup = if (index == 0) "" else labels[index]
+            if (nextGroup != AppConfig.searchGroup) {
+                AppConfig.searchGroup = nextGroup
+                selectedGroup = nextGroup
                 lifecycleScope.launch(IO) {
                     viewModel.stopSearch()
                     if (viewModel.refresh()) {
@@ -351,93 +418,82 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
                 }
             }
         }
-        return false
     }
 
-    private fun scrollToDurSource() {
-        adapter.getItems().forEachIndexed { index, searchBook ->
-            if (searchBook.bookUrl == oldBookUrl) {
-                (binding.recyclerView.layoutManager as LinearLayoutManager)
-                    .scrollToPositionWithOffset(index, 60.dpToPx())
-                return
+    private fun showItemMenu(searchBook: SearchBook) {
+        showComposeActionListDialog(
+            title = searchBook.originName,
+            labels = listOf(
+                getString(R.string.to_top),
+                getString(R.string.to_bottom),
+                getString(R.string.edit_source),
+                getString(R.string.disable_source),
+                getString(R.string.delete_source)
+            ),
+            dangerIndices = setOf(4)
+        ) { index ->
+            when (index) {
+                0 -> viewModel.topSource(searchBook)
+                1 -> viewModel.bottomSource(searchBook)
+                2 -> editSourceResult.launch {
+                    putExtra("sourceUrl", searchBook.origin)
+                }
+
+                3 -> viewModel.disableSource(searchBook)
+                4 -> showComposeConfirmDialog(
+                    title = getString(R.string.draw),
+                    message = getString(R.string.sure_del) + "\n" + searchBook.originName,
+                    dangerPositive = true,
+                    onPositive = { deleteSource(searchBook) }
+                )
             }
         }
     }
 
-    override fun changeTo(searchBook: SearchBook) {
+    private fun changeTo(searchBook: SearchBook) {
         val oldBookType = callBack?.oldBook?.type ?: 0
         if (searchBook.sameBookTypeLocal(oldBookType)) {
             changeSource(searchBook) {
                 dismissAllowingStateLoss()
             }
         } else {
-            alert(
-                titleResource = R.string.book_type_different,
-                messageResource = R.string.soure_change_source
-            ) {
-                okButton {
+            showComposeConfirmDialog(
+                title = getString(R.string.book_type_different),
+                message = getString(R.string.soure_change_source),
+                onPositive = {
                     changeSource(searchBook) {
                         dismissAllowingStateLoss()
                     }
                 }
-                cancelButton()
-            }
+            )
         }
     }
-
-    override val oldBookUrl: String?
-        get() = callBack?.oldBook?.bookUrl
 
     /**
      * 点到当前正在使用的书源：不换源（重复解析目录没有意义），但必须告知原因，
      * 否则表现为「这一行点不动」——分不清是设计如此还是程序坏了。
      */
-    override fun onCurrentSourceClick(searchBook: SearchBook) {
+    private fun onCurrentSourceClick() {
         toastOnUi(R.string.change_source_current_in_use)
     }
 
-    override fun topSource(searchBook: SearchBook) {
-        viewModel.topSource(searchBook)
-    }
-
-    override fun bottomSource(searchBook: SearchBook) {
-        viewModel.bottomSource(searchBook)
-    }
-
-    override fun editSource(searchBook: SearchBook) {
-        editSourceResult.launch {
-            putExtra("sourceUrl", searchBook.origin)
-        }
-    }
-
-    override fun disableSource(searchBook: SearchBook) {
-        viewModel.disableSource(searchBook)
-    }
-
-    override fun deleteSource(searchBook: SearchBook) {
+    private fun deleteSource(searchBook: SearchBook) {
         viewModel.del(searchBook)
-        if (oldBookUrl == searchBook.bookUrl) {
+        if (curBookUrl == searchBook.bookUrl) {
             viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
                 callBack?.changeTo(source, book, toc)
             }
         }
     }
 
-    override fun setBookScore(searchBook: SearchBook, score: Int) {
-        viewModel.setBookScore(searchBook, score)
-    }
-
-    override fun getBookScore(searchBook: SearchBook): Int {
-        return viewModel.getBookScore(searchBook)
-    }
-
     private fun changeSource(searchBook: SearchBook, onSuccess: (() -> Unit)? = null) {
         waitDialog.setText(R.string.load_toc)
         waitDialog.show()
         val book = viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()
-        if (book.isWebFile) { //文件类书源不解析目录
+        if (book.isWebFile) { // 文件类书源不解析目录
             val source = appDb.bookSourceDao.getBookSource(book.origin)
             if (source == null) {
+                waitDialog.dismiss()
                 AppLog.put("书源不存在", null, true)
                 return
             }
@@ -459,61 +515,8 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
         }
     }
 
-    /**
-     * 更新分组菜单
-     */
-    private fun upGroupMenu() {
-        binding.toolBar.menu.findItem(R.id.menu_group)?.run {
-            subMenu?.transaction { menu ->
-                val selectedGroup = AppConfig.searchGroup
-                menu.removeGroup(R.id.source_group)
-                val allItem = menu.add(R.id.source_group, Menu.NONE, Menu.NONE, R.string.all_source)
-                var hasSelectedGroup = false
-                groups.forEach { group ->
-                    menu.add(R.id.source_group, Menu.NONE, Menu.NONE, group)?.let {
-                        if (group == selectedGroup) {
-                            it.isChecked = true
-                            hasSelectedGroup = true
-                        }
-                    }
-                }
-                menu.setGroupCheckable(R.id.source_group, true, true)
-                if (hasSelectedGroup) {
-                    title = getString(R.string.group) + "(" + AppConfig.searchGroup + ")"
-                } else {
-                    allItem.isChecked = true
-                    title = getString(R.string.group)
-                }
-            }
-        }
-    }
-
-    /**
-     * 更新分组菜单名
-     */
-    private fun upGroupMenuName() {
-        val menuGroup = binding.toolBar.menu.findItem(R.id.menu_group)
-        val searchGroup = AppConfig.searchGroup
-        if (searchGroup.isEmpty()) {
-            menuGroup?.title = getString(R.string.group)
-        } else {
-            menuGroup?.title = getString(R.string.group) + "($searchGroup)"
-        }
-    }
-
-    override fun observeLiveBus() {
-        observeEvent<String>(EventBus.SOURCE_CHANGED) {
-            adapter.notifyItemRangeChanged(
-                0,
-                adapter.itemCount,
-                bundleOf(Pair("upCurSource", oldBookUrl))
-            )
-        }
-    }
-
     interface CallBack {
         val oldBook: Book?
         fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>)
     }
-
 }

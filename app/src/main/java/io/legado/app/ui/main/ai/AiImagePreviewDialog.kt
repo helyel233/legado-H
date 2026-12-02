@@ -1,31 +1,57 @@
 package io.legado.app.ui.main.ai
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isVisible
+import android.widget.ImageView
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.AiGeneratedImage
-import io.legado.app.databinding.DialogAiImagePreviewBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.glide.ImageLoader
-import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.utils.setLayout
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.ui.widget.image.PhotoView
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AiImagePreviewDialog() : BaseDialogFragment(R.layout.dialog_ai_image_preview) {
+class AiImagePreviewDialog() : ComposeDialogFragment() {
 
     constructor(imageId: String) : this() {
         arguments = Bundle().apply {
@@ -33,51 +59,140 @@ class AiImagePreviewDialog() : BaseDialogFragment(R.layout.dialog_ai_image_previ
         }
     }
 
-    private val binding by viewBinding(DialogAiImagePreviewBinding::bind)
-    private var imageId: String = ""
-    private var image: AiGeneratedImage? = null
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
+    private var imageId: String = ""
+    private var image by mutableStateOf<AiGeneratedImage?>(null)
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val palette = style.toMiuixPalette()
+                    val target = image
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = target?.name.orEmpty(),
+                                    color = style.primaryText,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                    Text(
+                                        text = stringResource(R.string.close),
+                                        color = style.secondaryText
+                                    )
+                                }
+                            }
+                            if (target != null) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        PhotoView(ctx).apply {
+                                            scaleType = ImageView.ScaleType.CENTER_INSIDE
+                                        }
+                                    },
+                                    update = { photoView ->
+                                        if (photoView.tag != target.localPath) {
+                                            photoView.tag = target.localPath
+                                            ImageLoader.load(photoView.context, target.localPath)
+                                                .error(R.drawable.image_loading_error)
+                                                .into(photoView)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 10.dp)
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(
+                                            if (target.favorite) R.string.ai_image_cancel_favorite else R.string.favorite
+                                        ),
+                                        palette = palette,
+                                        minWidth = 64.dp,
+                                        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        cornerRadius = style.actionRadius,
+                                        onClick = ::toggleFavorite
+                                    )
+                                    if (target.favorite) {
+                                        LegadoMiuixActionButton(
+                                            text = stringResource(R.string.ai_image_group),
+                                            palette = palette,
+                                            minWidth = 64.dp,
+                                            insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            cornerRadius = style.actionRadius,
+                                            onClick = ::selectGroup
+                                        )
+                                    }
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.ai_image_rename),
+                                        palette = palette,
+                                        enabled = target.favorite,
+                                        minWidth = 64.dp,
+                                        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        cornerRadius = style.actionRadius,
+                                        onClick = ::renameImage
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.delete),
+                                        palette = palette,
+                                        danger = true,
+                                        minWidth = 64.dp,
+                                        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        cornerRadius = style.actionRadius,
+                                        onClick = ::confirmDelete
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         imageId = arguments?.getString(EXTRA_IMAGE_ID).orEmpty()
-        val actionBackground = UiCorner.actionSelector(
-            requireContext().themeCardColorOrDefault(),
-            requireContext().themeMutedColorOrDefault(),
-            UiCorner.actionRadius(requireContext())
-        )
-        listOf(binding.btnFavorite, binding.btnGroup, binding.btnRename, binding.btnDelete).forEach {
-            it.background = actionBackground
-        }
-        binding.btnFavorite.setOnClickListener { toggleFavorite() }
-        binding.btnGroup.setOnClickListener { selectGroup() }
-        binding.btnRename.setOnClickListener { renameImage() }
-        binding.btnDelete.setOnClickListener { confirmDelete() }
         reload()
     }
 
     private fun reload() {
-        image = AiImageGalleryManager.getImage(imageId)
-        val target = image
+        val target = AiImageGalleryManager.getImage(imageId)
+        image = target
         if (target == null) {
             dismissAllowingStateLoss()
-            return
         }
-        ImageLoader.load(requireContext(), target.localPath)
-            .error(R.drawable.image_loading_error)
-            .into(binding.photoView)
-        binding.tvTitle.text = target.name
-        binding.btnFavorite.text = getString(
-            if (target.favorite) R.string.ai_image_cancel_favorite else R.string.favorite
-        )
-        binding.btnGroup.isVisible = target.favorite
-        binding.btnRename.isEnabled = target.favorite
-        binding.btnRename.alpha = if (target.favorite) 1f else 0.45f
-        binding.btnGroup.setTextColor(secondaryTextColor)
-        binding.btnRename.setTextColor(secondaryTextColor)
     }
 
     private fun toggleFavorite() {
@@ -117,45 +232,41 @@ class AiImagePreviewDialog() : BaseDialogFragment(R.layout.dialog_ai_image_previ
     }
 
     private fun createGroup(onCreated: (String) -> Unit) {
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.ai_image_new_group)
-        }
-        alert(titleResource = R.string.ai_image_new_group) {
-            customView { dialogBinding.root }
-            okButton {
-                val name = dialogBinding.editView.text?.toString()?.trim().orEmpty()
+        showComposeTextInputDialog(
+            title = getString(R.string.ai_image_new_group),
+            hint = getString(R.string.ai_image_new_group),
+            onPositive = { raw ->
+                val name = raw.trim()
                 if (name.isNotBlank()) {
                     onCreated(AiImageGalleryManager.createGroup(name).id)
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun renameImage() {
         val target = image ?: return
         if (!target.favorite) return
-        val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.setText(target.name)
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert(titleResource = R.string.ai_image_rename) {
-            customView { dialogBinding.root }
-            okButton {
-                val name = dialogBinding.editView.text?.toString()?.trim().orEmpty()
+        showComposeTextInputDialog(
+            title = getString(R.string.ai_image_rename),
+            initialValue = target.name,
+            onPositive = { raw ->
+                val name = raw.trim()
                 if (name.isNotBlank()) {
                     AiImageGalleryManager.renameImage(target.id, name)
                     reload()
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun confirmDelete() {
         val target = image ?: return
-        alert(titleResource = R.string.delete, messageResource = R.string.ai_image_delete_confirm) {
-            okButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = getString(R.string.ai_image_delete_confirm),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         AiImageGalleryManager.deleteImage(target.id)
@@ -163,8 +274,7 @@ class AiImagePreviewDialog() : BaseDialogFragment(R.layout.dialog_ai_image_previ
                     dismissAllowingStateLoss()
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     companion object {

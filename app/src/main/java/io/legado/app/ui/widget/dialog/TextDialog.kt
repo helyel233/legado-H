@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.dialog
 
-import android.content.DialogInterface
 import android.os.Build
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
@@ -88,16 +87,6 @@ class TextDialog() : ComposeDialogFragment() {
 
     private var time = 0L
     private var autoClose: Boolean = false
-    private var onDismissListener: DialogInterface.OnDismissListener? = null
-
-    fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
-        this.onDismissListener = listener
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        onDismissListener?.onDismiss(dialog)
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.toc.rule
 
+import android.app.Application
+import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,37 +11,39 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import io.legado.app.R
+import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
+import io.legado.app.data.appDb
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.exception.NoStackTraceException
 import io.legado.app.ui.widget.compose.AppDialogFrame
-import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.utils.GSON
+import io.legado.app.utils.fromJsonObject
+import io.legado.app.utils.getClipText
+import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 import splitties.init.appCtx
@@ -48,10 +52,37 @@ class TxtTocRuleEditComposeDialog : ComposeDialogFragment() {
 
     override val dialogSize: AppDialogSize = AppDialogSize.Management
 
-    private val viewModel by viewModels<TxtTocRuleEditDialog.ViewModel>()
+    private val viewModel by viewModels<ViewModel>()
 
     private val callback: Callback?
         get() = (parentFragment as? Callback) ?: activity as? Callback
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        return super.onCreateDialog(savedInstanceState).apply {
+            // 点外部取消会静默丢弃已输入的规则，只能走取消按钮或返回键
+            setCanceledOnTouchOutside(false)
+        }
+    }
+
+    override fun handleDialogBack(): Boolean {
+        requestExit()
+        return true
+    }
+
+    private fun requestExit() {
+        if (!viewModel.isDirty) {
+            dismissAllowingStateLoss()
+            return
+        }
+        showComposeConfirmDialog(
+            title = getString(R.string.exit),
+            message = getString(R.string.exit_no_save),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            onPositive = {},
+            onNegative = { dismissAllowingStateLoss() }
+        )
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -64,68 +95,30 @@ class TxtTocRuleEditComposeDialog : ComposeDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val context = LocalContext.current
-                var loaded by remember { mutableStateOf(false) }
-                var name by remember { mutableStateOf("") }
-                var rule by remember { mutableStateOf("") }
-                var replacement by remember { mutableStateOf("") }
-                var example by remember { mutableStateOf("") }
+                LaunchedEffect(ruleId) { viewModel.initData(ruleId) }
 
-                LaunchedEffect(ruleId) {
-                    viewModel.initData(ruleId) { tocRule ->
-                        if (tocRule != null) {
-                            name = tocRule.name
-                            rule = tocRule.rule
-                            replacement = tocRule.replacement
-                            example = tocRule.example.orEmpty()
-                        }
-                        loaded = true
-                    }
-                }
-
-                if (loaded) {
+                if (viewModel.loaded) {
                     TxtTocRuleEditContent(
-                        name = name,
-                        onNameChange = { name = it },
-                        rule = rule,
-                        onRuleChange = { rule = it },
-                        replacement = replacement,
-                        onReplacementChange = { replacement = it },
-                        example = example,
-                        onExampleChange = { example = it },
+                        name = viewModel.ruleName,
+                        onNameChange = { viewModel.ruleName = it },
+                        rule = viewModel.ruleRegex,
+                        onRuleChange = { viewModel.ruleRegex = it },
+                        replacement = viewModel.ruleReplacement,
+                        onReplacementChange = { viewModel.ruleReplacement = it },
+                        example = viewModel.ruleExample,
+                        onExampleChange = { viewModel.ruleExample = it },
                         onSave = {
-                            val tocRule = viewModel.tocRule ?: TxtTocRule().also {
-                                viewModel.tocRule = it
-                            }
-                            tocRule.name = name
-                            tocRule.rule = rule
-                            tocRule.replacement = replacement
-                            tocRule.example = example
+                            val tocRule = viewModel.toTocRule()
                             if (checkValid(tocRule)) {
                                 callback?.saveTxtTocRule(tocRule)
                                 dismissAllowingStateLoss()
                             }
                         },
                         onCopyRule = {
-                            val tocRule = viewModel.tocRule ?: TxtTocRule().also {
-                                viewModel.tocRule = it
-                            }
-                            tocRule.name = name
-                            tocRule.rule = rule
-                            tocRule.replacement = replacement
-                            tocRule.example = example
-                            context.sendToClip(
-                                io.legado.app.utils.GSON.toJson(tocRule)
-                            )
+                            context.sendToClip(GSON.toJson(viewModel.toTocRule()))
                         },
-                        onPasteRule = {
-                            viewModel.pasteRule { pasted ->
-                                name = pasted.name
-                                rule = pasted.rule
-                                replacement = pasted.replacement
-                                example = pasted.example.orEmpty()
-                            }
-                        },
-                        onDismiss = { dismissAllowingStateLoss() }
+                        onPasteRule = { viewModel.pasteRule() },
+                        onDismiss = ::requestExit
                     )
                 }
             }
@@ -163,6 +156,71 @@ class TxtTocRuleEditComposeDialog : ComposeDialogFragment() {
     interface Callback {
         fun saveTxtTocRule(txtTocRule: TxtTocRule)
     }
+
+    class ViewModel(application: Application) : BaseViewModel(application) {
+
+        var tocRule: TxtTocRule? = null
+            private set
+
+        var loaded by mutableStateOf(false)
+            private set
+        var ruleName by mutableStateOf("")
+        var ruleRegex by mutableStateOf("")
+        var ruleReplacement by mutableStateOf("")
+        var ruleExample by mutableStateOf("")
+
+        private var original = fields()
+
+        private fun fields() = listOf(ruleName, ruleRegex, ruleReplacement, ruleExample)
+
+        /** 有未保存改动时才需要退出确认；新建规则时基准为空，填过任意一项即算改动 */
+        val isDirty: Boolean
+            get() = fields() != original
+
+        fun toTocRule(): TxtTocRule =
+            (tocRule ?: TxtTocRule().also { tocRule = it }).apply {
+                name = ruleName
+                rule = ruleRegex
+                replacement = ruleReplacement
+                example = ruleExample
+            }
+
+        fun initData(id: Long?) {
+            if (loaded) return
+            execute {
+                if (id != null) tocRule = appDb.txtTocRuleDao.get(id)
+            }.onFinally {
+                tocRule?.let {
+                    ruleName = it.name
+                    ruleRegex = it.rule
+                    ruleReplacement = it.replacement
+                    ruleExample = it.example.orEmpty()
+                    original = fields()
+                }
+                loaded = true
+            }
+        }
+
+        fun pasteRule() {
+            execute(context = Dispatchers.Main) {
+                val text = context.getClipText()
+                if (text.isNullOrBlank()) {
+                    throw NoStackTraceException("剪贴板为空")
+                }
+                GSON.fromJsonObject<TxtTocRule>(text).getOrNull()
+                    ?: throw NoStackTraceException("格式不对")
+            }.onSuccess {
+                ruleName = it.name
+                ruleRegex = it.rule
+                ruleReplacement = it.replacement
+                ruleExample = it.example.orEmpty()
+            }.onError {
+                context.toastOnUi(it.localizedMessage ?: "Error")
+                it.printOnDebug()
+            }
+        }
+
+    }
 }
 
 @Composable
@@ -187,37 +245,33 @@ private fun TxtTocRuleEditContent(
         title = stringResource(R.string.txt_toc_rule),
         content = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                TxtTocRuleTextField(
+                AppDialogTextField(
                     value = name,
                     onValueChange = onNameChange,
                     label = stringResource(R.string.name),
-                    singleLine = true,
-                    style = style
+                    singleLine = true
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                TxtTocRuleTextField(
+                AppDialogTextField(
                     value = rule,
                     onValueChange = onRuleChange,
                     label = stringResource(R.string.regex),
-                    singleLine = true,
-                    style = style
+                    singleLine = true
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                TxtTocRuleTextField(
+                AppDialogTextField(
                     value = replacement,
                     onValueChange = onReplacementChange,
                     label = stringResource(R.string.replace_to_js),
                     minLines = 2,
-                    maxLines = 4,
-                    style = style
+                    maxLines = 4
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                TxtTocRuleTextField(
+                AppDialogTextField(
                     value = example,
                     onValueChange = onExampleChange,
                     label = stringResource(R.string.example),
-                    singleLine = true,
-                    style = style
+                    singleLine = true
                 )
             }
         },
@@ -252,33 +306,4 @@ private fun TxtTocRuleEditContent(
             )
         }
     )
-}
-
-@Composable
-private fun TxtTocRuleTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    style: AppDialogStyle,
-    singleLine: Boolean = false,
-    minLines: Int = 1,
-    maxLines: Int = 1
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            color = style.secondaryText,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        AppDialogTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines
-        )
-    }
 }

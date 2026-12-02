@@ -1,32 +1,61 @@
 package io.legado.app.ui.book.changecover
 
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogChangeCoverBinding
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
+import io.legado.app.data.entities.SearchBook
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.image.CoverImageView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * 换封面
  */
-class ChangeCoverDialog() : BaseDialogFragment(R.layout.dialog_change_cover),
-    Toolbar.OnMenuItemClickListener,
-    CoverAdapter.CallBack {
+class ChangeCoverDialog() : ComposeDialogFragment() {
 
     constructor(name: String, author: String) : this() {
         arguments = Bundle().apply {
@@ -35,86 +64,132 @@ class ChangeCoverDialog() : BaseDialogFragment(R.layout.dialog_change_cover),
         }
     }
 
-    private val binding by viewBinding(DialogChangeCoverBinding::bind)
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     private val callBack: CallBack? get() = activity as? CallBack
     private val viewModel: ChangeCoverViewModel by viewModels()
-    private val adapter by lazy { CoverAdapter(requireContext(), this) }
 
-    private val startStopMenuItem: MenuItem?
-        get() = binding.toolBar.menu.findItem(R.id.menu_start_stop)
+    private var searchState by mutableIntStateOf(0)
+    private var covers by mutableStateOf<List<SearchBook>>(emptyList())
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val actionRes = when (searchState) {
+                        1 -> R.string.stop
+                        2 -> R.string.resume
+                        else -> R.string.refresh
+                    }
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.change_cover_source),
+                                    color = style.primaryText,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { viewModel.startOrStopSearch() }) {
+                                    Text(stringResource(actionRes), color = style.accent)
+                                }
+                                TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                    Text(stringResource(R.string.close), color = style.secondaryText)
+                                }
+                            }
+                            if (searchState == 1) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp),
+                                    color = style.accent,
+                                    trackColor = style.stroke
+                                )
+                            }
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(3),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(
+                                    items = covers,
+                                    // 默认封面与封面规则结果的 bookUrl 均为空串，组合键避免 LazyVerticalGrid 重复 key 崩溃
+                                    key = { "${it.bookUrl}|${it.originName}|${it.coverUrl.orEmpty()}" }
+                                ) { item ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(style.actionRadius))
+                                            .clickable { changeTo(item.coverUrl ?: "") },
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        BookCoverImage(
+                                            book = item,
+                                            style = CoverImageView.CoverStyle.GRID,
+                                            loadOnlyWifi = false,
+                                            fragment = this@ChangeCoverDialog,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(0.72f)
+                                        )
+                                        Text(
+                                            text = item.originName,
+                                            color = style.secondaryText,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.setTitle(R.string.change_cover_source)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         viewModel.initData(arguments)
-        initMenu()
-        initView()
-        initData()
-    }
-
-    private fun initMenu() {
-        binding.toolBar.inflateMenu(R.menu.change_cover)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-    }
-
-    private fun initView() {
-        binding.recyclerView.layoutManager = GridLayoutManager(requireContext(), 3)
-        binding.recyclerView.adapter = adapter
-    }
-
-    private fun initData() {
-        lifecycleScope.launch {
-            lifecycle.currentStateFlow.first { it.isAtLeast(STARTED) }
-            viewModel.dataFlow.conflate().collect {
-                adapter.setItems(it)
-                delay(1000)
-            }
+        viewModel.searchStateData.observe(viewLifecycleOwner) { state ->
+            searchState = state
         }
-    }
-
-    override fun observeLiveBus() {
-        super.observeLiveBus()
-        viewModel.searchStateData.observe(viewLifecycleOwner) {
-            binding.refreshProgressBar.isAutoLoading = it == 1
-            when (it) {
-                1 -> {
-                    startStopMenuItem?.let { item ->
-                        item.setIcon(R.drawable.ic_stop_black_24dp)
-                        item.setTitle(R.string.stop)
-                    }
-                }
-                0 -> {
-                    startStopMenuItem?.let { item ->
-                        item.setIcon(R.drawable.ic_refresh_black_24dp)
-                        item.setTitle(R.string.refresh)
-                    }
-                }
-                2 -> {
-                    startStopMenuItem?.let { item ->
-                        item.setIcon(R.drawable.ic_play_outline_24dp)
-                        item.setTitle(R.string.resume)
-                    }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(STARTED) {
+                viewModel.dataFlow.conflate().collect { list ->
+                    covers = list
+                    delay(1000)
                 }
             }
-            binding.toolBar.menu.applyTint(requireContext())
         }
-
     }
 
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_start_stop -> viewModel.startOrStopSearch()
-        }
-        return false
-    }
-
-    override fun changeTo(coverUrl: String) {
+    private fun changeTo(coverUrl: String) {
         callBack?.coverChangeTo(coverUrl)
         dismissAllowingStateLoss()
     }

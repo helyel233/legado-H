@@ -1,38 +1,67 @@
 package io.legado.app.ui.book.read
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isVisible
+import android.widget.ImageView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.data.entities.AiGeneratedImage
-import io.legado.app.databinding.DialogReadSelectionImageBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.ai.AiImagePromptRewriter
 import io.legado.app.help.ai.AiImageService
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.glide.ImageLoader
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
 import io.legado.app.model.ReadBook
-import io.legado.app.utils.gone
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.ui.widget.image.PhotoView
 import io.legado.app.utils.postEvent
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selection_image) {
+class ReadSelectionImageDialog() : ComposeDialogFragment() {
 
     constructor(prompt: String, paragraphIndex: Int, paragraphText: String) : this() {
         arguments = Bundle().apply {
@@ -42,49 +71,145 @@ class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selec
         }
     }
 
-    private val binding by viewBinding(DialogReadSelectionImageBinding::bind)
-    private var currentImage: AiGeneratedImage? = null
+    override val dialogSize: AppDialogSize = AppDialogSize.Management
+
+    private var currentImage by mutableStateOf<AiGeneratedImage?>(null)
+    private var promptText by mutableStateOf("")
+    private var isLoading by mutableStateOf(false)
+    private var isOptimizing by mutableStateOf(false)
+    private var isInserting by mutableStateOf(false)
+    private var errorMessage by mutableStateOf<String?>(null)
     private var generateJob: Job? = null
-    private val prompt: String
+
+    private val initialPrompt: String
         get() = arguments?.getString(EXTRA_PROMPT).orEmpty()
     private val paragraphIndex: Int
         get() = arguments?.getInt(EXTRA_PARAGRAPH_INDEX, -1) ?: -1
     private val paragraphText: String
         get() = arguments?.getString(EXTRA_PARAGRAPH_TEXT).orEmpty()
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.96f, ViewGroup.LayoutParams.WRAP_CONTENT)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    val image = currentImage
+                    val error = errorMessage
+                    AppDialogFrame(
+                        title = stringResource(R.string.ai_image_generate),
+                        content = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(300.dp)
+                                        .clip(RoundedCornerShape(style.actionRadius))
+                                        .background(style.fieldSurface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    when {
+                                        isLoading -> {
+                                            CircularProgressIndicator(color = style.accent)
+                                        }
+                                        !error.isNullOrBlank() -> {
+                                            Text(
+                                                text = error,
+                                                color = style.secondaryText,
+                                                fontSize = 14.sp,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(18.dp)
+                                            )
+                                        }
+                                        image != null -> {
+                                            AndroidView(
+                                                factory = { ctx ->
+                                                    PhotoView(ctx).apply {
+                                                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                                                    }
+                                                },
+                                                update = { photoView ->
+                                                    if (photoView.tag != image.localPath) {
+                                                        photoView.tag = image.localPath
+                                                        ImageLoader.load(photoView.context, image.localPath)
+                                                            .error(R.drawable.image_loading_error)
+                                                            .into(photoView)
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
+                                AppDialogTextField(
+                                    value = promptText,
+                                    onValueChange = { promptText = it },
+                                    label = stringResource(R.string.ai_image_prompt_hint),
+                                    enabled = !isLoading && !isOptimizing && !isInserting,
+                                    minLines = 3,
+                                    maxLines = 6,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ai_image_optimize_prompt),
+                                palette = palette,
+                                enabled = !isLoading && !isOptimizing,
+                                minWidth = 64.dp,
+                                insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                cornerRadius = style.actionRadius,
+                                onClick = ::optimizePrompt
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ai_image_regenerate),
+                                palette = palette,
+                                enabled = !isLoading,
+                                minWidth = 64.dp,
+                                insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                cornerRadius = style.actionRadius,
+                                onClick = ::generateImage
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ai_image_insert),
+                                palette = palette,
+                                primary = true,
+                                enabled = !isLoading && !isInserting && currentImage != null,
+                                minWidth = 64.dp,
+                                insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                cornerRadius = style.actionRadius,
+                                onClick = ::insertCurrentImage
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.close),
+                                palette = palette,
+                                minWidth = 56.dp,
+                                insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                        }
+                    )
+                }
+            }
+        }
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.setNavigationOnClickListener {
-            dismissAllowingStateLoss()
-        }
-        val actionBackground = UiCorner.actionSelector(
-            requireContext().themeCardColorOrDefault(),
-            requireContext().themeMutedColorOrDefault(),
-            UiCorner.actionRadius(requireContext())
-        )
-        listOf(binding.btnOptimizePrompt, binding.btnRegenerate, binding.btnInsert).forEach {
-            it.background = actionBackground
-        }
-        binding.etPrompt.background = UiCorner.panelRounded(
-            requireContext(),
-            requireContext().themeCardColorOrDefault(),
-            UiCorner.panelRadius(requireContext())
-        )
-        binding.etPrompt.setText(prompt)
-        binding.btnOptimizePrompt.setOnClickListener {
-            optimizePrompt()
-        }
-        binding.btnRegenerate.setOnClickListener {
-            generateImage()
-        }
-        binding.btnInsert.setOnClickListener {
-            insertCurrentImage()
-        }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        promptText = initialPrompt
         generateImage()
     }
 
@@ -94,14 +219,15 @@ class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selec
     }
 
     private fun generateImage() {
-        val content = binding.etPrompt.text?.toString().orEmpty().trim()
+        val content = promptText.trim()
         if (content.isBlank()) {
-            showError(getString(R.string.ai_image_no_selection))
+            showGenerateError(getString(R.string.ai_image_no_selection))
             return
         }
         generateJob?.cancel()
         currentImage = null
-        setLoading(true)
+        errorMessage = null
+        isLoading = true
         generateJob = lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -112,43 +238,50 @@ class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selec
                 }
             }.onSuccess { image ->
                 currentImage = image
-                ImageLoader.load(requireContext(), image.localPath)
-                    .error(R.drawable.image_loading_error)
-                    .into(binding.photoView)
-                binding.tvState.gone()
-                binding.photoView.visible()
-                setLoading(false)
+                errorMessage = null
+                isLoading = false
             }.onFailure { error ->
-                showError(error.localizedMessage ?: getString(R.string.ai_image_generate_failed))
+                when {
+                    // 超时也是 CancellationException（TimeoutCancellationException），
+                    // 不能当「对话框已关闭」丢掉，否则 isLoading 永远为 true，界面卡在转圈
+                    error is TimeoutCancellationException -> showGenerateError(
+                        getString(R.string.ai_image_generate_failed)
+                    )
+                    error is CancellationException -> throw error
+                    else -> showGenerateError(
+                        error.localizedMessage ?: getString(R.string.ai_image_generate_failed)
+                    )
+                }
             }
         }
     }
 
     private fun optimizePrompt() {
-        val content = binding.etPrompt.text?.toString().orEmpty().trim()
+        val content = promptText.trim()
         if (content.isBlank()) {
-            showError(getString(R.string.ai_image_no_selection))
+            toastOnUi(R.string.ai_image_no_selection)
             return
         }
-        binding.btnOptimizePrompt.isEnabled = false
+        isOptimizing = true
         lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     AiImagePromptRewriter.rewrite(content, paragraphText)
                 }
             }.onSuccess { rewritten ->
-                binding.etPrompt.setText(rewritten)
-                binding.etPrompt.setSelection(binding.etPrompt.text?.length ?: 0)
+                promptText = rewritten
             }.onFailure { error ->
-                showError(error.localizedMessage ?: getString(R.string.ai_image_generate_failed))
+                // 对话框关闭会取消协程，此时 requireActivity() 已失效，不可再 toast
+                if (error is CancellationException) throw error
+                toastOnUi(error.localizedMessage ?: getString(R.string.ai_image_generate_failed))
             }
-            binding.btnOptimizePrompt.isEnabled = true
+            isOptimizing = false
         }
     }
 
     private fun insertCurrentImage() {
         val image = currentImage ?: return
-        binding.btnInsert.isEnabled = false
+        isInserting = true
         lifecycleScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -161,12 +294,13 @@ class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selec
                     toastOnUi(R.string.ai_image_inserted)
                     dismissAllowingStateLoss()
                 } else {
-                    showError(getString(R.string.ai_image_insert_failed))
+                    toastOnUi(R.string.ai_image_insert_failed)
                 }
             }.onFailure { error ->
-                showError(error.localizedMessage ?: getString(R.string.ai_image_insert_failed))
+                if (error is CancellationException) throw error
+                toastOnUi(error.localizedMessage ?: getString(R.string.ai_image_insert_failed))
             }
-            binding.btnInsert.isEnabled = currentImage != null
+            isInserting = false
         }
     }
 
@@ -222,22 +356,11 @@ class ReadSelectionImageDialog() : BaseDialogFragment(R.layout.dialog_read_selec
             .trim()
     }
 
-    private fun setLoading(loading: Boolean) {
-        binding.progressBar.isVisible = loading
-        binding.tvState.gone()
-        binding.btnOptimizePrompt.isEnabled = !loading
-        binding.btnRegenerate.isEnabled = !loading
-        binding.btnInsert.isEnabled = !loading && currentImage != null
-        if (loading) {
-            binding.photoView.gone()
-        }
-    }
-
-    private fun showError(message: String) {
-        setLoading(false)
-        binding.photoView.gone()
-        binding.tvState.visible()
-        binding.tvState.text = message
+    // 仅生成路径可用：会清掉当前预览图；插入/改写失败只 toast，别动已生成的图
+    private fun showGenerateError(message: String) {
+        isLoading = false
+        currentImage = null
+        errorMessage = message
     }
 
     companion object {

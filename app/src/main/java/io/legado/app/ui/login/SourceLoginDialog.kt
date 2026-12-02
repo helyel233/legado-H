@@ -1,82 +1,108 @@
 package io.legado.app.ui.login
 
-import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.os.Bundle
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.setPadding
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.rule.RowUi
-import io.legado.app.databinding.DialogLoginBinding
-import io.legado.app.databinding.ItemFilletTextBinding
-import io.legado.app.databinding.ItemSourceEditBinding
-import io.legado.app.databinding.ItemSelectorSingleBinding
+import io.legado.app.data.entities.rule.RowUi.Type
 import io.legado.app.help.book.ParagraphRuleJsExtensions
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.filletTopBackground
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.about.AppLogDialog
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.GSON
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
-import kotlin.text.lastIndexOf
-import kotlin.text.startsWith
-import kotlin.text.substring
-import android.view.MotionEvent
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.AppCompatSpinner
-import io.legado.app.data.entities.rule.RowUi.Type
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.ui.glass.GlassSurface
-import io.legado.app.utils.dpToPx
-import io.legado.app.ui.widget.text.TextInputLayout
-import io.legado.app.ui.widget.text.applyThemeOutlineBorder
-import io.legado.app.utils.buildMainHandler
-import io.legado.app.utils.indexOf
-import io.legado.app.utils.setSelectionSafely
 
-class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
+class SourceLoginDialog : ComposeDialogFragment(),
     SourceLoginJsExtensions.Callback {
 
-    private val binding by viewBinding(DialogLoginBinding::bind)
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
     private val viewModel by activityViewModels<SourceLoginViewModel>()
     private var lastClickTime: Long = 0
     private var oKToClose = false
     private var rowUis: List<RowUi>? = null
-    private var rowUiName = arrayListOf<String>()
+    private var rows by mutableStateOf<List<RowUi>>(emptyList())
+    private val fieldValues = mutableStateMapOf<String, String>()
+    private val displayLabels = mutableStateMapOf<String, String>()
     private var hasChange = false
     private var loginUrl: String? = null
+    private val debounceJobs = mutableMapOf<String, Job>()
+
     private val sourceLoginJsExtensions by lazy {
         SourceLoginJsExtensions(
             activity as AppCompatActivity,
@@ -86,10 +112,9 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         )
     }
 
-    private var initHandler = false
-    private val handler by lazy {
-        initHandler = true
-        buildMainHandler()
+    private sealed interface RowGroup {
+        data class Flow(val items: List<RowUi>) : RowGroup
+        data class SizedRow(val items: List<RowUi>) : RowGroup
     }
 
     override fun upUiData(data: Map<String, Any?>?) {
@@ -121,57 +146,52 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         if (codeStr != null) {
             hasChange = true
             lifecycleScope.launch(Main) {
-                withContext(IO) {
+                val parsed = withContext(IO) {
                     val loginUiJson = evalUiJs(codeStr)
-                    rowUis = loginUi(loginUiJson)
+                    loginUi(loginUiJson)
                 }
-                rowUiBuilder(source, rowUis, deltaUp)
+                rowUis = parsed
+                applyRows(parsed, deltaUp)
             }
         } else {
-            rowUis = loginUi(loginUiStr)
-            rowUiBuilder(source, rowUis, deltaUp)
+            val parsed = loginUi(loginUiStr)
+            rowUis = parsed
+            applyRows(parsed, deltaUp)
         }
     }
 
-    @SuppressLint("SetTextI18n")
     private fun handleUpUiData(data: Map<String, Any?>?) {
         hasChange = true
         if (data == null) {
             val newLoginInfo: MutableMap<String, String> = mutableMapOf()
-            rowUis?.forEachIndexed { index, rowUi ->
+            rowUis?.forEach { rowUi ->
                 val default = rowUi.default
-                when (val rowView = binding.root.findViewById<View>(index + 1000)) {
-                    is TextInputLayout -> {
+                when (rowUi.type) {
+                    Type.text, Type.password -> {
                         val value = default ?: ""
                         newLoginInfo[rowUi.name] = value
-                        rowView.editText?.setText(value)
+                        fieldValues[rowUi.name] = value
                     }
 
-                    is TextView -> {
-                        when (rowUi.type) {
-                            Type.button -> {
-                                rowView.text = rowUi.viewName ?: rowUi.name
-                            }
-                            Type.toggle -> {
-                                val char = default ?: run{
-                                    val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
-                                    chars.getOrNull(0) ?: ""
-                                }
-                                newLoginInfo[rowUi.name] = char
-                                val name =  rowUi.viewName ?: rowUi.name
-                                val left = rowUi.style?.layout_justifySelf != "right"
-                                rowView.text = if (left) char + name else name + char
-                            }
-                        }
+                    Type.button -> {
+                        displayLabels[rowUi.name] = rowUi.viewName ?: rowUi.name
                     }
 
-                    is LinearLayout -> {
-                        val chars = rowUi.chars?.filterNotNull() ?: listOf("chars","is null")
-                        val index = chars.indexOf(default)
-                        newLoginInfo[rowUi.name] = default ?: run{
+                    Type.toggle -> {
+                        val char = default ?: run {
+                            val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
                             chars.getOrNull(0) ?: ""
                         }
-                        rowView.findViewById<AppCompatSpinner>(R.id.sp_type)?.setSelectionSafely(index)
+                        newLoginInfo[rowUi.name] = char
+                        fieldValues[rowUi.name] = char
+                        displayLabels[rowUi.name] = rowUi.viewName ?: rowUi.name
+                    }
+
+                    Type.select -> {
+                        val chars = rowUi.chars?.filterNotNull() ?: listOf("chars", "is null")
+                        val value = default ?: chars.getOrNull(0) ?: ""
+                        newLoginInfo[rowUi.name] = value
+                        fieldValues[rowUi.name] = value
                     }
                 }
             }
@@ -179,53 +199,42 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             return
         }
         val loginInfo = viewModel.loginInfo
-        data.forEach { (key, value) ->
-            val value = value?.toString()
-            val index = rowUiName.indexOf(key)
-            if (index != -1) {
-                val rowUi = rowUis?.getOrNull(index) ?: return@forEach
-                val value = value ?: rowUi.default
-                when (val rowView = binding.root.findViewById<View>(index + 1000)) {
-                    is TextInputLayout -> {
-                        val value = value ?: ""
-                        loginInfo[rowUi.name] = value
-                        rowView.editText?.setText(value)
+        data.forEach { (key, rawValue) ->
+            val strValue = rawValue?.toString()
+            val rowUi = rowUis?.firstOrNull { it.name == key }
+            if (rowUi != null) {
+                val resolved = strValue ?: rowUi.default
+                when (rowUi.type) {
+                    Type.text, Type.password -> {
+                        val v = resolved ?: ""
+                        loginInfo[rowUi.name] = v
+                        fieldValues[rowUi.name] = v
                     }
 
-                    is TextView -> {
-                        when (rowUi.type) {
-                            Type.button -> {
-                                rowView.text = value ?: rowUi.viewName ?: key
-                            }
+                    Type.button -> {
+                        displayLabels[rowUi.name] = resolved ?: rowUi.viewName ?: key
+                    }
 
-                            Type.toggle -> {
-                                val char = value ?: run{
-                                    val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
-                                    chars.getOrNull(0) ?: ""
-                                }
-                                loginInfo[rowUi.name] = char
-                                val name =  rowUi.viewName ?: rowUi.name
-                                val left = rowUi.style?.layout_justifySelf != "right"
-                                rowView.text = if (left) char + name else name + char
-                            }
+                    Type.toggle -> {
+                        val char = resolved ?: run {
+                            val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
+                            chars.getOrNull(0) ?: ""
                         }
+                        loginInfo[rowUi.name] = char
+                        fieldValues[rowUi.name] = char
                     }
 
-                    is LinearLayout -> {
-                        val items = rowUi.chars?.filterNotNull() ?: listOf("chars","is null")
-                        val index = items.indexOf(value)
-                        rowView.findViewById<AppCompatSpinner>(R.id.sp_type)?.setSelectionSafely(index)
+                    Type.select -> {
+                        val chars = rowUi.chars?.filterNotNull() ?: listOf("chars", "is null")
+                        val selected = resolved?.takeIf { it in chars } ?: chars.getOrNull(0) ?: ""
+                        loginInfo[rowUi.name] = selected
+                        fieldValues[rowUi.name] = selected
                     }
                 }
             } else {
-                loginInfo[key] = value ?: ""
+                loginInfo[key] = strValue ?: ""
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     suspend fun evalUiJs(jsStr: String): String? {
@@ -254,452 +263,246 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         }.getOrNull()
     }
 
-    @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
-    private fun rowUiBuilder(source: BaseSource, rowUis: List<RowUi>?, deltaUp: Boolean) {
+    private fun applyRows(newRows: List<RowUi>?, deltaUp: Boolean) {
+        val list = newRows.orEmpty()
         val loginInfo = viewModel.loginInfo
+        val newNames = list.map { it.name }.toSet()
         if (!deltaUp) {
-            binding.flexbox.removeAllViews()
-            rowUiName.clear()
+            fieldValues.clear()
+            displayLabels.clear()
+        } else {
+            fieldValues.keys.filter { it !in newNames }.forEach { fieldValues.remove(it) }
+            displayLabels.keys.filter { it !in newNames }.forEach { displayLabels.remove(it) }
         }
-        rowUis?.forEachIndexed { index, rowUi ->
-            val type = rowUi.type
+        list.forEach { rowUi ->
             val name = rowUi.name
             val viewName = rowUi.viewName
-            val action = rowUi.action
             val default = rowUi.default
-            var insertIndex = -1
-            if (deltaUp) {
-                val oldIndex = rowUiName.indexOf(name, index)
-                if (oldIndex == index) {
-                    binding.flexbox.getChildAt(oldIndex)?.let {
-                        it.id = index + 1000
-                        return@forEachIndexed
-                    }
-                } else if (oldIndex >= 0) {
-                    binding.flexbox.getChildAt(oldIndex)?.let {
-                        binding.flexbox.removeView(it)
-                        rowUiName.removeAt(oldIndex)
-                        binding.flexbox.addView(it, index)
-                        rowUiName.add(index, name)
-                        it.id = index + 1000
-                        return@forEachIndexed
-                    }
-                }
-                if (oldIndex == -2) {
-                    rowUiName.add(name)
-                } else {
-                    rowUiName.add(index, name)
-                    insertIndex = index
-                }
-            } else {
-                rowUiName.add(name)
-            }
-            when (type) {
-                Type.text -> ItemSourceEditBinding.inflate(
-                    layoutInflater,
-                    binding.root,
-                    false
-                ).let {
-                    val editText = it.editText
-                    it.textInputLayout.applyThemeOutlineBorder()
-                    binding.flexbox.addView(it.root, insertIndex)
-                    rowUi.style().apply {
-                        when (this.layout_justifySelf) {
-                            "center" -> editText.gravity = Gravity.CENTER
-                            "flex_end" -> editText.gravity = Gravity.END
-                        }
-                        apply(it.root)
-                    }
-                    it.root.id = index + 1000
-                    if (viewName == null) {
-                        it.textInputLayout.hint = name
-                    } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-                        it.textInputLayout.hint = viewName.substring(1, viewName.length - 1)
-                    } else {
-                        it.textInputLayout.hint = name
-                        execute {
-                            evalUiJs(viewName)
-                        }.onSuccess { n ->
-                            if (n.isNullOrEmpty()) {
-                                it.textInputLayout.hint = "null"
-                            } else {
-                                it.textInputLayout.hint = n
-                            }
-                        }.onError{ _ ->
-                            it.textInputLayout.hint = "err"
-                        }
-                    }
-                    editText.setText(loginInfo[name] ?: default)
-                    action?.let { jsStr ->
-                        val watcher = object : TextWatcher {
-                            private var content: String? = null
-                            private val runnable = Runnable {
-                                handleButtonClick(source, jsStr, name, false)
-                            }
-                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-                                content = s.toString()
-                            }
-
-                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-                            override fun afterTextChanged(s: Editable?) {
-                                val reContent = s.toString()
-                                if (reContent != content) {
-                                    handler.removeCallbacks(runnable)
-                                    handler.postDelayed(runnable, 600)
-                                }
-                            }
-                        }
-                        editText.addTextChangedListener(watcher)
+            val preserveExisting = deltaUp && (name in fieldValues)
+            when (rowUi.type) {
+                Type.text, Type.password -> {
+                    if (!preserveExisting) {
+                        fieldValues[name] = loginInfo[name] ?: default.orEmpty()
                     }
                 }
 
-                Type.password -> ItemSourceEditBinding.inflate(
-                    layoutInflater,
-                    binding.root,
-                    false
-                ).let {
-                    val editText = it.editText
-                    it.textInputLayout.applyThemeOutlineBorder()
-                    binding.flexbox.addView(it.root, insertIndex)
-                    rowUi.style().apply {
-                        when (this.layout_justifySelf) {
-                            "center" -> editText.gravity = Gravity.CENTER
-                            "flex_end" -> editText.gravity = Gravity.END
-                        }
-                        apply(it.root)
-                    }
-                    it.root.id = index + 1000
-                    if (viewName == null) {
-                        it.textInputLayout.hint = name
-                    } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-                        it.textInputLayout.hint = viewName.substring(1, viewName.length - 1)
-                    } else {
-                        it.textInputLayout.hint = name
-                        execute {
-                            evalUiJs(viewName)
-                        }.onSuccess { n ->
-                            if (n.isNullOrEmpty()) {
-                                it.textInputLayout.hint = "null"
-                            } else {
-                                it.textInputLayout.hint = n
-                            }
-                        }.onError{ _ ->
-                            it.textInputLayout.hint = "err"
-                        }
-                    }
-                    editText.inputType =
-                        InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_CLASS_TEXT
-                    editText.setText(loginInfo[name] ?: default)
-                    action?.let { jsStr ->
-                        val watcher = object : TextWatcher {
-                            private var content: String? = null
-                            private val runnable = Runnable {
-                                handleButtonClick(source, jsStr, name, false)
-                            }
-                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-                                content = s.toString()
-                            }
-
-                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
-                            override fun afterTextChanged(s: Editable?) {
-                                val reContent = s.toString()
-                                if (reContent != content) {
-                                    handler.removeCallbacks(runnable)
-                                    handler.postDelayed(runnable, 600)
-                                }
-                            }
-                        }
-                        editText.addTextChangedListener(watcher)
-                    }
-                }
-
-                Type.select -> ItemSelectorSingleBinding.inflate(
-                    layoutInflater,
-                    binding.root,
-                    false
-                ).let {
-                    it.root.background = borderedControlBackground()
-                    if (viewName == null) {
-                        it.spName.text = name
-                    } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-                        it.spName.text = viewName.substring(1, viewName.length - 1)
-                    } else {
-                        it.spName.text = name
-                        execute {
-                            evalUiJs(viewName)
-                        }.onSuccess { n ->
-                            if (n.isNullOrEmpty()) {
-                                it.spName.text = "null"
-                            } else {
-                                it.spName.text = n
-                            }
-                        }.onError{ _ ->
-                            it.spName.text = "err"
-                        }
-                    }
-                    val chars = rowUi.chars?.filterNotNull() ?: listOf("chars","is null")
-                    val adapter = ArrayAdapter(
-                        requireContext(),
-                        R.layout.item_text_common,
-                        chars
-                    )
-                    adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-                    val selector = it.spType
-                    selector.adapter = adapter
-                    val infoV = loginInfo[name]
-                    val char = if (infoV.isNullOrEmpty()) {
-                        hasChange = true
-                        default ?: chars[0]
-                    } else {
-                        infoV
-                    }
-                    loginInfo[name] = char
-                    val i = chars.indexOf(char)
-                    selector.setSelectionSafely(i)
-                    selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                        var isInitializing = true
-                        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                            if (isInitializing) { //忽略初始化选择
-                                isInitializing = false
-                                return
-                            }
+                Type.select -> {
+                    if (!preserveExisting) {
+                        val chars = rowUi.chars?.filterNotNull() ?: listOf("chars", "is null")
+                        val infoV = loginInfo[name]
+                        val char = if (infoV.isNullOrEmpty()) {
                             hasChange = true
-                            loginInfo[name] = chars[position]
-                            if (action != null) {
-                                handleButtonClick(source, action, name, false)
-                            }
+                            default ?: chars[0]
+                        } else {
+                            infoV
                         }
-                        override fun onNothingSelected(parent: AdapterView<*>?) {
-                        }
-                    }
-                    binding.flexbox.addView(it.root, insertIndex)
-                    rowUi.style().apply {
-                        when (this.layout_justifySelf) {
-                            "flex_start" -> selector.gravity = Gravity.START
-                            "flex_end" -> selector.gravity = Gravity.END
-                        }
-                        apply(it.root)
-                    }
-                    it.root.id = index + 1000
-                }
-
-                Type.button -> ItemFilletTextBinding.inflate(
-                    layoutInflater,
-                    binding.root,
-                    false
-                ).let {
-                    it.root.background = borderedControlBackground()
-                    binding.flexbox.addView(it.root, insertIndex)
-                    rowUi.style().apply {
-                        when (this.layout_justifySelf) {
-                            "flex_start" -> it.textView.gravity = Gravity.START
-                            "flex_end" -> it.textView.gravity = Gravity.END
-                        }
-                        apply(it.root)
-                    }
-                    it.root.id = index + 1000
-                    if (viewName == null) {
-                        it.textView.text = name
-                    } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-                        val n = viewName.substring(1, viewName.length - 1)
-                        rowUi.viewName = n
-                        it.textView.text = n
-                    } else {
-                        it.textView.text = name
-                        execute {
-                            evalUiJs(viewName)
-                        }.onSuccess { n ->
-                            if (n.isNullOrEmpty()) {
-                                it.textView.text = "null"
-                            } else {
-                                rowUi.viewName = n //在回调handleUIDataUpdate用
-                                it.textView.text = n
-                            }
-                        }.onError{ _ ->
-                            it.textView.text = "err"
-                        }
-                    }
-                    it.textView.setPadding(16.dpToPx())
-                    var downTime = 0L
-                    it.root.setOnClickListener { //无障碍点击
-                        handleButtonClick(source, action, name, false)
-                    }
-                    it.root.setOnTouchListener { view, event ->
-                        when (event.action) {
-                            MotionEvent.ACTION_DOWN -> {
-                                view.isSelected = true
-                                downTime = System.currentTimeMillis()
-                            }
-                            MotionEvent.ACTION_UP -> {
-                                view.isSelected = false
-                                val upTime = System.currentTimeMillis()
-                                if (upTime - lastClickTime < 200) {
-                                    return@setOnTouchListener true
-                                }
-                                lastClickTime = upTime
-                                handleButtonClick(source, action, name, upTime > downTime + 666)
-                            }
-                            MotionEvent.ACTION_CANCEL -> {
-                                view.isSelected = false
-                            }
-                        }
-                        return@setOnTouchListener true
-                    }
-                }
-
-                Type.toggle -> ItemFilletTextBinding.inflate(
-                    layoutInflater,
-                    binding.root,
-                    false
-                ).let {
-                    it.root.background = borderedControlBackground()
-                    var newName = name
-                    var left = true
-                    binding.flexbox.addView(it.root, insertIndex)
-                    rowUi.style().apply {
-                        when (this.layout_justifySelf) {
-                            "flex_start" -> it.textView.gravity = Gravity.START
-                            "flex_end" -> it.textView.gravity = Gravity.END
-                            "right" -> left = false
-                        }
-                        apply(it.root)
-                    }
-                    it.root.id = index + 1000
-                    val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
-                    val infoV = loginInfo[name]
-                    var char = if (infoV.isNullOrEmpty()) {
-                        hasChange = true
-                        default ?: chars[0]
-                    } else {
-                        infoV
-                    }
-                    loginInfo[name] = char
-                    if (viewName == null) {
-                        it.textView.text = if (left) char + name else name + char
-                    } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-                        val n = viewName.substring(1, viewName.length - 1)
-                        rowUi.viewName = n
-                        newName = n
-                        it.textView.text = if (left) char + n else n + char
-                    } else {
-                        it.textView.text = if (left) char + name else name + char
-                        execute {
-                            evalUiJs(viewName)
-                        }.onSuccess { n ->
-                            if (n.isNullOrEmpty()) {
-                                it.textView.text = char + "null"
-                            } else {
-                                rowUi.viewName = n //存放新名字，在回调handleUIDataUpdate时用
-                                newName = n //下面切换时用
-                                it.textView.text = if (left) char + n else n + char
-                            }
-                        }.onError{ _ ->
-                            it.textView.text = char + "err"
-                        }
-                    }
-                    it.textView.setPadding(16.dpToPx())
-                    var downTime = 0L
-                    it.root.setOnClickListener { _ ->
-                        val currentIndex = chars.indexOf(char)
-                        val nextIndex = (currentIndex + 1) % chars.size
-                        char = chars.getOrNull(nextIndex) ?: ""
-                        hasChange = true
                         loginInfo[name] = char
-                        it.textView.text = if (left) char + newName else newName + char
-                        handleButtonClick(source, action, name, false)
+                        fieldValues[name] = char
                     }
-                    it.root.setOnTouchListener { view, event ->
-                        when (event.action) {
-                            MotionEvent.ACTION_DOWN -> {
-                                view.isSelected = true
-                                downTime = System.currentTimeMillis()
+                }
+
+                Type.toggle -> {
+                    if (!preserveExisting) {
+                        val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
+                        val infoV = loginInfo[name]
+                        val char = if (infoV.isNullOrEmpty()) {
+                            hasChange = true
+                            default ?: chars[0]
+                        } else {
+                            infoV
+                        }
+                        loginInfo[name] = char
+                        fieldValues[name] = char
+                    }
+                }
+            }
+            if (!deltaUp || name !in displayLabels) {
+                when {
+                    viewName == null -> {
+                        displayLabels[name] = name
+                    }
+
+                    viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'' -> {
+                        val stripped = viewName.substring(1, viewName.length - 1)
+                        if (rowUi.type == Type.button || rowUi.type == Type.toggle) {
+                            rowUi.viewName = stripped
+                        }
+                        displayLabels[name] = stripped
+                    }
+
+                    else -> {
+                        displayLabels[name] = name
+                        lifecycleScope.launch {
+                            val evaluated = runCatching {
+                                withContext(IO) { evalUiJs(viewName) }
                             }
-                            MotionEvent.ACTION_UP -> {
-                                view.isSelected = false
-                                val upTime = System.currentTimeMillis()
-                                if (upTime - lastClickTime < 200) {
-                                    return@setOnTouchListener true
+                            evaluated.onSuccess { resolved ->
+                                if (resolved.isNullOrEmpty()) {
+                                    displayLabels[name] = "null"
+                                } else {
+                                    if (rowUi.type == Type.button || rowUi.type == Type.toggle) {
+                                        rowUi.viewName = resolved
+                                    }
+                                    displayLabels[name] = resolved
                                 }
-                                lastClickTime = upTime
-                                val currentIndex = chars.indexOf(char)
-                                val nextIndex = (currentIndex + 1) % chars.size
-                                char = chars.getOrNull(nextIndex) ?: ""
-                                hasChange = true
-                                loginInfo[name] = char
-                                it.textView.text = if (left) char + newName else newName + char
-                                handleButtonClick(source, action, name, upTime > downTime + 666)
-                            }
-                            MotionEvent.ACTION_CANCEL -> {
-                                view.isSelected = false
+                            }.onFailure {
+                                displayLabels[name] = "err"
                             }
                         }
-                        return@setOnTouchListener true
                     }
                 }
             }
         }
-        if (deltaUp && rowUis != null) {
-            val newRowUiSize = rowUis.size
-            for (i in binding.flexbox.childCount - 1 downTo newRowUiSize) {
-                binding.flexbox.removeViewAt(i)
-            }
-            if (rowUiName.size > newRowUiSize) {
-                rowUiName.subList(newRowUiSize, rowUiName.size).clear()
-            }
-        }
+        rows = list
     }
 
-    private fun buttonUi(source: BaseSource, rowUis: List<RowUi>?) {
-        rowUiBuilder(source, rowUis, false)
-        binding.toolBar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.menu_ok -> {
-                    oKToClose = true
-                    login(source)
-                }
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val source = viewModel.source
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val groups = buildRowGroups(rows)
 
-                R.id.menu_show_login_header -> alert {
-                    setTitle(R.string.login_header)
-                    source.getLoginHeader()?.let { loginHeader ->
-                        setMessage(loginHeader)
-                        positiveButton(R.string.copy_text) {
-                            appCtx.sendToClip(loginHeader)
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                            .imePadding(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (source != null) {
+                                        stringResource(R.string.login_source, source.getTag())
+                                    } else {
+                                        stringResource(R.string.login)
+                                    },
+                                    color = style.primaryText,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = style.titleFontFamily,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (source != null) {
+                                    TextButton(
+                                        onClick = {
+                                            oKToClose = true
+                                            login(source)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ok),
+                                            color = style.accent
+                                        )
+                                    }
+                                    TextButton(onClick = { openMoreMenu(source) }) {
+                                        Text(
+                                            text = stringResource(R.string.more),
+                                            color = style.secondaryText
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (source != null) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 520.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    groups.forEach { group ->
+                                        when (group) {
+                                            is RowGroup.Flow -> {
+                                                @OptIn(ExperimentalLayoutApi::class)
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    group.items.forEach { rowUi ->
+                                                        LoginFieldControl(
+                                                            source = source,
+                                                            rowUi = rowUi,
+                                                            style = style,
+                                                            modifier = Modifier
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            is RowGroup.SizedRow -> {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    var explicitSum = 0f
+                                                    var hasGrow = false
+                                                    group.items.forEach { rowUi ->
+                                                        val childStyle = rowUi.style()
+                                                        val weight = when {
+                                                            childStyle.layout_flexBasisPercent > 0f -> {
+                                                                explicitSum += childStyle.layout_flexBasisPercent
+                                                                childStyle.layout_flexBasisPercent
+                                                            }
+
+                                                            childStyle.layout_flexGrow > 0f -> {
+                                                                hasGrow = true
+                                                                childStyle.layout_flexGrow
+                                                            }
+
+                                                            else -> 1f
+                                                        }
+                                                        LoginFieldControl(
+                                                            source = source,
+                                                            rowUi = rowUi,
+                                                            style = style,
+                                                            modifier = Modifier.weight(weight.coerceAtLeast(0.05f))
+                                                        )
+                                                    }
+                                                    if (!hasGrow && explicitSum in 0.01f..0.99f) {
+                                                        Spacer(
+                                                            modifier = Modifier.weight(
+                                                                (1f - explicitSum).coerceAtLeast(0.01f)
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-
-                R.id.menu_del_login_header -> source.removeLoginHeader()
-                R.id.menu_log -> showDialogFragment<AppLogDialog>()
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
-    /**
-     * 登录弹窗内的按钮 / 切换块 / 下拉框表面：主题柔和色 + 主题包「边框线色」描边。
-     * 与卡片描边同一取色入口；按下 / 选中态加深 0.08 与 filletControlBackground 一致。
-     */
-    private fun borderedControlBackground(): android.graphics.drawable.StateListDrawable {
-        val ctx = requireContext()
-        val base = ctx.themeMutedColorOrDefault()
-        val radius = UiCorner.actionRadius(ctx)
-        val border = UiCorner.borderLineColor(ctx)
-        fun state(pressed: Boolean) = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            cornerRadius = radius
-            setColor(UiCorner.surfaceColor(base, pressed))
-            setStroke(1.dpToPx(), border)
-        }
-        return android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), state(true))
-            addState(intArrayOf(android.R.attr.state_selected), state(true))
-            addState(intArrayOf(), state(false))
-        }
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         val source = viewModel.source ?: return
         loginUrl = source.getLoginJs()
         val loginUiStr = source.loginUi ?: return
@@ -712,47 +515,310 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
         }
         if (codeStr != null) {
             lifecycleScope.launch(Main) {
-                withContext(IO) {
+                val parsed = withContext(IO) {
                     val loginUiJson = evalUiJs(codeStr)
-                    rowUis = loginUi(loginUiJson)
+                    loginUi(loginUiJson)
                 }
-                buttonUi(source, rowUis)
+                rowUis = parsed
+                applyRows(parsed, false)
             }
         } else {
-            rowUis = loginUi(loginUiStr)
-            buttonUi(source, rowUis)
+            val parsed = loginUi(loginUiStr)
+            rowUis = parsed
+            applyRows(parsed, false)
         }
-        // 登录弹窗用 adaptationSoftKeyboard=true，基类不会替它铺玻璃，这里自行接入。
-        // dialogBackground 在 GLASS/FROSTED 档拿壁纸域玻璃（screenAligned + 自带主题描边），
-        // CLEAR 档拿主题色半透明壳，solid / 无壁纸 / 墨水屏回退到「实底 + 1dp 主题描边」。
-        val panelRadius = UiCorner.panelRadius(requireContext())
-        binding.vwBg.background = GlassSurface.dialogBackground(binding.vwBg, panelRadius)
-            ?: UiCorner.opaqueRoundedStroke(
-                requireContext().themeCardColorOrDefault(),
-                panelRadius,
-                1.dpToPx(),
-                UiCorner.borderLineColor(requireContext())
-            )
-        // 工具栏沿用上两角圆角的主题柔和色填充，底部补一条主题描边作为内容区分隔线。
-        // 四周不描边——外框由卡片统一提供，避免出现「框中框」。
-        val toolbarFill = requireContext().filletTopBackground(
-            requireContext().themeMutedColorOrDefault()
-        )
-        val bottomLine = android.graphics.drawable.GradientDrawable().apply {
-            setColor(UiCorner.borderLineColor(requireContext()))
-        }
-        binding.toolBar.background = android.graphics.drawable.LayerDrawable(
-            arrayOf(toolbarFill, bottomLine)
-        ).apply {
-            setLayerGravity(1, Gravity.BOTTOM)
-            setLayerHeight(1, 1.dpToPx())
-        }
-        binding.toolBar.title = getString(R.string.login_source, source.getTag())
-        binding.toolBar.inflateMenu(R.menu.source_login)
-        binding.toolBar.menu.applyTint(requireContext())
     }
 
-    private fun handleButtonClick(source: BaseSource, action: String?, name: String, isLongClick: Boolean) {
+    private fun buildRowGroups(items: List<RowUi>): List<RowGroup> {
+        if (items.isEmpty()) return emptyList()
+        val result = arrayListOf<RowGroup>()
+        val flowBuf = arrayListOf<RowUi>()
+        val sizedBuf = arrayListOf<RowUi>()
+        var sizedBasisSum = 0f
+
+        fun flushFlow() {
+            if (flowBuf.isNotEmpty()) {
+                result.add(RowGroup.Flow(flowBuf.toList()))
+                flowBuf.clear()
+            }
+        }
+
+        fun flushSized() {
+            if (sizedBuf.isNotEmpty()) {
+                result.add(RowGroup.SizedRow(sizedBuf.toList()))
+                sizedBuf.clear()
+                sizedBasisSum = 0f
+            }
+        }
+
+        items.forEach { rowUi ->
+            val cs = rowUi.style()
+            val isExplicitSized = cs.layout_flexBasisPercent > 0f || cs.layout_flexGrow > 0f
+            val isFullTextInput =
+                (rowUi.type == Type.text || rowUi.type == Type.password) && !isExplicitSized
+            when {
+                isFullTextInput -> {
+                    flushFlow()
+                    flushSized()
+                    result.add(RowGroup.SizedRow(listOf(rowUi)))
+                }
+
+                isExplicitSized -> {
+                    flushFlow()
+                    val basis = cs.layout_flexBasisPercent
+                    val exceeds = basis > 0f && sizedBasisSum > 0f && sizedBasisSum + basis > 1.01f
+                    if (cs.layout_wrapBefore || exceeds) {
+                        flushSized()
+                    }
+                    sizedBuf.add(rowUi)
+                    if (basis > 0f) {
+                        sizedBasisSum += basis
+                    } else if (cs.layout_flexGrow > 0f && basis <= 0f) {
+                        sizedBasisSum = 1f
+                    }
+                }
+
+                else -> {
+                    flushSized()
+                    if (cs.layout_wrapBefore) {
+                        flushFlow()
+                    }
+                    flowBuf.add(rowUi)
+                }
+            }
+        }
+        flushFlow()
+        flushSized()
+        return result
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun LoginFieldControl(
+        source: BaseSource,
+        rowUi: RowUi,
+        style: AppDialogStyle,
+        modifier: Modifier
+    ) {
+        val name = rowUi.name
+        val label = displayLabels[name] ?: name
+        val justify = rowUi.style().layout_justifySelf
+        val textAlign = when (justify) {
+            "center" -> TextAlign.Center
+            "flex_end" -> TextAlign.End
+            else -> TextAlign.Start
+        }
+
+        when (rowUi.type) {
+            Type.text, Type.password -> {
+                val isPassword = rowUi.type == Type.password
+                val value = fieldValues[name] ?: rowUi.default.orEmpty()
+                AppDialogTextField(
+                    value = value,
+                    onValueChange = { next ->
+                        fieldValues[name] = next
+                        rowUi.action?.let { jsStr ->
+                            debounceJobs[name]?.cancel()
+                            debounceJobs[name] = lifecycleScope.launch {
+                                delay(600)
+                                handleButtonClick(source, jsStr, name, false)
+                            }
+                        }
+                    },
+                    modifier = modifier,
+                    label = label,
+                    singleLine = true,
+                    visualTransformation = if (isPassword) {
+                        PasswordVisualTransformation()
+                    } else {
+                        VisualTransformation.None
+                    },
+                    textStyle = LocalTextStyle.current.copy(
+                        color = style.primaryText,
+                        fontFamily = style.bodyFontFamily,
+                        textAlign = textAlign
+                    )
+                )
+            }
+
+            Type.select -> {
+                val chars = rowUi.chars?.filterNotNull() ?: listOf("chars", "is null")
+                val current = fieldValues[name] ?: rowUi.default ?: chars.firstOrNull().orEmpty()
+                val shape = RoundedCornerShape(style.actionRadius)
+                Row(
+                    modifier = modifier
+                        .heightIn(min = 44.dp)
+                        .clip(shape)
+                        .background(style.fieldSurface)
+                        .border(1.dp, style.stroke, shape)
+                        .clickable {
+                            requireContext().showComposeChoiceListDialog(
+                                title = label,
+                                labels = chars,
+                                selectedIndex = chars.indexOf(current)
+                            ) { position ->
+                                hasChange = true
+                                val nextChar = chars[position]
+                                fieldValues[name] = nextChar
+                                viewModel.loginInfo[name] = nextChar
+                                rowUi.action?.let { actionJs ->
+                                    handleButtonClick(source, actionJs, name, false)
+                                }
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = style.accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = current,
+                        color = style.primaryText,
+                        fontSize = 14.sp,
+                        textAlign = textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Type.button -> {
+                val shape = RoundedCornerShape(style.actionRadius)
+                Box(
+                    modifier = modifier
+                        .heightIn(min = 44.dp)
+                        .clip(shape)
+                        .background(style.fieldSurface)
+                        .border(1.dp, style.stroke, shape)
+                        .combinedClickable(
+                            onClick = {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime < 200) return@combinedClickable
+                                lastClickTime = now
+                                handleButtonClick(source, rowUi.action, name, false)
+                            },
+                            onLongClick = {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime < 200) return@combinedClickable
+                                lastClickTime = now
+                                handleButtonClick(source, rowUi.action, name, true)
+                            }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = when (justify) {
+                        "flex_start" -> Alignment.CenterStart
+                        "flex_end" -> Alignment.CenterEnd
+                        else -> Alignment.Center
+                    }
+                ) {
+                    Text(
+                        text = label,
+                        color = style.primaryText,
+                        fontSize = 14.sp,
+                        textAlign = textAlign,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Type.toggle -> {
+                val chars = rowUi.chars?.filterNotNull() ?: listOf("chars is null")
+                val current = fieldValues[name] ?: rowUi.default ?: chars.firstOrNull().orEmpty()
+                val left = justify != "right"
+                val displayText = if (left) current + label else label + current
+                val shape = RoundedCornerShape(style.actionRadius)
+
+                fun toggleAndDispatch(isLongClick: Boolean) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastClickTime < 200) return
+                    lastClickTime = now
+                    val currentIndex = chars.indexOf(current)
+                    val nextIndex = if (chars.isEmpty()) 0 else (currentIndex + 1) % chars.size
+                    val nextChar = chars.getOrNull(nextIndex).orEmpty()
+                    hasChange = true
+                    fieldValues[name] = nextChar
+                    viewModel.loginInfo[name] = nextChar
+                    handleButtonClick(source, rowUi.action, name, isLongClick)
+                }
+
+                Box(
+                    modifier = modifier
+                        .heightIn(min = 44.dp)
+                        .clip(shape)
+                        .background(style.fieldSurface)
+                        .border(1.dp, style.stroke, shape)
+                        .combinedClickable(
+                            onClick = { toggleAndDispatch(false) },
+                            onLongClick = { toggleAndDispatch(true) }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = when (justify) {
+                        "flex_start" -> Alignment.CenterStart
+                        "flex_end" -> Alignment.CenterEnd
+                        else -> Alignment.Center
+                    }
+                ) {
+                    Text(
+                        text = displayText,
+                        color = style.primaryText,
+                        fontSize = 14.sp,
+                        textAlign = textAlign,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openMoreMenu(source: BaseSource) {
+        showComposeActionListDialog(
+            title = getString(R.string.more),
+            labels = listOf(
+                getString(R.string.show_login_header),
+                getString(R.string.del_login_header),
+                getString(R.string.log)
+            )
+        ) { index ->
+            when (index) {
+                0 -> {
+                    val loginHeader = source.getLoginHeader()
+                    showComposeConfirmDialog(
+                        title = getString(R.string.login_header),
+                        message = loginHeader,
+                        positiveText = if (loginHeader != null) {
+                            getString(R.string.copy_text)
+                        } else {
+                            getString(R.string.ok)
+                        },
+                        showNegative = loginHeader != null,
+                        messageInContent = true,
+                        onPositive = loginHeader?.let { header ->
+                            { appCtx.sendToClip(header) }
+                        }
+                    )
+                }
+
+                1 -> source.removeLoginHeader()
+                2 -> showDialogFragment<AppLogDialog>()
+            }
+        }
+    }
+
+    private fun handleButtonClick(
+        source: BaseSource,
+        action: String?,
+        name: String,
+        isLongClick: Boolean
+    ) {
         val loginData = getLoginData(rowUis)
         lifecycleScope.launch(IO) {
             val paragraphRuleSource = source as? ParagraphRuleJsExtensions
@@ -798,13 +864,11 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
 
     private fun getLoginData(rowUis: List<RowUi>?): MutableMap<String, String> {
         val loginData = hashMapOf<String, String>()
-        rowUis?.forEachIndexed { index, rowUi ->
+        rowUis?.forEach { rowUi ->
             when (rowUi.type) {
                 Type.text, Type.password -> {
-                    val rowView = binding.root.findViewById<View>(index + 1000)
-                    ItemSourceEditBinding.bind(rowView).editText.text.let {
-                        loginData[rowUi.name] = it?.toString() ?: rowUi.default ?: "" //没文本的时候存空字符串,而不是删除loginInfo
-                    }
+                    // 没文本的时候存空字符串，而不是删除 loginInfo
+                    loginData[rowUi.name] = fieldValues[rowUi.name] ?: rowUi.default ?: ""
                 }
             }
         }
@@ -817,11 +881,12 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             if (loginData.isEmpty()) {
                 source.removeLoginInfo()
                 withContext(Main) {
-                    dismiss()
+                    dismissAllowingStateLoss()
                 }
             } else if (source.putLoginInfo(GSON.toJson(loginData))) {
                 try {
-                    val buttonFunctionJS = "if (typeof login=='function'){ login.apply(this); } else { throw('Function login not implements!!!') }"
+                    val buttonFunctionJS =
+                        "if (typeof login=='function'){ login.apply(this); } else { throw('Function login not implements!!!') }"
                     val loginJS = loginUrl ?: return@launch
                     runScriptWithContext {
                         source.evalJS("$loginJS\n$buttonFunctionJS") {
@@ -834,11 +899,13 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
                     }
                     context?.toastOnUi(R.string.success)
                     withContext(Main) {
-                        dismiss()
+                        dismissAllowingStateLoss()
                     }
                 } catch (e: Exception) {
                     AppLog.put("登录出错\n${e.localizedMessage}", e)
-                    context?.toastOnUi(appCtx.getString(R.string.misc_login_failed_n, e.localizedMessage))
+                    context?.toastOnUi(
+                        appCtx.getString(R.string.misc_login_failed_n, e.localizedMessage)
+                    )
                     e.printOnDebug()
                 }
             }
@@ -854,14 +921,12 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
                 viewModel.source?.putLoginInfo(GSON.toJson(loginInfo))
             }
         }
-        if (initHandler) {
-            handler.removeCallbacksAndMessages(null)
-        }
+        debounceJobs.values.forEach { it.cancel() }
+        debounceJobs.clear()
         super.onDismiss(dialog)
-        //配置变更重建时 DialogFragment 会 dismiss 旧实例触发本回调，此时不能关闭宿主
+        // 配置变更重建时 DialogFragment 会 dismiss 旧实例触发本回调，此时不能关闭宿主
         if (activity?.isChangingConfigurations != true) {
             activity?.finish()
         }
     }
-
 }

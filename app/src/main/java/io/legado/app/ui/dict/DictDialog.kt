@@ -3,35 +3,62 @@ package io.legado.app.ui.dict
 import android.os.Build
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.textclassifier.TextClassifier
 import android.widget.TextView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
-import com.google.android.material.tabs.TabLayout
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.DictRule
-import io.legado.app.databinding.DialogDictBinding
 import io.legado.app.help.GlideImageGetter
 import io.legado.app.help.TextViewTagHandler
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.dialog.PhotoDialog
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.setHtml
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.setMarkdown
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.noties.markwon.Markwon
 import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.html.HtmlPlugin
@@ -43,7 +70,7 @@ import kotlinx.coroutines.withContext
 /**
  * 词典
  */
-class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
+class DictDialog() : ComposeDialogFragment() {
 
     constructor(word: String) : this() {
         arguments = Bundle().apply {
@@ -51,169 +78,246 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
         }
     }
 
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
     private val viewModel by viewModels<DictViewModel>()
-    private val binding by viewBinding(DialogDictBinding::bind)
     private var word: String? = null
-    private val imgAvailableWidth by lazy {
-        val textView = binding.tvDict
-        textView.width - textView.paddingLeft - textView.paddingRight
+    private var rules by mutableStateOf<List<DictRule>>(emptyList())
+    private var selectedIndex by mutableIntStateOf(0)
+    private var isLoading by mutableStateOf(false)
+    private var tvDictRef: TextView? = null
+    private var pendingRender: Pair<DictRule, String>? = null
+    private var glideImageGetter: GlideImageGetter? = null
+
+    private fun resolveImgAvailableWidth(textView: TextView): Int {
+        val measured = textView.width - textView.paddingLeft - textView.paddingRight
+        if (measured > 0) return measured
+        return (requireContext().resources.displayMetrics.widthPixels * 0.82f)
+            .toInt()
+            .coerceAtLeast(1)
     }
-    private var initGetter = false
-    private val glideImageGetter by lazy {
-        initGetter = true
-        GlideImageGetter(
+
+    private fun obtainImageGetter(textView: TextView): GlideImageGetter {
+        glideImageGetter?.let { return it }
+        return GlideImageGetter(
             requireContext(),
-            binding.tvDict,
+            textView,
             this@DictDialog.lifecycle,
-            imgAvailableWidth
-        )
+            resolveImgAvailableWidth(textView)
+        ).also { glideImageGetter = it }
     }
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.tvDict.movementMethod = LinkMovementMethod()
-        word = arguments?.getString("word")
-        if (word.isNullOrEmpty()) {
-            toastOnUi(R.string.cannot_empty)
-            dismiss()
-            return
-        }
-        binding.tabLayout.setBackgroundColor(backgroundColor)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab) {
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab) {
-                updateDictTabs()
-            }
-
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                updateDictTabs()
-                val dictRule = tab.tag as DictRule
-                binding.rotateLoading.visible()
-                viewModel.dict(dictRule, word!!) {
-                    binding.rotateLoading.inVisible()
-                    val contentTrimS = it.trimStart()
-                    if (contentTrimS.startsWith("<md>")) {
-                        val lastIndex = contentTrimS.lastIndexOf("<")
-                        if (lastIndex < 4) {
-                            binding.tvDict.text = contentTrimS
-                            return@dict
-                        }
-                        val mark = contentTrimS.substring(4, lastIndex)
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                binding.tvDict.setTextClassifier(TextClassifier.NO_OP)
-                            }
-                            val markwon: Markwon
-                            val markdown = withContext(IO) {
-                                markwon = Markwon.builder(requireContext())
-                                    .usePlugin(
-                                        GlideImagesPlugin.create(
-                                            Glide.with(requireContext())
-                                                .applyDefaultRequestOptions(
-                                                    RequestOptions()
-                                                        .override(imgAvailableWidth)
-                                                        .encodeQuality(88)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val displayWord = arguments?.getString("word").orEmpty()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    AppDialogFrame(
+                        title = displayWord,
+                        scrollContent = false,
+                        content = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (rules.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rules.forEachIndexed { index, rule ->
+                                            val selected = index == selectedIndex
+                                            Surface(
+                                                onClick = { selectDict(index) },
+                                                modifier = Modifier.heightIn(min = 40.dp),
+                                                shape = RoundedCornerShape(style.actionRadius),
+                                                color = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (selected) style.accent else style.stroke
                                                 )
-                                        )
-                                    )
-                                    .usePlugin(HtmlPlugin.create())
-                                    .usePlugin(TablePlugin.create(requireContext()))
-                                    .build()
-                                markwon.toMarkdown(mark)
-                            }
-                            binding.tvDict.setMarkdown(
-                                markwon,
-                                markdown,
-                                imgOnLongClickListener = { source ->
-                                    showDialogFragment(PhotoDialog(source))
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = rule.name,
+                                                        color = if (selected) style.accent else style.secondaryText,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                            )
-                        }
-                        return@dict
-                    }
-                    val textViewTagHandler = TextViewTagHandler(object : TextViewTagHandler.OnButtonClickListener {
-                        override fun onButtonClick(name: String, click: String) {
-                            viewModel.onButtonClick(dictRule, "button $name", click)
-                        }
-                    })
-                    binding.tvDict.setHtml(
-                        it,
-                        glideImageGetter,
-                        textViewTagHandler,
-                        imgOnLongClickListener = { source ->
-                            showDialogFragment(PhotoDialog(source))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 120.dp, max = 440.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState())
+                                    ) {
+                                        AndroidView(
+                                            factory = { ctx ->
+                                                TextView(ctx).apply {
+                                                    movementMethod = LinkMovementMethod()
+                                                    setTextColor(style.primaryText.toArgb())
+                                                    typeface = ctx.uiTypeface()
+                                                    textSize = 14f
+                                                    tvDictRef = this
+                                                    pendingRender?.let { (rule, result) ->
+                                                        pendingRender = null
+                                                        renderDictResult(this, rule, result)
+                                                    }
+                                                }
+                                            },
+                                            update = { tv ->
+                                                tv.setTextColor(style.primaryText.toArgb())
+                                                tvDictRef = tv
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    if (isLoading) {
+                                        CircularProgressIndicator(
+                                            color = style.accent,
+                                            modifier = Modifier.align(Alignment.Center)
+                                        )
+                                    }
+                                }
+                            }
                         },
-                        imgOnClickListener = { click  ->
-                            viewModel.onButtonClick(dictRule, "image", click)
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.close),
+                                palette = palette,
+                                primary = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
                         }
                     )
                 }
             }
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        word = arguments?.getString("word")
+        if (word.isNullOrEmpty()) {
+            toastOnUi(R.string.cannot_empty)
+            dismissAllowingStateLoss()
+            return
+        }
+        viewModel.initData { loadedRules ->
+            rules = loadedRules
+            if (loadedRules.isNotEmpty()) {
+                selectDict(0)
+            }
+        }
+    }
+
+    private fun selectDict(index: Int) {
+        val dictRule = rules.getOrNull(index) ?: return
+        val queryWord = word ?: return
+        selectedIndex = index
+        isLoading = true
+        viewModel.dict(dictRule, queryWord) { result ->
+            isLoading = false
+            val textView = tvDictRef
+            if (textView == null) {
+                pendingRender = dictRule to result
+            } else {
+                renderDictResult(textView, dictRule, result)
+            }
+        }
+    }
+
+    private fun renderDictResult(
+        textView: TextView,
+        dictRule: DictRule,
+        result: String
+    ) {
+        val contentTrimS = result.trimStart()
+        if (contentTrimS.startsWith("<md>")) {
+            val lastIndex = contentTrimS.lastIndexOf("<")
+            if (lastIndex < 4) {
+                textView.text = contentTrimS
+                return
+            }
+            val mark = contentTrimS.substring(4, lastIndex)
+            val availableWidth = resolveImgAvailableWidth(textView)
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    textView.setTextClassifier(TextClassifier.NO_OP)
+                }
+                val markwon: Markwon
+                val markdown = withContext(IO) {
+                    markwon = Markwon.builder(requireContext())
+                        .usePlugin(
+                            GlideImagesPlugin.create(
+                                Glide.with(requireContext())
+                                    .applyDefaultRequestOptions(
+                                        RequestOptions()
+                                            .override(availableWidth)
+                                            .encodeQuality(88)
+                                    )
+                            )
+                        )
+                        .usePlugin(HtmlPlugin.create())
+                        .usePlugin(TablePlugin.create(requireContext()))
+                        .build()
+                    markwon.toMarkdown(mark)
+                }
+                textView.setMarkdown(
+                    markwon,
+                    markdown,
+                    imgOnLongClickListener = { source ->
+                        showDialogFragment(PhotoDialog(source))
+                    }
+                )
+            }
+            return
+        }
+        val textViewTagHandler = TextViewTagHandler(object : TextViewTagHandler.OnButtonClickListener {
+            override fun onButtonClick(name: String, click: String) {
+                viewModel.onButtonClick(dictRule, "button $name", click)
+            }
         })
-        viewModel.initData {
-            it.forEach { d  ->
-                binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-                    customView = createDictTabView(d.name, false)
-                    tag = d
-                })
+        textView.setHtml(
+            result,
+            obtainImageGetter(textView),
+            textViewTagHandler,
+            imgOnLongClickListener = { source ->
+                showDialogFragment(PhotoDialog(source))
+            },
+            imgOnClickListener = { click ->
+                viewModel.onButtonClick(dictRule, "image", click)
             }
-            setupTabLayoutMode(it.size)
-            updateDictTabs()
-        }
-    }
-
-    private fun createDictTabView(name: String, selected: Boolean): TextView {
-        return TextView(requireContext()).apply {
-            text = name
-            gravity = Gravity.CENTER
-            maxLines = 1
-            includeFontPadding = false
-            isSelected = selected
-            setTextColor(if (selected) accentColor else secondaryTextColor)
-            textSize = 14f
-            typeface = requireContext().uiTypeface()
-            setPadding(14.dpToPx(), 8.dpToPx(), 14.dpToPx(), 8.dpToPx())
-            background = UiCorner.actionSelector(
-                android.graphics.Color.TRANSPARENT,
-                backgroundColor,
-                UiCorner.actionRadius(requireContext())
-            )
-        }
-    }
-
-    private fun updateDictTabs() {
-        for (index in 0 until binding.tabLayout.tabCount) {
-            val tab = binding.tabLayout.getTabAt(index) ?: continue
-            val selected = tab.isSelected
-            (tab.customView as? TextView)?.run {
-                isSelected = selected
-                setTextColor(if (selected) accentColor else secondaryTextColor)
-            }
-        }
-    }
-
-    //根据已启用词典数动态选取布局
-    private fun setupTabLayoutMode(dictCount: Int) {
-        if (dictCount <= 4) {
-            binding.tabLayout.tabMode = TabLayout.MODE_FIXED
-            binding.tabLayout.tabGravity = TabLayout.GRAVITY_FILL
-        } else {
-            binding.tabLayout.tabMode = TabLayout.MODE_SCROLLABLE
-            binding.tabLayout.tabGravity = TabLayout.GRAVITY_CENTER
-        }
+        )
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        if (initGetter) {
-            glideImageGetter.clear()
-        }
+        tvDictRef = null
+        glideImageGetter?.clear()
+        glideImageGetter = null
     }
 }

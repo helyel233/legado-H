@@ -1313,7 +1313,7 @@
     <string name="book_cache_import_restoring_files">正在還原快取檔案...</string>
     <string name="homepage">首頁</string>
 
-    <string name="illustration_note_empty">No note – tap to input</string>
+    <string name="illustration_note_empty">暫無備註，點擊輸入</string>
     <string name="illustration_audio_volume_key">配图音频播放时音量键调音量</string>
     <string name="illustration_audio_volume_key_summary">内嵌音频块播放时，音量键不再翻页，改为调节音量</string>
     <string name="menu_illustration">插入</string>
@@ -1348,7 +1348,7 @@
     <string name="illustration_unified_note">统一备注</string>
     <string name="illustration_note_hint">支持 Markdown，留空无备注</string>
     <string name="illustration_view_note">查看备注</string>
-    <string name="illustration_note_image_unit">配图%1$d（共%2$d张）</string>
+    <string name="illustration_note_media_unit">素材%1$d（共%2$d項）</string>
     <string name="illustration_note_audio_unit">音频%1$d</string>
     <string name="illustration_list_mode">列表</string>
     <string name="illustration_grid_mode">宫格</string>

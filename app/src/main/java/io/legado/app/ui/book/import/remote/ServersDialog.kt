@@ -1,35 +1,65 @@
 package io.legado.app.ui.book.import.remote
 
-import android.content.Context
 import android.content.DialogInterface
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppConst.DEFAULT_WEBDAV_ID
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Server
-import io.legado.app.databinding.DialogRecyclerViewBinding
-import io.legado.app.databinding.ItemServerSelectBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.widget.compose.ComposeConfirmDialog
-import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.setLayout
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -38,67 +68,188 @@ import kotlinx.coroutines.launch
 /**
  * 服务器配置
  */
-class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+class ServersDialog : ComposeDialogFragment() {
 
-    val binding by viewBinding(DialogRecyclerViewBinding::bind)
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+
     val viewModel by viewModels<ServersViewModel>()
 
     private val callback get() = (activity as? Callback)
-    private val adapter by lazy { ServersAdapter(requireContext()) }
+    private var servers by mutableStateOf<List<Server>>(emptyList())
+    private var selectServerId by mutableLongStateOf(AppConfig.remoteServerId)
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    }
-
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.toolBar.setTitle(R.string.server_config)
-        initView()
-        initData()
-    }
-
-    private fun initView() {
-        binding.toolBar.inflateMenu(R.menu.servers)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = adapter
-        binding.tvFooterLeft.text = getString(R.string.text_default)
-        binding.tvFooterLeft.visible()
-        binding.tvFooterLeft.setOnClickListener {
-            AppConfig.remoteServerId = DEFAULT_WEBDAV_ID
-            dismissAllowingStateLoss()
-        }
-        binding.tvCancel.visible()
-        binding.tvCancel.setOnClickListener {
-            dismissAllowingStateLoss()
-        }
-        binding.tvOk.visible()
-        binding.tvOk.setOnClickListener {
-            AppConfig.remoteServerId = adapter.selectServerId
-            dismissAllowingStateLoss()
-        }
-    }
-
-    private fun initData() {
-        lifecycleScope.launch {
-            appDb.serverDao.observeAll().catch {
-                AppLog.put("服务器配置界面获取数据失败\n${it.localizedMessage}", it)
-            }.flowOn(IO).collect {
-                adapter.setItems(it)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val palette = style.toMiuixPalette()
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.server_config),
+                                    color = style.primaryText,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { showDialogFragment(ServerConfigDialog()) }) {
+                                    Text(
+                                        text = stringResource(R.string.create),
+                                        color = style.accent
+                                    )
+                                }
+                            }
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                items(servers, key = { it.id }) { item ->
+                                    val selected = item.id == selectServerId
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { selectServerId = item.id }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .border(
+                                                    width = 2.dp,
+                                                    color = if (selected) style.accent else style.secondaryText,
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (selected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(style.accent)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = item.name,
+                                            color = style.primaryText,
+                                            fontSize = 15.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(horizontal = 12.dp)
+                                        )
+                                        TextButton(
+                                            onClick = { showDialogFragment(ServerConfigDialog(item.id)) }
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.edit),
+                                                color = style.accent
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { confirmDeleteServer(item) }
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.delete),
+                                                color = style.danger
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.text_default),
+                                    palette = palette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = {
+                                        AppConfig.remoteServerId = DEFAULT_WEBDAV_ID
+                                        dismissAllowingStateLoss()
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.cancel),
+                                    palette = palette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.ok),
+                                    palette = palette,
+                                    primary = true,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = {
+                                        AppConfig.remoteServerId = selectServerId
+                                        dismissAllowingStateLoss()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_add -> showDialogFragment(ServerConfigDialog())
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            appDb.serverDao.observeAll().catch {
+                AppLog.put("服务器配置界面获取数据失败\n${it.localizedMessage}", it)
+            }.flowOn(IO).collect {
+                servers = it
+            }
         }
-        return true
+    }
+
+    private fun confirmDeleteServer(server: Server) {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
+                viewModel.delete(server)
+            }
+        )
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -106,66 +257,9 @@ class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
         callback?.onDialogDismiss("serversDialog")
     }
 
-    inner class ServersAdapter(context: Context) :
-        RecyclerAdapter<Server, ItemServerSelectBinding>(context) {
-
-        var selectServerId: Long = AppConfig.remoteServerId
-
-        override fun getViewBinding(parent: ViewGroup): ItemServerSelectBinding {
-            return ItemServerSelectBinding.inflate(inflater, parent, false)
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemServerSelectBinding) {
-            binding.rbServer.setOnUserCheckedChangeListener { isChecked ->
-                if (isChecked) {
-                    selectServerId = getItemByLayoutPosition(holder.layoutPosition)!!.id
-                    adapter.updateItems(0, itemCount - 1, "upSelect")
-                }
-            }
-            binding.ivEdit.setOnClickListener {
-                getItemByLayoutPosition(holder.layoutPosition)?.let { server ->
-                    showDialogFragment(ServerConfigDialog(server.id))
-                }
-            }
-            binding.ivDelete.setOnClickListener {
-                val server = getItemByLayoutPosition(holder.layoutPosition)
-                    ?: return@setOnClickListener
-                showDialogFragment(
-                    ComposeConfirmDialog.create(
-                        title = getString(R.string.draw),
-                        message = getString(R.string.sure_del),
-                        positiveText = getString(R.string.yes),
-                        negativeText = getString(R.string.no),
-                        dangerPositive = true,
-                        onPositive = {
-                            viewModel.delete(server)
-                        }
-                    )
-                )
-            }
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemServerSelectBinding,
-            item: Server,
-            payloads: MutableList<Any>
-        ) {
-            if (payloads.isEmpty()) {
-                binding.root.setBackgroundColor(context.backgroundColor)
-                binding.rbServer.text = item.name
-                binding.rbServer.isChecked = item.id == selectServerId
-            } else {
-                binding.rbServer.isChecked = item.id == selectServerId
-            }
-        }
-
-    }
-
     interface Callback {
 
         fun onDialogDismiss(tag: String)
 
     }
-
 }

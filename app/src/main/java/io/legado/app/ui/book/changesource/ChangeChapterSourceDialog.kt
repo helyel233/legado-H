@@ -1,23 +1,53 @@
 package io.legado.app.ui.book.changesource
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.addCallback
-import androidx.appcompat.widget.SearchView
-import androidx.appcompat.widget.Toolbar
-import androidx.core.os.bundleOf
-import androidx.core.view.isVisible
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
@@ -25,39 +55,33 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
-import io.legado.app.databinding.DialogChapterChangeSourceBinding
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.elevation
-import io.legado.app.lib.theme.primaryColor
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
-import io.legado.app.ui.widget.recycler.VerticalDivider
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.StartActivityContract
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.gone
+import io.legado.app.utils.launch
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
 
-
-class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_change_source),
-    Toolbar.OnMenuItemClickListener,
-    ChangeChapterSourceAdapter.CallBack,
-    ChangeChapterTocAdapter.Callback {
+class ChangeChapterSourceDialog() : ComposeDialogFragment() {
 
     constructor(name: String, author: String, chapterIndex: Int, chapterTitle: String) : this() {
         arguments = Bundle().apply {
@@ -68,45 +92,60 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         }
     }
 
-    private val binding by viewBinding(DialogChapterChangeSourceBinding::bind)
-    private val groups = linkedSetOf<String>()
     private val callBack: CallBack? get() = activity as? CallBack
     private val viewModel: ChangeChapterSourceViewModel by viewModels()
+
+    private var searchBooks by mutableStateOf<List<SearchBook>>(emptyList())
+    private var isSearching by mutableStateOf(false)
+    private var showSearch by mutableStateOf(false)
+    private var searchQuery by mutableStateOf("")
+    private var curBookUrl by mutableStateOf<String?>(null)
+    private var scoreRevision by mutableStateOf(0)
+    private var checkAuthor by mutableStateOf(AppConfig.changeSourceCheckAuthor)
+    private var loadWordCount by mutableStateOf(AppConfig.changeSourceLoadWordCount)
+    private var loadInfo by mutableStateOf(AppConfig.changeSourceLoadInfo)
+    private var loadToc by mutableStateOf(AppConfig.changeSourceLoadToc)
+    private var selectedGroup by mutableStateOf(AppConfig.searchGroup)
+    private var groups by mutableStateOf<List<String>>(emptyList())
+
+    private var showTocOverlay by mutableStateOf(false)
+    private var isTocLoading by mutableStateOf(false)
+    private var tocChapters by mutableStateOf<List<BookChapter>>(emptyList())
+    private var durTocChapterIndex by mutableStateOf(0)
+    private var tocScrollRequest by mutableStateOf(0)
+    private var searchBook: SearchBook? = null
+
     private val editSourceResult =
         registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
             viewModel.startSearch()
         }
-    private val searchBookAdapter by lazy {
-        ChangeChapterSourceAdapter(requireContext(), viewModel, this)
-    }
-    private var searchBookAdapterDataObserver: RecyclerView.AdapterDataObserver? = null
-    private val tocAdapter by lazy {
-        ChangeChapterTocAdapter(requireContext(), this)
-    }
+
     private val contentSuccess: (content: String) -> Unit = contentSuccess@{
         if (!isViewAlive()) return@contentSuccess
-        binding.loadingToc.gone()
+        isTocLoading = false
         callBack?.replaceContent(it)
         dismissAllowingStateLoss()
     }
-    private var searchBook: SearchBook? = null
+
     private val searchFinishCallback: (isEmpty: Boolean) -> Unit = callback@{ isEmpty ->
         if (!isEmpty) return@callback
         val searchGroup = AppConfig.searchGroup
         if (searchGroup.isNotEmpty()) {
             val owner = viewLifecycleOwnerLiveData.value ?: return@callback
             owner.lifecycleScope.launch {
-                context?.alert(appCtx.getString(R.string.ui_book_no_search_results)) {
-                    setMessage(appCtx.getString(R.string.ui_book_no_results_group_switch_all_2, searchGroup))
-                    noButton()
-                    yesButton {
+                if (!isAdded || isDetached) return@launch
+                showComposeConfirmDialog(
+                    title = appCtx.getString(R.string.ui_book_no_search_results),
+                    message = appCtx.getString(
+                        R.string.ui_book_no_results_group_switch_all_2,
+                        searchGroup
+                    ),
+                    onPositive = {
                         AppConfig.searchGroup = ""
-                        if (isViewAlive()) {
-                            upGroupMenu()
-                        }
+                        selectedGroup = ""
                         viewModel.startSearch()
                     }
-                }
+                )
             }
         }
     }
@@ -116,154 +155,293 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        val context = requireContext()
-        val surfaceColor = context.changeSourceSurfaceColor()
-        val mutedColor = context.changeSourceMutedColor()
-        binding.toolBar.setBackgroundColor(primaryColor.forceOpaque())
-        view.background = context.changeSourceDialogBackground().apply {
-            setStroke(1.dpToPx(), UiCorner.borderLineColor(context))
+    override fun handleDialogBack(): Boolean {
+        if (showTocOverlay) {
+            showTocOverlay = false
+            return true
         }
-        view.clipToOutline = true
-        binding.recyclerView.setBackgroundColor(surfaceColor)
-        binding.llBottomBar.setBackgroundColor(mutedColor)
-        binding.clToc.setBackgroundColor(surfaceColor)
-        binding.recyclerViewToc.setBackgroundColor(surfaceColor)
-        binding.flHideToc.setBackgroundColor(mutedColor)
-        viewModel.initData(arguments, callBack?.oldBook, activity is ReadBookActivity)
-        showTitle()
-        initMenu()
-        initView()
-        initRecyclerView()
-        initSearchView()
-        initBottomBar()
-        initLiveData()
+        return super.handleDialogBack()
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val listState = rememberLazyListState()
+                    val tocListState = rememberLazyListState()
+                    val scope = rememberCoroutineScope()
+                    val firstBookUrl = searchBooks.firstOrNull()?.bookUrl
+                    val currentScoreRevision = scoreRevision
+                    val durOriginName = callBack?.oldBook?.originName.orEmpty()
+
+                    LaunchedEffect(firstBookUrl) {
+                        if (searchBooks.isNotEmpty()) {
+                            listState.scrollToItem(0)
+                        }
+                    }
+
+                    LaunchedEffect(tocScrollRequest) {
+                        if (tocChapters.isNotEmpty()) {
+                            tocListState.scrollToItem((durTocChapterIndex - 5).coerceAtLeast(0))
+                        }
+                    }
+
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            ChangeSourceHeader(
+                                title = viewModel.chapterTitle.ifEmpty { arguments?.getString("chapterTitle").orEmpty() },
+                                subtitle = null,
+                                showBack = false,
+                                showSearch = showSearch,
+                                searchQuery = searchQuery,
+                                isSearching = isSearching,
+                                style = style,
+                                onBack = { dismissAllowingStateLoss() },
+                                onToggleSearch = {
+                                    if (showSearch) {
+                                        showSearch = false
+                                        if (searchQuery.isNotEmpty()) {
+                                            searchQuery = ""
+                                            viewModel.screen(null)
+                                        }
+                                    } else {
+                                        showSearch = true
+                                    }
+                                },
+                                onSearchQueryChange = { query ->
+                                    searchQuery = query
+                                    viewModel.screen(query)
+                                },
+                                onStartStopSearch = { viewModel.startOrStopSearch() },
+                                onOpenMoreMenu = ::openMoreMenu
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    if (searchBooks.isEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.empty),
+                                                color = style.secondaryText,
+                                                fontSize = 14.sp
+                                            )
+                                        }
+                                    } else {
+                                        LazyColumn(
+                                            state = listState,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f)
+                                        ) {
+                                            items(
+                                                items = searchBooks,
+                                                key = { it.bookUrl }
+                                            ) { item ->
+                                                @Suppress("UNUSED_EXPRESSION")
+                                                currentScoreRevision
+                                                ChangeSourceItemRow(
+                                                    item = item,
+                                                    isCurrent = item.bookUrl == curBookUrl,
+                                                    score = viewModel.getBookScore(item),
+                                                    showWordCount = loadWordCount,
+                                                    style = style,
+                                                    onClick = { openToc(item) },
+                                                    onLongClick = { showItemMenu(item) },
+                                                    onSetScore = { score ->
+                                                        viewModel.setBookScore(item, score)
+                                                        scoreRevision++
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    ChangeSourceBottomBar(
+                                        durText = durOriginName,
+                                        style = style,
+                                        onScrollToDur = {
+                                            val idx =
+                                                searchBooks.indexOfFirst { it.bookUrl == curBookUrl }
+                                            if (idx >= 0) {
+                                                scope.launch {
+                                                    listState.scrollToItem(idx)
+                                                }
+                                            }
+                                        },
+                                        onScrollToTop = {
+                                            if (searchBooks.isNotEmpty()) {
+                                                scope.launch { listState.scrollToItem(0) }
+                                            }
+                                        },
+                                        onScrollToBottom = {
+                                            if (searchBooks.isNotEmpty()) {
+                                                scope.launch {
+                                                    listState.scrollToItem(
+                                                        (searchBooks.size - 1).coerceAtLeast(0)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+
+                                if (showTocOverlay) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(style.surface)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 40.dp)
+                                                .background(style.fieldSurface)
+                                                .clickable { showTocOverlay = false },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_arrow_down),
+                                                contentDescription = stringResource(R.string.close),
+                                                tint = style.primaryText
+                                            )
+                                        }
+                                        HorizontalDivider(color = style.stroke.copy(alpha = 0.5f))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f)
+                                        ) {
+                                            LazyColumn(
+                                                state = tocListState,
+                                                modifier = Modifier.fillMaxSize()
+                                            ) {
+                                                itemsIndexed(
+                                                    items = tocChapters,
+                                                    key = { index, chapter -> "${chapter.url}_$index" }
+                                                ) { index, chapter ->
+                                                    val isDur = durTocChapterIndex == chapter.index
+                                                    val rowBg = if (chapter.isVolume) {
+                                                        colorResource(R.color.btn_bg_press)
+                                                    } else {
+                                                        Color.Transparent
+                                                    }
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .heightIn(min = 46.dp)
+                                                            .background(rowBg)
+                                                            .clickable {
+                                                                clickChapter(
+                                                                    chapter,
+                                                                    tocChapters.getOrNull(index + 1)?.url
+                                                                )
+                                                            }
+                                                            .padding(
+                                                                horizontal = 12.dp,
+                                                                vertical = 10.dp
+                                                            ),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.weight(1f),
+                                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = chapter.title,
+                                                                color = if (isDur) {
+                                                                    style.accent
+                                                                } else {
+                                                                    style.primaryText
+                                                                },
+                                                                fontSize = 14.sp,
+                                                                fontWeight = if (isDur) {
+                                                                    FontWeight.SemiBold
+                                                                } else {
+                                                                    FontWeight.Normal
+                                                                },
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            if (!chapter.tag.isNullOrEmpty() && !chapter.isVolume) {
+                                                                Text(
+                                                                    text = chapter.tag.orEmpty(),
+                                                                    color = style.secondaryText,
+                                                                    fontSize = 12.sp,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                        if (isDur) {
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.ic_check),
+                                                                contentDescription = null,
+                                                                tint = style.accent,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    HorizontalDivider(
+                                                        color = style.stroke.copy(alpha = 0.4f)
+                                                    )
+                                                }
+                                            }
+                                            if (isTocLoading) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.align(Alignment.Center),
+                                                    color = style.accent
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        curBookUrl = callBack?.oldBook?.bookUrl
+        if (savedInstanceState == null || viewModel.chapterTitle.isEmpty()) {
+            viewModel.initData(arguments, callBack?.oldBook, activity is ReadBookActivity)
+        }
         viewModel.searchFinishCallback = searchFinishCallback
-        activity?.onBackPressedDispatcher?.addCallback(viewLifecycleOwner) {
-            if (binding.clToc.isVisible) {
-                binding.clToc.gone()
-                return@addCallback
-            }
-            dismissAllowingStateLoss()
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        viewModel.searchFinishCallback = null
-    }
-
-    override fun onDestroyView() {
-        viewModel.searchFinishCallback = null
-        searchBookAdapterDataObserver?.let {
-            searchBookAdapter.unregisterAdapterDataObserver(it)
-        }
-        searchBookAdapterDataObserver = null
-        binding.recyclerView.adapter = null
-        binding.recyclerViewToc.adapter = null
-        super.onDestroyView()
-    }
-
-    private fun showTitle() {
-        binding.toolBar.title = viewModel.chapterTitle
-    }
-
-    private fun initMenu() {
-        binding.toolBar.inflateMenu(R.menu.change_source)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.menu.findItem(R.id.menu_check_author)
-            ?.isChecked = AppConfig.changeSourceCheckAuthor
-        binding.toolBar.menu.findItem(R.id.menu_load_info)
-            ?.isChecked = AppConfig.changeSourceLoadInfo
-        binding.toolBar.menu.findItem(R.id.menu_load_toc)
-            ?.isChecked = AppConfig.changeSourceLoadToc
-        binding.toolBar.menu.findItem(R.id.menu_load_word_count)
-            ?.isChecked = AppConfig.changeSourceLoadWordCount
-    }
-
-    private fun initView() {
-        binding.ivHideToc.setOnClickListener {
-            binding.clToc.gone()
-        }
-        binding.flHideToc.elevation = requireContext().elevation
-    }
-
-    private fun initRecyclerView() {
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = searchBookAdapter
-        searchBookAdapterDataObserver = object : RecyclerView.AdapterDataObserver() {
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                if (positionStart == 0 && isViewAlive()) {
-                    binding.recyclerView.scrollToPosition(0)
-                }
-            }
-
-            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
-                if (toPosition == 0 && isViewAlive()) {
-                    binding.recyclerView.scrollToPosition(0)
-                }
-            }
-        }.also(searchBookAdapter::registerAdapterDataObserver)
-        binding.recyclerViewToc.adapter = tocAdapter
-    }
-
-    private fun initSearchView() {
-        val searchView = binding.toolBar.menu.findItem(R.id.menu_screen).actionView as SearchView
-        searchView.setOnCloseListener {
-            showTitle()
-            false
-        }
-        searchView.setOnSearchClickListener {
-            binding.toolBar.title = ""
-            binding.toolBar.subtitle = ""
-        }
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
-            }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                viewModel.screen(newText)
-                return false
-            }
-
-        })
-    }
-
-    private fun initBottomBar() {
-        binding.tvDur.text = callBack?.oldBook?.originName
-        binding.tvDur.setOnClickListener {
-            scrollToDurSource()
-        }
-        binding.ivTop.setOnClickListener {
-            binding.recyclerView.scrollToPosition(0)
-        }
-        binding.ivBottom.setOnClickListener {
-            binding.recyclerView.scrollToPosition(searchBookAdapter.itemCount - 1)
-        }
-    }
-
-    private fun initLiveData() {
         viewModel.searchStateData.observe(viewLifecycleOwner) {
-            binding.refreshProgressBar.isAutoLoading = it
-            if (it) {
-                startStopMenuItem?.let { item ->
-                    item.setIcon(R.drawable.ic_stop_black_24dp)
-                    item.setTitle(R.string.stop)
-                }
-            } else {
-                startStopMenuItem?.let { item ->
-                    item.setIcon(R.drawable.ic_refresh_black_24dp)
-                    item.setTitle(R.string.refresh)
-                }
-            }
-            binding.toolBar.menu.applyTint(requireContext())
+            isSearching = it
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(STARTED) {
                 viewModel.searchDataFlow.conflate().collect {
-                    searchBookAdapter.setItems(it)
+                    searchBooks = it.distinctBy { book -> book.bookUrl }
                     delay(1000)
                 }
             }
@@ -271,50 +449,104 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(STARTED) {
                 appDb.bookSourceDao.flowEnabledGroups().conflate().collect {
-                    groups.clear()
-                    groups.addAll(it)
-                    upGroupMenu()
+                    groups = it
                 }
+            }
+        }
+        observeEvent<String>(EventBus.SOURCE_CHANGED) {
+            curBookUrl = callBack?.oldBook?.bookUrl
+        }
+    }
+
+    override fun onDestroyView() {
+        viewModel.searchFinishCallback = null
+        super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        viewModel.searchFinishCallback = null
+    }
+
+    private fun openMoreMenu() {
+        val groupLabel = if (selectedGroup.isEmpty()) {
+            getString(R.string.group)
+        } else {
+            "${getString(R.string.group)}($selectedGroup)"
+        }
+        showComposeActionListDialog(
+            title = getString(R.string.more),
+            labels = listOf(
+                getString(R.string.book_source_manage),
+                getString(R.string.checkAuthor),
+                getString(R.string.load_word_count),
+                getString(R.string.load_info),
+                getString(R.string.load_toc),
+                groupLabel,
+                getString(R.string.close)
+            ),
+            toggleIndices = setOf(1, 2, 3, 4),
+            isChecked = { index ->
+                when (index) {
+                    1 -> checkAuthor
+                    2 -> loadWordCount
+                    3 -> loadInfo
+                    4 -> loadToc
+                    else -> false
+                }
+            }
+        ) { index ->
+            when (index) {
+                0 -> startActivity<BookSourceActivity>()
+                1 -> {
+                    val next = !checkAuthor
+                    AppConfig.changeSourceCheckAuthor = next
+                    checkAuthor = next
+                    viewModel.refresh()
+                }
+
+                2 -> {
+                    val next = !loadWordCount
+                    AppConfig.changeSourceLoadWordCount = next
+                    loadWordCount = next
+                    viewModel.onLoadWordCountChecked(next)
+                }
+
+                3 -> {
+                    val next = !loadInfo
+                    AppConfig.changeSourceLoadInfo = next
+                    loadInfo = next
+                }
+
+                4 -> {
+                    val next = !loadToc
+                    AppConfig.changeSourceLoadToc = next
+                    loadToc = next
+                }
+
+                5 -> openGroupPicker()
+                6 -> dismissAllowingStateLoss()
             }
         }
     }
 
-    private val startStopMenuItem: MenuItem?
-        get() = binding.toolBar.menu.findItem(R.id.menu_start_stop)
-
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_check_author -> {
-                AppConfig.changeSourceCheckAuthor = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.refresh()
-            }
-
-            R.id.menu_load_info -> {
-                AppConfig.changeSourceLoadInfo = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_toc -> {
-                AppConfig.changeSourceLoadToc = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_word_count -> {
-                AppConfig.changeSourceLoadWordCount = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.onLoadWordCountChecked(item.isChecked)
-            }
-
-            R.id.menu_start_stop -> viewModel.startOrStopSearch()
-            R.id.menu_source_manage -> startActivity<BookSourceActivity>()
-            else -> if (item?.groupId == R.id.source_group && !item.isChecked) {
-                item.isChecked = true
-                if (item.title.toString() == getString(R.string.all_source)) {
-                    AppConfig.searchGroup = ""
-                } else {
-                    AppConfig.searchGroup = item.title.toString()
-                }
+    private fun openGroupPicker() {
+        val allLabel = getString(R.string.all_source)
+        val labels = listOf(allLabel) + groups
+        val selectedIndex = if (selectedGroup.isEmpty()) {
+            0
+        } else {
+            labels.indexOf(selectedGroup).takeIf { it >= 0 } ?: 0
+        }
+        requireContext().showComposeChoiceListDialog(
+            title = getString(R.string.group),
+            labels = labels,
+            selectedIndex = selectedIndex
+        ) { index ->
+            val nextGroup = if (index == 0) "" else labels[index]
+            if (nextGroup != AppConfig.searchGroup) {
+                AppConfig.searchGroup = nextGroup
+                selectedGroup = nextGroup
                 lifecycleScope.launch(IO) {
                     viewModel.stopSearch()
                     if (viewModel.refresh()) {
@@ -323,88 +555,80 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
                 }
             }
         }
-        return false
     }
 
-    private fun scrollToDurSource() {
-        searchBookAdapter.getItems().forEachIndexed { index, searchBook ->
-            if (searchBook.bookUrl == oldBookUrl) {
-                (binding.recyclerView.layoutManager as LinearLayoutManager)
-                    .scrollToPositionWithOffset(index, 60.dpToPx())
-                return
+    private fun showItemMenu(searchBook: SearchBook) {
+        showComposeActionListDialog(
+            title = searchBook.originName,
+            labels = listOf(
+                getString(R.string.to_top),
+                getString(R.string.to_bottom),
+                getString(R.string.edit_source),
+                getString(R.string.disable_source),
+                getString(R.string.delete_source)
+            ),
+            dangerIndices = setOf(4)
+        ) { index ->
+            when (index) {
+                0 -> viewModel.topSource(searchBook)
+                1 -> viewModel.bottomSource(searchBook)
+                2 -> editSourceResult.launch {
+                    putExtra("sourceUrl", searchBook.origin)
+                }
+
+                3 -> viewModel.disableSource(searchBook)
+                4 -> deleteSource(searchBook)
             }
         }
     }
 
-    override fun openToc(searchBook: SearchBook) {
+    private fun openToc(searchBook: SearchBook) {
         if (!isViewAlive()) return
         this.searchBook = searchBook
-        tocAdapter.setItems(null)
-        binding.clToc.visible()
-        binding.loadingToc.visible()
+        tocChapters = emptyList()
+        showTocOverlay = true
+        isTocLoading = true
         val book = searchBook.toBook()
         viewModel.getToc(book, tocSuccess@{ toc: List<BookChapter>, _: BookSource ->
             if (!isViewAlive()) return@tocSuccess
-            tocAdapter.durChapterIndex =
+            durTocChapterIndex =
                 BookHelp.getDurChapter(viewModel.chapterIndex, viewModel.chapterTitle, toc)
-            binding.loadingToc.gone()
-            tocAdapter.setItems(toc)
-            binding.recyclerViewToc.scrollToPosition(tocAdapter.durChapterIndex - 5)
+            isTocLoading = false
+            tocChapters = toc
+            tocScrollRequest++
         }, tocError@{
             if (!isViewAlive()) return@tocError
-            binding.clToc.gone()
+            isTocLoading = false
+            showTocOverlay = false
             AppLog.put("单章换源获取目录出错\n$it", it, true)
         })
     }
 
-    override val oldBookUrl: String?
-        get() = callBack?.oldBook?.bookUrl
-
-    override fun topSource(searchBook: SearchBook) {
-        viewModel.topSource(searchBook)
-    }
-
-    override fun bottomSource(searchBook: SearchBook) {
-        viewModel.bottomSource(searchBook)
-    }
-
-    override fun editSource(searchBook: SearchBook) {
-        editSourceResult.launch {
-            putExtra("sourceUrl", searchBook.origin)
-        }
-    }
-
-    override fun disableSource(searchBook: SearchBook) {
-        viewModel.disableSource(searchBook)
-    }
-
-    override fun deleteSource(searchBook: SearchBook) {
+    private fun deleteSource(searchBook: SearchBook) {
         viewModel.del(searchBook)
-        if (oldBookUrl == searchBook.bookUrl) {
+        if (curBookUrl == searchBook.bookUrl) {
             viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
                 callBack?.changeTo(source, book, toc)
             }
         }
     }
 
-    override fun setBookScore(searchBook: SearchBook, score: Int) {
-        viewModel.setBookScore(searchBook, score)
-    }
-
-    override fun getBookScore(searchBook: SearchBook): Int {
-        return viewModel.getBookScore(searchBook)
-    }
-
-    override fun clickChapter(bookChapter: BookChapter, nextChapterUrl: String?) {
+    private fun clickChapter(bookChapter: BookChapter, nextChapterUrl: String?) {
         if (!isViewAlive()) return
         searchBook?.let {
-            binding.loadingToc.visible()
-            viewModel.getContent(it.toBook(), bookChapter, nextChapterUrl, contentSuccess, contentError@{ msg ->
-                if (!isViewAlive()) return@contentError
-                binding.loadingToc.gone()
-                binding.clToc.gone()
-                toastOnUi(msg)
-            })
+            isTocLoading = true
+            viewModel.getContent(
+                it.toBook(),
+                bookChapter,
+                nextChapterUrl,
+                contentSuccess,
+                contentError@{ msg ->
+                    if (!isViewAlive()) return@contentError
+                    isTocLoading = false
+                    showTocOverlay = false
+                    toastOnUi(msg)
+                }
+            )
         }
     }
 
@@ -413,44 +637,9 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         return view != null && owner.lifecycle.currentState.isAtLeast(STARTED)
     }
 
-    /**
-     * 更新分组菜单
-     */
-    private fun upGroupMenu() {
-        binding.toolBar.menu.findItem(R.id.menu_group)?.subMenu?.transaction { menu ->
-            val selectedGroup = AppConfig.searchGroup
-            menu.removeGroup(R.id.source_group)
-            val allItem = menu.add(R.id.source_group, Menu.NONE, Menu.NONE, R.string.all_source)
-            var hasSelectedGroup = false
-            groups.forEach { group ->
-                menu.add(R.id.source_group, Menu.NONE, Menu.NONE, group)?.let {
-                    if (group == selectedGroup) {
-                        it.isChecked = true
-                        hasSelectedGroup = true
-                    }
-                }
-            }
-            menu.setGroupCheckable(R.id.source_group, true, true)
-            if (!hasSelectedGroup) {
-                allItem.isChecked = true
-            }
-        }
-    }
-
-    override fun observeLiveBus() {
-        observeEvent<String>(EventBus.SOURCE_CHANGED) {
-            searchBookAdapter.notifyItemRangeChanged(
-                0,
-                searchBookAdapter.itemCount,
-                bundleOf(Pair("upCurSource", oldBookUrl))
-            )
-        }
-    }
-
     interface CallBack {
         val oldBook: Book?
         fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>)
         fun replaceContent(content: String)
     }
-
 }

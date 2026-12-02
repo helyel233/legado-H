@@ -1,42 +1,53 @@
 package io.legado.app.ui.widget.keyboard
 
-import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
-import androidx.core.view.setPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.KeyboardAssist
-import io.legado.app.databinding.DialogMultipleEditTextBinding
-import io.legado.app.databinding.DialogRecyclerViewBinding
-import io.legado.app.databinding.Item1lineTextAndDelBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.ui.widget.number.NumberPickerDialog
-import io.legado.app.ui.widget.recycler.ItemTouchCallback
-import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeNumberPickerDialog
+import io.legado.app.ui.widget.compose.showComposeTextFormDialog
 import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -46,91 +57,179 @@ import splitties.init.appCtx
 /**
  * 辅助按键配置
  */
-class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+class KeyboardAssistsConfig() : ComposeDialogFragment() {
 
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
-    private val adapter by lazy { KeyAdapter(requireContext()) }
+    constructor(callBack: CallBack) : this() {
+        this.callBack = callBack
+    }
+
+    private var callBack: CallBack? = null
+    private var items by mutableStateOf<List<KeyboardAssist>>(emptyList())
+    private var showBoardLine by mutableIntStateOf(AppConfig.showBoardLine)
 
     override fun onStart() {
         super.onStart()
         setLayout(0.9f, 0.9f)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        initView()
-        initMenu()
-        initData()
-    }
-
-    private fun initView() {
-        binding.toolBar.run {
-            setBackgroundColor(primaryColor)
-            setTitle(R.string.assists_key_config)
-            subtitle = AppConfig.showBoardLine.toLineStr(context)
-            setOnClickListener {
-                NumberPickerDialog(requireContext())
-                    .setTitle(getString(R.string.setting_show_line_number))
-                    .setMaxValue(5)
-                    .setMinValue(1)
-                    .setValue(AppConfig.showBoardLine)
-                    .show {
-                        putPrefInt(PreferKey.showBoardLine, it)
-                        subtitle = it.toLineStr(context)
-                        callBack.requestLayout()
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable(onClick = ::openLineCountPicker)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.assists_key_config),
+                                        color = style.primaryText,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.show_line_number, showBoardLine),
+                                        color = style.secondaryText,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                                TextButton(onClick = { editKey(null) }) {
+                                    Text(stringResource(R.string.add), color = style.accent)
+                                }
+                                TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                    Text(stringResource(R.string.close), color = style.secondaryText)
+                                }
+                            }
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                itemsIndexed(
+                                    items = items,
+                                    key = { _, item -> "${item.type}_${item.key}" }
+                                ) { index, item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { editKey(item) }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = item.key,
+                                                color = style.primaryText,
+                                                fontSize = 15.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (item.value.isNotEmpty() && item.value != item.key) {
+                                                Text(
+                                                    text = item.value,
+                                                    color = style.secondaryText,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = { moveItem(index, index - 1) },
+                                            enabled = index > 0
+                                        ) {
+                                            Text(
+                                                text = "↑",
+                                                color = if (index > 0) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { moveItem(index, index + 1) },
+                                            enabled = index < items.lastIndex
+                                        ) {
+                                            Text(
+                                                text = "↓",
+                                                color = if (index < items.lastIndex) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
+                                            )
+                                        }
+                                        TextButton(onClick = { deleteItem(item) }) {
+                                            Text(stringResource(R.string.delete), color = style.danger)
+                                        }
+                                    }
+                                    HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
+                                }
+                            }
+                        }
                     }
+                }
             }
         }
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-        binding.recyclerView.adapter = adapter
-        val itemTouchCallback = ItemTouchCallback(adapter)
-        itemTouchCallback.isCanDrag = true
-        ItemTouchHelper(itemTouchCallback).attachToRecyclerView(binding.recyclerView)
-
     }
 
-    private fun initMenu() {
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.inflateMenu(R.menu.keyboard_assists_config)
-        binding.toolBar.menu.applyTint(requireContext())
-    }
-
-    private fun initData() {
-        lifecycleScope.launch {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
             appDb.keyboardAssistsDao.flowAll.catch {
                 AppLog.put("辅助按键配置获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(IO).collect {
-                adapter.setItems(it)
+                items = it
             }
         }
     }
 
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_add -> editKey(null)
-        }
-        return false
+    private fun openLineCountPicker() {
+        showComposeNumberPickerDialog(
+            title = getString(R.string.setting_show_line_number),
+            value = showBoardLine,
+            minValue = 1,
+            maxValue = 5,
+            onValue = { count ->
+                putPrefInt(PreferKey.showBoardLine, count)
+                showBoardLine = count
+                callBack?.requestLayout()
+            }
+        )
     }
 
     private fun editKey(keyboardAssist: KeyboardAssist?) {
-        alert {
-            setTitle(appCtx.getString(R.string.ui_main_auxiliary_keys))
-            val alertBinding = DialogMultipleEditTextBinding.inflate(layoutInflater).apply {
-                layout1.hint = "key"
-                edit1.setText(keyboardAssist?.key)
-                layout2.hint = "value"
-                layout2.visible()
-                edit2.setText(keyboardAssist?.value)
-                root.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
-            }
-            setCustomView(alertBinding.root)
-            cancelButton()
-            okButton {
+        showComposeTextFormDialog(
+            title = appCtx.getString(R.string.ui_main_auxiliary_keys),
+            labels = listOf("key", "value"),
+            initialValues = listOf(keyboardAssist?.key.orEmpty(), keyboardAssist?.value.orEmpty()),
+            onPositive = { values ->
+                val newKey = values.getOrElse(0) { "" }
+                val newValue = values.getOrElse(1) { "" }
                 lifecycleScope.launch(IO) {
                     val newKeyboardAssist = KeyboardAssist(
-                        key = alertBinding.edit1.text.toString(),
-                        value = alertBinding.edit2.text.toString()
+                        key = newKey,
+                        value = newValue
                     )
                     if (keyboardAssist == null) {
                         newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
@@ -142,72 +241,43 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
                     }
                 }
             }
+        )
+    }
+
+    private fun moveItem(from: Int, to: Int) {
+        val reordered = reorderAssists(items, from, to)
+        if (reordered === items) return
+        items = reordered
+        lifecycleScope.launch(IO) {
+            appDb.keyboardAssistsDao.update(*reordered.toTypedArray())
         }
     }
 
-    private inner class KeyAdapter(context: Context) :
-        RecyclerAdapter<KeyboardAssist, Item1lineTextAndDelBinding>(context),
-        ItemTouchCallback.Callback {
-
-        private var isMoved = false
-
-        override fun getViewBinding(parent: ViewGroup): Item1lineTextAndDelBinding {
-            return Item1lineTextAndDelBinding.inflate(inflater, parent, false).apply {
-                root.setPadding(16.dpToPx())
-                ivDelete.visible()
-            }
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: Item1lineTextAndDelBinding,
-            item: KeyboardAssist,
-            payloads: MutableList<Any>
-        ) {
-            binding.root.setBackgroundColor(context.backgroundColor)
-            binding.textView.text = item.key
-            binding.textView.typeface = context.uiTypeface()
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: Item1lineTextAndDelBinding) {
-            binding.root.setOnClickListener {
-                getItemByLayoutPosition(holder.layoutPosition)?.let { keyboardAssist ->
-                    editKey(keyboardAssist)
-                }
-            }
-            binding.ivDelete.setOnClickListener {
-                getItemByLayoutPosition(holder.layoutPosition)?.let { keyboardAssist ->
-                    lifecycleScope.launch(IO) {
-                        appDb.keyboardAssistsDao.delete(keyboardAssist)
-                    }
-                }
-            }
-        }
-
-        override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-            swapItem(srcPosition, targetPosition)
-            isMoved = true
-            return true
-        }
-
-        override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-            if (isMoved) {
-                for ((index, item) in getItems().withIndex()) {
-                    item.serialNo = index + 1
-                }
-                lifecycleScope.launch(IO) {
-                    appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
-                }
-            }
-            isMoved = false
+    private fun deleteItem(keyboardAssist: KeyboardAssist) {
+        lifecycleScope.launch(IO) {
+            appDb.keyboardAssistsDao.delete(keyboardAssist)
         }
     }
+
     interface CallBack {
-         /**通知布局管理器重新布局*/
+        /**通知布局管理器重新布局*/
         fun requestLayout()
     }
+}
 
-    private fun Int.toLineStr(context: Context): String {
-      return context.getString(R.string.show_line_number, this)
+/**
+ * 搬动一项后把 serialNo 重编为 1..N；越界或原地不动时原样返回同一列表。
+ */
+internal fun reorderAssists(
+    source: List<KeyboardAssist>,
+    from: Int,
+    to: Int
+): List<KeyboardAssist> {
+    if (from !in source.indices || to !in source.indices || from == to) return source
+    val mutable = source.toMutableList()
+    mutable.add(to, mutable.removeAt(from))
+    mutable.forEachIndexed { index, item ->
+        item.serialNo = index + 1
     }
+    return mutable
 }

@@ -1,61 +1,100 @@
 package io.legado.app.ui.font
 
+import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
-import androidx.appcompat.widget.Toolbar
+import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
-import io.legado.app.databinding.DialogFontSelectBinding
+import io.legado.app.help.AppFont
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
-import io.legado.app.lib.theme.filletTopBackground
-import io.legado.app.lib.theme.themeMutedColorOrDefault
+import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.RealPathUtil
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isContentScheme
+import io.legado.app.utils.launch
 import io.legado.app.utils.list
 import io.legado.app.utils.listFileDocs
+import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URLDecoder
 
 /**
  * 字体选择对话框
  */
-class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
-    Toolbar.OnMenuItemClickListener,
-    FontAdapter.CallBack {
+class FontSelectDialog : ComposeDialogFragment() {
     private val fontRegex = Regex("(?i).*\\.[ot]tf")
-    private val binding by viewBinding(DialogFontSelectBinding::bind)
-    private val adapter by lazy {
-        val curFontPath = callBack?.curFontPath ?: ""
-        FontAdapter(requireContext(), curFontPath, this)
-    }
+    private var fontItems by mutableStateOf<List<FileDoc>>(emptyList())
+    // 只缓存当前字体列表的 Typeface：列表被替换时整体丢弃（见 fontItems 的两处赋值）。
+    // shortcut: 单个目录里字体很多时会全部常驻，需要时再按可见窗口淘汰
+    private val typefaceCache = mutableStateMapOf<String, Typeface?>()
+
     private val selectFontDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
-            io.legado.app.help.AppFont.invalidateFontList()
+            AppFont.invalidateFontList()
             if (uri.isContentScheme()) {
                 putPrefString(PreferKey.fontFolder, uri.toString())
                 val doc = DocumentFile.fromTreeUri(requireContext(), uri)
@@ -102,7 +141,7 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
             }
             withContext(Dispatchers.Main) {
                 if (count > 0) {
-                    io.legado.app.help.AppFont.invalidateFontList()
+                    AppFont.invalidateFontList()
                     // 刚导入完不该再报「文件夹读不出来」
                     loadInitialFontFiles(showFolderError = false)
                 }
@@ -110,22 +149,194 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
             }
         }
     }
+
     override fun onStart() {
         super.onStart()
         setLayout(0.9f, 0.9f)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.background = requireContext().filletTopBackground(
-            requireContext().themeMutedColorOrDefault()
-        )
-        binding.toolBar.setTitle(R.string.select_font)
-        binding.toolBar.inflateMenu(R.menu.font_select)
-        binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.recyclerView.layoutManager = LinearLayoutManager(context)
-        binding.recyclerView.adapter = adapter
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val context = LocalContext.current
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val curPath = callBack?.curFontPath.orEmpty()
+                    val curName = remember(curPath) {
+                        runCatching { URLDecoder.decode(curPath, "utf-8") }
+                            .getOrNull()
+                            ?.substringAfterLast(File.separator)
+                            ?.takeIf { it.isNotEmpty() }
+                    }
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.select_font),
+                                    color = style.primaryText,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = style.titleFontFamily,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = ::openDefaultFontPicker) {
+                                    Text(stringResource(R.string.default_font), color = style.accent)
+                                }
+                                TextButton(onClick = ::openMoreActions) {
+                                    Text(stringResource(R.string.more), color = style.secondaryText)
+                                }
+                            }
+                            if (fontItems.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.empty),
+                                        color = style.secondaryText,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                ) {
+                                    items(
+                                        items = fontItems,
+                                        key = { it.uri.toString() }
+                                    ) { item ->
+                                        val cacheKey = item.uri.toString()
+                                        val cachedLoaded = cacheKey in typefaceCache
+                                        val typeface = typefaceCache[cacheKey]
+                                        LaunchedEffect(cacheKey) {
+                                            if (!cachedLoaded) {
+                                                val loaded = withContext(Dispatchers.IO) {
+                                                    loadFontTypeface(context, item)
+                                                }
+                                                typefaceCache[cacheKey] = loaded
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable { onFontSelect(item) }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = item.name,
+                                                color = style.primaryText,
+                                                fontSize = 15.sp,
+                                                fontFamily = typeface?.let { FontFamily(it) }
+                                                    ?: style.bodyFontFamily,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (item.name == curName) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_check),
+                                                    contentDescription = null,
+                                                    tint = style.accent,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        HorizontalDivider(color = style.stroke.copy(alpha = 0.5f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         loadInitialFontFiles()
+    }
+
+    private fun openDefaultFontPicker() {
+        val ctx = context ?: return
+        val labels = resources.getStringArray(R.array.system_typefaces).toList()
+        val selectedIndex = if (callBack?.applySystemTypefaceOnDefault != false) {
+            AppConfig.systemTypefaces
+        } else {
+            -1
+        }
+        ctx.showComposeChoiceListDialog(
+            title = getString(R.string.system_typeface),
+            labels = labels,
+            selectedIndex = selectedIndex
+        ) { i ->
+            if (callBack?.applySystemTypefaceOnDefault != false) {
+                AppConfig.systemTypefaces = i
+            }
+            onDefaultFontChange()
+            dismissAllowingStateLoss()
+        }
+    }
+
+    private fun openMoreActions() {
+        val ctx = context ?: return
+        ctx.showComposeChoiceListDialog(
+            title = getString(R.string.more),
+            labels = listOf(
+                getString(R.string.other_folder),
+                getString(R.string.import_font)
+            )
+        ) { index ->
+            when (index) {
+                0 -> openFolder()
+                1 -> importFontFiles.launch(arrayOf("*/*"))
+            }
+        }
+    }
+
+    private fun loadFontTypeface(context: android.content.Context, item: FileDoc): Typeface? {
+        return runCatching {
+            if (item.isContentScheme) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.contentResolver
+                        .openFileDescriptor(item.uri, "r")?.use {
+                            Typeface.Builder(it.fileDescriptor).build()
+                        }
+                } else {
+                    Typeface.createFromFile(RealPathUtil.getPath(context, item.uri))
+                }
+            } else {
+                Typeface.createFromFile(item.uri.path!!)
+            }
+        }.onFailure {
+            it.printOnDebug()
+            AppLog.put("读取字体 ${item.name} 出错\n${it.localizedMessage}", it, true)
+        }.getOrNull()
     }
 
     private fun loadInitialFontFiles(showFolderError: Boolean = true) {
@@ -159,32 +370,6 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
         }
     }
 
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_default -> {
-                val requireContext = requireContext()
-                alert(titleResource = R.string.system_typeface) {
-                    items(
-                        requireContext.resources.getStringArray(R.array.system_typefaces).toList()
-                    ) { _, i ->
-                        if (callBack?.applySystemTypefaceOnDefault != false) {
-                            AppConfig.systemTypefaces = i
-                        }
-                        onDefaultFontChange()
-                        dismissAllowingStateLoss()
-                    }
-                }
-            }
-            R.id.menu_other -> {
-                openFolder()
-            }
-            R.id.menu_import_font -> {
-                importFontFiles.launch(arrayOf("*/*"))
-            }
-        }
-        return true
-    }
-
     private fun openFolder() {
         lifecycleScope.launch {
             val defaultPath = "SD${File.separator}Fonts"
@@ -195,16 +380,23 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     }
 
     private fun getLocalFonts(): ArrayList<FileDoc> {
-        val path = FileUtils.getPath(requireContext().externalFiles, "font")
+        val ctx = context ?: return arrayListOf()
+        val path = FileUtils.getPath(ctx.externalFiles, "font")
         return File(path).listFileDocs {
             it.name.matches(fontRegex)
         }
     }
 
     private fun loadLocalFontFiles() {
-        adapter.setItems(getLocalFonts().sortedWith { o1, o2 ->
-            o1.name.cnCompare(o2.name)
-        })
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                getLocalFonts().sortedWith { o1, o2 ->
+                    o1.name.cnCompare(o2.name)
+                }
+            }
+            fontItems = items
+            typefaceCache.clear()
+        }
     }
 
     private fun loadFontFilesByPermission(path: String) {
@@ -220,16 +412,22 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     }
 
     private fun loadFontFiles(fileDoc: FileDoc) {
-        execute {
-            val fontItems = fileDoc.list {
-                it.name.matches(fontRegex)
-            } ?: ArrayList()
-            mergeFontItems(fontItems, getLocalFonts())
-        }.onSuccess {
-            adapter.setItems(it)
-        }.onError {
-            AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
-            toastOnUi("getFontFiles:${it.localizedMessage}")
+        lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val items = fileDoc.list {
+                        it.name.matches(fontRegex)
+                    } ?: ArrayList()
+                    mergeFontItems(items, getLocalFonts())
+                }
+            }.onSuccess {
+                fontItems = it
+                typefaceCache.clear()
+            }.onFailure {
+                if (it is CancellationException) throw it
+                AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
+                toastOnUi("getFontFiles:${it.localizedMessage}")
+            }
         }
     }
 
@@ -255,10 +453,11 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
         }
     }
 
-    override fun onFontSelect(docItem: FileDoc) {
-        execute {
-            callBack?.selectFont(docItem.toString())
-        }.onSuccess {
+    private fun onFontSelect(docItem: FileDoc) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                callBack?.selectFont(docItem.toString())
+            }
             dismissAllowingStateLoss()
         }
     }

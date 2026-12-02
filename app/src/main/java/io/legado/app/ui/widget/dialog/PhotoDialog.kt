@@ -2,35 +2,57 @@ package io.legado.app.ui.widget.dialog
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.OptIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.recyclerview.widget.RecyclerView
+import androidx.media3.ui.PlayerView
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.bumptech.glide.request.RequestOptions
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogPhotoViewBinding
-import io.legado.app.databinding.ItemPhotoPagerBinding
-import io.legado.app.databinding.ItemPhotoPagerVideoBinding
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.help.illustration.IllustrationHelp
-import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.model.BookCover
 import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.image.PhotoView
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +63,7 @@ import kotlinx.coroutines.withContext
  * 多图/多视频可左右滑动，滑走即停止播放；单个视频不可滑动，可横屏。
  * 配图图片长按从底部弹出"保存到相册"。
  */
-class PhotoDialog() : BaseDialogFragment(R.layout.dialog_photo_view) {
+class PhotoDialog() : ComposeDialogFragment() {
 
     constructor(src: String, sourceOrigin: String? = null, isBook: Boolean = false) : this() {
         arguments = Bundle().apply {
@@ -66,7 +88,9 @@ class PhotoDialog() : BaseDialogFragment(R.layout.dialog_photo_view) {
         }
     }
 
-    private val binding by viewBinding(DialogPhotoViewBinding::bind)
+    override val dialogWidth: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogHeight: Int = ViewGroup.LayoutParams.MATCH_PARENT
+    override val dialogWindowAnimations: Int = 0
 
     private val srcs by lazy {
         arguments?.getStringArrayList("srcs").orEmpty()
@@ -76,33 +100,155 @@ class PhotoDialog() : BaseDialogFragment(R.layout.dialog_photo_view) {
     private val players = hashMapOf<Int, ExoPlayer>()
     private var isLandscape = false
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.MATCH_PARENT)
-    }
-
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        // 全屏看图背景固定黑色，不受主题 dialogSurface 覆盖影响
-        binding.root.setBackgroundColor(Color.BLACK)
-        if (srcs.isEmpty()) {
-            dismissAllowingStateLoss()
-            return
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val initialPage = if (srcs.isEmpty()) 0 else {
+            (arguments?.getInt("position") ?: 0).coerceIn(0, srcs.size - 1)
         }
-        currentPage = (arguments?.getInt("position") ?: 0).coerceIn(0, srcs.size - 1)
-        // 单个媒体不允许左右滑动（单视频不能滑到其它媒体）
-        binding.photoPager.isUserInputEnabled = srcs.size > 1
-        binding.photoPager.adapter = PhotoPagerAdapter()
-        binding.photoPager.setCurrentItem(currentPage, false)
-        binding.photoPager.registerOnPageChangeCallback(object :
-            androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                currentPage = position
-                // 滑走即停止播放：只保留当前页播放
-                players.forEach { (pos, player) ->
-                    player.playWhenReady = pos == currentPage
+        currentPage = initialPage
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    // 全屏看图背景固定黑色，不受主题 dialogSurface 覆盖影响
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                    ) {
+                        if (srcs.isNotEmpty()) {
+                            val pagerState = rememberPagerState(
+                                initialPage = initialPage,
+                                pageCount = { srcs.size }
+                            )
+                            LaunchedEffect(pagerState.currentPage) {
+                                currentPage = pagerState.currentPage
+                                // 滑走即停止播放：只保留当前页播放
+                                players.forEach { (pos, player) ->
+                                    player.playWhenReady = pos == currentPage
+                                }
+                            }
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = srcs.size > 1,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                val src = srcs[page]
+                                if (IllustrationHelp.isVideoSrc(src)) {
+                                    VideoPagerPage(page = page, src = src)
+                                } else {
+                                    ImagePagerPage(src = src)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        })
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        if (srcs.isEmpty()) {
+            dismissAllowingStateLoss()
+        }
+    }
+
+    @Composable
+    private fun ImagePagerPage(src: String) {
+        AndroidView(
+            factory = { ctx ->
+                PhotoView(ctx).apply {
+                    // 单击图片关闭全屏返回阅读页；PhotoView 内部单击与双击/缩放/长按互不冲突
+                    setOnClickListener { dismissAllowingStateLoss() }
+                    setOnLongClickListener {
+                        if (src.startsWith(IllustrationHelp.SRC_PREFIX)) {
+                            showSaveSheet(src)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                }
+            },
+            update = { photoView ->
+                if (photoView.tag != src) {
+                    photoView.tag = src
+                    loadImage(photoView, src)
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    @OptIn(UnstableApi::class)
+    @Composable
+    private fun VideoPagerPage(page: Int, src: String) {
+        val context = LocalContext.current
+        val player = remember(page, src) {
+            val file = ReadBook.book?.let { IllustrationHelp.getImageFile(it, src) }
+            if (file != null && file.exists()) {
+                ExoPlayer.Builder(context).build().apply {
+                    setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                    prepare()
+                    playWhenReady = page == currentPage
+                }
+            } else {
+                null
+            }
+        }
+        DisposableEffect(page, src, player) {
+            if (player != null) {
+                players.remove(page)?.release()
+                players[page] = player
+            }
+            onDispose {
+                if (player != null) {
+                    if (players[page] === player) {
+                        players.remove(page)
+                    }
+                    player.release()
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = true
+                        controllerShowTimeoutMs = 0
+                        this.player = player
+                    }
+                },
+                update = { pv ->
+                    if (pv.player !== player) {
+                        pv.player = player
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            IconButton(
+                onClick = ::toggleLandscape,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, end = 12.dp)
+                    .size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_fullscreen),
+                    contentDescription = stringResource(R.string.screen_landscape),
+                    tint = Color.White
+                )
+            }
+        }
     }
 
     private fun showSaveSheet(src: String) {
@@ -135,83 +281,6 @@ class PhotoDialog() : BaseDialogFragment(R.layout.dialog_photo_view) {
             requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
         super.onDestroy()
-    }
-
-    private inner class PhotoPagerAdapter :
-        RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-
-        override fun getItemCount(): Int = srcs.size
-
-        override fun getItemViewType(position: Int): Int {
-            return if (IllustrationHelp.isVideoSrc(srcs[position])) {
-                TYPE_VIDEO
-            } else {
-                TYPE_IMAGE
-            }
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            return if (viewType == TYPE_VIDEO) {
-                VideoHolder(ItemPhotoPagerVideoBinding.inflate(layoutInflater, parent, false))
-            } else {
-                ImageHolder(ItemPhotoPagerBinding.inflate(layoutInflater, parent, false))
-            }
-        }
-
-        @SuppressLint("CheckResult")
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            val src = srcs[position]
-            when (holder) {
-                is VideoHolder -> {
-                    holder.pagePosition = position
-                    val file = IllustrationHelp.getImageFile(ReadBook.book ?: return, src)
-                    if (file.exists()) {
-                        // 防止 rebind 时旧 player 泄漏
-                        players.remove(position)?.release()
-                        val player = ExoPlayer.Builder(requireContext()).build().apply {
-                            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-                            prepare()
-                            playWhenReady = position == currentPage
-                        }
-                        players[position] = player
-                        holder.binding.playerView.player = player
-                        holder.binding.btnLandscape.setOnClickListener {
-                            toggleLandscape()
-                        }
-                    }
-                }
-                is ImageHolder -> {
-                    loadImage(holder.binding.photoView, src)
-                    // 单击图片关闭全屏返回阅读页；PhotoView 内部单击与双击/缩放/长按互不冲突
-                    holder.binding.photoView.setOnClickListener { dismissAllowingStateLoss() }
-                    holder.binding.photoView.setOnLongClickListener {
-                        if (src.startsWith(IllustrationHelp.SRC_PREFIX)) {
-                            showSaveSheet(src)
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                }
-            }
-        }
-
-        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
-            if (holder is VideoHolder) {
-                players.remove(holder.pagePosition)?.release()
-                holder.binding.playerView.player = null
-                holder.pagePosition = -1
-            }
-            super.onViewRecycled(holder)
-        }
-
-        inner class ImageHolder(val binding: ItemPhotoPagerBinding) :
-            RecyclerView.ViewHolder(binding.root)
-
-        inner class VideoHolder(val binding: ItemPhotoPagerVideoBinding) :
-            RecyclerView.ViewHolder(binding.root) {
-            var pagePosition: Int = -1
-        }
     }
 
     private fun toggleLandscape() {
@@ -250,10 +319,5 @@ class PhotoDialog() : BaseDialogFragment(R.layout.dialog_photo_view) {
                 .downsample(DownsampleStrategy.NONE)
                 .into(photoView)
         }
-    }
-
-    companion object {
-        private const val TYPE_IMAGE = 0
-        private const val TYPE_VIDEO = 1
     }
 }

@@ -1,13 +1,35 @@
 package io.legado.app.ui.association
 
-import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
+import android.widget.ImageView
+import androidx.appcompat.widget.AppCompatImageView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.viewModels
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -16,21 +38,21 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogVerificationCodeViewBinding
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.help.source.SourceVerificationHelp
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ImageProvider
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.dialog.PhotoDialog
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 图片验证码对话框
@@ -38,8 +60,7 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
  * val key = "${sourceOrigin ?: ""}_verificationResult"
  * CacheManager.get(key)
  */
-class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification_code_view),
-    Toolbar.OnMenuItemClickListener {
+class VerificationCodeDialog() : ComposeDialogFragment() {
 
     constructor(
         imageUrl: String,
@@ -55,44 +76,126 @@ class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification
         }
     }
 
-    val binding by viewBinding(DialogVerificationCodeViewBinding::bind)
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
     val viewModel by viewModels<VerificationCodeViewModel>()
-
-    override fun onStart() {
-        super.onStart()
-        setLayout(1f, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
     private var sourceOrigin: String? = null
+    private var sourceName by mutableStateOf<String?>(null)
+    private var imageUrl by mutableStateOf<String?>(null)
+    private var verificationCode by mutableStateOf("")
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?): Unit = binding.run {
-        initMenu()
-        // 卡片描边统一取主题包「边框线色」，与导入弹窗 / 底栏同一口径；玻璃档的描边
-        // 由 GlassSurface 自带，这里只给实底回退的 GradientDrawable 补 1dp 主题描边。
-        (root.background as? GradientDrawable)?.setStroke(
-            1.dpToPx(),
-            UiCorner.borderLineColor(requireContext())
-        )
-        val arguments = arguments ?: return@run
-        viewModel.initData(arguments)
-        toolBar.setBackgroundColor(primaryColor)
-        toolBar.subtitle = arguments.getString("sourceName")
-        sourceOrigin = arguments.getString("sourceOrigin")
-        val imageUrl = arguments.getString("imageUrl") ?: return@run
-        loadImage(imageUrl, sourceOrigin)
-        verificationCodeImageView.setOnClickListener {
-            showDialogFragment(PhotoDialog(imageUrl, sourceOrigin))
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    val currentUrl = imageUrl
+                    AppDialogFrame(
+                        title = stringResource(R.string.input_verification_code),
+                        content = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                sourceName?.takeIf { it.isNotBlank() }?.let { name ->
+                                    Text(
+                                        text = name,
+                                        color = style.secondaryText,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                if (!currentUrl.isNullOrBlank()) {
+                                    AndroidView(
+                                        factory = { ctx ->
+                                            AppCompatImageView(ctx).apply {
+                                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                                contentDescription = ctx.getString(R.string.verification_code)
+                                            }
+                                        },
+                                        update = { imageView ->
+                                            if (imageView.tag != currentUrl) {
+                                                imageView.tag = currentUrl
+                                                loadImageInto(imageView, currentUrl, sourceOrigin)
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(100.dp)
+                                            .clickable {
+                                                showDialogFragment(PhotoDialog(currentUrl, sourceOrigin))
+                                            }
+                                    )
+                                }
+                                AppDialogTextField(
+                                    value = verificationCode,
+                                    onValueChange = { verificationCode = it },
+                                    label = stringResource(R.string.verification_code),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { submitCode() }),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.disableSource {
+                                                dismissAllowingStateLoss()
+                                            }
+                                        }
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.disable_source),
+                                            color = style.secondaryText
+                                        )
+                                    }
+                                    TextButton(onClick = ::confirmDeleteSource) {
+                                        Text(
+                                            text = stringResource(R.string.delete_source),
+                                            color = style.danger
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.cancel),
+                                palette = palette,
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = ::submitCode
+                            )
+                        }
+                    )
+                }
+            }
         }
     }
 
-    private fun initMenu() {
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.inflateMenu(R.menu.verification_code)
-        binding.toolBar.menu.applyTint(requireContext())
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val args = arguments ?: return
+        viewModel.initData(args)
+        sourceName = args.getString("sourceName")
+        sourceOrigin = args.getString("sourceOrigin")
+        imageUrl = args.getString("imageUrl")
     }
 
-    @SuppressLint("CheckResult")
-    private fun loadImage(url: String, sourceUrl: String?) {
+    private fun loadImageInto(
+        imageView: AppCompatImageView,
+        url: String,
+        sourceUrl: String?
+    ) {
         ImageProvider.remove(url)
         ImageLoader.loadBitmap(requireContext(), url).apply {
             sourceUrl?.let {
@@ -119,47 +222,36 @@ class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification
                     isFirstResource: Boolean
                 ): Boolean {
                     val bitmap = resource.copy(resource.config!!, true)
-                    ImageProvider.put(url, bitmap) // 传给 PhotoDialog
+                    ImageProvider.put(url, bitmap)
                     return false
                 }
             })
-            .into(binding.verificationCodeImageView)
+            .into(imageView)
     }
 
-    @SuppressLint("InflateParams")
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_ok -> {
-                val verificationCode = binding.verificationCode.text.toString()
-                SourceVerificationHelp.setResult(sourceOrigin!!, verificationCode)
-                dismiss()
-            }
-
-            R.id.menu_disable_source -> {
-                viewModel.disableSource {
-                    dismiss()
-                }
-            }
-
-            R.id.menu_delete_source -> {
-                alert(R.string.draw) {
-                    setMessage(getString(R.string.sure_del) + "\n" + viewModel.sourceName)
-                    noButton()
-                    yesButton {
-                        viewModel.deleteSource {
-                            dismiss()
-                        }
-                    }
-                }
-            }
+    private fun submitCode() {
+        sourceOrigin?.let { origin ->
+            SourceVerificationHelp.setResult(origin, verificationCode)
         }
-        return false
+        dismissAllowingStateLoss()
+    }
+
+    private fun confirmDeleteSource() {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n" + viewModel.sourceName,
+            dangerPositive = true,
+            onPositive = {
+                viewModel.deleteSource {
+                    dismissAllowingStateLoss()
+                }
+            }
+        )
     }
 
     override fun onDestroy() {
-        SourceVerificationHelp.checkResult(sourceOrigin!!)
+        sourceOrigin?.let { SourceVerificationHelp.checkResult(it) }
         super.onDestroy()
         activity?.finish()
     }
-
 }

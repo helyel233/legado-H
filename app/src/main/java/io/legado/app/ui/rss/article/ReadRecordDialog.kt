@@ -1,113 +1,168 @@
 package io.legado.app.ui.rss.article
 
-import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.RssReadRecord
-import io.legado.app.databinding.DialogRecyclerViewBinding
-import io.legado.app.databinding.ItemRssReadRecordBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.rss.read.ReadRss
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.viewbindingdelegate.viewBinding
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 
-class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+class ReadRecordDialog() : ComposeDialogFragment() {
+
+    constructor(origin: String?) : this() {
+        arguments = Bundle().apply {
+            putString("origin", origin)
+        }
+    }
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
 
     private val viewModel by viewModels<RssSortViewModel>()
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
-    private val adapter by lazy {
-        ReadRecordAdapter(requireContext())
-    }
+    private val origin: String?
+        get() = arguments?.getString("origin")
 
-    override fun onStart() {
-        super.onStart()
-        setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
+    private var records by mutableStateOf<List<RssReadRecord>>(emptyList())
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.run {
-            toolBar.setBackgroundColor(primaryColor)
-            toolBar.setTitle(R.string.read_record)
-            toolBar.inflateMenu(R.menu.rss_read_record)
-            toolBar.setOnMenuItemClickListener(this@ReadRecordDialog)
-            recyclerView.layoutManager = LinearLayoutManager(requireContext())
-            recyclerView.adapter = adapter
-        }
-        adapter.setItems(viewModel.getRecords(origin))
-        adapter.setOnRecordClickListener(object : OnRecordClickListener {
-            override fun onRecordClick(record: RssReadRecord?) {
-                record?.let {
-                    // Dialog detach 后 activity 可能为 null，硬转会 NPE
-                    (activity as? AppCompatActivity)?.let { activity ->
-                        ReadRss.readRss(activity, it)
-                    }
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    AppDialogFrame(
+                        title = stringResource(R.string.read_record),
+                        scrollContent = false,
+                        content = {
+                            if (records.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.empty),
+                                    color = style.secondaryText,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(vertical = 20.dp)
+                                )
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 420.dp)
+                                ) {
+                                    items(
+                                        items = records,
+                                        key = { "${it.origin}|${it.record}" }
+                                    ) { item ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable {
+                                                    (activity as? AppCompatActivity)?.let { act ->
+                                                        ReadRss.readRss(act, item)
+                                                    }
+                                                    dismissAllowingStateLoss()
+                                                }
+                                                .padding(vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = item.title.orEmpty(),
+                                                color = style.primaryText,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (item.record.isNotBlank()) {
+                                                Text(
+                                                    text = item.record,
+                                                    color = style.secondaryText,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
+                                    }
+                                }
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.clear),
+                                palette = palette,
+                                danger = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = ::confirmClear
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.close),
+                                palette = palette,
+                                primary = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = { dismissAllowingStateLoss() }
+                            )
+                        }
+                    )
                 }
             }
-        })
+        }
     }
 
-    override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_clear -> {
-                alert(R.string.draw) {
-                    val countRead = viewModel.countRecords(origin)
-                    setMessage(getString(R.string.sure_del) + "\n" + countRead + " " + getString(R.string.read_record))
-                    noButton()
-                    yesButton {
-                        viewModel.deleteAllRecord(origin)
-                        adapter.clearItems()
-                    }
-                }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        records = viewModel.getRecords(origin)
+    }
+
+    private fun confirmClear() {
+        val countRead = viewModel.countRecords(origin)
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = "${getString(R.string.sure_del)}\n$countRead ${getString(R.string.read_record)}",
+            dangerPositive = true,
+            onPositive = {
+                viewModel.deleteAllRecord(origin)
+                records = emptyList()
             }
-        }
-        return true
+        )
     }
-
-    inner class ReadRecordAdapter(context: Context) :
-        RecyclerAdapter<RssReadRecord, ItemRssReadRecordBinding>(context) {
-
-        private var recordClickListener: OnRecordClickListener? = null
-        fun setOnRecordClickListener(listener: OnRecordClickListener) {
-            this.recordClickListener = listener
-        }
-
-        override fun getViewBinding(parent: ViewGroup): ItemRssReadRecordBinding {
-            return ItemRssReadRecordBinding.inflate(inflater, parent, false)
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemRssReadRecordBinding,
-            item: RssReadRecord,
-            payloads: MutableList<Any>
-        ) {
-            binding.textTitle.text = item.title
-            binding.textRecord.text = item.record
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemRssReadRecordBinding) {
-            binding.textTitle.setOnClickListener {
-                recordClickListener?.onRecordClick(getItem(holder.bindingAdapterPosition))
-                dismiss()
-            }
-        }
-
-    }
-
-    interface OnRecordClickListener {
-        fun onRecordClick(record: RssReadRecord?)
-    }
-
 }

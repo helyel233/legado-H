@@ -1,280 +1,372 @@
 package io.legado.app.ui.book.read
 
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.view.isVisible
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.legado.app.R
-import io.legado.app.base.BaseDialogFragment
-import io.legado.app.databinding.DialogSelectionSearchEngineManageBinding
-import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.ui.book.read.config.ReaderSheetStyle
-import io.legado.app.ui.widget.recycler.ItemTouchCallback
-import io.legado.app.utils.dpToPx
+import io.legado.app.lib.theme.surface.SurfaceCorners
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSurfaceDomain
+import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import splitties.views.onClick
 
-class SelectionSearchEngineManageDialog(
-    private val onChanged: (() -> Unit)? = null
-) : BaseDialogFragment(R.layout.dialog_selection_search_engine_manage) {
+class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
 
-    private val binding by viewBinding(DialogSelectionSearchEngineManageBinding::bind)
-    private val adapter by lazy { EngineAdapter() }
-    private var engines: MutableList<ContentSelectConfig.SearchEngine> = mutableListOf()
+    constructor(onChanged: (() -> Unit)?) : this() {
+        this.onChanged = onChanged
+    }
+
+    private var onChanged: (() -> Unit)? = null
+    private var engines by mutableStateOf<List<ContentSelectConfig.SearchEngine>>(emptyList())
+    private var editingDialogVisible by mutableStateOf(false)
+    private var editingTarget by mutableStateOf<ContentSelectConfig.SearchEngine?>(null)
 
     override fun onStart() {
         super.onStart()
         setLayout(0.92f, 0.72f)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.root.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
-        binding.toolBar.setBackgroundColor(primaryColor)
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerView.adapter = adapter
-        ItemTouchHelper(ItemTouchCallback(adapter).apply {
-            isCanDrag = true
-        }).attachToRecyclerView(binding.recyclerView)
-        engines = ContentSelectConfig.searchEngines(requireContext()).toMutableList()
-        renderList()
-        binding.tvCancel.onClick { dismissAllowingStateLoss() }
-        binding.tvAdd.onClick { showEditDialog(null) }
-        binding.tvRestoreDefault.onClick {
-            ContentSelectConfig.resetSearchEngines(requireContext())
-            engines = ContentSelectConfig.searchEngines(requireContext()).toMutableList()
-            renderList()
-            onChanged?.invoke()
-        }
-    }
-
-    private fun renderList() {
-        adapter.setItems(engines)
-    }
-
-    private inner class EngineAdapter :
-        RecyclerView.Adapter<EngineViewHolder>(),
-        ItemTouchCallback.Callback {
-
-        private var isMoved = false
-        val items: MutableList<ContentSelectConfig.SearchEngine> = mutableListOf()
-
-        fun setItems(newItems: List<ContentSelectConfig.SearchEngine>) {
-            items.clear()
-            items.addAll(newItems)
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EngineViewHolder {
-            return EngineViewHolder(parent)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: EngineViewHolder, position: Int) {
-            holder.bind(items[position])
-        }
-
-        override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-            if (srcPosition !in items.indices || targetPosition !in items.indices) return false
-            val item = items.removeAt(srcPosition)
-            items.add(targetPosition, item)
-            notifyItemMoved(srcPosition, targetPosition)
-            isMoved = true
-            return true
-        }
-
-        override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-            if (isMoved) {
-                engines = items.toMutableList()
-                ContentSelectConfig.saveSearchEngines(requireContext(), engines)
-                onChanged?.invoke()
-            }
-            isMoved = false
-        }
-    }
-
-    private inner class EngineViewHolder(parent: ViewGroup) : RecyclerView.ViewHolder(
-        LinearLayout(parent.context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(14.dpToPx(), 12.dpToPx(), 14.dpToPx(), 10.dpToPx())
-            layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = 10.dpToPx()
-            }
-        }
-    ) {
-        private val rootView = itemView as LinearLayout
-        private val titleView = TextView(parent.context).apply {
-            textSize = 16f
-            typeface = requireContext().uiTypeface()
-            maxLines = 1
-        }
-        private val urlView = TextView(parent.context).apply {
-            textSize = 12f
-            typeface = requireContext().uiTypeface()
-            setTextColor(requireContext().secondaryTextColor)
-            setPadding(0, 5.dpToPx(), 0, 6.dpToPx())
-        }
-        private val cssView = TextView(parent.context).apply {
-            text = getString(R.string.selection_search_engine_hide_css_enabled)
-            textSize = 12f
-            typeface = requireContext().uiTypeface()
-            setPadding(0, 0, 0, 6.dpToPx())
-        }
-        private val editButton = rowButton(getString(R.string.edit))
-        private val deleteButton = rowButton(getString(R.string.delete))
-
-        init {
-            rootView.addView(titleView)
-            rootView.addView(urlView)
-            rootView.addView(cssView)
-            rootView.addView(LinearLayout(parent.context).apply {
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                orientation = LinearLayout.HORIZONTAL
-                addView(editButton)
-                addView(deleteButton)
-            })
-        }
-
-        fun bind(engine: ContentSelectConfig.SearchEngine) {
-            val palette = ReaderSheetStyle.resolve(requireContext())
-            rootView.background = UiCorner.panelRounded(
-                requireContext(),
-                palette.panel,
-                UiCorner.panelRadius(requireContext())
-            )
-            titleView.text = engine.name
-            titleView.setTextColor(palette.textColor)
-            urlView.text = engine.url
-            cssView.isVisible = !engine.hideCss.isNullOrBlank()
-            cssView.setTextColor(palette.accentColor)
-            editButton.setOnClickListener { showEditDialog(engine) }
-            deleteButton.setOnClickListener { confirmDelete(engine) }
-        }
-    }
-
-    private fun rowButton(text: String): TextView {
-        val palette = ReaderSheetStyle.resolve(requireContext())
-        return TextView(requireContext()).apply {
-            this.text = text
-            textSize = 13f
-            typeface = requireContext().uiTypeface()
-            gravity = Gravity.CENTER
-            setTextColor(palette.accentColor)
-            setPadding(12.dpToPx(), 7.dpToPx(), 12.dpToPx(), 7.dpToPx())
-            background = UiCorner.actionSelector(
-                palette.panel,
-                palette.panelStrong,
-                UiCorner.actionRadius(requireContext())
-            )
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginStart = 8.dpToPx()
-            }
-        }
-    }
-
-    private fun showEditDialog(engine: ContentSelectConfig.SearchEngine?) {
-        val nameEdit = EditText(requireContext()).apply {
-            hint = getString(R.string.selection_search_engine_name)
-            setSingleLine(true)
-            setText(engine?.name.orEmpty())
-        }
-        val urlEdit = EditText(requireContext()).apply {
-            hint = getString(R.string.selection_search_engine_url_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
-            setText(engine?.url.orEmpty())
-        }
-        val cssEdit = EditText(requireContext()).apply {
-            hint = getString(R.string.selection_search_engine_hide_css_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            gravity = Gravity.TOP or Gravity.START
-            minLines = 3
-            maxLines = 8
-            setSingleLine(false)
-            setHorizontallyScrolling(false)
-            setText(engine?.hideCss.orEmpty())
-        }
-        val input = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16.dpToPx(), 4.dpToPx(), 16.dpToPx(), 0)
-            addView(nameEdit)
-            addView(urlEdit)
-            addView(cssEdit)
-        }
-        alert {
-            setTitle(if (engine == null) R.string.add else R.string.edit)
-            customView { input }
-            okButton {
-                val name = nameEdit.text?.toString()?.trim().orEmpty()
-                val url = urlEdit.text?.toString()?.trim().orEmpty()
-                if (name.isBlank() || url.isBlank()) {
-                    toastOnUi(R.string.cannot_empty)
-                    return@okButton
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val surfaceState = rememberAppSurfaceState(
+                        domain = AppSurfaceDomain.DIALOG,
+                        corners = SurfaceCorners.ALL
+                    )
+                    val style = surfaceState.style
+                    val palette = style.toMiuixPalette()
+                    AppSurfaceShell(
+                        state = surfaceState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.selection_search_engine_manage),
+                                    color = style.primaryText,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { dismissAllowingStateLoss() }) {
+                                    Text(stringResource(R.string.close), color = style.secondaryText)
+                                }
+                            }
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                itemsIndexed(engines, key = { _, engine -> engine.id }) { index, engine ->
+                                    Surface(
+                                        shape = RoundedCornerShape(style.panelRadius),
+                                        color = style.fieldSurface,
+                                        border = BorderStroke(1.dp, style.stroke)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = engine.name,
+                                                color = style.primaryText,
+                                                fontSize = 16.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = engine.url,
+                                                color = style.secondaryText,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(top = 4.dp)
+                                            )
+                                            if (!engine.hideCss.isNullOrBlank()) {
+                                                Text(
+                                                    text = stringResource(R.string.selection_search_engine_hide_css_enabled),
+                                                    color = style.accent,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(top = 4.dp)
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                TextButton(
+                                                    onClick = { moveEngine(index, index - 1) },
+                                                    enabled = index > 0
+                                                ) {
+                                                    Text(
+                                                        text = "↑",
+                                                        color = if (index > 0) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
+                                                    )
+                                                }
+                                                TextButton(
+                                                    onClick = { moveEngine(index, index + 1) },
+                                                    enabled = index < engines.lastIndex
+                                                ) {
+                                                    Text(
+                                                        text = "↓",
+                                                        color = if (index < engines.lastIndex) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
+                                                    )
+                                                }
+                                                TextButton(onClick = { openEditor(engine) }) {
+                                                    Text(stringResource(R.string.edit), color = style.accent)
+                                                }
+                                                TextButton(onClick = { confirmDelete(engine) }) {
+                                                    Text(stringResource(R.string.delete), color = style.danger)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.restore_default),
+                                    palette = palette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = ::restoreDefault
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.cancel),
+                                    palette = palette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.add),
+                                    palette = palette,
+                                    primary = true,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { openEditor(null) }
+                                )
+                            }
+                        }
+                    }
+                    if (editingDialogVisible) {
+                        SearchEngineEditorDialog(
+                            initial = editingTarget,
+                            onDismiss = { editingDialogVisible = false },
+                            onSave = { saved ->
+                                if (saveEditedEngine(saved)) {
+                                    editingDialogVisible = false
+                                }
+                            }
+                        )
+                    }
                 }
-                if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
-                    toastOnUi(R.string.selection_search_engine_url_error)
-                    return@okButton
-                }
-                val edited = ContentSelectConfig.SearchEngine(
-                    id = engine?.id ?: "engine_${System.currentTimeMillis()}",
-                    name = name,
-                    url = url,
-                    hideCss = cssEdit.text?.toString()?.trim().orEmpty()
-                )
-                val index = engines.indexOfFirst { it.id == edited.id }
-                if (index >= 0) {
-                    engines[index] = edited
-                } else {
-                    engines += edited
-                }
-                saveAndRefresh()
             }
-            cancelButton()
         }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        engines = ContentSelectConfig.searchEngines(requireContext())
+    }
+
+    private fun openEditor(engine: ContentSelectConfig.SearchEngine?) {
+        editingTarget = engine
+        editingDialogVisible = true
+    }
+
+    private fun restoreDefault() {
+        ContentSelectConfig.resetSearchEngines(requireContext())
+        engines = ContentSelectConfig.searchEngines(requireContext())
+        onChanged?.invoke()
+    }
+
+    private fun moveEngine(from: Int, to: Int) {
+        if (from !in engines.indices || to !in engines.indices || from == to) return
+        val mutable = engines.toMutableList()
+        val moved = mutable.removeAt(from)
+        mutable.add(to, moved)
+        saveAndRefresh(mutable)
+    }
+
+    private fun saveEditedEngine(edited: ContentSelectConfig.SearchEngine): Boolean {
+        val name = edited.name.trim()
+        val url = edited.url.trim()
+        if (name.isBlank() || url.isBlank()) {
+            toastOnUi(R.string.cannot_empty)
+            return false
+        }
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+            toastOnUi(R.string.selection_search_engine_url_error)
+            return false
+        }
+        val normalized = edited.copy(
+            name = name,
+            url = url,
+            hideCss = edited.hideCss?.trim().orEmpty()
+        )
+        val mutable = engines.toMutableList()
+        val index = mutable.indexOfFirst { it.id == normalized.id }
+        if (index >= 0) {
+            mutable[index] = normalized
+        } else {
+            mutable += normalized
+        }
+        saveAndRefresh(mutable)
+        return true
     }
 
     private fun confirmDelete(engine: ContentSelectConfig.SearchEngine) {
-        alert {
-            setTitle(R.string.delete)
-            setMessage(engine.name)
-            yesButton {
-                engines.removeAll { it.id == engine.id }
-                if (engines.isEmpty()) {
-                    engines = ContentSelectConfig.defaultSearchEngines.toMutableList()
-                }
-                saveAndRefresh()
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = engine.name,
+            dangerPositive = true,
+            onPositive = {
+                val mutable = engines.filterNot { it.id == engine.id }
+                val next = mutable.ifEmpty { ContentSelectConfig.defaultSearchEngines.toList() }
+                saveAndRefresh(next)
             }
-            noButton()
-        }
+        )
     }
 
-    private fun saveAndRefresh() {
-        ContentSelectConfig.saveSearchEngines(requireContext(), engines)
-        engines = ContentSelectConfig.searchEngines(requireContext()).toMutableList()
-        renderList()
+    private fun saveAndRefresh(updated: List<ContentSelectConfig.SearchEngine>) {
+        ContentSelectConfig.saveSearchEngines(requireContext(), updated)
+        engines = ContentSelectConfig.searchEngines(requireContext())
         onChanged?.invoke()
+    }
+}
+
+@Composable
+private fun SearchEngineEditorDialog(
+    initial: ContentSelectConfig.SearchEngine?,
+    onDismiss: () -> Unit,
+    onSave: (ContentSelectConfig.SearchEngine) -> Unit
+) {
+    val style = rememberAppDialogStyle()
+    val palette = style.toMiuixPalette()
+    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var url by remember(initial) { mutableStateOf(initial?.url.orEmpty()) }
+    var hideCss by remember(initial) { mutableStateOf(initial?.hideCss.orEmpty()) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        AppDialogFrame(
+            title = stringResource(if (initial == null) R.string.add else R.string.edit),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AppDialogTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = stringResource(R.string.selection_search_engine_name),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AppDialogTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = stringResource(R.string.selection_search_engine_url_hint),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AppDialogTextField(
+                        value = hideCss,
+                        onValueChange = { hideCss = it },
+                        label = stringResource(R.string.selection_search_engine_hide_css_hint),
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            actions = {
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.cancel),
+                    palette = palette,
+                    cornerRadius = style.actionRadius,
+                    onClick = onDismiss
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.ok),
+                    palette = palette,
+                    primary = true,
+                    cornerRadius = style.actionRadius,
+                    onClick = {
+                        onSave(
+                            ContentSelectConfig.SearchEngine(
+                                id = initial?.id ?: "engine_${System.currentTimeMillis()}",
+                                name = name,
+                                url = url,
+                                hideCss = hideCss
+                            )
+                        )
+                    }
+                )
+            }
+        )
     }
 }

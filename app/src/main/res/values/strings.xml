@@ -3352,7 +3352,7 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="illustration_unified_note">Shared note</string>
     <string name="illustration_note_hint">Markdown supported; leave empty for no note</string>
     <string name="illustration_view_note">View note</string>
-    <string name="illustration_note_image_unit">Illustration %1$d (of %2$d)</string>
+    <string name="illustration_note_media_unit">Media %1$d (of %2$d)</string>
     <string name="illustration_note_audio_unit">Audio %1$d</string>
     <string name="illustration_list_mode">List</string>
     <string name="illustration_grid_mode">Grid</string>
@@ -3589,4 +3589,6 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="cache_manage_review_cached_progress">Reviews %1$d/%2$d</string>
     <string name="review_update_banner_text">New reviews available</string>
     <string name="review_update_banner_action">Refresh</string>
+    <string name="code_view">Code view</string>
+    <string name="code_edit">Code edit</string>
 </resources>
