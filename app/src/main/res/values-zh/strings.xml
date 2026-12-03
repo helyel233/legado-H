@@ -2944,6 +2944,8 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="menu_current_option">当前</string>
     <string name="menu_sync_cache_review">缓存评论</string>
     <string name="ps_sync_cache_review">缓存书籍时抓取评论快照（段评/章评/书评）。关闭后不再抓取，已缓存的评论仍可离线查看，段评预热同步停止。</string>
+    <string name="menu_auto_prune_old_review_cache">自动清理已读评论缓存</string>
+    <string name="ps_auto_prune_old_review_cache">顺序阅读时自动清理当前阅读 2 章之前的评论缓存（保留书评）。手动点击抓取与预取快照会一并删除；跳章后继续读两章会永久删除原进度缓存，纯快照模式下需重新联网抓取。</string>
     <string name="menu_auto_download_review">自动下载评论</string>
     <string name="ps_auto_download_review">阅读或书架刷新时，按正文预下载窗口自动执行评论下载；关闭后仅手动触发。</string>
     <string name="review_preheat_wifi_only_on">已开启：段评预热仅在WiFi/以太网下进行</string>

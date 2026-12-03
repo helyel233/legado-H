@@ -3156,6 +3156,8 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="menu_current_option">Current</string>
     <string name="menu_sync_cache_review">Cache reviews</string>
     <string name="ps_sync_cache_review">Capture review snapshots (paragraph/chapter/book reviews) while caching books. When off, no new snapshots are captured and review pre-caching stops; existing snapshots stay readable offline.</string>
+    <string name="menu_auto_prune_old_review_cache">Auto-clean read review cache</string>
+    <string name="ps_auto_prune_old_review_cache">Automatically removes review cache more than 2 chapters behind your reading progress (keeps book reviews). Both manually opened and pre-cached snapshots are deleted; jumping ahead and reading 2 chapters permanently removes the earlier progress cache.</string>
     <string name="menu_auto_download_review">Auto-download reviews</string>
     <string name="ps_auto_download_review">Run review downloads within the text pre-download window when reading or refreshing the bookshelf; when off, downloads are manual only.</string>
     <string name="review_preheat_wifi_only_on">On: review pre-caching runs on Wi-Fi/Ethernet only</string>

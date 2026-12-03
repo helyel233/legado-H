@@ -35,6 +35,9 @@ interface BookChapterDao {
     @Query("select count(url) from chapters where bookUrl = :bookUrl")
     fun getChapterCount(bookUrl: String): Int
 
+    @Query("SELECT url FROM chapters WHERE bookUrl = :bookUrl AND `index` >= :start ORDER BY `index`")
+    fun chapterUrlsFrom(bookUrl: String, start: Int): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg bookChapter: BookChapter)
 

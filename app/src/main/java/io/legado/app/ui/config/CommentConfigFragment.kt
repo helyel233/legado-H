@@ -70,6 +70,13 @@ class CommentConfigFragment : ComposeSettingFragment() {
                             summary = str(R.string.ps_sync_cache_review),
                             defaultValue = true
                         ),
+                        switch(
+                            key = PreferKey.autoPruneOldReviewCache,
+                            title = str(R.string.menu_auto_prune_old_review_cache),
+                            summary = str(R.string.ps_auto_prune_old_review_cache),
+                            defaultValue = true,
+                            visible = cacheEnabled
+                        ),
                         SettingChoiceSpec(
                             key = PreferKey.reviewOpenMode,
                             title = str(R.string.menu_review_open_mode),

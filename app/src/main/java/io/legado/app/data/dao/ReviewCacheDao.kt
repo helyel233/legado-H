@@ -65,6 +65,9 @@ interface ReviewCacheDao {
     @Query("DELETE FROM review_cache WHERE bookUrl = :bookUrl AND chapterUrl = :chapterUrl")
     fun deleteChapter(bookUrl: String, chapterUrl: String): Int
 
+    @Query("DELETE FROM review_cache WHERE bookUrl = :bookUrl AND chapterUrl IN (:chapterUrls)")
+    fun deleteByChapterUrls(bookUrl: String, chapterUrls: List<String>): Int
+
     @Query("DELETE FROM review_cache WHERE bookUrl = :bookUrl")
     fun deleteByBook(bookUrl: String): Int
 

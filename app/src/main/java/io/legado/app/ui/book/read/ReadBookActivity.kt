@@ -2268,6 +2268,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (relativePosition == 0) {
                 upSeekBarProgress()
                 preheatReviewSnapshots()
+                maybePruneOldReviewCache()
                 updateRecoveryActionBar()
             }
             loadStates = false
@@ -2284,6 +2285,17 @@ class ReadBookActivity : BaseReadBookActivity(),
         val book = ReadBook.book ?: return
         ReviewWindowPrefetcher.prefetch(book)
         warmUpCommentWebView()
+    }
+
+    private fun maybePruneOldReviewCache() {
+        if (!AppConfig.autoPruneOldReviewCache) return
+        val bookUrl = ReadBook.book?.bookUrl?.takeIf { it.isNotBlank() } ?: return
+        val chapterIndex = ReadBook.durChapterIndex
+        lifecycleScope.launch(IO) {
+            runCatching {
+                ReviewSnapshotStore.pruneOldChaptersIfSequential(bookUrl, chapterIndex)
+            }
+        }
     }
 
     /**

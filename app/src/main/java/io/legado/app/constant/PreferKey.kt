@@ -607,6 +607,7 @@ object PreferKey {
 
     // legadoC 评论体系
     const val syncCacheReview = "syncCacheReview"
+    const val autoPruneOldReviewCache = "autoPruneOldReviewCache"
     const val cacheReviewReplies = "cacheReviewReplies"
     const val autoDownloadReview = "autoDownloadReview"
     const val cacheReviewAvatars = "cacheReviewAvatars"

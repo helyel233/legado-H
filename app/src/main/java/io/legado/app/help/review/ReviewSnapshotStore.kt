@@ -124,6 +124,9 @@ object ReviewSnapshotStore {
 
     private val lastPruneAt = ConcurrentHashMap<String, Long>()
 
+    /** 每本书最近两次加载的章节序号 (prevPrev to prev)，放进程级避免 Activity 重建重置 */
+    private val readingIndexHistory = ConcurrentHashMap<String, Pair<Int?, Int>>()
+
     /**
      * 章评 tab 补充快照的保留 buttonSrc：主键 = (真实章节 url, CHAPTER_TAB_SRC)，
      * 每章只存一份，与该章评论按钮的段评快照互不覆盖。
@@ -744,6 +747,44 @@ object ReviewSnapshotStore {
             } else if (book.bookUrl.isNotBlank()) {
                 invalidateBookCache(book.bookUrl)
             }
+        }
+        return removed
+    }
+
+    /**
+     * 顺序前进阅读时自动删除当前章 2 章之前的评论缓存（保留书评 `__book_tab__`）。
+     * 按当前目录 URL 集合反查差集并按 500 条分片删除，避免目录前插错位与 SQLite 参数上限崩溃。
+     */
+    fun pruneOldChaptersIfSequential(bookUrl: String, durChapterIndex: Int): Int {
+        if (bookUrl.isBlank() || durChapterIndex < 0) return 0
+        val shouldRun = synchronized(readingIndexHistory) {
+            val history = readingIndexHistory[bookUrl]
+            val prevPrev = history?.first
+            val prev = history?.second
+            // 同章重排/旋屏不推进轨迹，避免打断顺序阅读判定
+            if (prev == durChapterIndex) return 0
+            readingIndexHistory[bookUrl] = prev to durChapterIndex
+            ReviewPrunePolicy.shouldPrune(prevPrev, prev, durChapterIndex)
+        }
+        if (!shouldRun) return 0
+        val cachedUrls = appDb.reviewCacheDao.chapterUrlsForBook(bookUrl)
+        if (cachedUrls.isEmpty()) return 0
+        val keepFrom = ReviewPrunePolicy.keepFrom(durChapterIndex)
+        val keepUrlSet = appDb.bookChapterDao.chapterUrlsFrom(bookUrl, keepFrom).toHashSet()
+        val toDelete = ReviewPrunePolicy.selectUrlsToDelete(
+            cachedUrls = cachedUrls,
+            keepUrlSet = keepUrlSet,
+            bookTabUrl = BOOK_TAB_CHAPTER_URL,
+        )
+        if (toDelete.isEmpty()) return 0
+        var removed = 0
+        for (chunk in toDelete.chunked(ReviewPrunePolicy.DELETE_CHUNK_SIZE)) {
+            removed += appDb.reviewCacheDao.deleteByChapterUrls(bookUrl, chunk)
+        }
+        if (removed > 0) {
+            invalidateBookCache(bookUrl)
+            // lastAccessAtCache 键为 SHA-256 无法按 bookUrl 前缀过滤，整表清空仅使下次命中补刷一次访问时间
+            lastAccessAtCache.clear()
         }
         return removed
     }

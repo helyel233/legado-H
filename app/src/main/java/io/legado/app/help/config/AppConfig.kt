@@ -1881,6 +1881,13 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefBoolean(PreferKey.syncCacheReview, value)
         }
 
+    /** 阅读顺序前进时自动清理当前 2 章之前的评论缓存（保留书评） */
+    var autoPruneOldReviewCache: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.autoPruneOldReviewCache, true)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.autoPruneOldReviewCache, value)
+        }
+
     /**
      * 缓存评论快照时保存楼中楼/回复内容。
      * 关闭后所有评论快照（段评、章评、书评）都不包含回复层；
