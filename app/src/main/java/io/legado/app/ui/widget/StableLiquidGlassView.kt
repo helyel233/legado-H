@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import com.qmdeve.liquidglass.Config
 import com.qmdeve.liquidglass.LiquidGlass
 import io.legado.app.utils.dpToPx
+import kotlin.math.ceil
 
 /**
  * Stable wrapper for com.qmdeve.liquidglass.LiquidGlass.
@@ -42,7 +43,9 @@ class StableLiquidGlassView @JvmOverloads constructor(
     // 单帧内重复 rebuild 只排队一次，避免配置持续失败时堆积大量 post 与反复 removeView
     private var rebuildPending = false
 
-    private var cornerRadius = 40f.dpToPx()
+    private var clipCornerRadius = 40f.dpToPx()
+    private var shaderCornerRadius = 40f.dpToPx()
+    private var topCornersOnly = false
     private var refractionHeight = 20f.dpToPx()
     private var refractionOffset = 70f.dpToPx()
     private var tintAlpha = 0f
@@ -54,7 +57,8 @@ class StableLiquidGlassView @JvmOverloads constructor(
     private var pixelSafePill = false
     private val roundedOutlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, cornerRadius)
+            val extra = if (topCornersOnly) ceil(clipCornerRadius).toInt() else 0
+            outline.setRoundRect(0, 0, view.width, view.height + extra, clipCornerRadius)
         }
     }
 
@@ -108,7 +112,17 @@ class StableLiquidGlassView @JvmOverloads constructor(
     }
 
     fun setCornerRadius(value: Float) {
-        cornerRadius = value.coerceIn(0f, (height.takeIf { it > 0 } ?: Int.MAX_VALUE).toFloat() / 2f)
+        val clamped = value.coerceIn(0f, (height.takeIf { it > 0 } ?: Int.MAX_VALUE).toFloat() / 2f)
+        clipCornerRadius = clamped
+        shaderCornerRadius = if (topCornersOnly) 0f else clamped
+        applyRoundedOutline()
+        applyConfig()
+    }
+
+    fun setTopCornersOnly(enabled: Boolean) {
+        if (topCornersOnly == enabled) return
+        topCornersOnly = enabled
+        shaderCornerRadius = if (enabled) 0f else clipCornerRadius
         applyRoundedOutline()
         applyConfig()
     }
@@ -185,7 +199,7 @@ class StableLiquidGlassView @JvmOverloads constructor(
     }
 
     private fun applyRoundedOutline() {
-        if (cornerRadius <= 0f) {
+        if (clipCornerRadius <= 0f) {
             outlineProvider = null
             clipToOutline = false
             return
@@ -295,7 +309,7 @@ class StableLiquidGlassView @JvmOverloads constructor(
 
     private fun effectiveShaderCornerRadius(width: Int, height: Int): Float {
         val maxRadius = height / 2f
-        return cornerRadius.coerceIn(0f, maxRadius)
+        return shaderCornerRadius.coerceIn(0f, maxRadius)
     }
 
     private fun effectiveRefractionHeight(width: Int, height: Int): Float {
