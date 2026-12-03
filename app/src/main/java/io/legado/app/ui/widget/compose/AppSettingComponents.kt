@@ -339,6 +339,14 @@ fun AppManagementCard(
             indication = null,
             onClick = onClick
         )
+        // 只有长按（例如集合封面删图）也要能触发，combinedClickable 的 onClick 不可为空
+        hapticLongClick != null -> Modifier.combinedClickable(
+            enabled = enabled,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = {},
+            onLongClick = hapticLongClick
+        )
         else -> Modifier
     }
     val solidBackground = Modifier.appSettingPanelBackground(
