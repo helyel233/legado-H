@@ -101,33 +101,18 @@ data class ImageColumn(
     }
 
     /**
-     * 「已缓存」角标：气泡右上角采用主题强调色实心点 + 高对比度外环描边。
-     *
-     * 画在绘制层而不是把标记焊进 src：书源原生 SVG 气泡无法重建模板，
-     * 且状态变化只需重绘这一行，不必重排整章。外环衬底避免在小字号或深色模式下
-     * 与气泡轮廓/背景混色导致辨识度下降。
+     * 「已缓存」角标：气泡右上角单一点标记，无外环描边。
+     * 画在绘制层而不是把标记焊进 src：状态变化只需重绘这一行，不必重排整章。
      */
     private fun drawReviewCacheMark(canvas: Canvas, rectF: RectF) {
         val side = minOf(rectF.width(), rectF.height())
-        val radius = (side * 0.21f).coerceAtLeast(2.0f.dpToPx())
-        val cx = rectF.right - radius * 0.90f
-        val cy = rectF.top + radius * 0.90f
-        val markColor = ParagraphBubbleRenderer.resolveCachedMarkColorInt()
-        val haloColor = ParagraphBubbleRenderer.contrastHaloColorInt(markColor)
-        val haloExtra = (radius * 0.28f).coerceAtLeast(0.7f.dpToPx())
-        // 共用画笔：颜色/线宽每帧按需设置，避免绘制路径里每帧每个气泡 new 一把
+        val radius = (side * 0.14f).coerceAtLeast(2.2f.dpToPx())
+        val cx = rectF.right - radius * 1.05f
+        val cy = rectF.top + radius * 1.05f
         val paint = reviewCacheMarkPaint
         paint.style = Paint.Style.FILL
-        paint.color = haloColor
-        canvas.drawCircle(cx, cy, radius + haloExtra, paint)
-
-        paint.color = markColor
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = (radius * 0.34f).coerceAtLeast(0.8f.dpToPx())
+        paint.color = ParagraphBubbleRenderer.resolveCachedMarkColorInt()
         canvas.drawCircle(cx, cy, radius, paint)
-
-        paint.style = Paint.Style.FILL
-        canvas.drawCircle(cx, cy, radius * 0.62f, paint)
     }
 
     private fun drawVideo(view: ContentTextView, canvas: Canvas) {
