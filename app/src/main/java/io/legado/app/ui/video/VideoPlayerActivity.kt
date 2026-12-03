@@ -51,8 +51,8 @@ import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameJava
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameSource
 import io.legado.app.help.webView.WebViewPool
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
@@ -942,22 +942,27 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             callBackBookEnd()
             viewModel.removeFromBookshelf { super.finish() }
         } else {
-            val dialog = alert(title = getString(R.string.add_to_bookshelf)) {
-                setMessage(getString(R.string.check_add_bookshelf, book.name))
-                okButton {
+            showComposeConfirmDialog(
+                title = getString(R.string.add_to_bookshelf),
+                message = getString(R.string.check_add_bookshelf, book.name),
+                positiveText = getString(R.string.ok),
+                negativeText = getString(R.string.no),
+                onPositive = {
                     VideoPlay.book?.removeType(BookType.notShelf)
                     VideoPlay.book?.save()
                     VideoPlay.inBookshelf = true
                     setResult(RESULT_OK)
                     callBackBookEnd()
                     super.finish()
-                }
-                noButton {
+                },
+                onNegative = {
                     callBackBookEnd()
                     viewModel.removeFromBookshelf { super.finish() }
+                },
+                onDismissAction = {
+                    shelfExitRequestGate.cancel()
                 }
-            }
-            dialog.setOnCancelListener { shelfExitRequestGate.cancel() }
+            )
         }
     }
 

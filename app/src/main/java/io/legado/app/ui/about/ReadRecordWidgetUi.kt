@@ -32,8 +32,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.help.config.CoverCollectionManager.isRealCoverPath
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
+import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.lib.theme.themeMutedColorOrDefault
 import io.legado.app.model.BookCover
 import io.legado.app.help.glide.ImageLoader
@@ -91,17 +91,17 @@ fun Context.showReadRecordBookActionDialog(
     fallbackName: String? = null,
     onDeleteRecord: () -> Unit
 ) {
-    alert(title) {
-        items(
-            listOf(
-                getString(R.string.read_record_open_book_info),
-                getString(R.string.read_record_delete_entry)
-            )
-        ) { _, _, index ->
-            when (index) {
-                0 -> openReadRecordBookInfo(book, fallbackName)
-                1 -> onDeleteRecord()
-            }
+    findAppCompatActivity()?.showComposeActionListDialog(
+        title = title,
+        labels = listOf(
+            getString(R.string.read_record_open_book_info),
+            getString(R.string.read_record_delete_entry)
+        ),
+        dangerIndices = setOf(1)
+    ) { index ->
+        when (index) {
+            0 -> openReadRecordBookInfo(book, fallbackName)
+            1 -> onDeleteRecord()
         }
     }
 }

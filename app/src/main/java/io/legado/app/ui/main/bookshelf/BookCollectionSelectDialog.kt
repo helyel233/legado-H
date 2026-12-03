@@ -7,7 +7,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.EditText
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -21,7 +20,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookCollectionWithItems
 import io.legado.app.databinding.DialogBookCollectionSelectBinding
 import io.legado.app.databinding.ItemBookCollectionSelectBinding
-import io.legado.app.lib.dialogs.alert
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.startActivity
@@ -170,15 +169,12 @@ class BookCollectionSelectDialog() : BaseBottomSheetDialogFragment(R.layout.dial
     }
 
     private fun showNewCollectionDialog() {
-        val editText = EditText(requireContext()).apply {
-            hint = getString(R.string.book_collection_name_hint)
-            setSingleLine()
-        }
-        alert(titleResource = R.string.new_book_collection) {
-            customView { editText }
-            okButton {
-                val name = editText.text?.toString()?.trim().orEmpty()
-                if (name.isBlank()) return@okButton
+        showComposeTextInputDialog(
+            title = getString(R.string.new_book_collection),
+            hint = getString(R.string.book_collection_name_hint),
+            onPositive = { raw ->
+                val name = raw.trim()
+                if (name.isBlank()) return@showComposeTextInputDialog
                 lifecycleScope.launch(Dispatchers.IO) {
                     val collectionId = appDb.bookCollectionDao.createCollection(name)
                     appDb.bookCollectionDao.addBookUrls(collectionId, bookUrls)
@@ -196,22 +192,18 @@ class BookCollectionSelectDialog() : BaseBottomSheetDialogFragment(R.layout.dial
                     }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun renameCollection(item: CollectionSelectItem) {
         val collection = item.source.collection
-        val editText = EditText(requireContext()).apply {
-            hint = getString(R.string.book_collection_name_hint)
-            setSingleLine()
-            setText(collection.name)
-        }
-        alert(titleResource = R.string.rename) {
-            customView { editText }
-            okButton {
-                val name = editText.text?.toString()?.trim().orEmpty()
-                if (name.isBlank() || name == collection.name) return@okButton
+        showComposeTextInputDialog(
+            title = getString(R.string.rename),
+            hint = getString(R.string.book_collection_name_hint),
+            initialValue = collection.name,
+            onPositive = { raw ->
+                val name = raw.trim()
+                if (name.isBlank() || name == collection.name) return@showComposeTextInputDialog
                 lifecycleScope.launch(Dispatchers.IO) {
                     appDb.bookCollectionDao.update(collection.copy(name = name))
                     withContext(Dispatchers.Main) {
@@ -220,8 +212,7 @@ class BookCollectionSelectDialog() : BaseBottomSheetDialogFragment(R.layout.dial
                     }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun addToCollection(item: CollectionSelectItem) {

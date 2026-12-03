@@ -16,9 +16,9 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookCharacter
 import io.legado.app.help.character.BookCharacterIdentityMigrator
 import io.legado.app.help.readaloud.ReadAloudConfigChangeNotifier
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.character.compose.CharacterManageScreen
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
@@ -122,9 +122,13 @@ class BookCharacterManageActivity : BaseActivity<ViewBinding>(
     }
 
     private fun delete(character: BookCharacter) {
-        alert(appCtx.getString(R.string.bchar_delete_character)) {
-            setMessage(appCtx.getString(R.string.bchar_delete_related_relations_will_also, character.displayName()))
-            yesButton {
+        showComposeConfirmDialog(
+            title = appCtx.getString(R.string.bchar_delete_character),
+            message = appCtx.getString(R.string.bchar_delete_related_relations_will_also, character.displayName()),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch {
                     withContext(IO) {
                         appDb.bookCharacterDao.deleteCharacterWithRelations(character)
@@ -134,8 +138,7 @@ class BookCharacterManageActivity : BaseActivity<ViewBinding>(
                     setResult(Activity.RESULT_OK)
                 }
             }
-            noButton()
-        }
+        )
     }
 
     companion object {

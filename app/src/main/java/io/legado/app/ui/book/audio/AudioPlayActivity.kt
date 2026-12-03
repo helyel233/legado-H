@@ -2,7 +2,6 @@ package io.legado.app.ui.book.audio
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -22,11 +21,9 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.ActivityAudioPlayBinding
-import io.legado.app.databinding.DialogDownloadChoiceBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
 import io.legado.app.model.inheritNotShelfStateFrom
@@ -39,6 +36,8 @@ import io.legado.app.ui.book.cache.CacheManageViewModel
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextFormDialog
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.applyNavigationBarPadding
@@ -62,7 +61,6 @@ import java.util.Locale
 import io.legado.app.ui.book.audio.config.AudioSkipCredits
 import com.dirror.lyricviewx.OnPlayClickListener
 import io.legado.app.lib.theme.ThemeStore.Companion.accentColor
-import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
 import io.legado.app.ui.book.audio.SliderPopup.Companion.TIMER
@@ -282,32 +280,21 @@ class AudioPlayActivity :
         }
     }
 
-    /**
-     * bg_edit 是静态 @color/btn_bg_press 描边，主题包「边框线色」改色对它不生效。
-     * 只在 inflate 出的实底 drawable 上覆盖 stroke 颜色，填充/圆角/padding 保持 XML 原值。
-     */
-    private fun applyThemeEditBorder(vararg fields: android.widget.EditText) {
-        fields.forEach { field ->
-            (field.background as? GradientDrawable)
-                ?.setStroke(1.dpToPx(), UiCorner.borderLineColor(field.context))
-        }
-    }
-
     private fun showAudioCacheRangeDialog(book: Book) {
-        alert(titleResource = R.string.offline_cache) {
-            val total = book.totalChapterNum.takeIf { it > 0 } ?: AudioPlay.simulatedChapterSize
-            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                editStart.setText((book.durChapterIndex + 1).coerceAtLeast(1).toString())
-                editEnd.setText(total.coerceAtLeast(1).toString())
-                applyThemeEditBorder(editStart, editEnd)
-            }
-            customView { alertBinding.root }
-            okButton {
+        val total = book.totalChapterNum.takeIf { it > 0 } ?: AudioPlay.simulatedChapterSize
+        showComposeTextFormDialog(
+            title = getString(R.string.offline_cache),
+            labels = listOf(getString(R.string.start), getString(R.string.end)),
+            initialValues = listOf(
+                (book.durChapterIndex + 1).coerceAtLeast(1).toString(),
+                total.coerceAtLeast(1).toString()
+            ),
+            numericFields = setOf(0, 1),
+            onPositive = { values ->
                 lifecycleScope.launch {
-                    val start = alertBinding.editStart.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(1) ?: 1
-                    val end = alertBinding.editEnd.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(start) ?: total.coerceAtLeast(start)
+                    val start = values.getOrNull(0)?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                    val end = values.getOrNull(1)?.trim()?.toIntOrNull()?.coerceAtLeast(start)
+                        ?: total.coerceAtLeast(start)
                     val chapters = withContext(IO) {
                         appDb.bookChapterDao.getChapterList(book.bookUrl, start - 1, end - 1)
                     }
@@ -328,8 +315,7 @@ class AudioPlayActivity :
                     }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun updatePlayModeIcon() {
@@ -438,9 +424,11 @@ class AudioPlayActivity :
             callBackBookEnd()
             viewModel.removeFromBookshelf { super.finish() }
         } else {
-            val dialog = alert(title = getString(R.string.add_to_bookshelf)) {
-                setMessage(getString(R.string.check_add_bookshelf, book.name))
-                okButton {
+            showComposeConfirmDialog(
+                title = getString(R.string.add_to_bookshelf),
+                message = getString(R.string.check_add_bookshelf, book.name),
+                negativeText = getString(R.string.no),
+                onPositive = {
                     AudioPlay.book?.removeType(BookType.notShelf)
                     AudioPlay.book?.save()
                     SourceCallBack.callBackBook(SourceCallBack.ADD_BOOK_SHELF, AudioPlay.bookSource, AudioPlay.book)
@@ -448,13 +436,13 @@ class AudioPlayActivity :
                     setResult(RESULT_OK)
                     callBackBookEnd()
                     super.finish()
-                }
-                noButton {
+                },
+                onNegative = {
                     callBackBookEnd()
                     viewModel.removeFromBookshelf { super.finish() }
-                }
-            }
-            dialog.setOnCancelListener { shelfExitRequestGate.cancel() }
+                },
+                onDismissAction = { shelfExitRequestGate.cancel() }
+            )
         }
     }
 

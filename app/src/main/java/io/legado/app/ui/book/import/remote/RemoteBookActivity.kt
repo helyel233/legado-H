@@ -15,12 +15,12 @@ import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.remote.RemoteBook
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.import.BaseImportBookActivity
 import io.legado.app.ui.widget.SelectActionBar
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.ArchiveUtils
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.find
@@ -212,17 +212,17 @@ class RemoteBookActivity : BaseImportBookActivity<RemoteBookViewModel>(),
         remoteBook: RemoteBook,
         onDownloadFinish: (() -> Unit)? = null
     ) {
-        alert(
-            R.string.draw,
-            R.string.archive_not_found
-        ) {
-            okButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.archive_not_found),
+            positiveText = getString(R.string.ok),
+            negativeText = getString(R.string.no),
+            onPositive = {
                 viewModel.addToBookshelf(hashSetOf(remoteBook)) {
                     onDownloadFinish?.invoke()
                 }
             }
-            noButton()
-        }
+        )
     }
 
     override fun startRead(remoteBook: RemoteBook) {
@@ -246,15 +246,18 @@ class RemoteBookActivity : BaseImportBookActivity<RemoteBookViewModel>(),
     }
 
     override fun addToBookShelfAgain(remoteBook: RemoteBook) {
-        alert(getString(R.string.sure), appCtx.getString(R.string.ui_book_add_bookshelf_again)) {
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.sure),
+            message = appCtx.getString(R.string.ui_book_add_bookshelf_again),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            onPositive = {
                 binding.refreshProgressBar.isAutoLoading = true
                 viewModel.addToBookshelf(hashSetOf(remoteBook)) {
                     binding.refreshProgressBar.isAutoLoading = false
                 }
             }
-            noButton()
-        }
+        )
     }
 
 }

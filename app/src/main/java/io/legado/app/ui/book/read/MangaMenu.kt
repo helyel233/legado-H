@@ -19,8 +19,8 @@ import io.legado.app.R
 import io.legado.app.databinding.ViewMangaMenuBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.source.getSourceType
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.secondaryTextColor
@@ -244,13 +244,14 @@ class MangaMenu @JvmOverloads constructor(
         val chapterViewLongClickListener = OnLongClickListener {
             val url = tvChapterUrl.text.toString().trim()
             if (url.isNotBlank()) {
-                context.alert(R.string.open_fun) {
-                    setMessage(R.string.use_browser_open)
-                    okButton {
+                context.showComposeConfirmDialog(
+                    title = context.getString(R.string.open_fun),
+                    message = context.getString(R.string.use_browser_open),
+                    negativeText = context.getString(R.string.no),
+                    onPositive = {
                         context.openUrl(url)
                     }
-                    noButton()
-                }
+                )
             }
             true
         }

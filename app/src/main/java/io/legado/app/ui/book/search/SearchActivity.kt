@@ -39,7 +39,6 @@ import io.legado.app.data.entities.SearchKeyword
 import io.legado.app.databinding.ActivityBookSearchBinding
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.Selector
 import io.legado.app.lib.theme.TopBarSearchStyle
 import io.legado.app.lib.theme.UiCorner
@@ -55,6 +54,7 @@ import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.applyGlassDomain
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.applyNavigationBarMargin
 import io.legado.app.utils.applyTint
@@ -605,26 +605,27 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         }
         viewModel.searchFinishLiveData.observe(this) { isEmpty ->
             if (!isEmpty || viewModel.searchScope.isAll()) return@observe
-            alert(appCtx.getString(R.string.ui_book_no_search_results)) {
-                val precisionSearch = appCtx.getPrefBoolean(PreferKey.precisionSearch)
-                val displayScope = viewModel.searchScope.display
-                if (precisionSearch) {
-                    setMessage(appCtx.getString(R.string.ui_book_no_results_group_disable_precise, displayScope))
-                    yesButton {
-                        appCtx.putPrefBoolean(PreferKey.precisionSearch, false)
-                        viewModel.searchKey = ""
-                        viewModel.search(searchView.query.toString())
-                    }
+            val precisionSearch = appCtx.getPrefBoolean(PreferKey.precisionSearch)
+            val displayScope = viewModel.searchScope.display
+            showComposeConfirmDialog(
+                title = appCtx.getString(R.string.ui_book_no_search_results),
+                message = if (precisionSearch) {
+                    appCtx.getString(R.string.ui_book_no_results_group_disable_precise, displayScope)
                 } else {
-                    setMessage(appCtx.getString(R.string.ui_book_no_results_group_switch_all, displayScope))
-                    yesButton {
+                    appCtx.getString(R.string.ui_book_no_results_group_switch_all, displayScope)
+                },
+                positiveText = getString(R.string.yes),
+                negativeText = getString(R.string.no),
+                onPositive = {
+                    if (precisionSearch) {
+                        appCtx.putPrefBoolean(PreferKey.precisionSearch, false)
+                    } else {
                         viewModel.searchScope.update("")
-                        viewModel.searchKey = ""
-                        viewModel.search(searchView.query.toString())
                     }
+                    viewModel.searchKey = ""
+                    viewModel.search(searchView.query.toString())
                 }
-                noButton()
-            }
+            )
         }
     }
 
@@ -703,13 +704,16 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun alertClearHistory() {
-        alert(R.string.draw) {
-            setMessage(R.string.sure_clear_search_history)
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_clear_search_history),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 viewModel.clearHistory()
             }
-            noButton()
-        }
+        )
     }
 
     override fun finish() {

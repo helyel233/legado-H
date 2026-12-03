@@ -8,9 +8,6 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
 import androidx.activity.addCallback
 import androidx.core.view.isGone
 import androidx.activity.viewModels
@@ -30,8 +27,9 @@ import io.legado.app.help.book.isNotShelf
 import io.legado.app.help.book.shelfKey
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.manage.BookshelfManageViewModel
 import io.legado.app.ui.glass.GlassSamplingDomain
@@ -223,16 +221,13 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
             val collection = withContext(Dispatchers.IO) {
                 appDb.bookCollectionDao.getCollection(collectionId)
             } ?: return@launch
-            val editText = EditText(this@BookCollectionActivity).apply {
-                hint = getString(R.string.book_collection_name_hint)
-                setSingleLine()
-                setText(collection.name)
-            }
-            alert(titleResource = R.string.rename) {
-                customView { editText }
-                okButton {
-                    val name = editText.text?.toString()?.trim().orEmpty()
-                    if (name.isBlank() || name == collection.name) return@okButton
+            showComposeTextInputDialog(
+                title = getString(R.string.rename),
+                hint = getString(R.string.book_collection_name_hint),
+                initialValue = collection.name,
+                onPositive = { raw ->
+                    val name = raw.trim()
+                    if (name.isBlank() || name == collection.name) return@showComposeTextInputDialog
                     lifecycleScope.launch(Dispatchers.IO) {
                         appDb.bookCollectionDao.update(collection.copy(name = name))
                         withContext(Dispatchers.Main) {
@@ -240,8 +235,7 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
                         }
                     }
                 }
-                cancelButton()
-            }
+            )
         }
     }
 
@@ -438,30 +432,22 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
     private fun alertDeleteSelectedBooks() {
         val books = selectedBookList()
         if (books.isEmpty()) return
-        alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
-            var deleteOriginalCheckBox: CheckBox? = null
-            val checks = LinearLayout(this@BookCollectionActivity).apply {
-                setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-            }
-            if (books.any { it.isLocal }) {
-                deleteOriginalCheckBox = CheckBox(this@BookCollectionActivity).apply {
-                    setText(R.string.delete_book_file)
-                    isChecked = LocalConfig.deleteBookOriginal
-                }
-                checks.addView(deleteOriginalCheckBox)
-            }
-            if (checks.childCount > 0) {
-                customView { checks }
-            }
-            okButton {
-                deleteOriginalCheckBox?.let {
-                    LocalConfig.deleteBookOriginal = it.isChecked
-                }
-                manageViewModel.deleteBook(books, deleteOriginalCheckBox?.isChecked == true)
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            // 没有本地书就没有原文件可删，不渲染复选框，回调拿到的是 advancedCheckboxDefault
+            advancedCheckboxLabel = getString(R.string.delete_book_file)
+                .takeIf { books.any { book -> book.isLocal } },
+            advancedCheckboxDefault = LocalConfig.deleteBookOriginal,
+            directCheckbox = true,
+            onPositiveWithCheck = { deleteOriginal ->
+                LocalConfig.deleteBookOriginal = deleteOriginal
+                manageViewModel.deleteBook(books, deleteOriginal)
                 clearSelection()
             }
-            noButton()
-        }
+        )
     }
 
     private fun deleteSelectedCollections() {

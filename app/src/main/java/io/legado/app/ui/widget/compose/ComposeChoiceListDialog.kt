@@ -1,5 +1,6 @@
 package io.legado.app.ui.widget.compose
 
+import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -23,6 +24,13 @@ import io.legado.app.R
 class ComposeChoiceListDialog : ComposeDialogFragment() {
 
     private var onSelected: ((Int) -> Unit)? = null
+    private var onDismissAction: (() -> Unit)? = null
+    private var handledAction = false
+
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        if (!handledAction) onDismissAction?.invoke()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -71,6 +79,7 @@ class ComposeChoiceListDialog : ComposeDialogFragment() {
                                     showSelectedMark = selectedIndex >= 0,
                                     palette = palette,
                                     onClick = {
+                                        handledAction = true
                                         dismissAllowingStateLoss()
                                         onSelected?.invoke(index)
                                     },
@@ -105,6 +114,7 @@ class ComposeChoiceListDialog : ComposeDialogFragment() {
             descriptions: List<String> = emptyList(),
             iconNames: List<String> = emptyList(),
             negativeText: String,
+            onDismissAction: (() -> Unit)? = null,
             onSelected: (Int) -> Unit
         ): ComposeChoiceListDialog {
             val safeLabels = labels.toList()
@@ -125,6 +135,7 @@ class ComposeChoiceListDialog : ComposeDialogFragment() {
                     putString(ARG_NEGATIVE_TEXT, negativeText)
                 }
                 this.onSelected = onSelected
+                this.onDismissAction = onDismissAction
             }
         }
 

@@ -22,9 +22,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadAloudBgmGroup
 import io.legado.app.data.entities.ReadAloudBgmTrack
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.readaloud.ReadAloudConfigChangeNotifier
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.accentColor
@@ -35,6 +33,8 @@ import io.legado.app.lib.theme.themeMutedColorOrDefault
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.toastOnUi
@@ -409,19 +409,24 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showGroupEditor(group: ReadAloudBgmGroup? = null) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = appCtx.getString(R.string.group_name)
-            editView.setText(group?.name.orEmpty())
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert(if (group == null) appCtx.getString(R.string.ra_cfg_new_group) else appCtx.getString(R.string.group_edit)) {
-            customView { binding.root }
-            okButton {
-                val name = binding.editView.text?.toString()?.trim().orEmpty()
-                if (name.isBlank()) {
+        showComposeTextInputDialog(
+            title = if (group == null) {
+                appCtx.getString(R.string.ra_cfg_new_group)
+            } else {
+                appCtx.getString(R.string.group_edit)
+            },
+            hint = appCtx.getString(R.string.group_name),
+            initialValue = group?.name.orEmpty(),
+            validateInput = { raw ->
+                if (raw.trim().isBlank()) {
                     toastOnUi(appCtx.getString(R.string.ra_cfg_group_name_cannot_be_empty))
-                    return@okButton
+                    false
+                } else {
+                    true
                 }
+            },
+            onPositive = { raw ->
+                val name = raw.trim()
                 lifecycleScope.launch(Dispatchers.IO) {
                     val now = System.currentTimeMillis()
                     if (group == null) {
@@ -441,8 +446,7 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     launch(Dispatchers.Main) { load() }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showGroupManage() {
@@ -473,9 +477,11 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             toastOnUi(appCtx.getString(R.string.ra_cfg_default_group_cannot_be_deleted))
             return
         }
-        alert(appCtx.getString(R.string.ra_cfg_delete_group)) {
-            setMessage(appCtx.getString(R.string.ra_cfg_delete_this_group_will_move, group.displayName(), currentAssetLabel))
-            okButton {
+        showComposeConfirmDialog(
+            title = appCtx.getString(R.string.ra_cfg_delete_group),
+            message = appCtx.getString(R.string.ra_cfg_delete_this_group_will_move, group.displayName(), currentAssetLabel),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch(Dispatchers.IO) {
                     appDb.readAloudBgmDao.resetTrackGroup(group.id, currentAssetType)
                     appDb.readAloudBgmDao.deleteGroup(group.id, currentAssetType)
@@ -484,8 +490,7 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     launch(Dispatchers.Main) { load() }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private suspend fun importTrack(uri: Uri) {
@@ -823,15 +828,12 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showTagsEditor(track: ReadAloudBgmTrack) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = appCtx.getString(R.string.ra_cfg_separate_tags_commas_e_g)
-            editView.setText(track.tags)
-            editView.setSelection(editView.text?.length ?: 0)
-        }
-        alert(appCtx.getString(R.string.bookshelf_tag_edit)) {
-            customView { binding.root }
-            okButton {
-                val tags = binding.editView.text?.toString().orEmpty()
+        showComposeTextInputDialog(
+            title = appCtx.getString(R.string.bookshelf_tag_edit),
+            hint = appCtx.getString(R.string.ra_cfg_separate_tags_commas_e_g),
+            initialValue = track.tags,
+            onPositive = { raw ->
+                val tags = raw
                     .split(',', '，')
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
@@ -843,8 +845,7 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     launch(Dispatchers.Main) { load() }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showVolumeEditor(track: ReadAloudBgmTrack) {
@@ -904,9 +905,11 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun confirmDelete(ids: List<Long>) {
-        alert(appCtx.getString(R.string.ra_cfg_delete, currentAssetLabel)) {
-            setMessage(appCtx.getString(R.string.ra_cfg_delete_selected_local_files_will, ids.size, currentAssetLabel))
-            okButton {
+        showComposeConfirmDialog(
+            title = appCtx.getString(R.string.ra_cfg_delete, currentAssetLabel),
+            message = appCtx.getString(R.string.ra_cfg_delete_selected_local_files_will, ids.size, currentAssetLabel),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch(Dispatchers.IO) {
                     ids.mapNotNull { appDb.readAloudBgmDao.track(it) }.forEach { track ->
                         runCatching { File(track.filePath).delete() }
@@ -917,8 +920,7 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     launch(Dispatchers.Main) { load() }
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun String.toSafeFileName(extension: String): String {

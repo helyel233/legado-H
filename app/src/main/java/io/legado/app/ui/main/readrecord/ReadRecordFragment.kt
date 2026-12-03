@@ -23,8 +23,8 @@ import io.legado.app.databinding.ActivityReadRecordBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.TopBarConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -345,8 +345,13 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
             R.id.menu_yearly_report -> startActivity<YearlyReportActivity>()
 
             R.id.menu_clear_record -> {
-                alert(R.string.delete, R.string.sure_del) {
-                    yesButton {
+                showComposeConfirmDialog(
+                    title = getString(R.string.delete),
+                    message = getString(R.string.sure_del),
+                    positiveText = getString(R.string.yes),
+                    negativeText = getString(R.string.no),
+                    dangerPositive = true,
+                    onPositive = {
                         lifecycleScope.launch {
                             withContext(IO) {
                                 appDb.readRecordDao.clear()
@@ -357,8 +362,7 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
                             loadData(force = true)
                         }
                     }
-                    noButton()
-                }
+                )
             }
         }
     }
@@ -673,8 +677,13 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
 
     private fun confirmDeleteDailyRecord(index: Int) {
         val item = currentDailyTimeline.getOrNull(index) ?: return
-        alert(getString(R.string.delete), item.date.format(fullDayFormatter)) {
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = item.date.format(fullDayFormatter),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch {
                     withContext(IO) {
                         appDb.readRecordDailyDao.delete(item.date.toString())
@@ -682,8 +691,7 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
                     loadData(force = true)
                 }
             }
-            noButton()
-        }
+        )
     }
 
     private fun renderRecentCovers(items: List<ReadRecentVisualItem>) {

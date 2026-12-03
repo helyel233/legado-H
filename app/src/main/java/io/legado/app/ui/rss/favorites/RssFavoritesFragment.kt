@@ -12,10 +12,10 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssStar
 import io.legado.app.databinding.FragmentRssArticlesBinding
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.ui.rss.read.ReadRss
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.gone
@@ -92,10 +92,13 @@ class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fr
     }
 
     override fun delStar(rssStar: RssStar) {
-        alert(R.string.draw) {
-            setMessage(getString(R.string.sure_del) + "\n<" + rssStar.title + ">")
-            noButton()
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n<" + rssStar.title + ">",
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 appDb.rssStarDao.delete(rssStar.origin, rssStar.link)
                 // 收藏删掉就找不回来了，给一个撤销窗口
                 binding.root.undoSnackbar(
@@ -107,6 +110,6 @@ class RssFavoritesFragment() : VMBaseFragment<RssFavoritesViewModel>(R.layout.fr
                     }
                 }
             }
-        }
+        )
     }
 }

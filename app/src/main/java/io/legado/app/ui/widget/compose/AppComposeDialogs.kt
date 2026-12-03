@@ -447,6 +447,13 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
     private var validateInput: ((String) -> Boolean)? = null
     private var onPositive: ((String) -> Unit)? = null
     private var onNeutral: (() -> Unit)? = null
+    private var onDismissAction: (() -> Unit)? = null
+    private var handledAction = false
+
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        if (!handledAction) onDismissAction?.invoke()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -498,6 +505,7 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                                 text = neutralLabel,
                                 palette = palette,
                                 onClick = {
+                                    handledAction = true
                                     dismissAllowingStateLoss()
                                     neutralCallback.invoke()
                                 },
@@ -519,6 +527,7 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                                 onClick = {
                                     val current = text
                                     if (validateInput?.invoke(current) != false) {
+                                        handledAction = true
                                         dismissAllowingStateLoss()
                                         positiveCallback.invoke(current)
                                     }
@@ -547,7 +556,8 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
             maxLines: Int = if (readOnly) 6 else 4,
             validateInput: ((String) -> Boolean)? = null,
             onPositive: (String) -> Unit,
-            onNeutral: (() -> Unit)? = null
+            onNeutral: (() -> Unit)? = null,
+            onDismissAction: (() -> Unit)? = null
         ): ComposeTextInputDialog {
             return ComposeTextInputDialog().apply {
                 arguments = Bundle().apply {
@@ -565,6 +575,7 @@ class ComposeTextInputDialog : ComposeDialogFragment() {
                 this.validateInput = validateInput
                 this.onPositive = onPositive
                 this.onNeutral = onNeutral
+                this.onDismissAction = onDismissAction
             }
         }
 
@@ -833,6 +844,10 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                     val rawFlags = args.getBooleanArray(ARG_PASSWORD_FLAGS) ?: booleanArrayOf()
                     BooleanArray(labels.size) { index -> rawFlags.getOrNull(index) ?: false }
                 }
+                val numericFlags = remember(labels) {
+                    val rawFlags = args.getBooleanArray(ARG_NUMERIC_FLAGS) ?: booleanArrayOf()
+                    BooleanArray(labels.size) { index -> rawFlags.getOrNull(index) ?: false }
+                }
                 var values by rememberSaveable(labels) { mutableStateOf(initialValues) }
                 var checkedValues by rememberSaveable(checkboxLabels) { mutableStateOf(initialChecked) }
                 val positiveText = args.getString(ARG_POSITIVE_TEXT)
@@ -852,10 +867,13 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                         ) {
                             labels.forEachIndexed { index, label ->
                                 val isPassword = passwordFlags.getOrNull(index) ?: false
+                                val isNumeric = numericFlags.getOrNull(index) ?: false
                                 AppDialogTextField(
                                     value = values.getOrNull(index).orEmpty(),
                                     onValueChange = { nextValue ->
-                                        values = values.updateAt(index, nextValue, labels.size)
+                                        // 数字键盘挡不住中文输入法的「100、150」，这里再滤一层，避免整本缓存这种静默兜底
+                                        val text = if (isNumeric) nextValue.filter(Char::isDigit) else nextValue
+                                        values = values.updateAt(index, text, labels.size)
                                     },
                                     label = label,
                                     singleLine = true,
@@ -865,10 +883,10 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                                         VisualTransformation.None
                                     },
                                     keyboardOptions = KeyboardOptions(
-                                        keyboardType = if (isPassword) {
-                                            KeyboardType.Password
-                                        } else {
-                                            KeyboardType.Text
+                                        keyboardType = when {
+                                            isPassword -> KeyboardType.Password
+                                            isNumeric -> KeyboardType.Number
+                                            else -> KeyboardType.Text
                                         }
                                     )
                                 )
@@ -943,6 +961,7 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
             labels: List<String>,
             initialValues: List<String>,
             passwordFields: Set<Int> = emptySet(),
+            numericFields: Set<Int> = emptySet(),
             message: String? = null,
             positiveText: String,
             negativeText: String,
@@ -964,6 +983,10 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                         ARG_PASSWORD_FLAGS,
                         BooleanArray(safeLabels.size) { index -> index in passwordFields }
                     )
+                    putBooleanArray(
+                        ARG_NUMERIC_FLAGS,
+                        BooleanArray(safeLabels.size) { index -> index in numericFields }
+                    )
                     putString(ARG_MESSAGE, message)
                     putString(ARG_POSITIVE_TEXT, positiveText)
                     putString(ARG_NEGATIVE_TEXT, negativeText)
@@ -978,6 +1001,7 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
             labels: List<String>,
             initialValues: List<String>,
             passwordFields: Set<Int> = emptySet(),
+            numericFields: Set<Int> = emptySet(),
             checkboxLabels: List<String>,
             checkedIndices: Set<Int>,
             message: String? = null,
@@ -1002,6 +1026,10 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                         ARG_PASSWORD_FLAGS,
                         BooleanArray(safeLabels.size) { index -> index in passwordFields }
                     )
+                    putBooleanArray(
+                        ARG_NUMERIC_FLAGS,
+                        BooleanArray(safeLabels.size) { index -> index in numericFields }
+                    )
                     putStringArrayList(ARG_CHECKBOX_LABELS, ArrayList(safeCheckboxLabels))
                     putBooleanArray(
                         ARG_CHECKBOX_VALUES,
@@ -1020,6 +1048,7 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
         private const val ARG_LABELS = "labels"
         private const val ARG_INITIAL_VALUES = "initialValues"
         private const val ARG_PASSWORD_FLAGS = "passwordFlags"
+        private const val ARG_NUMERIC_FLAGS = "numericFlags"
         private const val ARG_CHECKBOX_LABELS = "checkboxLabels"
         private const val ARG_CHECKBOX_VALUES = "checkboxValues"
         private const val ARG_MESSAGE = "message"
@@ -1334,11 +1363,13 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
 
     private var onPositive: ((BooleanArray) -> Unit)? = null
     private var onItemCheckedChange: ((Int, Boolean) -> Unit)? = null
+    private var onNeutral: (() -> Unit)? = null
     private var onDismissAction: (() -> Unit)? = null
+    private var handledAction = false
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
-        onDismissAction?.invoke()
+        if (!handledAction) onDismissAction?.invoke()
     }
 
     override fun onCreateView(
@@ -1381,6 +1412,7 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
                 val negativeText = args.getString(ARG_NEGATIVE_TEXT)
                     .orEmpty()
                     .ifBlank { stringResource(R.string.cancel) }
+                val neutralText = args.getString(ARG_NEUTRAL_TEXT)?.takeIf { it.isNotBlank() }
                 val canSubmit = onPositive != null
                 AppDialogFrame(
                     title = args.getString(ARG_TITLE).orEmpty(),
@@ -1426,6 +1458,20 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
                     },
                     actions = {
                         val palette = style.toMiuixPalette()
+                        val neutralCallback = onNeutral
+                        if (neutralText != null && neutralCallback != null) {
+                            LegadoMiuixActionButton(
+                                text = neutralText,
+                                palette = palette,
+                                onClick = {
+                                    handledAction = true
+                                    dismissAllowingStateLoss()
+                                    neutralCallback.invoke()
+                                },
+                                cornerRadius = style.actionRadius
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         LegadoMiuixActionButton(
                             text = negativeText,
                             palette = palette,
@@ -1443,6 +1489,7 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
                                             ?: localChecked?.getOrNull(index)
                                             ?: false
                                     }
+                                    handledAction = true
                                     dismissAllowingStateLoss()
                                     onPositive?.invoke(result)
                                 },
@@ -1464,8 +1511,10 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
             message: String? = null,
             positiveText: String,
             negativeText: String,
+            neutralText: String? = null,
             onItemCheckedChange: ((Int, Boolean) -> Unit)? = null,
             onDismissAction: (() -> Unit)? = null,
+            onNeutral: (() -> Unit)? = null,
             onPositive: ((BooleanArray) -> Unit)? = null
         ): ComposeMultiChoiceDialog {
             val safeLabels = labels.toList()
@@ -1477,9 +1526,11 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
                     putString(ARG_MESSAGE, message)
                     putString(ARG_POSITIVE_TEXT, positiveText)
                     putString(ARG_NEGATIVE_TEXT, negativeText)
+                    putString(ARG_NEUTRAL_TEXT, neutralText)
                 }
                 this.onPositive = onPositive
                 this.onItemCheckedChange = onItemCheckedChange
+                this.onNeutral = onNeutral
                 this.onDismissAction = onDismissAction
             }
         }
@@ -1490,6 +1541,7 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
         private const val ARG_MESSAGE = "message"
         private const val ARG_POSITIVE_TEXT = "positiveText"
         private const val ARG_NEGATIVE_TEXT = "negativeText"
+        private const val ARG_NEUTRAL_TEXT = "neutralText"
     }
 }
 
@@ -1543,6 +1595,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                 val advancedCheckboxLabel = args.getString(ARG_ADVANCED_CHECKBOX_LABEL)
                     ?.takeIf { it.isNotBlank() }
                 val advancedCheckboxDefault = args.getBoolean(ARG_ADVANCED_CHECKBOX_DEFAULT, false)
+                val directCheckbox = args.getBoolean(ARG_DIRECT_CHECKBOX, false)
                 var advancedExpanded by rememberSaveable { mutableStateOf(false) }
                 var advancedChecked by rememberSaveable { mutableStateOf(advancedCheckboxDefault) }
                 val hasPositiveCallback = onPositive != null || onPositiveWithCheck != null
@@ -1564,22 +1617,24 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(style.actionRadius))
-                                        .clickable { advancedExpanded = !advancedExpanded }
-                                        .padding(vertical = 6.dp, horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (advancedExpanded) "▾ $toggleTitle" else "▸ $toggleTitle",
-                                        color = style.secondaryText,
-                                        fontFamily = style.bodyFontFamily,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                                if (!directCheckbox) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(style.actionRadius))
+                                            .clickable { advancedExpanded = !advancedExpanded }
+                                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (advancedExpanded) "▾ $toggleTitle" else "▸ $toggleTitle",
+                                            color = style.secondaryText,
+                                            fontFamily = style.bodyFontFamily,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
                                 }
-                                if (advancedExpanded) {
+                                if (directCheckbox || advancedExpanded) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1617,6 +1672,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                 text = neutralText,
                                 palette = palette,
                                 onClick = {
+                                    if (handledAction) return@LegadoMiuixActionButton
                                     handledAction = true
                                     dismissAllowingStateLoss()
                                     neutralCallback.invoke()
@@ -1634,6 +1690,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                 text = negativeText,
                                 palette = palette,
                                 onClick = {
+                                    if (handledAction) return@LegadoMiuixActionButton
                                     if (negativeCallback != null) handledAction = true
                                     dismissAllowingStateLoss()
                                     negativeCallback?.invoke()
@@ -1652,6 +1709,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                 text = positiveText,
                                 palette = palette,
                                 onClick = {
+                                    if (handledAction) return@LegadoMiuixActionButton
                                     handledAction = true
                                     dismissAllowingStateLoss()
                                     positiveWithCheckCallback?.invoke(advancedChecked)
@@ -1691,6 +1749,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
             advancedToggleTitle: CharSequence? = null,
             advancedCheckboxLabel: CharSequence? = null,
             advancedCheckboxDefault: Boolean = false,
+            directCheckbox: Boolean = false,
             onPositiveWithCheck: ((Boolean) -> Unit)? = null
         ): ComposeConfirmDialog {
             return ComposeConfirmDialog().apply {
@@ -1708,6 +1767,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                     putString(ARG_ADVANCED_TOGGLE_TITLE, advancedToggleTitle?.toString())
                     putString(ARG_ADVANCED_CHECKBOX_LABEL, advancedCheckboxLabel?.toString())
                     putBoolean(ARG_ADVANCED_CHECKBOX_DEFAULT, advancedCheckboxDefault)
+                    putBoolean(ARG_DIRECT_CHECKBOX, directCheckbox)
                 }
                 this.onPositive = onPositive
                 this.onPositiveWithCheck = onPositiveWithCheck
@@ -1730,6 +1790,7 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
         private const val ARG_ADVANCED_TOGGLE_TITLE = "advancedToggleTitle"
         private const val ARG_ADVANCED_CHECKBOX_LABEL = "advancedCheckboxLabel"
         private const val ARG_ADVANCED_CHECKBOX_DEFAULT = "advancedCheckboxDefault"
+        private const val ARG_DIRECT_CHECKBOX = "directCheckbox"
     }
 }
 

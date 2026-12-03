@@ -14,11 +14,11 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.databinding.ActivityRssFavoritesBinding
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.rss.RssTabDiffCallback
 import io.legado.app.ui.rss.RssTabIdRegistry
 import io.legado.app.ui.widget.ModernActionPopup
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.gone
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
@@ -162,30 +162,32 @@ class RssFavoritesActivity : BaseActivity<ActivityRssFavoritesBinding>() {
         if (groupList.isEmpty()) {
             return
         }
-        alert(R.string.draw) {
-            val item = binding.viewPager.currentItem
-            val group = groupList.getOrNull(item) ?: return@alert
-            setMessage(
-                getString(R.string.sure_del) + "\n<" + group + ">" + getString(R.string.group)
-            )
-            noButton()
-            yesButton {
+        val item = binding.viewPager.currentItem
+        val group = groupList.getOrNull(item) ?: return
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n<" + group + ">" + getString(R.string.group),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 appDb.rssStarDao.deleteByGroup(group)
             }
-        }
+        )
     }
 
     private fun deleteAll() {
-        alert(R.string.draw) {
-            setMessage(
-                getString(R.string.sure_del) + "\n<" + getString(R.string.all) + ">"
-                        + getString(R.string.favorite)
-            )
-            noButton()
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del) + "\n<" + getString(R.string.all) + ">" +
+                getString(R.string.favorite),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 appDb.rssStarDao.deleteAll()
             }
-        }
+        )
     }
 
     private data class GroupTabItem(

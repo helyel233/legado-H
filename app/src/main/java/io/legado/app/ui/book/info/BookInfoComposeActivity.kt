@@ -47,7 +47,6 @@ import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.ReadBook
 import io.legado.app.model.SourceCallBack
 import io.legado.app.model.localBook.TextFile
@@ -72,6 +71,7 @@ import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.main.ai.AiImageGalleryActivity
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
@@ -913,17 +913,17 @@ class BookInfoComposeActivity :
                 }
 
                 else -> {
-                    alert(
+                    showComposeConfirmDialog(
                         title = getString(R.string.draw),
-                        message = getString(R.string.file_not_supported, webFile.name)
-                    ) {
-                        neutralButton(R.string.open_fun) {
+                        message = getString(R.string.file_not_supported, webFile.name),
+                        positiveText = getString(R.string.open_fun),
+                        negativeText = getString(R.string.no),
+                        onPositive = {
                             viewModel.importOrDownloadWebFile<Uri>(webFile) {
                                 openFileUri(it, "*/*")
                             }
                         }
-                        noButton()
-                    }
+                    )
                 }
             }
         }

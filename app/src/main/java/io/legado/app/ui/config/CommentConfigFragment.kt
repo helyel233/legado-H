@@ -7,8 +7,8 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.review.ReviewOpenModePolicy
 import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.help.review.ReviewWindowPrefetcher
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.config.compose.ComposeSettingFragment
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.config.compose.SettingActionSpec
 import io.legado.app.ui.config.compose.SettingChoiceOption
 import io.legado.app.ui.config.compose.SettingChoiceSpec
@@ -129,11 +129,13 @@ class CommentConfigFragment : ComposeSettingFragment() {
                 return@launch
             }
             val sizeText = ConvertUtils.formatFileSize(totalBytes)
-            alert(
-                str(R.string.review_cache_clear_all),
-                str(R.string.review_cache_clear_all_confirm, sizeText)
-            ) {
-                yesButton {
+            showComposeConfirmDialog(
+                title = str(R.string.review_cache_clear_all),
+                message = str(R.string.review_cache_clear_all_confirm, sizeText),
+                positiveText = str(R.string.yes),
+                negativeText = str(R.string.no),
+                dangerPositive = true,
+                onPositive = {
                     owner.lifecycleScope.launch {
                         val removed = withContext(Dispatchers.IO) {
                             ReviewWindowPrefetcher.clearAllCooldown()
@@ -146,8 +148,7 @@ class CommentConfigFragment : ComposeSettingFragment() {
                         refreshCachedTotalBytesAsync()
                     }
                 }
-                noButton()
-            }
+            )
         }
     }
 

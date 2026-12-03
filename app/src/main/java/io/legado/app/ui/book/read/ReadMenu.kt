@@ -83,8 +83,8 @@ import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.TopBarConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.source.getSourceType
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.TopBarChromeSpec
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.rememberThemeUiPalette
@@ -1002,14 +1002,18 @@ class ReadMenu @JvmOverloads constructor(
                                 if (confirmSkipToChapter) {
                                     callBack.skipToChapter(progress)
                                 } else {
-                                    context.alert(appCtx.getString(R.string.ui_book_confirm_chapter_jump), appCtx.getString(R.string.ui_book_jump_this_chapter)) {
-                                        yesButton {
+                                    context.showComposeConfirmDialog(
+                                        title = appCtx.getString(R.string.ui_book_confirm_chapter_jump),
+                                        message = appCtx.getString(R.string.ui_book_jump_this_chapter),
+                                        positiveText = appCtx.getString(R.string.yes),
+                                        negativeText = appCtx.getString(R.string.no),
+                                        onPositive = {
                                             confirmSkipToChapter = true
                                             callBack.skipToChapter(progress)
-                                        }
-                                        noButton { upSeekBar() }
-                                        onCancelled { upSeekBar() }
-                                    }
+                                        },
+                                        onNegative = { upSeekBar() },
+                                        onDismissAction = { upSeekBar() }
+                                    )
                                 }
                             }
                         }
@@ -1173,11 +1177,12 @@ class ReadMenu @JvmOverloads constructor(
     private fun handleChapterLongClick() {
         if (ReadBook.isLocalBook) return
         val url = currentChapterUrl?.trim().orEmpty().takeIf { it.isNotBlank() } ?: return
-        context.alert(R.string.open_fun) {
-            setMessage(R.string.use_browser_open)
-            okButton { context.openUrl(url) }
-            noButton()
-        }
+        context.showComposeConfirmDialog(
+            title = appCtx.getString(R.string.open_fun),
+            message = appCtx.getString(R.string.use_browser_open),
+            negativeText = appCtx.getString(R.string.no),
+            onPositive = { context.openUrl(url) }
+        )
     }
     // endregion
 

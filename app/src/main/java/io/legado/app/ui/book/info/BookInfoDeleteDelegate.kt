@@ -1,53 +1,40 @@
 package io.legado.app.ui.book.info
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import io.legado.app.R
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.SourceCallBack
-import io.legado.app.utils.dpToPx
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 
 /**
  * 书籍详情页删除确认弹窗的公共实现。
- * 旧 View 版(BookInfoActivity)与 Compose 版(BookInfoComposeActivity)共用，
- * 弹窗用同一套 Android Alert，差异只在删除完成后的回调。
+ * 旧 View 版(BookInfoActivity)与 Compose 版(BookInfoComposeActivity)共用。
  */
-@SuppressLint("InflateParams")
 fun Activity.confirmDeleteBook(
     viewModel: BookInfoViewModel,
     onDeleted: Activity.() -> Unit
 ) {
     val book = viewModel.getBook() ?: return
     if (LocalConfig.bookInfoDeleteAlert) {
-        alert(
-            titleResource = R.string.draw,
-            messageResource = R.string.sure_del
-        ) {
-            var checkBox: CheckBox? = null
-            if (book.isLocal) {
-                checkBox = CheckBox(this@confirmDeleteBook).apply {
-                    setText(R.string.delete_book_file)
-                    isChecked = LocalConfig.deleteBookOriginal
-                }
-                val view = LinearLayout(this@confirmDeleteBook).apply {
-                    setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                    addView(checkBox)
-                }
-                customView { view }
-            }
-            yesButton {
-                checkBox?.let { LocalConfig.deleteBookOriginal = it.isChecked }
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            // 非本地书没有原文件可删，不渲染复选框，回调拿到的是 advancedCheckboxDefault
+            advancedCheckboxLabel = getString(R.string.delete_book_file).takeIf { book.isLocal },
+            advancedCheckboxDefault = LocalConfig.deleteBookOriginal,
+            directCheckbox = true,
+            onPositiveWithCheck = { deleteOriginal ->
+                LocalConfig.deleteBookOriginal = deleteOriginal
                 SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book)
-                viewModel.delBook(LocalConfig.deleteBookOriginal) {
+                viewModel.delBook(deleteOriginal) {
                     onDeleted()
                 }
             }
-            noButton()
-        }
+        )
     } else {
         SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book)
         viewModel.delBook(LocalConfig.deleteBookOriginal) {

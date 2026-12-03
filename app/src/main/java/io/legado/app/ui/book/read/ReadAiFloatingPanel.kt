@@ -1,6 +1,7 @@
 ﻿package io.legado.app.ui.book.read
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.idsOfChecked
 import android.content.Intent
 import android.content.Context
 import android.os.Build
@@ -85,9 +86,9 @@ import io.legado.app.help.ai.AiMemoryStore
 import io.legado.app.help.ai.AiTaskKeepAlive
 import io.legado.app.help.ai.AiToolRegistry
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeMultiChoiceDialog
 import io.legado.app.ui.config.AiWorldBookManageActivity
 import io.legado.app.ui.glass.LiquidGlassSpec
 import io.legado.app.ui.glass.applyLiquidGlassSpec
@@ -930,22 +931,22 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                         it.targetKey == READ_AI_COMPANION_ID
             }
         }.mapTo(linkedSetOf()) { it.id }
-        context.alert(title = appCtx.getString(R.string.read_ai_world_book)) {
-            multiChoiceItems(
-                items = worldBooks.map { book ->
-                    "${book.name}${if (book.enabled) "" else "（停用）"}"
-                }.toTypedArray(),
-                checkedItems = BooleanArray(worldBooks.size) { index -> worldBooks[index].id in selected }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += worldBooks[which].id else selected -= worldBooks[which].id
-            }
-            okButton {
+        context.showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.read_ai_world_book),
+            labels = worldBooks.map { book ->
+                "${book.name}${if (book.enabled) "" else "（停用）"}"
+            },
+            checkedIndices = worldBooks.indices.filterTo(mutableSetOf()) { worldBooks[it].id in selected },
+            neutralText = appCtx.getString(R.string.share_note_manage),
+            onNeutral = { openWorldBookManage() },
+            onPositive = { checked ->
+                val selectedIds = worldBooks.idsOfChecked(checked) { it.id }
                 AppConfig.aiWorldBookList = worldBooks.map { book ->
                     val withoutReadAi = book.bindings.filterNot {
                         it.targetType == AiWorldBookBinding.TARGET_COMPANION &&
                                 it.targetKey == READ_AI_COMPANION_ID
                     }
-                    if (book.id in selected) {
+                    if (book.id in selectedIds) {
                         book.copy(
                             bindings = withoutReadAi + AiWorldBookBinding(
                                 targetType = AiWorldBookBinding.TARGET_COMPANION,
@@ -958,9 +959,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                     }
                 }
             }
-            neutralButton(appCtx.getString(R.string.share_note_manage)) { openWorldBookManage() }
-            cancelButton()
-        }
+        )
     }
 
     private fun showWindowSkillDialog() {
@@ -969,24 +968,20 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             context.toastOnUi(R.string.read_ai_no_skill)
             return
         }
-        val selected = windowSkillIds.toMutableSet()
-        context.alert(title = appCtx.getString(R.string.read_ai_current_skill)) {
-            multiChoiceItems(
-                items = skills.map { skill -> skill.name.ifBlank { "Skill" } }.toTypedArray(),
-                checkedItems = BooleanArray(skills.size) { index -> skills[index].id in selected }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += skills[which].id else selected -= skills[which].id
-            }
-            okButton {
-                windowSkillIds = selected.filterTo(linkedSetOf()) { id ->
+        val selected = windowSkillIds
+        context.showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.read_ai_current_skill),
+            labels = skills.map { skill -> skill.name.ifBlank { "Skill" } },
+            checkedIndices = skills.indices.filterTo(mutableSetOf()) { skills[it].id in selected },
+            neutralText = appCtx.getString(R.string.cache_manage_review_clear),
+            onNeutral = { windowSkillIds = emptySet() },
+            onPositive = { checked ->
+                val nextIds = skills.idsOfChecked(checked) { it.id }
+                windowSkillIds = nextIds.filterTo(linkedSetOf()) { id ->
                     AppConfig.aiSkillList.any { it.id == id && it.enabled }
                 }
             }
-            neutralButton(appCtx.getString(R.string.cache_manage_review_clear)) {
-                windowSkillIds = emptySet()
-            }
-            cancelButton()
-        }
+        )
     }
 
     private fun showWindowMcpDialog() {
@@ -995,24 +990,20 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             context.toastOnUi(R.string.read_ai_no_mcp)
             return
         }
-        val selected = windowMcpServerIds.toMutableSet()
-        context.alert(title = appCtx.getString(R.string.read_ai_current_mcp)) {
-            multiChoiceItems(
-                items = servers.map { server -> server.name.ifBlank { "MCP" } }.toTypedArray(),
-                checkedItems = BooleanArray(servers.size) { index -> servers[index].id in selected }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += servers[which].id else selected -= servers[which].id
-            }
-            okButton {
-                windowMcpServerIds = selected.filterTo(linkedSetOf()) { id ->
+        val selected = windowMcpServerIds
+        context.showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.read_ai_current_mcp),
+            labels = servers.map { server -> server.name.ifBlank { "MCP" } },
+            checkedIndices = servers.indices.filterTo(mutableSetOf()) { servers[it].id in selected },
+            neutralText = appCtx.getString(R.string.cache_manage_review_clear),
+            onNeutral = { windowMcpServerIds = emptySet() },
+            onPositive = { checked ->
+                val nextIds = servers.idsOfChecked(checked) { it.id }
+                windowMcpServerIds = nextIds.filterTo(linkedSetOf()) { id ->
                     AppConfig.aiMcpServerList.any { it.id == id && it.enabled }
                 }
             }
-            neutralButton(appCtx.getString(R.string.cache_manage_review_clear)) {
-                windowMcpServerIds = emptySet()
-            }
-            cancelButton()
-        }
+        )
     }
 
     private fun activeWindowSkills() = AppConfig.aiSkillList.filter { it.id in windowSkillIds && it.enabled }

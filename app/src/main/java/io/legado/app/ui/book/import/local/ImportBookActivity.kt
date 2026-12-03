@@ -15,9 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.progressDialog
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
@@ -25,6 +23,7 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.ui.book.import.BaseImportBookActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.SelectActionBar
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.ArchiveUtils
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.gone
@@ -317,18 +316,13 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
     }
 
     private fun alertImportFileName() {
-        alert(R.string.import_file_name) {
-            setMessage(appCtx.getString(R.string.ui_book_use_js_filename_variable_src))
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "js"
-                editView.setText(AppConfig.bookImportFileName)
-            }
-            customView { alertBinding.root }
-            okButton {
-                AppConfig.bookImportFileName = alertBinding.editView.text?.toString()
-            }
-            cancelButton()
-        }
+        showComposeTextInputDialog(
+            title = getString(R.string.import_file_name),
+            message = appCtx.getString(R.string.ui_book_use_js_filename_variable_src),
+            hint = "js",
+            initialValue = AppConfig.bookImportFileName.orEmpty(),
+            onPositive = { AppConfig.bookImportFileName = it }
+        )
     }
 
     @Synchronized

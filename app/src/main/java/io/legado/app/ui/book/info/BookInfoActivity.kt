@@ -92,8 +92,8 @@ import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.exoplayer.ExoPlayerHelper
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebViewPool
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.AndroidAlertBuilder
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiTitleTypeface
@@ -1885,12 +1885,13 @@ class BookInfoActivity :
             R.id.menu_upload -> {
                 viewModel.getBook()?.let { book ->
                     book.getRemoteUrl()?.let {
-                        alert(R.string.draw, R.string.sure_upload) {
-                            okButton {
+                        showComposeConfirmDialog(
+                            title = getString(R.string.draw),
+                            message = getString(R.string.sure_upload),
+                            onPositive = {
                                 upLoadBook(book)
                             }
-                            cancelButton()
-                        }
+                        )
                     } ?: upLoadBook(book)
                 }
             }
@@ -3705,18 +3706,18 @@ class BookInfoActivity :
                     }
                 }
             } else {
-                alert(
+                showComposeConfirmDialog(
                     title = getString(R.string.draw),
-                    message = getString(R.string.file_not_supported, webFile.name)
-                ) {
-                    neutralButton(R.string.open_fun) {
+                    message = getString(R.string.file_not_supported, webFile.name),
+                    positiveText = getString(R.string.open_fun),
+                    negativeText = getString(R.string.no),
+                    onPositive = {
                         /* download only */
                         viewModel.importOrDownloadWebFile<Uri>(webFile) {
                             openFileUri(it, "*/*")
                         }
                     }
-                    noButton()
-                }
+                )
             }
         }
     }

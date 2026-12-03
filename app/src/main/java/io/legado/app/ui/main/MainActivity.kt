@@ -63,7 +63,6 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.ActivityMainBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.LocalNetworkAccess
 import io.legado.app.help.DiagnosticExporter
@@ -79,8 +78,9 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.theme.ThemeTokenCompiler
 import io.legado.app.lib.theme.WindowSnapshotTransitionController
 import io.legado.app.help.storage.Backup
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.ThemeStore
+import io.legado.app.ui.widget.compose.ComposeTextInputDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.applyUiTitleTypeface
@@ -588,12 +588,14 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
         rejectedShibbolethHash = null
         clearClip()
-        alert(R.string.shibboleth, R.string.shibboleth_import_confirm) {
-            positiveButton(R.string.sure) {
+        showComposeConfirmDialog(
+            title = getString(R.string.shibboleth),
+            message = getString(R.string.shibboleth_import_confirm),
+            positiveText = getString(R.string.sure),
+            onPositive = {
                 showDialogFragment(dialog)
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun notifyRejectedShibboleth(text: String) {
@@ -2590,16 +2592,27 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             return@sc
         }
         val privacyPolicy = String(assets.open("privacyPolicy.md").readBytes())
-        alert(getString(R.string.privacy_policy), privacyPolicy) {
-            positiveButton(R.string.agree) {
+        showComposeConfirmDialog(
+            title = getString(R.string.privacy_policy),
+            message = privacyPolicy,
+            positiveText = getString(R.string.agree),
+            negativeText = getString(R.string.refuse),
+            messageInContent = true,
+            onPositive = {
                 LocalConfig.privacyPolicyOk = true
-                block.resume(true)
-            }
-            negativeButton(R.string.refuse) {
+                if (block.isActive) block.resume(true)
+            },
+            onNegative = {
                 finish()
-                block.resume(false)
+                if (block.isActive) block.resume(false)
+            },
+            onDismissAction = {
+                if (block.isActive) {
+                    finish()
+                    block.resume(false)
+                }
             }
-        }
+        )
     }
 
     /**
@@ -2659,23 +2672,27 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             block.resume(null)
             return@sc
         }
-        alert(R.string.set_local_password, R.string.set_local_password_summary) {
-            val editTextBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "password"
+        var confirmed = false
+        val dialog = ComposeTextInputDialog.create(
+            title = getString(R.string.set_local_password),
+            hint = "password",
+            message = getString(R.string.set_local_password_summary),
+            positiveText = getString(android.R.string.ok),
+            negativeText = getString(R.string.cancel),
+            onPositive = { text ->
+                confirmed = true
+                LocalConfig.password = text
             }
-            customView {
-                editTextBinding.root
-            }
-            onDismiss {
-                block.resume(null)
-            }
-            okButton {
-                LocalConfig.password = editTextBinding.editView.text.toString()
-            }
-            cancelButton {
+        )
+        dialog.setOnDismissListener {
+            if (!confirmed) {
                 LocalConfig.password = ""
             }
+            if (block.isActive) {
+                block.resume(null)
+            }
         }
+        showDialogFragment(dialog)
     }
 
     private fun notifyAppCrash() {
@@ -2694,13 +2711,18 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             }
             append(appCtx.getString(R.string.ui_main_copy_diagnostic_info_report_issue))
         }
-        alert(getString(R.string.draw), message) {
-            neutralButton(appCtx.getString(R.string.ui_main_copy_diagnostic_info)) { copyDiagnosticReport() }
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = message,
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            neutralText = appCtx.getString(R.string.ui_main_copy_diagnostic_info),
+            messageInContent = true,
+            onPositive = {
                 showDialogFragment<CrashLogsDialog>()
-            }
-            noButton()
-        }
+            },
+            onNeutral = { copyDiagnosticReport() }
+        )
     }
 
     private fun copyDiagnosticReport() {
@@ -2722,9 +2744,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 withContext(IO) { AppCloudStorage.lastBackup().getOrNull() } ?: return@launch
             if (lastBackupFile.lastModify - LocalConfig.lastBackup > DateUtils.MINUTE_IN_MILLIS) {
                 LocalConfig.lastBackup = lastBackupFile.lastModify
-                alert(R.string.restore, R.string.webdav_after_local_restore_confirm) {
-                    cancelButton()
-                    okButton {
+                showComposeConfirmDialog(
+                    title = getString(R.string.restore),
+                    message = getString(R.string.webdav_after_local_restore_confirm),
+                    onPositive = {
                         lifecycleScope.launch {
                             val assetsNames = withContext(IO) {
                                 runCatching {
@@ -2752,7 +2775,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                             )
                         }
                     }
-                }
+                )
             }
         }
     }

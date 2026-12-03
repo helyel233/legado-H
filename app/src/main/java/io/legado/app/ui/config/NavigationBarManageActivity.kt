@@ -4,6 +4,7 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -46,8 +47,15 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.MainBottomNavConfig
 import io.legado.app.help.config.NavigationBarIconConfig
 import io.legado.app.lib.cloud.CloudStorageType
-import io.legado.app.lib.dialogs.alert
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.primaryTextColor
@@ -77,6 +85,7 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.getFile
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
@@ -442,22 +451,12 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showBottomNavItemsDialog() {
-        alert(R.string.bottom_bar_items_manage) {
-            customView {
-                ComposeView(this@NavigationBarManageActivity).apply {
-                    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                    setContent {
-                        LegadoComposeTheme {
-                        BottomNavItemsManageContent(
-                            initialItems = bottomNavItemsState,
-                            onItemsChange = ::saveBottomNavItems
-                        )
-                                            }
-                    }
-                }
-            }
-            okButton()
-        }
+        showDialogFragment(
+            BottomNavItemsManageDialog.create(
+                initialItems = bottomNavItemsState,
+                onItemsChange = ::saveBottomNavItems
+            )
+        )
     }
 
     private fun saveBottomNavItems(items: List<MainBottomNavConfig.ItemState>) {
@@ -789,12 +788,16 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>() {
         message: String,
         block: suspend () -> Unit
     ) {
-        alert(getString(R.string.delete), message) {
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = message,
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 runAction(block)
             }
-            noButton()
-        }
+        )
     }
 
     private fun applyPackage(entry: NavigationBarIconConfig.Entry) {
@@ -1137,6 +1140,65 @@ private fun BottomNavItemsManageContent(
                         )
                     }
                 )
+            }
+        }
+    }
+}
+
+class BottomNavItemsManageDialog : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    private var initialItems: List<MainBottomNavConfig.ItemState> = emptyList()
+    private var onItemsChange: ((List<MainBottomNavConfig.ItemState>) -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    DismissWhenCallbackMissing(
+                        missing = onItemsChange == null,
+                        dismiss = ::dismissAllowingStateLoss
+                    )
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    AppDialogFrame(
+                        title = stringResource(R.string.bottom_bar_items_manage),
+                        scrollContent = false,
+                        content = {
+                            BottomNavItemsManageContent(
+                                initialItems = initialItems,
+                                onItemsChange = { onItemsChange?.invoke(it) }
+                            )
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(android.R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                onClick = { dismissAllowingStateLoss() },
+                                cornerRadius = style.actionRadius
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun create(
+            initialItems: List<MainBottomNavConfig.ItemState>,
+            onItemsChange: (List<MainBottomNavConfig.ItemState>) -> Unit
+        ): BottomNavItemsManageDialog {
+            return BottomNavItemsManageDialog().apply {
+                this.initialItems = initialItems
+                this.onItemsChange = onItemsChange
             }
         }
     }

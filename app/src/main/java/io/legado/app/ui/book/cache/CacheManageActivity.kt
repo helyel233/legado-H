@@ -28,10 +28,9 @@ import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.lib.cloud.S3ContainerScope
-import io.legado.app.lib.dialogs.AndroidAlertBuilder
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.gone
 import io.legado.app.utils.cnCompare
@@ -471,11 +470,13 @@ class CacheManageActivity :
             val sizeText = ConvertUtils.formatFileSize(totalBytes)
             val statsLine = getString(R.string.cache_manage_review_stats, chapterCount, sizeText)
             val confirmBody = getString(R.string.cache_manage_review_clear_confirm, sizeText)
-            alert(
-                getString(R.string.cache_manage_review_clear),
-                "$statsLine\n\n$confirmBody",
-            ) {
-                yesButton {
+            showComposeConfirmDialog(
+                title = getString(R.string.cache_manage_review_clear),
+                message = "$statsLine\n\n$confirmBody",
+                positiveText = getString(R.string.yes),
+                negativeText = getString(R.string.no),
+                dangerPositive = true,
+                onPositive = {
                     lifecycleScope.launch {
                         val removed = withContext(Dispatchers.IO) {
                             ReviewWindowPrefetcher.clearCooldown(item.book.bookUrl)
@@ -485,8 +486,7 @@ class CacheManageActivity :
                         viewModel.load()
                     }
                 }
-                noButton()
-            }
+            )
         }
     }
 
@@ -597,13 +597,14 @@ class CacheManageActivity :
             CacheDeleteTarget.REMOTE -> getString(R.string.cache_manage_delete_remote_confirm, count)
             CacheDeleteTarget.BOTH -> getString(R.string.cache_manage_delete_both_confirm, count)
         }
-        AndroidAlertBuilder(this).apply {
-            setTitle(R.string.delete)
-            setMessage(message)
-            yesButton { onConfirmed() }
-            noButton()
-            show()
-        }
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = message,
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = onConfirmed
+        )
     }
 
     private fun selectSyncStrategy(

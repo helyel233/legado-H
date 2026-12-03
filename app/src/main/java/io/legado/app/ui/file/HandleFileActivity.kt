@@ -13,12 +13,12 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.databinding.ActivityTranslucenceBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.IntentData
 import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.SelectImageContract
 import io.legado.app.utils.checkWrite
 import io.legado.app.utils.externalFiles
@@ -102,105 +102,102 @@ class HandleFileActivity :
                 else -> return@let getString(R.string.select_file)
             }
         }
-        alert(title) {
-            items(selectList) { _, item, _ ->
-                when (item.value) {
-                    HandleFileContract.DIR -> kotlin.runCatching {
-                        selectDocTree.launch()
-                    }.onFailure {
-                        AppLog.put(getString(R.string.open_sys_dir_picker_error), it, true)
-                        checkPermissions {
-                            FilePickerDialog.show(
-                                supportFragmentManager,
-                                mode = HandleFileContract.DIR
-                            )
-                        }
-                    }
-
-                    HandleFileContract.FILE -> kotlin.runCatching {
-                        selectDoc.launch(typesOfExtensions(allowExtensions))
-                    }.onFailure {
-                        AppLog.put(getString(R.string.open_sys_dir_picker_error), it, true)
-                        checkPermissions {
-                            FilePickerDialog.show(
-                                supportFragmentManager,
-                                mode = HandleFileContract.FILE,
-                                allowExtensions = allowExtensions
-                            )
-                        }
-                    }
-
-                    HandleFileContract.IMAGE -> {
-                        selectImage.launch()
-                    }
-
-                    10 -> checkPermissions {
-                        @Suppress("DEPRECATION")
-                        lifecycleScope.launchWhenResumed {
-                            FilePickerDialog.show(
-                                supportFragmentManager,
-                                mode = HandleFileContract.DIR
-                            )
-                        }
-                    }
-
-                    11 -> checkPermissions {
-                        @Suppress("DEPRECATION")
-                        lifecycleScope.launchWhenResumed {
-                            FilePickerDialog.show(
-                                supportFragmentManager,
-                                mode = HandleFileContract.FILE,
-                                allowExtensions = allowExtensions
-                            )
-                        }
-                    }
-
-                    111 -> getFileData()?.let {
-                        viewModel.upload(it.first, it.second, it.third) { url ->
-                            val uri = url.toUri()
-                            setResult(RESULT_OK, Intent().setData(uri))
-                            finish()
-                        }
-                    }
-
-                    112 -> checkPermissions { // 手动输入目录路径
-                        showInputDirectoryDialog()
-                    }
-
-                    113 -> checkPermissions { // 手动输入图片链接
-                        showInputImgSrcDialog()
-                    }
-
-                    else -> {
-                        val path = item.title
-                        val uri = if (path.isContentScheme()) {
-                            path.toUri()
-                        } else {
-                            Uri.fromFile(File(path))
-                        }
-                        onResult(Intent().setData(uri))
+        showComposeChoiceListDialog(
+            title = title,
+            labels = selectList.map { it.title },
+            onDismissAction = { finish() }
+        ) { index ->
+            val item = selectList[index]
+            when (item.value) {
+                HandleFileContract.DIR -> kotlin.runCatching {
+                    selectDocTree.launch()
+                }.onFailure {
+                    AppLog.put(getString(R.string.open_sys_dir_picker_error), it, true)
+                    checkPermissions {
+                        FilePickerDialog.show(
+                            supportFragmentManager,
+                            mode = HandleFileContract.DIR
+                        )
                     }
                 }
-            }
-            onCancelled {
-                finish()
+
+                HandleFileContract.FILE -> kotlin.runCatching {
+                    selectDoc.launch(typesOfExtensions(allowExtensions))
+                }.onFailure {
+                    AppLog.put(getString(R.string.open_sys_dir_picker_error), it, true)
+                    checkPermissions {
+                        FilePickerDialog.show(
+                            supportFragmentManager,
+                            mode = HandleFileContract.FILE,
+                            allowExtensions = allowExtensions
+                        )
+                    }
+                }
+
+                HandleFileContract.IMAGE -> {
+                    selectImage.launch()
+                }
+
+                10 -> checkPermissions {
+                    @Suppress("DEPRECATION")
+                    lifecycleScope.launchWhenResumed {
+                        FilePickerDialog.show(
+                            supportFragmentManager,
+                            mode = HandleFileContract.DIR
+                        )
+                    }
+                }
+
+                11 -> checkPermissions {
+                    @Suppress("DEPRECATION")
+                    lifecycleScope.launchWhenResumed {
+                        FilePickerDialog.show(
+                            supportFragmentManager,
+                            mode = HandleFileContract.FILE,
+                            allowExtensions = allowExtensions
+                        )
+                    }
+                }
+
+                111 -> getFileData()?.let {
+                    viewModel.upload(it.first, it.second, it.third) { url ->
+                        val uri = url.toUri()
+                        setResult(RESULT_OK, Intent().setData(uri))
+                        finish()
+                    }
+                }
+
+                112 -> checkPermissions { // 手动输入目录路径
+                    showInputDirectoryDialog()
+                }
+
+                113 -> checkPermissions { // 手动输入图片链接
+                    showInputImgSrcDialog()
+                }
+
+                else -> {
+                    val path = item.title
+                    val uri = if (path.isContentScheme()) {
+                        path.toUri()
+                    } else {
+                        Uri.fromFile(File(path))
+                    }
+                    onResult(Intent().setData(uri))
+                }
             }
         }
     }
 
     private fun showInputDirectoryDialog() {
-        var selectionSubmitted = false
-        val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.enter_directory_path)
-        }
-
-        alert(getString(R.string.manual_input)) {
-            customView { alertBinding.root }
-            okButton {
-                val inputPath = alertBinding.editView.text.toString()
+        showComposeTextInputDialog(
+            title = getString(R.string.manual_input),
+            hint = getString(R.string.enter_directory_path),
+            onDismissAction = { finish() },
+            onPositive = { inputPath ->
                 if (inputPath.isBlank()) {
                     toastOnUi(getString(R.string.empty_directory_input))
-                    return@okButton
+                    finish()
+                    return@showComposeTextInputDialog
                 }
                 val file = File(inputPath)
                 if (file.exists() &&
@@ -208,37 +205,29 @@ class HandleFileActivity :
                     isExternalStorage(file) &&
                     file.checkWrite()
                 ) {
-                    selectionSubmitted = true
                     onResult(Intent().setData(Uri.fromFile(file)))
                 } else {
                     toastOnUi(getString(R.string.invalid_directory))
+                    finish()
                 }
             }
-            onDismiss {
-                // Confirming dismisses the input dialog too. An export must stay
-                // alive until its asynchronous save has completed or reported an error.
-                if (!selectionSubmitted) finish()
-            }
-            cancelButton()
-        }
+        )
     }
 
     private fun showInputImgSrcDialog() {
-        val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.hint = getString(R.string.enter_img_src_path)
-        }
-
-        alert(getString(R.string.manual_input)) {
-            customView { alertBinding.root }
-            okButton {
-                val inputPath = alertBinding.editView.text.toString()
+        showComposeTextInputDialog(
+            title = getString(R.string.manual_input),
+            hint = getString(R.string.enter_img_src_path),
+            onDismissAction = { finish() },
+            onPositive = { inputPath ->
                 if (inputPath.isBlank()) {
                     toastOnUi(getString(R.string.empty_img_src_input))
-                    return@okButton
+                    finish()
+                    return@showComposeTextInputDialog
                 }
                 if (inputPath.startsWith("http", true)) {
                     onResult(Intent().setData(inputPath.toUri()))
-                    return@okButton
+                    return@showComposeTextInputDialog
                 }
                 val file = File(inputPath)
                 if (file.exists() &&
@@ -249,13 +238,10 @@ class HandleFileActivity :
                     onResult(Intent().setData(Uri.fromFile(file)))
                 } else {
                     toastOnUi(getString(R.string.invalid_file_path))
+                    finish()
                 }
             }
-            onDismiss {
-                finish()
-            }
-            cancelButton()
-        }
+        )
     }
 
     private fun isExternalStorage(path: File): Boolean {

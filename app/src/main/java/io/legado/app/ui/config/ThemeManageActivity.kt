@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -43,8 +44,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +75,6 @@ import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogImageBlurringBinding
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.config.AppearanceKitManager
@@ -80,9 +82,15 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.ThemePackageManager
 import io.legado.app.help.glide.ImageLoader
-import io.legado.app.lib.dialogs.AndroidAlertBuilder
-import io.legado.app.lib.dialogs.alert
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
+import io.legado.app.ui.widget.compose.LegadoMiuixSlider
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.lib.theme.ThemeRuntimeKeys
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.cloud.CloudStorageType
@@ -125,7 +133,6 @@ import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
-import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.ImageCropHelper
@@ -160,6 +167,7 @@ import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     ColorPickerDialogListener,
@@ -659,27 +667,11 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
 
     private fun showBlurDialog() {
         val currentBlur = editingDraftState?.blur ?: 0
-        alert(R.string.theme_image_blur) {
-            val blurBinding = DialogImageBlurringBinding.inflate(layoutInflater).apply {
-                seekBar.progress = currentBlur
-                textViewValue.text = currentBlur.toString()
-                seekBar.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-                    override fun onProgressChanged(
-                        seekBar: android.widget.SeekBar,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        textViewValue.text = progress.toString()
-                    }
-                })
-            }
-            customView { blurBinding.root }
-            okButton {
-                val nextBlur = blurBinding.seekBar.progress.coerceIn(0, 25)
+        showDialogFragment(
+            ThemeImageBlurDialog.create(initialBlur = currentBlur) { nextBlur ->
                 editingDraftState = editingDraftState?.copy(blur = nextBlur)
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showPanelScaleModeSelector() {
@@ -1498,12 +1490,16 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun confirmDelete(message: String, block: suspend () -> Unit) {
-        alert(getString(R.string.delete), message) {
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = message,
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 runAction(getString(R.string.delete_success), block)
             }
-            noButton()
-        }
+        )
     }
 
     private fun confirmDeleteTheme(
@@ -2001,6 +1997,96 @@ private fun ThemePackagePreview(
                         .clip(RoundedCornerShape(radius / 1.8f))
                         .background(ComposeColor(preview.bottomBackground).copy(alpha = 0.88f))
                 )
+            }
+        }
+    }
+}
+
+class ThemeImageBlurDialog : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    private var initialBlur: Int = 0
+    private var onConfirm: ((Int) -> Unit)? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    DismissWhenCallbackMissing(
+                        missing = onConfirm == null,
+                        dismiss = ::dismissAllowingStateLoss
+                    )
+                    val style = rememberAppDialogStyle()
+                    val palette = style.toMiuixPalette()
+                    var blur by rememberSaveable { mutableIntStateOf(initialBlur.coerceIn(0, 25)) }
+
+                    AppDialogFrame(
+                        title = stringResource(R.string.theme_image_blur),
+                        content = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = blur.toString(),
+                                    color = style.primaryText,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                LegadoMiuixSlider(
+                                    value = blur.toFloat(),
+                                    onValueChange = { blur = it.roundToInt().coerceIn(0, 25) },
+                                    palette = palette,
+                                    valueRange = 0f..25f
+                                )
+                                Text(
+                                    text = stringResource(R.string.background_image_hint),
+                                    color = style.secondaryText,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        actions = {
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.cancel),
+                                palette = palette,
+                                onClick = { dismissAllowingStateLoss() },
+                                cornerRadius = style.actionRadius
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            LegadoMiuixActionButton(
+                                text = stringResource(R.string.ok),
+                                palette = palette,
+                                primary = true,
+                                onClick = {
+                                    dismissAllowingStateLoss()
+                                    onConfirm?.invoke(blur)
+                                },
+                                cornerRadius = style.actionRadius
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun create(
+            initialBlur: Int,
+            onConfirm: (Int) -> Unit
+        ): ThemeImageBlurDialog {
+            return ThemeImageBlurDialog().apply {
+                this.initialBlur = initialBlur
+                this.onConfirm = onConfirm
             }
         }
     }

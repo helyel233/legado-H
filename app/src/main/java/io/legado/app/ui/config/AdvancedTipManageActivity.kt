@@ -26,12 +26,12 @@ import io.legado.app.help.config.AdvancedTipPackageManager
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
 import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.book.read.page.LottieImageBitmapCache
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.ComposeConfirmDialog
 import io.legado.app.ui.widget.compose.ComposeTextInputDialog
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.readBytes
 import io.legado.app.utils.readBytesLimited
@@ -242,19 +242,18 @@ class AdvancedTipManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun showAddMenu() {
-        alert(getString(R.string.advanced_title_add)) {
-            items(
-                listOf(
-                    getString(R.string.advanced_title_add_from_builtin),
-                    getString(R.string.advanced_title_import_from_file),
-                    getString(R.string.advanced_title_import_from_net),
-                )
-            ) { _, _, index ->
-                when (index) {
-                    0 -> addFromBuiltin()
-                    1 -> showImportPicker()
-                    2 -> showNetworkImportDialog()
-                }
+        showComposeChoiceListDialog(
+            title = getString(R.string.advanced_title_add),
+            labels = listOf(
+                getString(R.string.advanced_title_add_from_builtin),
+                getString(R.string.advanced_title_import_from_file),
+                getString(R.string.advanced_title_import_from_net)
+            )
+        ) { index ->
+            when (index) {
+                0 -> addFromBuiltin()
+                1 -> showImportPicker()
+                2 -> showNetworkImportDialog()
             }
         }
     }

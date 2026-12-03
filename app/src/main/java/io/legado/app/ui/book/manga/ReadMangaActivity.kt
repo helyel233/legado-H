@@ -10,7 +10,6 @@ import android.view.MenuItem
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -36,7 +35,6 @@ import io.legado.app.help.book.isImage
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.storage.Backup
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.ReadManga
 import io.legado.app.receiver.NetworkChangedListener
 import io.legado.app.ui.book.ShelfExitRequestGate
@@ -55,7 +53,9 @@ import io.legado.app.ui.book.manga.recyclerview.ScrollTimer
 import io.legado.app.ui.book.read.MangaMenu
 import io.legado.app.ui.book.read.ReadBookActivity.Companion.RESULT_DELETED
 import io.legado.app.ui.book.toc.TocActivityResult
+import io.legado.app.ui.widget.compose.ComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.ui.widget.recycler.LoadMoreView
 import io.legado.app.utils.GSON
@@ -126,7 +126,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     private var justInitData: Boolean = false
-    private var syncDialog: AlertDialog? = null
+    private var syncDialog: ComposeConfirmDialog? = null
     private val shelfExitRequestGate = ShelfExitRequestGate()
     private val mScrollTimer by lazy {
         ScrollTimer(this, binding.recyclerView, lifecycleScope).apply {
@@ -490,14 +490,16 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     override fun sureNewProgress(progress: BookProgress) {
-        syncDialog?.dismiss()
-        syncDialog = alert(R.string.get_book_progress) {
-            setMessage(R.string.cloud_progress_exceeds_current)
-            okButton {
+        syncDialog?.dismissAllowingStateLoss()
+        syncDialog = ComposeConfirmDialog.create(
+            title = getString(R.string.get_book_progress),
+            message = getString(R.string.cloud_progress_exceeds_current),
+            positiveText = getString(android.R.string.ok),
+            negativeText = getString(R.string.no),
+            onPositive = {
                 ReadManga.setProgress(progress)
             }
-            noButton()
-        }
+        ).also { showDialogFragment(it) }
     }
 
     override fun showLoading() {
@@ -949,18 +951,20 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         if (!AppConfig.showAddToShelfAlert) {
             viewModel.removeFromBookshelf { super.finish() }
         } else {
-            val dialog = alert(title = getString(R.string.add_to_bookshelf)) {
-                setMessage(getString(R.string.check_add_bookshelf, book.name))
-                okButton {
+            showComposeConfirmDialog(
+                title = getString(R.string.add_to_bookshelf),
+                message = getString(R.string.check_add_bookshelf, book.name),
+                negativeText = getString(R.string.no),
+                onPositive = {
                     ReadManga.book?.removeType(BookType.notShelf)
                     ReadManga.book?.save()
                     ReadManga.inBookshelf = true
                     setResult(RESULT_OK)
                     super.finish()
-                }
-                noButton { viewModel.removeFromBookshelf { super.finish() } }
-            }
-            dialog.setOnCancelListener { shelfExitRequestGate.cancel() }
+                },
+                onNegative = { viewModel.removeFromBookshelf { super.finish() } },
+                onDismissAction = { shelfExitRequestGate.cancel() }
+            )
         }
     }
 

@@ -14,9 +14,9 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookCharacter
 import io.legado.app.data.entities.BookCharacterRelation
 import io.legado.app.help.character.BookCharacterIdentityMigrator
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.book.character.compose.CharacterRelationScreen
 import io.legado.app.ui.book.character.compose.RelationEditDraft
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
@@ -165,9 +165,13 @@ class BookCharacterRelationActivity : BaseActivity<ViewBinding>(
     }
 
     private fun confirmDeleteRelation(relation: BookCharacterRelation) {
-        alert(appCtx.getString(R.string.bchar_delete_relation)) {
-            setMessage(appCtx.getString(R.string.bchar_delete, relation.displayName()))
-            yesButton {
+        showComposeConfirmDialog(
+            title = appCtx.getString(R.string.bchar_delete_relation),
+            message = appCtx.getString(R.string.bchar_delete, relation.displayName()),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch {
                     withContext(IO) {
                         appDb.bookCharacterDao.deleteRelation(relation)
@@ -176,8 +180,7 @@ class BookCharacterRelationActivity : BaseActivity<ViewBinding>(
                     load()
                 }
             }
-            noButton()
-        }
+        )
     }
 
     private fun openCharacterCard(character: BookCharacter) {

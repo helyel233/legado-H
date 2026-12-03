@@ -1,9 +1,9 @@
 package io.legado.app.ui.main.ai
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.idsOfChecked
 import android.content.Intent
 import android.os.Bundle
-import android.text.InputType
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,13 +54,14 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookCharacter
 import io.legado.app.databinding.ActivityAiChatBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.book.characterBookKey
 import io.legado.app.help.character.BookCharacterProfileMeta
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeMultiChoiceDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.config.AiWorldBookManageActivity
 import io.legado.app.ui.config.ConfigActivity
 import io.legado.app.ui.config.ConfigTag
@@ -252,17 +253,16 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
             toastOnUi(R.string.ai_chat_wait_current)
             return
         }
-        alert(
+        showComposeConfirmDialog(
             title = getString(R.string.delete),
-            message = appCtx.getString(R.string.ai_ui_delete_this_message_everything_after)
-        ) {
-            okButton {
+            message = appCtx.getString(R.string.ai_ui_delete_this_message_everything_after),
+            dangerPositive = true,
+            onPositive = {
                 if (viewModel.deleteFromMessage(messageId)) {
                     refreshToken.intValue += 1
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun openHistoryFromMenu() {
@@ -490,18 +490,13 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
     }
 
     private fun showDefaultCompanionPromptDialog(companion: AiChatCompanionConfig) {
-        val binding = DialogEditTextBinding.inflate(layoutInflater).apply {
-            editView.setSingleLine(false)
-            editView.minLines = 8
-            editView.inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            editView.setText(companion.prompt)
-        }
-        alert(title = appCtx.getString(R.string.ai_ui_persona, companion.name)) {
-            customView { binding.root }
-            okButton {
-                val prompt = binding.editView.text?.toString().orEmpty().trim()
+        showComposeTextInputDialog(
+            title = appCtx.getString(R.string.ai_ui_persona, companion.name),
+            initialValue = companion.prompt,
+            minLines = 6,
+            maxLines = 12,
+            onPositive = { raw ->
+                val prompt = raw.trim()
                 if (prompt.isBlank()) {
                     toastOnUi(appCtx.getString(R.string.ai_ui_prompt_cannot_be_empty))
                 } else {
@@ -509,8 +504,7 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
                     refreshToken.intValue += 1
                 }
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun confirmDeleteCompanion(companion: AiChatCompanionConfig) {
@@ -518,17 +512,16 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
             toastOnUi(appCtx.getString(R.string.ai_ui_default_assistant_cannot_be_deleted))
             return
         }
-        alert(
+        showComposeConfirmDialog(
             title = appCtx.getString(R.string.ai_ui_delete_character_assistant),
-            message = appCtx.getString(R.string.ai_ui_delete_its_chat_history_will, companion.name)
-        ) {
-            okButton {
+            message = appCtx.getString(R.string.ai_ui_delete_its_chat_history_will, companion.name),
+            dangerPositive = true,
+            onPositive = {
                 AppConfig.removeAiChatCompanion(companion.id)
                 viewModel.switchCompanion(AiChatCompanionConfig.DEFAULT_COMPANION_ID)
                 refreshToken.intValue += 1
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showCompanionWorldBookDialog(companion: AiChatCompanionConfig = viewModel.currentCompanion()) {
@@ -554,34 +547,32 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
         }
         val visibleIds = visibleWorldBooks.map { it.id }.toSet()
         val selected = companion.worldBookIds.filterTo(mutableSetOf()) { it in visibleIds }
-        alert(title = appCtx.getString(R.string.ai_ui_world_book, companion.name)) {
-            multiChoiceItems(
-                items = visibleWorldBooks.map { book ->
-                    buildString {
-                        append(book.name)
-                        if (book.bindings.any { it.enabled && it.targetType == AiWorldBookBinding.TARGET_GLOBAL }) {
-                            append(appCtx.getString(R.string.ai_ui_global))
-                        }
-                        if (!book.enabled) {
-                            append(appCtx.getString(R.string.ai_ui_library_disabled))
-                        }
+        showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.ai_ui_world_book, companion.name),
+            labels = visibleWorldBooks.map { book ->
+                buildString {
+                    append(book.name)
+                    if (book.bindings.any { it.enabled && it.targetType == AiWorldBookBinding.TARGET_GLOBAL }) {
+                        append(appCtx.getString(R.string.ai_ui_global))
                     }
-                }.toTypedArray(),
-                checkedItems = BooleanArray(visibleWorldBooks.size) { index ->
-                    visibleWorldBooks[index].id in selected
+                    if (!book.enabled) {
+                        append(appCtx.getString(R.string.ai_ui_library_disabled))
+                    }
                 }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += visibleWorldBooks[which].id else selected -= visibleWorldBooks[which].id
-            }
-            okButton {
+            },
+            checkedIndices = visibleWorldBooks.indices.filterTo(mutableSetOf()) {
+                visibleWorldBooks[it].id in selected
+            },
+            neutralText = appCtx.getString(R.string.share_note_manage),
+            onNeutral = { openWorldBookManage() },
+            onPositive = { checked ->
+                val nextIds = visibleWorldBooks.idsOfChecked(checked) { it.id }.toList()
                 AppConfig.upsertAiChatCompanion(
-                    companion.copy(worldBookIds = selected.filter { id -> id in visibleIds })
+                    companion.copy(worldBookIds = nextIds)
                 )
                 refreshToken.intValue += 1
             }
-            neutralButton(appCtx.getString(R.string.share_note_manage)) { openWorldBookManage() }
-            cancelButton()
-        }
+        )
     }
 
     private fun showWindowAbilityDialog() {
@@ -630,24 +621,22 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
             toastOnUi(appCtx.getString(R.string.ai_ui_no_skills_available))
             return
         }
-        val selected = viewModel.activeWindowSkillIds().toMutableSet()
-        alert(title = appCtx.getString(R.string.ai_ui_current_window_skills)) {
-            multiChoiceItems(
-                items = skills.map { skill -> skill.name.ifBlank { "Skill" } }.toTypedArray(),
-                checkedItems = BooleanArray(skills.size) { index -> skills[index].id in selected }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += skills[which].id else selected -= skills[which].id
-            }
-            okButton {
-                viewModel.setActiveWindowSkillIds(selected)
-                refreshToken.intValue += 1
-            }
-            neutralButton(appCtx.getString(R.string.cache_manage_review_clear)) {
+        val selected = viewModel.activeWindowSkillIds()
+        showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.ai_ui_current_window_skills),
+            labels = skills.map { skill -> skill.name.ifBlank { "Skill" } },
+            checkedIndices = skills.indices.filterTo(mutableSetOf()) { skills[it].id in selected },
+            neutralText = appCtx.getString(R.string.cache_manage_review_clear),
+            onNeutral = {
                 viewModel.setActiveWindowSkillIds(emptySet())
                 refreshToken.intValue += 1
+            },
+            onPositive = { checked ->
+                val nextIds = skills.idsOfChecked(checked) { it.id }
+                viewModel.setActiveWindowSkillIds(nextIds)
+                refreshToken.intValue += 1
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showWindowMcpDialog() {
@@ -656,24 +645,22 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
             toastOnUi(appCtx.getString(R.string.ai_ui_no_mcp_servers_enabled))
             return
         }
-        val selected = viewModel.activeWindowMcpServerIds().toMutableSet()
-        alert(title = appCtx.getString(R.string.ai_ui_current_window_mcp)) {
-            multiChoiceItems(
-                items = servers.map { server -> server.name.ifBlank { "MCP" } }.toTypedArray(),
-                checkedItems = BooleanArray(servers.size) { index -> servers[index].id in selected }
-            ) { _, which, isChecked ->
-                if (isChecked) selected += servers[which].id else selected -= servers[which].id
-            }
-            okButton {
-                viewModel.setActiveWindowMcpServerIds(selected)
-                refreshToken.intValue += 1
-            }
-            neutralButton(appCtx.getString(R.string.cache_manage_review_clear)) {
+        val selected = viewModel.activeWindowMcpServerIds()
+        showComposeMultiChoiceDialog(
+            title = appCtx.getString(R.string.ai_ui_current_window_mcp),
+            labels = servers.map { server -> server.name.ifBlank { "MCP" } },
+            checkedIndices = servers.indices.filterTo(mutableSetOf()) { servers[it].id in selected },
+            neutralText = appCtx.getString(R.string.cache_manage_review_clear),
+            onNeutral = {
                 viewModel.setActiveWindowMcpServerIds(emptySet())
                 refreshToken.intValue += 1
+            },
+            onPositive = { checked ->
+                val nextIds = servers.idsOfChecked(checked) { it.id }
+                viewModel.setActiveWindowMcpServerIds(nextIds)
+                refreshToken.intValue += 1
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showHistoryDialog() {
@@ -717,29 +704,27 @@ class AiChatActivity : BaseActivity<ActivityAiChatBinding>(
     }
 
     private fun confirmDeleteHistorySession(session: AiChatSession) {
-        alert(
+        showComposeConfirmDialog(
             title = getString(R.string.ai_history_delete),
-            message = getString(R.string.ai_history_delete_confirm, session.title)
-        ) {
-            okButton {
+            message = getString(R.string.ai_history_delete_confirm, session.title),
+            dangerPositive = true,
+            onPositive = {
                 viewModel.deleteSession(session.id)
                 refreshToken.intValue += 1
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun confirmClearAllHistory() {
-        alert(
+        showComposeConfirmDialog(
             title = getString(R.string.ai_history_clear_all),
-            message = getString(R.string.ai_history_clear_all_confirm)
-        ) {
-            okButton {
+            message = getString(R.string.ai_history_clear_all_confirm),
+            dangerPositive = true,
+            onPositive = {
                 viewModel.clearAllSessions()
                 refreshToken.intValue += 1
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun showModelSelectorDialog() {

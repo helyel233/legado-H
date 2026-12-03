@@ -21,11 +21,9 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadMenuCustomButton
 import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
@@ -40,6 +38,8 @@ import io.legado.app.ui.book.read.ReadMenuButtonIconHelper
 import io.legado.app.ui.book.read.ReadMenuButtonConfig
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
@@ -111,14 +111,16 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         result.uri?.let { uri ->
             val url = uri.toString()
             if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
-                alert(R.string.upload_url) {
-                    setMessage(url)
-                    positiveButton(R.string.copy_text) {
+                showComposeConfirmDialog(
+                    title = getString(R.string.upload_url),
+                    message = url,
+                    positiveText = getString(R.string.copy_text),
+                    messageInContent = true,
+                    onPositive = {
                         sendToClip(url)
                         toastOnUi(R.string.copy_complete)
                     }
-                    negativeButton(R.string.cancel)
-                }
+                )
             } else {
                 toastOnUi(R.string.export_success)
             }
@@ -353,17 +355,14 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun showImportButtonUrlDialog() {
-        alert(R.string.import_on_line) {
-            val dialogBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "https://..."
-            }
-            customView { dialogBinding.root }
-            okButton {
-                val url = dialogBinding.editView.text?.toString().orEmpty().trim()
+        showComposeTextInputDialog(
+            title = getString(R.string.import_on_line),
+            hint = "https://...",
+            onPositive = { raw ->
+                val url = raw.trim()
                 if (url.isNotEmpty()) importButtonsFromUrl(url)
             }
-            cancelButton()
-        }
+        )
     }
 
     private fun importButtonsFromUrl(url: String) {
@@ -445,22 +444,29 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun deleteButton(ref: ReadMenuButtonConfig.ButtonRef) {
-        alert(R.string.delete) {
-            setMessage(R.string.del_msg)
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = getString(R.string.del_msg),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 val row = currentRow().toMutableList()
                 row.remove(ref)
                 saveCurrentRow(row)
             }
-            noButton()
-        }
+        )
     }
 
     private fun deleteCustomButton(button: ReadMenuCustomButton) {
         val ref = customButtonRef(button)
-        alert(R.string.delete) {
-            setMessage(button.displayName())
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.delete),
+            message = button.displayName(),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         appDb.readMenuCustomButtonDao.delete(button)
@@ -471,8 +477,7 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     toastOnUi(R.string.delete_success)
                 }
             }
-            noButton()
-        }
+        )
     }
 
     private fun showExistingCustomButtonActions(button: ReadMenuCustomButton) {
@@ -497,13 +502,16 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun resetLayout() {
-        alert(R.string.reset) {
-            setMessage(R.string.del_msg)
-            yesButton {
+        showComposeConfirmDialog(
+            title = getString(R.string.reset),
+            message = getString(R.string.del_msg),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            onPositive = {
                 saveLayout(ReadMenuButtonConfig.defaultLayout())
             }
-            noButton()
-        }
+        )
     }
 
     override fun swap(srcPosition: Int, targetPosition: Int): Boolean {

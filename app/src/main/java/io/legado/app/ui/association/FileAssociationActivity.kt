@@ -14,8 +14,8 @@ import io.legado.app.databinding.ActivityTranslucenceBinding
 import io.legado.app.exception.InvalidBooksDirException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.BubblePackageManager
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.file.HandleFileContract
@@ -114,20 +114,21 @@ class FileAssociationActivity :
         }
         viewModel.notSupportedLiveData.observe(this) { data ->
             binding.rotateLoading.gone()
-            alert(
+            showComposeConfirmDialog(
                 title = appCtx.getString(R.string.draw),
-                message = appCtx.getString(R.string.file_not_supported, data.second)
-            ) {
-                yesButton {
+                message = appCtx.getString(R.string.file_not_supported, data.second),
+                positiveText = getString(R.string.yes),
+                negativeText = getString(R.string.no),
+                onPositive = {
                     importBook(data.first)
-                }
-                noButton {
+                },
+                onNegative = {
+                    finish()
+                },
+                onDismissAction = {
                     finish()
                 }
-                onCancelled {
-                    finish()
-                }
-            }
+            )
         }
         resolveImportUri()?.let { data ->
             currentImportUri = data

@@ -44,7 +44,6 @@ import io.legado.app.help.storage.BackupStage
 import io.legado.app.help.storage.ImportOldData
 import io.legado.app.help.storage.Restore
 import io.legado.app.help.storage.WebDavPayloadTooLargeException
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.ui.about.AppLogDialog
@@ -888,10 +887,15 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
             appCtx.getString(R.string.backup_fail, detail.orEmpty())
         }
         // 前台且本页仍挂载 → 弹窗；任何弹窗失败（如 Activity 正销毁）都降级为通知兜底
-        val shownAsDialog = LifecycleHelp.isAppForeground() && isAdded && runCatching {
-            alert(title = appCtx.getString(R.string.backup), message = message) {
-                okButton()
-            }
+        val hostReady = activity?.let { !it.isFinishing && !it.isDestroyed } == true &&
+            !childFragmentManager.isStateSaved
+        val shownAsDialog = LifecycleHelp.isAppForeground() && isAdded && hostReady && runCatching {
+            showComposeConfirmDialog(
+                title = appCtx.getString(R.string.backup),
+                message = message,
+                showNegative = false,
+                onPositive = {}
+            )
         }.isSuccess
         if (!shownAsDialog) {
             notifyBackupComplete(message)

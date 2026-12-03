@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.widget.SearchView
 import androidx.lifecycle.lifecycleScope
@@ -19,14 +17,11 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.ActivityArrangeBookBinding
-import io.legado.app.databinding.DialogBookAutoTaskBinding
-import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.contains
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.model.AutoTaskBookSettings
@@ -37,13 +32,15 @@ import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.applyGlassDomain
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextFormDialogWithChecks
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.ui.widget.recycler.DragSelectTouchHelper
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.cnCompare
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
@@ -89,19 +86,16 @@ class BookshelfManageActivity :
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
-            alert(R.string.export_success) {
-                if (uri.toString().isAbsUrl()) {
-                    setMessage(DirectLinkUpload.getSummary())
-                }
-                val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                    editView.hint = getString(R.string.path)
-                    editView.setText(uri.toString())
-                }
-                customView { alertBinding.root }
-                okButton {
+            showComposeTextInputDialog(
+                title = getString(R.string.export_success),
+                hint = getString(R.string.path),
+                initialValue = uri.toString(),
+                message = if (uri.toString().isAbsUrl()) DirectLinkUpload.getSummary() else null,
+                readOnly = true,
+                onPositive = {
                     sendToClip(uri.toString())
                 }
-            }
+            )
         }
     }
 
@@ -333,25 +327,26 @@ class BookshelfManageActivity :
                 toastOnUi(R.string.no_book_can_auto_update)
                 return@findAutoTaskBooks
             }
-            val dialogBinding = DialogBookAutoTaskBinding.inflate(layoutInflater)
             val defaultHours = LocalConfig.bookAutoTaskIntervalHours.coerceIn(
                 AutoTaskBookSettings.MIN_INTERVAL_HOURS,
                 AutoTaskBookSettings.MAX_INTERVAL_HOURS
             )
-            dialogBinding.switchEnable.isChecked = true
-            dialogBinding.switchNotify.isChecked = true
-            dialogBinding.switchCache.isChecked = false
-            dialogBinding.editInterval.setText(defaultHours.toString())
-            alert(
-                getString(
+            showComposeTextFormDialogWithChecks(
+                title = getString(
                     R.string.batch_auto_task_update_dialog_title,
                     books.size
-                )
-            ) {
-                customView { dialogBinding.root }
-                okButton {
-                    val hours = dialogBinding.editInterval.text
-                        ?.toString()
+                ),
+                labels = listOf("${getString(R.string.auto_task_interval)} (${getString(R.string.time_hour)})"),
+                initialValues = listOf(defaultHours.toString()),
+                numericFields = setOf(0),
+                checkboxLabels = listOf(
+                    getString(R.string.auto_task_enable),
+                    getString(R.string.auto_task_notify_switch),
+                    getString(R.string.auto_task_cache_switch)
+                ),
+                checkedIndices = setOf(0, 1),
+                onPositive = { values, checks ->
+                    val hours = values.firstOrNull()
                         ?.trim()
                         ?.toIntOrNull()
                         ?.coerceIn(
@@ -360,9 +355,9 @@ class BookshelfManageActivity :
                         )
                         ?: defaultHours
                     val settings = AutoTaskBookSettings(
-                        enabled = dialogBinding.switchEnable.isChecked,
-                        notifyEnabled = dialogBinding.switchNotify.isChecked,
-                        cacheEnabled = dialogBinding.switchCache.isChecked,
+                        enabled = checks.getOrNull(0) == true,
+                        notifyEnabled = checks.getOrNull(1) == true,
+                        cacheEnabled = checks.getOrNull(2) == true,
                         intervalHours = hours
                     )
                     viewModel.saveAutoTaskBooks(books, settings) { savedCount ->
@@ -380,8 +375,7 @@ class BookshelfManageActivity :
                         }
                     }
                 }
-                cancelButton()
-            }
+            )
         }
     }
 
@@ -395,22 +389,19 @@ class BookshelfManageActivity :
     }
 
     private fun alertDelSelection() {
-        alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
-            val checkBox = CheckBox(this@BookshelfManageActivity).apply {
-                setText(R.string.delete_book_file)
-                isChecked = LocalConfig.deleteBookOriginal
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            advancedCheckboxLabel = getString(R.string.delete_book_file),
+            advancedCheckboxDefault = LocalConfig.deleteBookOriginal,
+            directCheckbox = true,
+            onPositiveWithCheck = { checked ->
+                LocalConfig.deleteBookOriginal = checked
+                viewModel.deleteBook(adapter.selection, checked)
             }
-            val view = LinearLayout(this@BookshelfManageActivity).apply {
-                setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                addView(checkBox)
-            }
-            customView { view }
-            okButton {
-                LocalConfig.deleteBookOriginal = checkBox.isChecked
-                viewModel.deleteBook(adapter.selection, checkBox.isChecked)
-            }
-            noButton()
-        }
+        )
     }
 
     override fun selectGroup(requestCode: Int, groupId: Long) {
@@ -461,26 +452,20 @@ class BookshelfManageActivity :
     }
 
     override fun deleteBook(book: Book) {
-        alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
-            var checkBox: CheckBox? = null
-            if (book.isLocal) {
-                checkBox = CheckBox(this@BookshelfManageActivity).apply {
-                    setText(R.string.delete_book_file)
-                    isChecked = LocalConfig.deleteBookOriginal
-                }
-                val view = LinearLayout(this@BookshelfManageActivity).apply {
-                    setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                    addView(checkBox)
-                }
-                customView { view }
+        showComposeConfirmDialog(
+            title = getString(R.string.draw),
+            message = getString(R.string.sure_del),
+            negativeText = getString(R.string.no),
+            dangerPositive = true,
+            // 非本地书没有原文件可删，不渲染复选框，回调拿到的是 advancedCheckboxDefault
+            advancedCheckboxLabel = getString(R.string.delete_book_file).takeIf { book.isLocal },
+            advancedCheckboxDefault = LocalConfig.deleteBookOriginal,
+            directCheckbox = true,
+            onPositiveWithCheck = { checked ->
+                LocalConfig.deleteBookOriginal = checked
+                viewModel.deleteBook(listOf(book), checked)
             }
-            okButton {
-                if (checkBox != null) {
-                    LocalConfig.deleteBookOriginal = checkBox.isChecked
-                }
-                viewModel.deleteBook(listOf(book), LocalConfig.deleteBookOriginal)
-            }
-        }
+        )
     }
 
     override fun openBook(book: Book) {

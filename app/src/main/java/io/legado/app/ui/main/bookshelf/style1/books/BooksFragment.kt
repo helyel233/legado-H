@@ -55,7 +55,6 @@ import io.legado.app.help.book.SmartGroupEngine
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.CoverWarmup
 import splitties.init.appCtx
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.lib.theme.primaryColor
@@ -78,6 +77,7 @@ import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.updateBookshelfItemUpdating
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.applyMainBottomBarPadding
 import io.legado.app.utils.dpToPx
@@ -198,17 +198,18 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
      */
     private fun initEmptyShelfGuide() {
         binding.tvEmptyMsg.setOnClickListener {
-            alert(
-                titleResource = R.string.bookshelf_empty,
-                messageResource = R.string.bookshelf_empty_guide
-            ) {
-                positiveButton(R.string.import_book_source) {
+            showComposeConfirmDialog(
+                title = getString(R.string.bookshelf_empty),
+                message = getString(R.string.bookshelf_empty_guide),
+                positiveText = getString(R.string.import_book_source),
+                negativeText = getString(R.string.import_local),
+                onPositive = {
                     startActivity<io.legado.app.ui.book.source.manage.BookSourceActivity>()
-                }
-                negativeButton(R.string.import_local) {
+                },
+                onNegative = {
                     startActivity<io.legado.app.ui.book.import.local.ImportBookActivity>()
                 }
-            }
+            )
         }
     }
 

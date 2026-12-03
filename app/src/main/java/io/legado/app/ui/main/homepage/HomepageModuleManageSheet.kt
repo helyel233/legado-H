@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -30,8 +29,9 @@ import io.legado.app.databinding.ItemHomepageManageSectionBinding
 import io.legado.app.databinding.ItemHomepageManageSetBinding
 import io.legado.app.databinding.ItemHomepageManageSourceBinding
 import io.legado.app.domain.model.HomepageModuleType
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
@@ -487,20 +487,17 @@ class HomepageModuleManageSheet : BaseBottomSheetDialogFragment(R.layout.dialog_
     }
 
     private fun showCreateSetDialog() {
-        requireContext().alert(getString(R.string.homepage_new_custom_set)) {
-            val editText = EditText(requireContext())
-            editText.hint = getString(R.string.homepage_set_name)
-            editText.setPadding(48.dpToPx(), 16.dpToPx(), 48.dpToPx(), 8.dpToPx())
-            setCustomView(editText)
-            positiveButton(R.string.ok) {
-                val name = editText.text.toString().trim()
+        showComposeTextInputDialog(
+            title = getString(R.string.homepage_new_custom_set),
+            hint = getString(R.string.homepage_set_name),
+            onPositive = { raw ->
+                val name = raw.trim()
                 if (name.isNotEmpty()) {
                     viewModel.createCustomSet(name)
                     requireContext().toastOnUi(getString(R.string.homepage_set_created))
                 }
             }
-            negativeButton(R.string.cancel)
-        }
+        )
     }
 
     // ==================== 行事件 ====================
@@ -515,35 +512,31 @@ class HomepageModuleManageSheet : BaseBottomSheetDialogFragment(R.layout.dialog_
 
     private fun showRenameSetDialog(ui: HomepageSourceManageUi) {
         val setId = resolveSetId(ui.sourceUrl)
-        requireContext().alert(getString(R.string.homepage_rename_set)) {
-            val editText = EditText(requireContext())
-            editText.setText(ui.sourceName)
-            editText.setPadding(48.dpToPx(), 16.dpToPx(), 48.dpToPx(), 8.dpToPx())
-            setCustomView(editText)
-            positiveButton(R.string.ok) {
-                val name = editText.text.toString().trim()
+        showComposeTextInputDialog(
+            title = getString(R.string.homepage_rename_set),
+            initialValue = ui.sourceName,
+            onPositive = { raw ->
+                val name = raw.trim()
                 if (name.isNotEmpty() && name != ui.sourceName) {
                     viewModel.renameCustomSet(setId, name)
                 }
             }
-            negativeButton(R.string.cancel)
-        }
+        )
     }
 
     private fun showDeleteSetDialog(ui: HomepageSourceManageUi) {
-        requireContext().alert(
-            getString(R.string.homepage_delete_set),
-            getString(R.string.homepage_delete_set_confirm, ui.sourceName)
-        ) {
-            positiveButton(R.string.ok) {
+        showComposeConfirmDialog(
+            title = getString(R.string.homepage_delete_set),
+            message = getString(R.string.homepage_delete_set_confirm, ui.sourceName),
+            dangerPositive = true,
+            onPositive = {
                 viewModel.deleteCustomSet(resolveSetId(ui.sourceUrl))
                 val page = pageStack.lastOrNull()
                 if (page is Page.SetDetail && page.setUrl == ui.sourceUrl) {
                     popPage()
                 }
             }
-            negativeButton(R.string.cancel)
-        }
+        )
     }
 
     private fun onModuleToggle(ui: HomepageModuleManageUi, visible: Boolean) {
@@ -551,15 +544,14 @@ class HomepageModuleManageSheet : BaseBottomSheetDialogFragment(R.layout.dialog_
     }
 
     private fun showDeleteModuleDialog(ui: HomepageModuleManageUi) {
-        requireContext().alert(
-            getString(R.string.homepage_delete_module),
-            getString(R.string.homepage_delete_module_confirm, ui.title)
-        ) {
-            positiveButton(R.string.ok) {
+        showComposeConfirmDialog(
+            title = getString(R.string.homepage_delete_module),
+            message = getString(R.string.homepage_delete_module_confirm, ui.title),
+            dangerPositive = true,
+            onPositive = {
                 viewModel.deleteModule(ui.id)
             }
-            negativeButton(R.string.cancel)
-        }
+        )
     }
 
     private fun onSourceRowClick(ui: HomepageSourceManageUi, sourceType: String) {
