@@ -2,6 +2,20 @@ package io.legado.app.ui.about
 
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.AppConst.appInfo
@@ -15,12 +29,17 @@ import io.legado.app.help.update.AppUpdate
 import io.legado.app.help.update.AppUpdateConfig
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
+import io.legado.app.ui.config.compose.SettingHeaderSpec
 import io.legado.app.ui.config.compose.SettingPageSpec
 import io.legado.app.ui.config.compose.SettingSectionSpec
 import io.legado.app.ui.config.compose.SettingSwitchSpec
 import io.legado.app.ui.debuglog.DebugFloatingBallManager
+import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.showComposeTextFormDialogWithChecks
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.createFileIfNotExist
@@ -52,6 +71,7 @@ class AboutFragment : ComposeSettingFragment() {
     override fun buildPageSpec(): SettingPageSpec {
         return SettingPageSpec(
             titleRes = titleRes,
+            header = SettingHeaderSpec { AboutSummaryHeader() },
             sections = listOf(
                 SettingSectionSpec(
                     items = listOf(
@@ -334,4 +354,41 @@ class AboutFragment : ComposeSettingFragment() {
         private const val KEY_CREATE_HEAP_DUMP = "createHeapDump"
     }
 
+}
+
+@Composable
+private fun AboutSummaryHeader() {
+    val palette = rememberAppManagementPalette()
+    val wallpaperVisible = rememberHasUsableBgImage() && !AppConfig.isEInkMode
+    val glassSignature = rememberGlassConfigSignature()
+    val summary = stringResource(R.string.about_description_sigma)
+    val gzh = stringResource(R.string.legado_gzh)
+    val annotatedSummary = buildAnnotatedString {
+        append(summary)
+        val start = summary.indexOf(gzh)
+        if (start >= 0 && gzh.isNotEmpty()) {
+            addStyle(SpanStyle(color = palette.settings.accent), start, start + gzh.length)
+        }
+    }
+    AppManagementCard(
+        palette = palette,
+        glassSignature = glassSignature.takeIf { wallpaperVisible },
+        insidePadding = PaddingValues(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.app_name_sigma),
+            color = palette.settings.primaryText,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = annotatedSummary,
+            color = palette.settings.secondaryText,
+            fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

@@ -6,6 +6,11 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.viewbinding.ViewBinding
@@ -15,6 +20,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.EpubLoadingTemplate
 import io.legado.app.help.config.EpubLoadingTemplateStore
 import io.legado.app.ui.book.read.epub.EpubLoadingPreviewView
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 
 class EpubLoadingTemplatePreviewActivity : BaseActivity<ViewBinding>(imageBg = false) {
     // 全屏模板预览自己用 applyPreviewBars 管理 e2e + 透明状态/导航栏，
@@ -32,9 +38,24 @@ class EpubLoadingTemplatePreviewActivity : BaseActivity<ViewBinding>(imageBg = f
             setOnClickListener { finish() }
         }
     }
-    override val binding: ViewBinding by lazy { object : ViewBinding {
-        override fun getRoot(): View = preview
-    } }
+    private val composeView by lazy {
+        ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    AndroidView(
+                        factory = { preview },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+    override val binding: ViewBinding by lazy {
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) = applyPreviewBars()
 
@@ -62,7 +83,7 @@ class EpubLoadingTemplatePreviewActivity : BaseActivity<ViewBinding>(imageBg = f
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
-        WindowInsetsControllerCompat(window, preview).apply {
+        WindowInsetsControllerCompat(window, composeView).apply {
             val palette = preview.template.palette(preview.night)
             isAppearanceLightStatusBars = palette.darkStatusIcons
             isAppearanceLightNavigationBars = palette.darkNavigationIcons
