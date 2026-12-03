@@ -2618,31 +2618,18 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val itemView = findBottomNavigationItemView(menuView, getBottomNavigationItemId(pagePosition))
             ?: return
         val indicator = binding.bottomNavigationIndicatorContainer
-        val standardMode = isStandardBottomMode()
-        val targetWidth = if (standardMode) {
-            bottomIndicatorWidth
-        } else {
-            minOf(
-                bottomIndicatorWidth,
-                (itemView.width - 16.dpToPx()).coerceAtLeast(42.dpToPx())
-            )
-        }
-        val targetHeight = if (standardMode) {
-            resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_height)
-        } else {
-            resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_height)
-        }
+        val targetWidth = minOf(
+            bottomIndicatorWidth,
+            (itemView.width - 16.dpToPx()).coerceAtLeast(42.dpToPx())
+        )
+        val targetHeight = resources.getDimensionPixelSize(R.dimen.main_bottom_indicator_height)
         indicator.layoutParams = indicator.layoutParams.apply {
             width = targetWidth
             height = targetHeight
         }
         val baseX = binding.bottomNavigationView.x + menuView.x + itemView.x
         val targetX = baseX + (itemView.width - targetWidth) / 2f
-        val targetY = if (standardMode) {
-            binding.bottomNavigationView.y + menuView.y + itemView.y + (itemView.height - targetHeight) / 2f
-        } else {
-            (binding.bottomNavigationGlass.height - targetHeight).coerceAtLeast(0) / 2f
-        }
+        val targetY = (binding.bottomNavigationGlass.height - targetHeight).coerceAtLeast(0) / 2f
         indicator.y = targetY
         if (!animate || !indicator.isLaidOut) {
             indicator.x = targetX
