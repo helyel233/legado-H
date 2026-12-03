@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -20,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewConfiguration
+import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -156,6 +158,7 @@ import io.legado.app.ui.about.UpdateDialog
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.utils.dpToPx
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.time.Duration.Companion.hours
 import splitties.init.appCtx
@@ -342,6 +345,12 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             val scope = currentBottomScopeTokens()
             val dimenDefault = resources.getDimension(R.dimen.main_bottom_bar_corner_radius)
             return if (scope.isCustomOverride) scope.panelRadiusPx else dimenDefault
+        }
+
+    private val standardBottomBarTopRadius: Float
+        get() {
+            val scope = currentBottomScopeTokens()
+            return if (scope.isCustomOverride) scope.panelRadiusPx.coerceAtLeast(0f) else 0f
         }
 
     private val searchButtonCornerRadius: Float
@@ -796,9 +805,18 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
     }
 
+    private fun resolvedBottomBarEffectMode(): String {
+        val bottomScope = currentBottomScopeTokens()
+        return if (bottomScope.isCustomOverride) {
+            bottomScope.materialMode
+        } else {
+            resolvedExploreGlassMode()
+        }
+    }
+
     private fun isLiquidOrFrostedGlassActive(): Boolean {
-        if (AppConfig.isEInkMode || isSidebarMode() || isStandardBottomMode()) return false
-        val mode = resolvedExploreGlassMode()
+        if (AppConfig.isEInkMode || isSidebarMode()) return false
+        val mode = resolvedBottomBarEffectMode()
         return mode == GlassMaterialPreset.GLASS || mode == GlassMaterialPreset.FROSTED
     }
 
@@ -1092,6 +1110,15 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         } else {
             floatingContentHeight
         }
+        bottomNavigationGlass.elevation = if (standardMode) {
+            0f
+        } else {
+            resources.getDimension(R.dimen.main_bottom_bar_elevation)
+        }
+        applyStandardBottomContainerOutline(
+            standardMode = standardMode,
+            topRadius = if (AppConfig.isEInkMode) 0f else standardBottomBarTopRadius
+        )
         bottomNavigationGlass.layoutParams = bottomNavigationGlass.layoutParams.apply {
             height = if (standardMode) standardContentHeight + bottomNavigationInset else floatingContentHeight
         }
@@ -1827,19 +1854,30 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 bottomIndicatorCornerRadius
             )
             if (AppConfig.isEInkMode) {
+                applyStandardBottomContainerOutline(standardMode = standardMode, topRadius = 0f)
+                bottomNavigationGlassView.bind(null)
                 bottomNavigationGlassView.visibility = android.view.View.GONE
                 bottomNavigationIndicatorContainer.visibility = android.view.View.GONE
                 bottomNavigationIndicatorGlassView.visibility = android.view.View.GONE
                 searchButtonGlassView.visibility = android.view.View.GONE
+                bottomNavigationWallpaper.isVisible = false
                 bottomNavigationShellOverlay.visibility = android.view.View.VISIBLE
                 searchButtonShellOverlay.visibility = if (standardMode) android.view.View.GONE else android.view.View.VISIBLE
-                bottomNavigationShellOverlay.background = if (standardMode) {
-                    createStandardBottomShellDrawable()
+                if (standardMode) {
+                    bottomNavigationShellOverlay.background = createStandardFlatBottomShellDrawable(
+                        fillColor = GlassMaterialPreset.solidSurfaceFillColor(bottomBackground),
+                        topRadius = 0f
+                    )
+                    applyStandardBottomTopDivider(
+                        visible = true,
+                        color = UiCorner.borderLineColor(this@MainActivity)
+                    )
                 } else {
-                    createEInkBottomShellDrawable(
+                    bottomNavigationShellOverlay.background = createEInkBottomShellDrawable(
                         cornerRadius = bottomPillRadius,
                         oval = false
                     )
+                    applyStandardBottomTopDivider(visible = false)
                 }
                 searchButtonShellOverlay.background = createEInkBottomShellDrawable(
                     cornerRadius = searchPillRadius,
@@ -1852,14 +1890,14 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             }
             // 材质档位单一事实来源：优先消费 BOTTOM_BAR Scope 覆写，否则与发现页 / 顶栏 / 设置页共用全局档位。
             val bottomScope = currentBottomScopeTokens()
-            val effectMode = if (bottomScope.isCustomOverride) {
-                bottomScope.materialMode
-            } else {
-                resolvedExploreGlassMode()
-            }
+            val effectMode = resolvedBottomBarEffectMode()
             if (standardMode) {
-                bottomNavigationGlassView.visibility = android.view.View.GONE
+                val topRadius = standardBottomBarTopRadius
+                val wallpaper = resolveStandardBottomWallpaperFile(AppConfig.isNightTheme)
+                applyStandardBottomContainerOutline(standardMode = true, topRadius = topRadius)
+                bottomNavigationIndicatorGlassView.bind(null)
                 bottomNavigationIndicatorGlassView.visibility = android.view.View.GONE
+                searchButtonGlassView.bind(null)
                 searchButtonGlassView.visibility = android.view.View.GONE
                 searchButtonShellOverlay.visibility = android.view.View.GONE
                 bottomNavigationShellOverlay.isVisible = true
@@ -1867,26 +1905,112 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 bottomNavigationIndicatorContainer.alpha = 1f
                 bottomNavigationIndicatorContainer.scaleX = 1f
                 bottomNavigationIndicatorContainer.scaleY = 1f
-                bottomNavigationShellOverlay.background = if (effectMode == GlassMaterialPreset.CLEAR) {
-                    // 「透明无玻璃」在标准底栏下同样只铺主题包底色的半透明壳：
-                    // 不能沿用图标包 opacity 的旧半透明公式，否则与其他界面的 CLEAR 表面不同色。
-                    createClearBottomShellDrawable(cornerRadius = 0f, oval = false)
-                } else {
-                    createStandardBottomShellDrawable()
-                }
-                renderStandardBottomWallpaper()
+                renderStandardBottomWallpaper(wallpaper, bottomScope)
                 bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
                 syncSearchButtonTint()
                 bottomNavigationIndicatorOverlay.background =
                     createSolidBottomIndicatorDrawable(indicatorPillRadius)
                 updateBottomNavigationIndicator(animate = false)
+                when (effectMode) {
+                    GlassMaterialPreset.CLEAR -> {
+                        bottomNavigationGlassView.bind(null)
+                        bottomNavigationGlassView.visibility = android.view.View.GONE
+                        bottomNavigationShellOverlay.background = createStandardFlatBottomShellDrawable(
+                            fillColor = GlassMaterialPreset.clearSurfaceColor(bottomBackground),
+                            topRadius = topRadius
+                        )
+                        applyStandardBottomTopDivider(visible = true, color = bottomBarBorderColor())
+                    }
+                    GlassMaterialPreset.GLASS, GlassMaterialPreset.FROSTED -> {
+                        if (wallpaper != null) {
+                            bottomNavigationGlassView.bind(null)
+                            bottomNavigationGlassView.visibility = android.view.View.GONE
+                            val fillColor = if (bottomScope.isCustomOverride) {
+                                AppColorUtils.withAlpha(bottomBackground, bottomScope.alphaFraction)
+                            } else {
+                                GlassMaterialPreset.solidSurfaceFillColor(bottomBackground)
+                            }
+                            bottomNavigationShellOverlay.background = createStandardFlatBottomShellDrawable(
+                                fillColor = fillColor,
+                                topRadius = topRadius
+                            )
+                            applyStandardBottomTopDivider(
+                                visible = true,
+                                color = bottomBarBorderColor() ?: GlassMaterialPreset.solidShellStroke(
+                                    lightBase = AppColorUtils.isColorLight(bottomBackground)
+                                )
+                            )
+                        } else {
+                            val material = GlassMaterialPreset.current(effectMode)
+                            val surfaceColor = if (AppColorUtils.isColorLight(bottomBackground)) {
+                                Color.WHITE
+                            } else {
+                                Color.rgb(22, 24, 28)
+                            }
+                            bottomNavigationGlassView.visibility = android.view.View.VISIBLE
+                            bottomNavigationShellOverlay.background = createStandardLiquidGlassShellDrawable(
+                                material = material,
+                                topRadius = topRadius
+                            )
+                            applyStandardBottomTopDivider(
+                                visible = true,
+                                color = bottomBarBorderColor() ?: AppColorUtils.withAlpha(
+                                    surfaceColor,
+                                    material.shell.stroke.coerceAtMost(GlassMaterialPreset.MAX_STROKE_ALPHA)
+                                )
+                            )
+                            if (!liquidGlassReady || !contentContainer.isLaidOut || !bottomControls.isLaidOut) {
+                                contentContainer.doOnPreDraw {
+                                    liquidGlassReady = true
+                                    scheduleLiquidGlassSetup(delayMillis = 32L)
+                                }
+                                return
+                            }
+                            setupLiquidGlassView(
+                                liquidGlassView = bottomNavigationGlassView,
+                                cornerRadius = topRadius,
+                                refractionHeight = material.refractionHeightDp.dpToPx(),
+                                refractionOffset = material.refractionOffsetDp.dpToPx(),
+                                blurRadius = material.blurDp.dpToPx(),
+                                dispersion = material.dispersion,
+                                tintAlpha = material.tintAlpha,
+                                elasticEnabled = false,
+                                touchEffectEnabled = false,
+                                pixelSafePill = false,
+                                topCornersOnly = true
+                            )
+                        }
+                    }
+                    else -> {
+                        bottomNavigationGlassView.bind(null)
+                        bottomNavigationGlassView.visibility = android.view.View.GONE
+                        val fillColor = if (bottomScope.isCustomOverride) {
+                            AppColorUtils.withAlpha(bottomBackground, bottomScope.alphaFraction)
+                        } else {
+                            GlassMaterialPreset.solidSurfaceFillColor(bottomBackground)
+                        }
+                        bottomNavigationShellOverlay.background = createStandardFlatBottomShellDrawable(
+                            fillColor = fillColor,
+                            topRadius = topRadius
+                        )
+                        applyStandardBottomTopDivider(
+                            visible = true,
+                            color = bottomBarBorderColor() ?: GlassMaterialPreset.solidShellStroke(
+                                lightBase = AppColorUtils.isColorLight(bottomBackground)
+                            )
+                        )
+                    }
+                }
                 return
             }
+            applyStandardBottomContainerOutline(standardMode = false, topRadius = 0f)
+            applyStandardBottomTopDivider(visible = false)
             bottomNavigationWallpaper.isVisible = false
             val clearMode = effectMode == GlassMaterialPreset.CLEAR
             if (effectMode == "solid" || clearMode) {
                 // 两者都不绑定 LiquidGlass：CLEAR 若继续走玻璃分支，StableLiquidGlassView
                 // 会把 0 折射/0 模糊钳回非零下限，且壳层 alpha=0 →「纯透明 + 折射、无主题色」。
+                bottomNavigationGlassView.bind(null)
                 bottomNavigationGlassView.visibility = android.view.View.GONE
                 bottomNavigationIndicatorGlassView.visibility = android.view.View.GONE
                 searchButtonGlassView.visibility = android.view.View.GONE
@@ -2140,45 +2264,105 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             setColor(GlassMaterialPreset.clearSurfaceColor(primaryColor))
         }
 
-    private fun createStandardBottomShellDrawable(): Drawable {
-        val config = NavigationBarIconConfig.currentEntry(AppConfig.isNightTheme).config
-        return GlassMaterialPreset.createSolidShellDrawable(
-            baseColor = bottomBackground,
-            opacity = config.opacity,
-            borderColor = bottomBarBorderColor(),
-            cornerRadiusPx = 0f,
-            oval = false,
-            strokeWidthPx = 1.dpToPx()
-        )
+    private fun applyStandardBottomContainerOutline(standardMode: Boolean, topRadius: Float) {
+        val container = binding.bottomNavigationGlass
+        if (!standardMode || topRadius <= 0f) {
+            container.outlineProvider = ViewOutlineProvider.BACKGROUND
+            container.clipToOutline = false
+            return
+        }
+        container.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                val extra = ceil(topRadius).toInt()
+                outline.setRoundRect(0, 0, view.width, view.height + extra, topRadius)
+            }
+        }
+        container.clipToOutline = true
+        container.invalidateOutline()
     }
 
-    private fun renderStandardBottomWallpaper() = binding.run {
-        val isNight = AppConfig.isNightTheme
-        val config = NavigationBarIconConfig.currentEntry(isNight).config
-        val alpha = standardBottomBarOpacityLevel(config.opacity)
+    private fun applyStandardBottomTopDivider(visible: Boolean, color: Int? = null) {
+        val divider = binding.bottomNavigationTopDivider
+        divider.isVisible = visible && color != null
+        if (visible && color != null) {
+            divider.setBackgroundColor(color)
+        }
+    }
+
+    private fun createStandardFlatBottomShellDrawable(
+        fillColor: Int,
+        topRadius: Float
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(fillColor)
+        if (topRadius > 0f) {
+            cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
+        } else {
+            cornerRadius = 0f
+        }
+    }
+
+    private fun createStandardLiquidGlassShellDrawable(
+        material: GlassMaterialPreset.Params,
+        topRadius: Float
+    ): GradientDrawable {
+        val isLight = AppColorUtils.isColorLight(bottomBackground)
+        val surfaceColor = if (isLight) Color.WHITE else Color.rgb(22, 24, 28)
+        val shell = material.shell
+        return GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                AppColorUtils.withAlpha(surfaceColor, shell.start.coerceAtMost(GlassMaterialPreset.MAX_SHELL_ALPHA)),
+                AppColorUtils.withAlpha(surfaceColor, shell.center.coerceAtMost(GlassMaterialPreset.MAX_SHELL_ALPHA)),
+                AppColorUtils.withAlpha(surfaceColor, shell.end.coerceAtMost(GlassMaterialPreset.MAX_SHELL_ALPHA))
+            )
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            if (topRadius > 0f) {
+                cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
+            } else {
+                cornerRadius = 0f
+            }
+        }
+    }
+
+    private fun resolveStandardBottomWallpaperFile(isNight: Boolean): File? {
         val artPath = getPrefString(
             if (isNight) PreferKey.bottomBarBgImageN else PreferKey.bottomBarBgImage
         )?.takeIf { it.isNotBlank() }
-        val wallpaper = (artPath?.let(::File)?.takeIf { it.isFile && it.canRead() }
+        return artPath?.let(::File)?.takeIf { it.isFile && it.canRead() }
             ?: NavigationBarIconConfig.currentBottomWallpaperPath(isNight)
                 ?.let(::File)
-                ?.takeIf { it.isFile && it.canRead() })
+                ?.takeIf { it.isFile && it.canRead() }
+    }
+
+    private fun renderStandardBottomWallpaper(
+        wallpaper: File?,
+        bottomScope: io.legado.app.lib.theme.ResolvedScopeTokens
+    ) = binding.run {
+        val isNight = AppConfig.isNightTheme
+        val config = NavigationBarIconConfig.currentEntry(isNight).config
+        val alpha = if (bottomScope.isCustomOverride) {
+            bottomScope.alphaFraction
+        } else {
+            standardBottomBarOpacityLevel(config.opacity)
+        }
         val transform = WallpaperTransform.decode(
             getPrefString(if (isNight) PreferKey.bottomBarBgTransformN else PreferKey.bottomBarBgTransform)
         )
         bottomNavigationWallpaper.isVisible = wallpaper != null
         bottomNavigationWallpaper.setContent {
             LegadoComposeTheme {
-            ComposeThemeImageLayer(
-                state = ComposeThemeImageState(
-                    file = wallpaper,
-                    animated = wallpaper?.extension.equals("gif", ignoreCase = true),
-                    alpha = alpha,
-                    transform = transform,
-                    fallbackColor = Color.TRANSPARENT
+                ComposeThemeImageLayer(
+                    state = ComposeThemeImageState(
+                        file = wallpaper,
+                        animated = wallpaper?.extension.equals("gif", ignoreCase = true),
+                        alpha = alpha,
+                        transform = transform,
+                        fallbackColor = Color.TRANSPARENT
+                    )
                 )
-            )
-                    }
+            }
         }
     }
 
@@ -2398,8 +2582,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         elasticEnabled: Boolean,
         touchEffectEnabled: Boolean,
         pixelSafePill: Boolean = false,
+        topCornersOnly: Boolean = false,
     ) {
         liquidGlassView.bind(binding.contentContainer)
+        liquidGlassView.setTopCornersOnly(topCornersOnly)
         liquidGlassView.setCornerRadius(cornerRadius)
         liquidGlassView.setRefractionHeight(refractionHeight)
         liquidGlassView.setRefractionOffset(refractionOffset)
