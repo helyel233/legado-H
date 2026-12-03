@@ -1090,9 +1090,15 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         )
         bottomControls.requestLayout()
         bottomNavigationView.labelVisibilityMode = if (standardMode) {
-            NavigationBarView.LABEL_VISIBILITY_UNLABELED
+            NavigationBarView.LABEL_VISIBILITY_LABELED
         } else {
             NavigationBarView.LABEL_VISIBILITY_UNLABELED
+        }
+        if (standardMode) {
+            bottomIndicatorAnimator.cancel()
+            bottomNavigationIndicatorContainer.removeCallbacks(hideBottomIndicatorRunnable)
+            bottomNavigationIndicatorContainer.animate().cancel()
+            bottomNavigationIndicatorContainer.isVisible = false
         }
         bottomNavigationView.itemIconSize = if (standardMode) {
             resources.getDimensionPixelSize(R.dimen.main_bottom_standard_icon_size)
@@ -1901,16 +1907,13 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 searchButtonGlassView.visibility = android.view.View.GONE
                 searchButtonShellOverlay.visibility = android.view.View.GONE
                 bottomNavigationShellOverlay.isVisible = true
-                bottomNavigationIndicatorContainer.isVisible = true
-                bottomNavigationIndicatorContainer.alpha = 1f
-                bottomNavigationIndicatorContainer.scaleX = 1f
-                bottomNavigationIndicatorContainer.scaleY = 1f
+                bottomIndicatorAnimator.cancel()
+                bottomNavigationIndicatorContainer.removeCallbacks(hideBottomIndicatorRunnable)
+                bottomNavigationIndicatorContainer.animate().cancel()
+                bottomNavigationIndicatorContainer.isVisible = false
                 renderStandardBottomWallpaper(wallpaper, bottomScope)
                 bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
                 syncSearchButtonTint()
-                bottomNavigationIndicatorOverlay.background =
-                    createSolidBottomIndicatorDrawable(indicatorPillRadius)
-                updateBottomNavigationIndicator(animate = false)
                 when (effectMode) {
                     GlassMaterialPreset.CLEAR -> {
                         bottomNavigationGlassView.bind(null)
@@ -2184,6 +2187,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         )
         if (hasCustom) {
             bottomNavigationView.itemIconTintList = null
+            bottomNavigationView.itemTextColor = bottomNavigationView.createThemeColorStateList()
         } else {
             bottomNavigationView.restoreThemeIconTint()
         }
@@ -2605,7 +2609,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun updateBottomNavigationIndicator(animate: Boolean) {
-        if (isSidebarMode()) return
+        if (isSidebarMode() || isStandardBottomMode()) {
+            binding.bottomNavigationIndicatorContainer.isVisible = false
+            return
+        }
         if (AppConfig.isEInkMode) return
         val menuView = binding.bottomNavigationView.getChildAt(0) as? ViewGroup ?: return
         val itemView = findBottomNavigationItemView(menuView, getBottomNavigationItemId(pagePosition))
@@ -2654,7 +2661,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun playBottomNavigationIndicatorAnimation(animate: Boolean) {
-        if (isSidebarMode()) return
+        if (isSidebarMode() || isStandardBottomMode()) {
+            binding.bottomNavigationIndicatorContainer.isVisible = false
+            return
+        }
         if (AppConfig.isEInkMode) return
         val indicator = binding.bottomNavigationIndicatorContainer
         indicator.removeCallbacks(hideBottomIndicatorRunnable)
