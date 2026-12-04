@@ -31,10 +31,10 @@ class SettingsSearchRoutingTest {
     @Test
     fun arbitraryOrUnknownActivity_isRejectedByWhitelist() {
         listOf(
-            ThemeManageActivity::class.java.name,
-            TopBarManageActivity::class.java.name,
-            NavigationBarManageActivity::class.java.name,
-            CoverCollectionManageActivity::class.java.name,
+            "io.legado.app.ui.config.ThemeManageActivity",
+            "io.legado.app.ui.config.TopBarManageActivity",
+            "io.legado.app.ui.config.NavigationBarManageActivity",
+            "io.legado.app.ui.config.CoverCollectionManageActivity",
             "io.legado.app.ui.main.MainActivity",
             "com.example.EvilActivity"
         ).forEach { className ->
