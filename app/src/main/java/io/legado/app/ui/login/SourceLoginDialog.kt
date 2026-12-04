@@ -14,38 +14,43 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.activityViewModels
@@ -86,11 +91,150 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
+import kotlin.math.roundToInt
+
+internal data class FlexItemSpec(
+    val index: Int,
+    val intrinsicWidth: Int,
+    val flexBasisPercent: Float,
+    val flexGrow: Float,
+    val flexShrink: Float,
+    val wrapBefore: Boolean,
+    val fullWidthDefault: Boolean
+)
+
+internal data class FlexPlacedItem(
+    val index: Int,
+    val width: Int
+)
+
+/**
+ * 纯函数实现书源 `loginUi` 的 CSS Flexbox 折行与宽度分配，兼容 2.0 `FlexboxLayout` 语义：
+ * - 支持同行混排 auto 宽度与 flexGrow/flexBasisPercent 控件，不强行拆行；
+ * - 支持 0.5+0.5 / 0.33*3 / 0.25*4 等百分比之和 <= 1.01 的条目在同排自适应扣除间距不误折行；
+ * - 剩余空间仅按 flexGrow 分配，不插多余留白 Spacer。
+ */
+internal fun layoutFlexLines(
+    items: List<FlexItemSpec>,
+    containerWidth: Int,
+    hGap: Int
+): List<List<FlexPlacedItem>> {
+    if (items.isEmpty() || containerWidth <= 0) return emptyList()
+    val safeGap = hGap.coerceAtLeast(0)
+
+    data class Pending(val spec: FlexItemSpec, val baseWidth: Int)
+
+    val rawLines = mutableListOf<List<Pending>>()
+    var currentLine = mutableListOf<Pending>()
+    var usedWidth = 0
+    var basisSum = 0f
+
+    fun flush() {
+        if (currentLine.isNotEmpty()) {
+            rawLines += currentLine
+            currentLine = mutableListOf()
+            usedWidth = 0
+            basisSum = 0f
+        }
+    }
+
+    for (item in items) {
+        val baseWidth = when {
+            item.fullWidthDefault -> containerWidth
+            item.flexBasisPercent > 0f -> (containerWidth * item.flexBasisPercent)
+                .roundToInt()
+                .coerceIn(1, containerWidth)
+            else -> item.intrinsicWidth.coerceIn(1, containerWidth)
+        }
+        val gap = if (currentLine.isEmpty()) 0 else safeGap
+        val fitsByBasis = item.flexBasisPercent > 0f &&
+            currentLine.isNotEmpty() &&
+            currentLine.all { it.spec.flexBasisPercent > 0f } &&
+            basisSum + item.flexBasisPercent <= 1.01f
+        val shouldWrap = currentLine.isNotEmpty() && (
+            item.wrapBefore ||
+                (!fitsByBasis && usedWidth + gap + baseWidth > containerWidth)
+            )
+        if (shouldWrap) {
+            flush()
+        }
+        val effectiveGap = if (currentLine.isEmpty()) 0 else safeGap
+        currentLine += Pending(item, baseWidth)
+        usedWidth += effectiveGap + baseWidth
+        if (item.flexBasisPercent > 0f) {
+            basisSum += item.flexBasisPercent
+        }
+    }
+    flush()
+
+    return rawLines.map { line ->
+        val totalGap = safeGap * (line.size - 1)
+        val available = (containerWidth - totalGap).coerceAtLeast(line.size)
+        val baseSum = line.sumOf { it.baseWidth }
+        val delta = available - baseSum
+        val widths = IntArray(line.size) { line[it].baseWidth }
+
+        if (delta > 0) {
+            val totalGrow = line.sumOf { it.spec.flexGrow.coerceAtLeast(0f).toDouble() }.toFloat()
+            if (totalGrow > 0f) {
+                var distributed = 0
+                var lastGrowIdx = -1
+                for (i in line.indices) {
+                    val g = line[i].spec.flexGrow.coerceAtLeast(0f)
+                    if (g > 0f) {
+                        val add = (delta * (g / totalGrow)).toInt()
+                        widths[i] += add
+                        distributed += add
+                        lastGrowIdx = i
+                    }
+                }
+                if (lastGrowIdx >= 0 && distributed < delta) {
+                    widths[lastGrowIdx] += (delta - distributed)
+                }
+            }
+        } else if (delta < 0) {
+            val overflow = -delta
+            val rawTotalWeight = line.sumOf {
+                (it.spec.flexShrink.coerceAtLeast(0f) * it.baseWidth).toDouble()
+            }.toFloat()
+            // fitsByBasis 强制同行但全部 flexShrink=0 时，按 baseWidth 等比扣减防止右边缘裁切
+            val fallbackByBase = rawTotalWeight <= 0f
+            val totalWeight = if (fallbackByBase) baseSum.toFloat() else rawTotalWeight
+            if (totalWeight > 0f) {
+                var shrunk = 0
+                var lastShrinkIdx = -1
+                for (i in line.indices) {
+                    val weight = if (fallbackByBase) {
+                        line[i].baseWidth.toFloat()
+                    } else {
+                        line[i].spec.flexShrink.coerceAtLeast(0f) * line[i].baseWidth
+                    }
+                    if (weight > 0f) {
+                        val cut = (overflow * (weight / totalWeight)).toInt()
+                        val maxCut = (widths[i] - 1).coerceAtLeast(0)
+                        val actualCut = cut.coerceAtMost(maxCut)
+                        widths[i] -= actualCut
+                        shrunk += actualCut
+                        lastShrinkIdx = i
+                    }
+                }
+                if (lastShrinkIdx >= 0 && shrunk < overflow) {
+                    val remain = overflow - shrunk
+                    widths[lastShrinkIdx] = (widths[lastShrinkIdx] - remain).coerceAtLeast(1)
+                }
+            }
+        }
+
+        line.indices.map { i ->
+            FlexPlacedItem(index = line[i].spec.index, width = widths[i].coerceAtLeast(1))
+        }
+    }
+}
 
 class SourceLoginDialog : ComposeDialogFragment(),
     SourceLoginJsExtensions.Callback {
 
-    override val dialogSize: AppDialogSize = AppDialogSize.Form
+    override val dialogSize: AppDialogSize = AppDialogSize.Wide
 
     private val viewModel by activityViewModels<SourceLoginViewModel>()
     private var lastClickTime: Long = 0
@@ -110,11 +254,6 @@ class SourceLoginDialog : ComposeDialogFragment(),
             viewModel.bookType,
             this
         )
-    }
-
-    private sealed interface RowGroup {
-        data class Flow(val items: List<RowUi>) : RowGroup
-        data class SizedRow(val items: List<RowUi>) : RowGroup
     }
 
     override fun upUiData(data: Map<String, Any?>?) {
@@ -371,21 +510,24 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         corners = SurfaceCorners.ALL
                     )
                     val style = surfaceState.style
-                    val groups = buildRowGroups(rows)
+                    val maxContentHeight = (LocalConfiguration.current.screenHeightDp * 0.72f)
+                        .coerceAtLeast(320f)
+                        .dp
 
                     AppSurfaceShell(
                         state = surfaceState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                            .padding(horizontal = 6.dp, vertical = 8.dp)
                             .imePadding(),
-                        contentPadding = PaddingValues(16.dp)
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            // 顶栏采用紧凑图标按钮，给书源标题留足空间并保持与 2.0 类似的分区层次
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 10.dp),
+                                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -395,7 +537,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                         stringResource(R.string.login)
                                     },
                                     color = style.primaryText,
-                                    fontSize = 19.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = style.titleFontFamily,
                                     maxLines = 1,
@@ -403,93 +545,55 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (source != null) {
-                                    TextButton(
+                                    IconButton(
                                         onClick = {
                                             oKToClose = true
                                             login(source)
                                         }
                                     ) {
-                                        Text(
-                                            text = stringResource(R.string.ok),
-                                            color = style.accent
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check),
+                                            contentDescription = stringResource(R.string.ok),
+                                            tint = style.accent,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
-                                    TextButton(onClick = { openMoreMenu(source) }) {
-                                        Text(
-                                            text = stringResource(R.string.more),
-                                            color = style.secondaryText
+                                    IconButton(onClick = { openMoreMenu(source) }) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_more_vert),
+                                            contentDescription = stringResource(R.string.more),
+                                            tint = style.secondaryText,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
                             }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(style.stroke.copy(alpha = 0.55f))
+                            )
 
                             if (source != null) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 520.dp)
-                                        .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        .heightIn(max = maxContentHeight)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 12.dp)
                                 ) {
-                                    groups.forEach { group ->
-                                        when (group) {
-                                            is RowGroup.Flow -> {
-                                                @OptIn(ExperimentalLayoutApi::class)
-                                                FlowRow(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    group.items.forEach { rowUi ->
-                                                        LoginFieldControl(
-                                                            source = source,
-                                                            rowUi = rowUi,
-                                                            style = style,
-                                                            modifier = Modifier
-                                                        )
-                                                    }
-                                                }
-                                            }
-
-                                            is RowGroup.SizedRow -> {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    var explicitSum = 0f
-                                                    var hasGrow = false
-                                                    group.items.forEach { rowUi ->
-                                                        val childStyle = rowUi.style()
-                                                        val weight = when {
-                                                            childStyle.layout_flexBasisPercent > 0f -> {
-                                                                explicitSum += childStyle.layout_flexBasisPercent
-                                                                childStyle.layout_flexBasisPercent
-                                                            }
-
-                                                            childStyle.layout_flexGrow > 0f -> {
-                                                                hasGrow = true
-                                                                childStyle.layout_flexGrow
-                                                            }
-
-                                                            else -> 1f
-                                                        }
-                                                        LoginFieldControl(
-                                                            source = source,
-                                                            rowUi = rowUi,
-                                                            style = style,
-                                                            modifier = Modifier.weight(weight.coerceAtLeast(0.05f))
-                                                        )
-                                                    }
-                                                    if (!hasGrow && explicitSum in 0.01f..0.99f) {
-                                                        Spacer(
-                                                            modifier = Modifier.weight(
-                                                                (1f - explicitSum).coerceAtLeast(0.01f)
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                    LoginFlexLayout(
+                                        rows = rows,
+                                        horizontalGap = 8.dp,
+                                        verticalGap = 8.dp
+                                    ) { visibleRows ->
+                                        visibleRows.forEach { rowUi ->
+                                            LoginFieldControl(
+                                                source = source,
+                                                rowUi = rowUi,
+                                                style = style
+                                            )
                                         }
                                     }
                                 }
@@ -529,67 +633,89 @@ class SourceLoginDialog : ComposeDialogFragment(),
         }
     }
 
-    private fun buildRowGroups(items: List<RowUi>): List<RowGroup> {
-        if (items.isEmpty()) return emptyList()
-        val result = arrayListOf<RowGroup>()
-        val flowBuf = arrayListOf<RowUi>()
-        val sizedBuf = arrayListOf<RowUi>()
-        var sizedBasisSum = 0f
+    @Composable
+    private fun LoginFlexLayout(
+        rows: List<RowUi>,
+        horizontalGap: Dp,
+        verticalGap: Dp,
+        content: @Composable (List<RowUi>) -> Unit
+    ) {
+        // LoginFieldControl 对未知 type 不渲染；先过滤，保证 content 与 measurables 一一对应
+        val visibleRows = rows.filter { it.isRenderableLoginField() }
+        Layout(
+            content = { content(visibleRows) },
+            modifier = Modifier.fillMaxWidth()
+        ) { measurables, constraints ->
+            if (measurables.isEmpty()) {
+                return@Layout layout(constraints.minWidth, 0) {}
+            }
+            val containerWidth = constraints.maxWidth.coerceAtLeast(1)
+            val hGapPx = horizontalGap.roundToPx()
+            val vGapPx = verticalGap.roundToPx()
 
-        fun flushFlow() {
-            if (flowBuf.isNotEmpty()) {
-                result.add(RowGroup.Flow(flowBuf.toList()))
-                flowBuf.clear()
+            val specs = measurables.mapIndexed { index, measurable ->
+                val rowUi = visibleRows.getOrNull(index)
+                val cs = rowUi?.style()
+                val basis = cs?.layout_flexBasisPercent ?: -1f
+                val grow = cs?.layout_flexGrow ?: 0f
+                val shrink = cs?.layout_flexShrink ?: 1f
+                val wrapBefore = cs?.layout_wrapBefore ?: false
+                val isTextInput = rowUi?.type == Type.text || rowUi?.type == Type.password
+                val fullWidthDefault = isTextInput && basis <= 0f && grow <= 0f
+                val intrinsic = when {
+                    fullWidthDefault || basis > 0f -> containerWidth
+                    // flexGrow 输入框用固定最小基础宽参与折行，避免打字变长把同行按钮顶到下一行
+                    isTextInput && grow > 0f -> 120.dp.roundToPx().coerceAtMost(containerWidth)
+                    else -> measurable.maxIntrinsicWidth(Constraints.Infinity).coerceIn(1, containerWidth)
+                }
+                FlexItemSpec(
+                    index = index,
+                    intrinsicWidth = intrinsic,
+                    flexBasisPercent = basis,
+                    flexGrow = grow,
+                    flexShrink = shrink,
+                    wrapBefore = wrapBefore,
+                    fullWidthDefault = fullWidthDefault
+                )
+            }
+
+            val placedLines = layoutFlexLines(specs, containerWidth, hGapPx)
+            val linePlaceables = placedLines.map { line ->
+                line.map { item ->
+                    val w = item.width.coerceIn(1, containerWidth)
+                    measurables[item.index].measure(
+                        Constraints(
+                            minWidth = w,
+                            maxWidth = w,
+                            minHeight = 0,
+                            maxHeight = Constraints.Infinity
+                        )
+                    )
+                }
+            }
+            val lineHeights = linePlaceables.map { row -> row.maxOfOrNull { it.height } ?: 0 }
+            val totalHeight = lineHeights.sum() +
+                vGapPx * (lineHeights.size - 1).coerceAtLeast(0)
+
+            layout(containerWidth, totalHeight) {
+                var y = 0
+                linePlaceables.forEachIndexed { lineIdx, placeables ->
+                    val rowHeight = lineHeights[lineIdx]
+                    var x = 0
+                    placeables.forEach { placeable ->
+                        val offsetY = (rowHeight - placeable.height) / 2
+                        placeable.placeRelative(x = x, y = y + offsetY)
+                        x += placeable.width + hGapPx
+                    }
+                    y += rowHeight + vGapPx
+                }
             }
         }
+    }
 
-        fun flushSized() {
-            if (sizedBuf.isNotEmpty()) {
-                result.add(RowGroup.SizedRow(sizedBuf.toList()))
-                sizedBuf.clear()
-                sizedBasisSum = 0f
-            }
-        }
-
-        items.forEach { rowUi ->
-            val cs = rowUi.style()
-            val isExplicitSized = cs.layout_flexBasisPercent > 0f || cs.layout_flexGrow > 0f
-            val isFullTextInput =
-                (rowUi.type == Type.text || rowUi.type == Type.password) && !isExplicitSized
-            when {
-                isFullTextInput -> {
-                    flushFlow()
-                    flushSized()
-                    result.add(RowGroup.SizedRow(listOf(rowUi)))
-                }
-
-                isExplicitSized -> {
-                    flushFlow()
-                    val basis = cs.layout_flexBasisPercent
-                    val exceeds = basis > 0f && sizedBasisSum > 0f && sizedBasisSum + basis > 1.01f
-                    if (cs.layout_wrapBefore || exceeds) {
-                        flushSized()
-                    }
-                    sizedBuf.add(rowUi)
-                    if (basis > 0f) {
-                        sizedBasisSum += basis
-                    } else if (cs.layout_flexGrow > 0f && basis <= 0f) {
-                        sizedBasisSum = 1f
-                    }
-                }
-
-                else -> {
-                    flushSized()
-                    if (cs.layout_wrapBefore) {
-                        flushFlow()
-                    }
-                    flowBuf.add(rowUi)
-                }
-            }
-        }
-        flushFlow()
-        flushSized()
-        return result
+    private fun RowUi.isRenderableLoginField(): Boolean = when (type) {
+        Type.text, Type.password, Type.button, Type.toggle, Type.select -> true
+        else -> false
     }
 
     @OptIn(ExperimentalFoundationApi::class)
@@ -597,22 +723,27 @@ class SourceLoginDialog : ComposeDialogFragment(),
     private fun LoginFieldControl(
         source: BaseSource,
         rowUi: RowUi,
-        style: AppDialogStyle,
-        modifier: Modifier
+        style: AppDialogStyle
     ) {
         val name = rowUi.name
         val label = displayLabels[name] ?: name
         val justify = rowUi.style().layout_justifySelf
         val textAlign = when (justify) {
-            "center" -> TextAlign.Center
+            "flex_start" -> TextAlign.Start
             "flex_end" -> TextAlign.End
-            else -> TextAlign.Start
+            "center" -> TextAlign.Center
+            else -> if (rowUi.type == Type.text || rowUi.type == Type.password) {
+                TextAlign.Start
+            } else {
+                TextAlign.Center
+            }
         }
 
         when (rowUi.type) {
             Type.text, Type.password -> {
                 val isPassword = rowUi.type == Type.password
                 val value = fieldValues[name] ?: rowUi.default.orEmpty()
+                var passwordVisible by remember(name) { mutableStateOf(false) }
                 AppDialogTextField(
                     value = value,
                     onValueChange = { next ->
@@ -625,13 +756,35 @@ class SourceLoginDialog : ComposeDialogFragment(),
                             }
                         }
                     },
-                    modifier = modifier,
                     label = label,
-                    singleLine = true,
-                    visualTransformation = if (isPassword) {
+                    singleLine = isPassword,
+                    maxLines = if (isPassword) 1 else 4,
+                    visualTransformation = if (isPassword && !passwordVisible) {
                         PasswordVisualTransformation()
                     } else {
                         VisualTransformation.None
+                    },
+                    trailingIcon = if (isPassword) {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { passwordVisible = !passwordVisible }
+                                    .padding(6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (passwordVisible) R.drawable.ic_visibility else R.drawable.ic_visibility_off
+                                    ),
+                                    contentDescription = label,
+                                    tint = if (passwordVisible) style.accent else style.secondaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        null
                     },
                     textStyle = LocalTextStyle.current.copy(
                         color = style.primaryText,
@@ -646,8 +799,9 @@ class SourceLoginDialog : ComposeDialogFragment(),
                 val current = fieldValues[name] ?: rowUi.default ?: chars.firstOrNull().orEmpty()
                 val shape = RoundedCornerShape(style.actionRadius)
                 Row(
-                    modifier = modifier
-                        .heightIn(min = 44.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
                         .border(1.dp, style.stroke, shape)
@@ -666,25 +820,33 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                 }
                             }
                         }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = label,
-                        color = style.accent,
-                        fontSize = 14.sp,
+                        color = style.secondaryText,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = current,
                         color = style.primaryText,
                         fontSize = 14.sp,
-                        textAlign = textAlign,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.End,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_drop_down),
+                        contentDescription = null,
+                        tint = style.secondaryText,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -692,8 +854,9 @@ class SourceLoginDialog : ComposeDialogFragment(),
             Type.button -> {
                 val shape = RoundedCornerShape(style.actionRadius)
                 Box(
-                    modifier = modifier
-                        .heightIn(min = 44.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
                         .border(1.dp, style.stroke, shape)
@@ -711,7 +874,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                 handleButtonClick(source, rowUi.action, name, true)
                             }
                         )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = when (justify) {
                         "flex_start" -> Alignment.CenterStart
                         "flex_end" -> Alignment.CenterEnd
@@ -722,9 +885,8 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         text = label,
                         color = style.primaryText,
                         fontSize = 14.sp,
-                        textAlign = textAlign,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        lineHeight = 19.sp,
+                        textAlign = textAlign
                     )
                 }
             }
@@ -750,8 +912,9 @@ class SourceLoginDialog : ComposeDialogFragment(),
                 }
 
                 Box(
-                    modifier = modifier
-                        .heightIn(min = 44.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
                         .border(1.dp, style.stroke, shape)
@@ -759,7 +922,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                             onClick = { toggleAndDispatch(false) },
                             onLongClick = { toggleAndDispatch(true) }
                         )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = when (justify) {
                         "flex_start" -> Alignment.CenterStart
                         "flex_end" -> Alignment.CenterEnd
@@ -770,9 +933,8 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         text = displayText,
                         color = style.primaryText,
                         fontSize = 14.sp,
-                        textAlign = textAlign,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        lineHeight = 19.sp,
+                        textAlign = textAlign
                     )
                 }
             }
