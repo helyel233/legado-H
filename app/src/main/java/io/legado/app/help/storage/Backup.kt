@@ -479,21 +479,7 @@ object Backup {
         appCtx.defaultSharedPreferences.all.forEach { (key, value) ->
             if (BackupConfig.keyIsNotIgnore(key)) {
                 when (key) {
-                    PreferKey.webDavPassword, PreferKey.s3SecretKey, PreferKey.s3SessionToken,
-                    PreferKey.webServiceToken, PreferKey.aiTavilyApiKey -> {
-                        // 未设备份密码时省略敏感凭据键，禁止用空密码派生密钥加密导出
-                        if (!aes.hasPassword) return@forEach
-                        // SecurePrefs 本地存储值可能是密文 blob：备份包里必须放
-                        // 「明文的二次加密」，否则跨设备恢复时本机 KeyStore 密钥解不开。
-                        // read 兼容明文（未迁移数据），解密失败按空处理即跳过该键。
-                        // 加密失败跳过该键：绝不能把明文密码落进备份包
-                        val plain = SecurePrefs.read(key).orEmpty()
-                        if (plain.isNotEmpty()) {
-                            runCatching { aes.encryptBase64(plain) }.getOrNull()?.let {
-                                configValues[key] = it
-                            } ?: AppLog.put("备份加密 $key 失败，已跳过该键")
-                        }
-                    }
+                    in SecurePrefs.migrateKeys -> Unit
 
                     PreferKey.s3Containers -> {
                         // 未设备份密码时省略含 S3 密钥的容器配置，避免明文或空密码导出
@@ -517,6 +503,19 @@ object Backup {
                     }
 
                     else -> configValues[key] = value
+                }
+            }
+        }
+        // SecurePrefs 存放在独立 SP（排除系统自动备份），手工/云端备份需按备份密码二次加密补齐
+        if (aes.hasPassword) {
+            SecurePrefs.migrateKeys.forEach { key ->
+                if (BackupConfig.keyIsNotIgnore(key) && !configValues.containsKey(key)) {
+                    val plain = SecurePrefs.read(key).orEmpty()
+                    if (plain.isNotEmpty()) {
+                        runCatching { aes.encryptBase64(plain) }.getOrNull()?.let {
+                            configValues[key] = it
+                        } ?: AppLog.put("备份加密 $key 失败，已跳过该键")
+                    }
                 }
             }
         }

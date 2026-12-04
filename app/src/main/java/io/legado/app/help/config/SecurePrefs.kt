@@ -1,5 +1,7 @@
 package io.legado.app.help.config
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -7,7 +9,6 @@ import android.util.Base64
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.utils.getPrefString
-import io.legado.app.utils.putPrefString
 import io.legado.app.utils.removePref
 import splitties.init.appCtx
 import java.security.KeyStore
@@ -19,36 +20,12 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * 敏感凭据的静态加密存储（AndroidKeyStore + AES-GCM）。
  *
- * ## 背景
- *
- * WebDav 密码、S3 密钥、AI Key 等此前以明文存于 SharedPreferences，
- * 设备遗失或越权读取（root / adb backup / 同签名应用）即可拿到全部凭据。
- * 备份时虽有二次加密，但设备本地一直是明文。
- *
- * ## 方案
- *
- * - 写入时用 AndroidKeyStore 里的密钥做 AES-GCM 加密，落盘格式为
- *   [PREFIX] + Base64(version | ivLen | iv | ciphertext)，每条独立 IV；
- * - 读取时带前缀则解密，**不带前缀按明文原样返回**——这同时承担两个职责：
- *   兼容历史明文数据，以及 KeyStore 异常（密钥丢失/硬件异常）时降级不丢功能；
- * - 解密失败（典型场景：换了设备恢复了备份密文）返回 null，按未设置处理，
- *   用户重新填写即恢复，绝不会把密文当明文用造成认证永远失败。
- *
- * 加密失败时保留明文写入（功能优先于保密），并记录日志。
- * API < 23 无 AndroidKeyStore AES-GCM，直接明文存取（与旧行为一致）。
- *
- * ## 为什么必须先读缓存再碰 KeyStore
- *
- * 每次解密都要 `KeyStore.load()` + `getKey(alias)` + `Cipher.init`，其中 getKey 是
- * 一次 keystore 守护进程 IPC（毫秒级），而 `webServiceToken` 会被每个 HTTP 请求
- * 读 2~3 次（口令校验 / 种 Cookie / 响应头），Web 首页几十个静态资源就等于上百次
- * IPC，且全部串行在同一把锁上。因此在 [lock] 内缓存解密结果与 SecretKey 实例。
- *
- * **注意**：绕过本对象直接 `putPrefString` 写这些键会让缓存变陈旧，敏感凭据只能
- * 通过 [write] / [remove] 修改。
+ * 独立存放于 `legado_secure_prefs.xml`（已在 backup_rules / data_extraction_rules 排除），
+ * 避免系统自动备份把本机 KeyStore 密文带到新机导致无法解密（尤其是 WebService 永久 401 锁死）。
  */
 object SecurePrefs {
 
+    internal const val PREFS_NAME = "legado_secure_prefs"
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "legado.secure_prefs.v1"
     private const val PREFIX = "enc1:"
@@ -63,34 +40,45 @@ object SecurePrefs {
     /** KeyStore 里的密钥实例，避免每次加解密都 load + getKey。仅在 [lock] 内访问。 */
     private var cachedKey: SecretKey? = null
 
+    private val prefs: SharedPreferences by lazy {
+        appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
     private val supported: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
 
     /**
-     * 读取凭据：密文解密，明文原样返回（兼容历史数据），解密失败返回 null。
-     *
-     * 解密失败**不进缓存**：KeyStore 偶发不可用时保留重试自愈的机会。
+     * 读取凭据：优先读专用 SP；若仍在旧默认 SP 中则懒迁移过来。
+     * 解密失败返回 null 且不进缓存。
      */
     fun read(key: String): String? = synchronized(lock) {
         valueCache[key]?.let { return it }
-        val stored = appCtx.getPrefString(key) ?: return null
+        val dedicated = prefs.getString(key, null)
+        val stored = dedicated ?: appCtx.getPrefString(key) ?: return null
         val value = when {
             !stored.startsWith(PREFIX) -> stored
             !supported -> return null
             else -> runCatching { decrypt(stored) }.getOrNull() ?: return null
+        }
+        if (dedicated == null) {
+            // 懒迁移：将旧默认 SP 中的凭据搬入专用 SP 并清理旧键
+            val toStore = when {
+                stored.startsWith(PREFIX) -> stored
+                supported -> runCatching { encrypt(value) }.getOrDefault(value)
+                else -> value
+            }
+            prefs.edit().putString(key, toStore).apply()
+            appCtx.removePref(key)
         }
         valueCache[key] = value
         value
     }
 
     /**
-     * SP 里是否存有该键（不尝试解密）。
-     *
-     * 用来区分「从未设置」与「设置了但本机解不开」（KeyStore 密钥丢失、恢复了
-     * 其它设备的备份数据等）。后者绝不能当成「没有口令」，否则 Web 服务口令会
-     * 静默失效变成无鉴权开放（fail-open）。
+     * 凭据是否已存储（不尝试解密，fail-closed 判定用）。
      */
-    fun isStored(key: String): Boolean = !appCtx.getPrefString(key).isNullOrEmpty()
+    fun isStored(key: String): Boolean =
+        !prefs.getString(key, null).isNullOrEmpty() || !appCtx.getPrefString(key).isNullOrEmpty()
 
     /**
      * 写入凭据：null/空白视为删除；加密失败时降级为明文写入并记日志。
@@ -101,38 +89,56 @@ object SecurePrefs {
             return
         }
         if (!supported) {
-            appCtx.putPrefString(key, value)
+            prefs.edit().putString(key, value).apply()
+            appCtx.removePref(key)
             synchronized(lock) { valueCache[key] = value }
             return
         }
         synchronized(lock) {
             val encrypted = runCatching { encrypt(value) }.getOrNull()
             if (encrypted != null) {
-                appCtx.putPrefString(key, encrypted)
+                prefs.edit().putString(key, encrypted).apply()
             } else {
                 AppLog.put("SecurePrefs 加密 $key 失败，已按明文保存")
-                appCtx.putPrefString(key, value)
+                prefs.edit().putString(key, value).apply()
             }
+            appCtx.removePref(key)
             // 刚写进去的就是明文，直接进缓存，省一次 KeyStore 解密
             valueCache[key] = value
         }
     }
 
-    fun remove(key: String) {
-        synchronized(lock) { valueCache.remove(key) }
+    fun remove(key: String) = synchronized(lock) {
+        valueCache.remove(key)
+        prefs.edit().remove(key).apply()
         appCtx.removePref(key)
     }
 
     /**
-     * 把历史明文凭据原地迁移为密文。重复调用安全（已是密文会跳过）。
+     * 把历史默认 SP 中的凭据（明文或旧密文）原地迁移到专用 SP 并加密。重复调用安全。
      */
     fun migrateIfNeeded(vararg keys: String) {
-        if (!supported) return
         for (key in keys) {
             runCatching {
-                val stored = appCtx.getPrefString(key)
-                if (!stored.isNullOrBlank() && !stored.startsWith(PREFIX)) {
-                    write(key, stored)
+                synchronized(lock) {
+                    val legacy = appCtx.getPrefString(key)
+                    if (!legacy.isNullOrBlank()) {
+                        if (prefs.getString(key, null).isNullOrEmpty()) {
+                            if (legacy.startsWith(PREFIX)) {
+                                prefs.edit().putString(key, legacy).apply()
+                                appCtx.removePref(key)
+                            } else {
+                                write(key, legacy)
+                            }
+                        } else {
+                            appCtx.removePref(key)
+                        }
+                    } else if (supported) {
+                        val existing = prefs.getString(key, null)
+                        if (!existing.isNullOrBlank() && !existing.startsWith(PREFIX)) {
+                            write(key, existing)
+                        }
+                    }
                 }
             }
         }

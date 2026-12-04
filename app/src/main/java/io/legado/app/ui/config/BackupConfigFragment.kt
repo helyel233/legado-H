@@ -494,7 +494,6 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
             PreferKey.cloudStorageType,
             PreferKey.webDavUrl,
             PreferKey.webDavAccount,
-            PreferKey.webDavPassword,
             PreferKey.webDavDir -> view?.post {
                 refreshSettings()
                 viewModel.upCloudStorageConfig()

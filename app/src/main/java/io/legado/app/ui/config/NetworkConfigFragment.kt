@@ -125,6 +125,7 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                                             return@showComposeTextFormDialog
                                         }
                                         AppConfig.webServiceToken = token
+                                        refreshSettings()
                                         if (WebService.isRun) {
                                             // 校验对新请求即时生效，无需重启；
                                             // 但通知/复制地址里的 ?token= 是启动时生成的，

@@ -11,6 +11,7 @@ import io.legado.app.data.entities.rule.RowUi
 import io.legado.app.help.CacheManager
 import io.legado.app.help.ConcurrentRateLimiter.Companion.updateConcurrentRate
 import io.legado.app.help.JsExtensions
+import io.legado.app.help.ai.AiSecretCipher
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.crypto.SymmetricCryptoAndroid
 import io.legado.app.help.http.CookieStore
@@ -170,14 +171,23 @@ interface BaseSource : JsExtensions {
 
     /**
      * 获取用户信息,可以用来登录
-     * 用户信息采用aes加密存储
+     * 用户信息采用 KeyStore AES-GCM 加密存储（兼容旧版 androidId AES-ECB 数据并自动迁移）
      */
     @JavascriptInterface
     fun getLoginInfo(): String? {
         try {
-            val key = AppConst.androidId.encodeToByteArray(0, 16)
-            val cache = CacheManager.get("userInfo_${getKey()}") ?: return null
-            return AES(key).decryptStr(cache)
+            val cache = CacheManager.get("userInfo_${getKey()}")?.takeIf { it.isNotEmpty() } ?: return null
+            if (cache.startsWith("enc:v1:")) {
+                return AiSecretCipher.decrypt(cache).takeIf { it.isNotEmpty() }
+            }
+            val legacyKey = AppConst.androidId.toByteArray().copyOf(16)
+            return AES(legacyKey).decryptStr(cache)?.also { plain ->
+                // KeyStore 可用时将旧版密文自动迁回 AES-GCM 存储
+                val migrated = AiSecretCipher.encrypt(plain)
+                if (migrated.startsWith("enc:v1:")) {
+                    CacheManager.put("userInfo_${getKey()}", migrated)
+                }
+            }
         } catch (e: Exception) {
             AppLog.put("获取登陆信息出错", e)
             return null
@@ -221,13 +231,23 @@ interface BaseSource : JsExtensions {
     }
 
     /**
-     * 保存用户信息,aes加密
+     * 保存用户信息,KeyStore AES-GCM 加密
      */
     @JavascriptInterface
     fun putLoginInfo(info: String): Boolean {
         return try {
-            val key = (AppConst.androidId).encodeToByteArray(0, 16)
-            val encodeStr = SymmetricCryptoAndroid("AES", key).encryptBase64(info)
+            if (info.isEmpty()) {
+                removeLoginInfo()
+                return true
+            }
+            val encrypted = AiSecretCipher.encrypt(info)
+            val encodeStr = if (encrypted.startsWith("enc:v1:")) {
+                encrypted
+            } else {
+                // API < 23 或 KeyStore 不可用时回退旧版 AES，保持与 getLoginInfo 解密分支一致
+                SymmetricCryptoAndroid("AES", AppConst.androidId.toByteArray().copyOf(16))
+                    .encryptBase64(info)
+            }
             CacheManager.put("userInfo_${getKey()}", encodeStr)
             true
         } catch (e: Exception) {

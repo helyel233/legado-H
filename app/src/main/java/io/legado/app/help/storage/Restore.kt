@@ -150,6 +150,9 @@ object Restore {
      */
     private var localKeysBeforeMerge: Set<ShelfIdentity.Key>? = null
 
+    /** 当前恢复事务的警告列表（在 Backup.mutex 锁内使用），供 fileToListT 上报解析失败。 */
+    private var activeWarnings: MutableList<String>? = null
+
     private const val TAG = "Restore"
     private const val RESTORE_INSERT_BATCH_SIZE = 500
 
@@ -388,6 +391,7 @@ object Restore {
             isRestoring = true
             var fileRollbackSafe = true
             val warnings = mutableListOf<String>()
+            activeWarnings = warnings
             fun cleanupTempFiles() {
                 if (path == Backup.backupPath) {
                     runCatching { FileUtils.delete(Backup.backupPath) }
@@ -414,6 +418,7 @@ object Restore {
                             io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
                             snapshot.delete()
                             cleanupTempFiles()
+                            activeWarnings = null
                             isRestoring = false
                         }
                     )
@@ -433,6 +438,7 @@ object Restore {
                     snapshot.delete()
                 }
             } finally {
+                activeWarnings = null
                 cleanupTempFiles()
                 isRestoring = false
             }
@@ -605,7 +611,9 @@ object Restore {
                 val bookSourceFile = File(path, "bookSource.json")
                 if (bookSourceFile.exists()) {
                     val json = bookSourceFile.readText()
-                    ImportOldData.importOldSource(json)
+                    if (ImportOldData.importOldSource(json) > 0) {
+                        warnings.remove("bookSource.json")
+                    }
                 }
             }
             fileToListT<RssSource>(path, "rssSources.json")?.let {
@@ -697,8 +705,7 @@ object Restore {
                     key != PreferKey.advancedTitleLottiePath
                 ) {
                     when (key) {
-                        PreferKey.webDavPassword, PreferKey.s3SecretKey, PreferKey.s3SessionToken,
-                        PreferKey.webServiceToken, PreferKey.aiTavilyApiKey -> {
+                        in SecurePrefs.migrateKeys -> {
                             // 解密失败说明本机加密密码与备份端不同：跳过该键，
                             // 绝不能把密文当明文写入造成永久认证失败。
                             // 经 SecurePrefs.write 落盘会用本机 KeyStore 重新加密
@@ -1133,7 +1140,10 @@ object Restore {
             } else {
                 LogUtils.d(TAG, "阅读恢复备份 $fileName 文件不存在")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            activeWarnings?.add(fileName)
             AppLog.put("$fileName\n读取解析出错\n${e.localizedMessage}", e)
             appCtx.toastOnUi(appCtx.getString(R.string.misc_nfailed_read_file_n, fileName, e.localizedMessage))
         }

@@ -12,7 +12,6 @@ import io.legado.app.lib.webdav.WebDav
 import io.legado.app.lib.webdav.WebDavException
 import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.utils.getPrefString
-import io.legado.app.utils.removePref
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,7 +80,7 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
         if (!WebDav(rootUrl, auth).check()) {
             configuredWebDav = null
             defaultBookWebDav = null
-            appCtx.removePref(PreferKey.webDavPassword)
+            SecurePrefs.remove(PreferKey.webDavPassword)
             appCtx.toastOnUi(R.string.webdav_application_authorization_error)
             throw WebDavException(appCtx.getString(R.string.webdav_application_authorization_error))
         }
