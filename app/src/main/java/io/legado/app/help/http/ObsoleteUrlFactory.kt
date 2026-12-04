@@ -3,7 +3,6 @@ package io.legado.app.help.http
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.legado.app.help.http.CookieManager.cookieJarHeader
-import io.legado.app.help.http.SSLHelper.unsafeTrustManager
 import io.legado.app.help.http.dns.DnsRequestContext
 import io.legado.app.help.http.dns.withDnsScope
 import okhttp3.Call
@@ -25,11 +24,9 @@ import okio.BufferedSink
 import okio.Pipe
 import okio.Timeout
 import okio.buffer
-import java.io.BufferedReader
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.io.InputStreamReader
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -44,6 +41,7 @@ import java.net.URLConnection
 import java.net.URLStreamHandler
 import java.net.URLStreamHandlerFactory
 import java.security.AccessControlException
+import java.security.KeyStore
 import java.security.Permission
 import java.security.Principal
 import java.security.cert.Certificate
@@ -58,6 +56,8 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 /**
  * OkHttp 3.14 dropped support for the long-deprecated OkUrlFactory class, which allows you to use
@@ -988,9 +988,8 @@ class ObsoleteUrlFactory(private var client: OkHttpClient) : URLStreamHandlerFac
             if (sslSocketFactory == null) {
                 throw IllegalArgumentException("sslSocketFactory == null")
             }
-            // This fails in JDK 9 because OkHttp is unable to extract the trust manager.
             delegate.client = delegate.client.newBuilder()
-                .sslSocketFactory(sslSocketFactory, unsafeTrustManager)
+                .sslSocketFactory(sslSocketFactory, defaultPlatformTrustManager)
                 .build()
         }
 
@@ -1184,21 +1183,10 @@ class ObsoleteUrlFactory(private var client: OkHttpClient) : URLStreamHandlerFac
         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN", "NOTHING_TO_INLINE")
         private inline fun Any.notifyAll() = (this as Object).notifyAll()
 
-        @Throws(Exception::class)
-        @JvmStatic
-        fun main(args: Array<String>) {
-            val okHttpClient = OkHttpClient()
-            URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
-            val url = URL("https://publicobject.com/helloworld.txt")
-            val urlConnection = url.openConnection() as HttpURLConnection
-            BufferedReader(
-                InputStreamReader(urlConnection.inputStream)
-            ).use { reader ->
-                var line: String?
-                while ((reader.readLine().also { line = it }) != null) {
-                    println(line)
-                }
-            }
+        private val defaultPlatformTrustManager: X509TrustManager by lazy {
+            val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            factory.init(null as KeyStore?)
+            factory.trustManagers.filterIsInstance<X509TrustManager>().first()
         }
     }
 }

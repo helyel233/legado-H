@@ -160,14 +160,17 @@ object BookController {
     }
 
     /**
-     * 获取正文图片
+     * 获取正文图片（拒绝本地绝对路径与 file://，防止越权读取设备文件）
      */
     fun getImg(parameters: Map<String, List<String>>): ReturnData {
         val returnData = ReturnData()
         val bookUrl = parameters["url"]?.firstOrNull()
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_bookurl_empty))
-        val src = parameters["path"]?.firstOrNull()
+        val src = parameters["path"]?.firstOrNull()?.trim()
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_image_url_empty))
+        if (!isAllowedWebImageSrc(src)) {
+            return returnData.setErrorMsg(appCtx.getString(R.string.svc_image_path_invalid))
+        }
         val width = parameters["width"]?.firstOrNull()?.toIntOrNull()?.takeIf { it > 0 } ?: 640
         val book = appDb.bookDao.getBook(bookUrl)
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_bookurl_invalid))
@@ -177,6 +180,18 @@ object BookController {
             ImageProvider.getImage(book, src, width)
         }
         return returnData.setData(bitmap)
+    }
+
+    internal fun isAllowedWebImageSrc(src: String): Boolean {
+        val value = src.trim()
+        if (value.isEmpty()) return false
+        if (value.startsWith("/") || value.startsWith("\\")) return false
+        if (value.startsWith("file:", ignoreCase = true) ||
+            value.startsWith("content:", ignoreCase = true)
+        ) {
+            return false
+        }
+        return !value.replace('\\', '/').split('/').any { it == ".." }
     }
 
     /**
@@ -249,22 +264,8 @@ object BookController {
         }
         val book = appDb.bookDao.getBook(bookUrl)
             ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_not_found))
-        var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-        if (chapter == null && index in 0 until book.totalChapterNum) {
-            chapter = runBlocking {
-                var wait = 0
-                var found: BookChapter? = null
-                while (found == null && wait < 30) {
-                    delay(1000)
-                    found = appDb.bookChapterDao.getChapter(bookUrl, index)
-                    wait++
-                }
-                found
-            }
-        }
-        if (chapter == null) {
-            return returnData.setErrorMsg(appCtx.getString(R.string.svc_not_found))
-        }
+        val chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
+            ?: return returnData.setErrorMsg(appCtx.getString(R.string.svc_not_found))
         var content: String? = BookHelp.getContent(book, chapter)
         if (content != null) {
             val contentProcessor = ContentProcessor.get(book.name, book.origin)

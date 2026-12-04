@@ -23,6 +23,7 @@
     <string name="svc_bookurl_empty">bookUrl is empty</string>
     <string name="svc_bookurl_invalid">bookUrl is invalid</string>
     <string name="svc_image_url_empty">Image URL is empty</string>
+    <string name="svc_image_path_invalid">Image path is not allowed</string>
     <string name="svc_url_parameter_required_please_provide_3">The url parameter is required; please provide a book address</string>
     <string name="svc_book_was_not_found_database">The book was not found in the database; add it first</string>
     <string name="svc_no_matching_book_source_found">No matching book source found; switch sources</string>

@@ -23,6 +23,7 @@
     <string name="svc_bookurl_empty">bookUrl为空</string>
     <string name="svc_bookurl_invalid">bookUrl不对</string>
     <string name="svc_image_url_empty">图片链接为空</string>
+    <string name="svc_image_path_invalid">图片路径不允许</string>
     <string name="svc_url_parameter_required_please_provide_3">参数url不能为空，请指定书籍地址</string>
     <string name="svc_book_was_not_found_database">未在数据库找到对应书籍，请先添加</string>
     <string name="svc_no_matching_book_source_found">未找到对应书源,请换源</string>
