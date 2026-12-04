@@ -1669,7 +1669,7 @@ object Restore {
         warnings: MutableList<String> = mutableListOf()
     ) {
         // 单索引覆盖组：kits.json 是唯一索引，overlay 的 copyDir 会整文件覆写导致本地方案从列表消失，
-        // 两种模式都保持整体替换语义（见 assets-backup-incremental-plan.md §5.2）
+        // 所以两种模式都保持整体替换语义
         restorePackageDirectory(File(path, Backup.appThemeKitsDirName), AppearanceKitManager.rootDir, overlay = false)
         runCatching {
             AppearanceKitManager.reconcileKitsAfterRestore()
