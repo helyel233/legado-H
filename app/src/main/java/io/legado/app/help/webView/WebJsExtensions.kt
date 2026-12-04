@@ -43,20 +43,18 @@ class WebJsExtensions(
     private val callbackRef: WeakReference<Callback> = WeakReference(callback)
     private val webViewRef: WeakReference<WebView?> = WeakReference(webView)
     private val bridgeTokenBytes: ByteArray = bridgeToken.toByteArray(Charsets.UTF_8)
+    val sourceBridge = SourceBridge(source, bridgeToken)
+    val cacheBridge = CacheBridge(bridgeToken)
 
     interface Callback {
         fun upConfig(config: String)
     }
 
-    private fun isValidToken(token: String?): Boolean {
-        if (token.isNullOrEmpty()) return false
-        return MessageDigest.isEqual(token.toByteArray(Charsets.UTF_8), bridgeTokenBytes)
-    }
+    private fun isValidToken(token: String?): Boolean =
+        isValidBridgeToken(token, bridgeTokenBytes)
 
     private fun requireValidToken(token: String?) {
-        if (!isValidToken(token)) {
-            throw SecurityException("Unauthorized JS bridge invocation")
-        }
+        requireValidBridgeToken(token, bridgeTokenBytes)
     }
 
     fun buildInjectionScript(): String = Companion.buildInjectionScript(bridgeToken)
@@ -587,8 +585,169 @@ class WebJsExtensions(
         delegate.openUrl(url)
     }
 
+    /**
+     * Token-gated WebView bridge for [BaseSource] (`window[nameSource]`).
+     */
+    @Suppress("unused")
+    class SourceBridge(private val source: BaseSource, bridgeToken: String) {
+        private val tokenBytes = bridgeToken.toByteArray(Charsets.UTF_8)
+
+        private fun isValidToken(token: String?): Boolean =
+            isValidBridgeToken(token, tokenBytes)
+
+        private fun requireValidToken(token: String?) {
+            requireValidBridgeToken(token, tokenBytes)
+        }
+
+        @JavascriptInterface
+        fun getTag(token: String?): String {
+            requireValidToken(token)
+            return source.getTag()
+        }
+
+        @JavascriptInterface
+        fun getKey(token: String?): String {
+            requireValidToken(token)
+            return source.getKey()
+        }
+
+        @JavascriptInterface
+        fun login(token: String?) {
+            if (!isValidToken(token)) return
+            source.login()
+        }
+
+        @JavascriptInterface
+        fun getLoginHeader(token: String?): String? {
+            requireValidToken(token)
+            return source.getLoginHeader()
+        }
+
+        @JavascriptInterface
+        fun getLoginInfo(token: String?): String? {
+            requireValidToken(token)
+            return source.getLoginInfo()
+        }
+
+        @JavascriptInterface
+        fun putLoginInfo(token: String?, info: String): Boolean {
+            requireValidToken(token)
+            return source.putLoginInfo(info)
+        }
+
+        @JavascriptInterface
+        fun removeLoginInfo(token: String?) {
+            if (!isValidToken(token)) return
+            source.removeLoginInfo()
+        }
+
+        @JavascriptInterface
+        fun putVariable(token: String?, variable: String?) {
+            if (!isValidToken(token)) return
+            source.putVariable(variable)
+        }
+
+        @JavascriptInterface
+        fun getVariable(token: String?): String {
+            requireValidToken(token)
+            return source.getVariable()
+        }
+
+        @JavascriptInterface
+        fun put(token: String?, key: String, value: String): String {
+            requireValidToken(token)
+            return source.put(key, value)
+        }
+
+        @JavascriptInterface
+        fun get(token: String?, key: String): String {
+            requireValidToken(token)
+            return source.get(key)
+        }
+    }
+
+    /**
+     * Token-gated WebView bridge for [CacheManager] (`window[nameCache]`).
+     */
+    @Suppress("unused")
+    class CacheBridge(bridgeToken: String) {
+        private val tokenBytes = bridgeToken.toByteArray(Charsets.UTF_8)
+
+        private fun isValidToken(token: String?): Boolean =
+            isValidBridgeToken(token, tokenBytes)
+
+        private fun requireValidToken(token: String?) {
+            requireValidBridgeToken(token, tokenBytes)
+        }
+
+        @JvmOverloads
+        @JavascriptInterface
+        fun put(token: String?, key: String, value: String, saveTime: Int = 0) {
+            if (!isValidToken(token)) return
+            CacheManager.put(key, value, saveTime)
+        }
+
+        @JavascriptInterface
+        fun putMemory(token: String?, key: String, value: String) {
+            if (!isValidToken(token)) return
+            CacheManager.putMemory(key, value)
+        }
+
+        @JavascriptInterface
+        fun getFromMemory(token: String?, key: String): String? {
+            requireValidToken(token)
+            return CacheManager.getFromMemory(key)?.toString()
+        }
+
+        @JavascriptInterface
+        fun deleteMemory(token: String?, key: String) {
+            if (!isValidToken(token)) return
+            CacheManager.deleteMemory(key)
+        }
+
+        @JavascriptInterface
+        fun get(token: String?, key: String): String? {
+            requireValidToken(token)
+            return CacheManager.get(key)
+        }
+
+        @JavascriptInterface
+        fun get(token: String?, key: String, onlyDisk: Boolean): String? {
+            requireValidToken(token)
+            return CacheManager.get(key, onlyDisk)
+        }
+
+        @JvmOverloads
+        @JavascriptInterface
+        fun putFile(token: String?, key: String, value: String, saveTime: Int = 0) {
+            if (!isValidToken(token)) return
+            CacheManager.putFile(key, value, saveTime)
+        }
+
+        @JavascriptInterface
+        fun getFile(token: String?, key: String): String? {
+            requireValidToken(token)
+            return CacheManager.getFile(key)
+        }
+
+        @JavascriptInterface
+        fun delete(token: String?, key: String) {
+            if (!isValidToken(token)) return
+            CacheManager.delete(key)
+        }
+    }
+
     companion object {
         private val secureRandom = SecureRandom()
+
+        internal fun isValidBridgeToken(token: String?, expectedBytes: ByteArray): Boolean =
+            !token.isNullOrEmpty() && MessageDigest.isEqual(token.toByteArray(Charsets.UTF_8), expectedBytes)
+
+        internal fun requireValidBridgeToken(token: String?, expectedBytes: ByteArray) {
+            if (!isValidBridgeToken(token, expectedBytes)) {
+                throw SecurityException("Unauthorized JS bridge invocation")
+            }
+        }
 
         fun newBridgeToken(): String {
             val bytes = ByteArray(24)
@@ -619,16 +778,17 @@ class WebJsExtensions(
 
         fun buildInjectionString(token: String): String {
             val quotedToken = GSON.toJson(token)
-            return "try{if(!window.__legadoBridgeInit){" +
+            return "(function(){try{if(!window.__legadoBridgeInit){" +
                 "var __t=$quotedToken;" +
+                "var __w=function(o){return o?new Proxy({},{get:function(_,p){" +
+                "return typeof o[p]==='function'?function(){var a=[__t];for(var i=0;i<arguments.length;i++)a.push(arguments[i]);return o[p].apply(o,a);}:o[p];" +
+                "}}):null;};" +
                 "var __rj=window.$nameJava;delete window.$nameJava;" +
-                "var cache=window.$nameCache;delete window.$nameCache;" +
-                "var source=window.$nameSource;delete window.$nameSource;" +
-                "var java=__rj?new Proxy({},{get:function(_,p){" +
-                "return typeof __rj[p]==='function'?function(){var a=[__t];for(var i=0;i<arguments.length;i++)a.push(arguments[i]);return __rj[p].apply(__rj,a);}:__rj[p];" +
-                "}}):null;" +
+                "var __rc=window.$nameCache;delete window.$nameCache;" +
+                "var __rs=window.$nameSource;delete window.$nameSource;" +
+                "window.java=__w(__rj);window.cache=__w(__rc);window.source=__w(__rs);" +
                 "window.__legadoBridgeInit=true;" +
-                "}}catch(e){}"
+                "}}catch(e){}})();"
         }
 
         fun buildInjectionScript(token: String): String {
@@ -638,20 +798,23 @@ class WebJsExtensions(
             const params = a => a.map(p => p != null && typeof p.toString === 'function' ? p.toString() : null);
             const JSBridgeCallbacks = {};
             const __bridgeToken = $quotedToken;
-            const __rawJava = window.$nameJava;
-            delete window.$nameJava;
-            const java = __rawJava ? new Proxy({}, {
+            const __wrapBridge = raw => raw ? new Proxy({}, {
                 get(_, prop) {
-                    if (typeof __rawJava[prop] === 'function') {
-                        return (...args) => __rawJava[prop](__bridgeToken, ...args);
+                    if (typeof raw[prop] === 'function') {
+                        return (...args) => raw[prop](__bridgeToken, ...args);
                     }
-                    return __rawJava[prop];
+                    return raw[prop];
                 }
             }) : null;
-            const source = window.$nameSource;
+            const __rawJava = window.$nameJava;
+            delete window.$nameJava;
+            const java = __wrapBridge(__rawJava);
+            const __rawSource = window.$nameSource;
             delete window.$nameSource;
-            const cache = window.$nameCache;
+            const source = __wrapBridge(__rawSource);
+            const __rawCache = window.$nameCache;
             delete window.$nameCache;
+            const cache = __wrapBridge(__rawCache);
             function run(jsCode) {
                 return new Promise((resolve, reject) => {
                     const id = requestId("run");
@@ -787,7 +950,7 @@ class WebJsExtensions(
             const __bridgeToken = $quotedToken;
             const __rawJava = window.$nameJava;
             delete window.$nameJava;
-            const cache = window.$nameCache;
+            const __rawCache = window.$nameCache;
             delete window.$nameCache;
             window.run = function(jsCode) {
                 return new Promise((resolve, reject) => {
@@ -799,7 +962,7 @@ class WebJsExtensions(
             window.$JSBridgeResult = function(id, success) {
                 const callBack = JSBridgeCallbacks[id];
                 if (callBack) {
-                    const result = cache.getFromMemory(id);
+                    const result = __rawCache.getFromMemory(__bridgeToken, id);
                     if (success) {
                         callBack.resolve(result);
                     } else {

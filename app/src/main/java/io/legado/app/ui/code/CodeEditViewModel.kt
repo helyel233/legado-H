@@ -14,7 +14,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.help.CacheManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.BackstageWebView
-import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.toastOnUi
 import org.eclipse.tm4e.core.registry.IThemeSource
@@ -167,12 +166,10 @@ class CodeEditViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private suspend fun webFormatCode(jsCode: String): String? {
-        CacheManager.putMemory("web_format_code", jsCode)
         return BackstageWebView(
             url = null,
-            html = """<html><body><script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautify.min.js"></script>
-                <script>
-                window.re = js_beautify($nameCache.getFromMemory('web_format_code'), {
+            html = "<html><body><script src=\"https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautify.min.js\"></script></body></html>",
+            javaScript = """js_beautify(window.result, {
                 indent_size: 4,
                 indent_char: ' ',
                 preserve_newlines: true,
@@ -184,12 +181,10 @@ class CodeEditViewModel(application: Application) : BaseViewModel(application) {
                 end_with_newline: false,
                 wrap_line_length: 0,
                 comma_first: false
-                });
-                </script></body></html>""".trimIndent(),
-            javaScript = "window.re",
+                })""".trimIndent(),
+            result = jsCode,
             cacheFirst = true,
-            timeout = 5000,
-            isRule = true
+            timeout = 5000
         ).getStrResponse().body
     }
 

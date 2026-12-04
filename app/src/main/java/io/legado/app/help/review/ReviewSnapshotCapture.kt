@@ -22,7 +22,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.exception.NoStackTraceException
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.cache.CacheOperationDiagnostics
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.CookieManager as AppCookieManager
@@ -406,19 +405,17 @@ object ReviewSnapshotCapture {
                     }
                     webView.webViewClient = session.client
                     if (hasInitialHtml && jsBridge != null) {
-                        webView.addJavascriptInterface(WebCacheManager, nameCache)
-                        webView.addJavascriptInterface(source, nameSource)
-                        webView.addJavascriptInterface(
-                            WebJsExtensions(
-                                source,
-                                null,
-                                webView,
-                                BookType.text,
-                                requestLifecycle = webViewLifecycle,
-                                bridgeToken = bridgeToken,
-                            ),
-                            nameJava,
+                        val webJsExtensions = WebJsExtensions(
+                            source,
+                            null,
+                            webView,
+                            BookType.text,
+                            requestLifecycle = webViewLifecycle,
+                            bridgeToken = bridgeToken,
                         )
+                        webView.addJavascriptInterface(webJsExtensions.cacheBridge, nameCache)
+                        webView.addJavascriptInterface(webJsExtensions.sourceBridge, nameSource)
+                        webView.addJavascriptInterface(webJsExtensions, nameJava)
                     } else {
                         webView.removeJavascriptInterface(nameCache)
                         webView.removeJavascriptInterface(nameSource)

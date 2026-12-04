@@ -1,7 +1,6 @@
 package io.legado.app.help
 
 import android.graphics.Bitmap
-import android.webkit.JavascriptInterface
 import androidx.annotation.Keep
 import androidx.collection.LruCache
 import io.legado.app.data.appDb
@@ -344,47 +343,5 @@ object CacheManager {
 
     fun delete(key: String) {
         defaultStore.delete(key)
-    }
-}
-
-@Keep
-@Suppress("unused")
-object WebCacheManager {
-    @JvmOverloads
-    @JavascriptInterface
-    fun put(key: String, value: String, saveTime: Int = 0) {
-        CacheManager.put(key, value, saveTime)
-    }
-    @JavascriptInterface
-    fun putMemory(key: String, value: String) {
-        CacheManager.putMemory(key, value)
-    }
-    @JavascriptInterface
-    fun getFromMemory(key: String): String? {
-        return CacheManager.getFromMemory(key)?.toString()
-    }
-    @JavascriptInterface
-    fun deleteMemory(key: String) {
-        CacheManager.deleteMemory(key)
-    }
-    @JavascriptInterface
-    fun get(key: String): String? {
-        return CacheManager.get(key)
-    }
-    @JavascriptInterface
-    fun get(key: String, onlyDisk: Boolean): String? {
-        return CacheManager.get(key, onlyDisk)
-    }
-    @JavascriptInterface
-    fun putFile(key: String, value: String, saveTime: Int = 0) {
-        CacheManager.putFile(key, value, saveTime)
-    }
-    @JavascriptInterface
-    fun getFile(key: String): String? {
-        return CacheManager.getFile(key)
-    }
-    @JavascriptInterface
-    fun delete(key: String) {
-        CacheManager.delete(key)
     }
 }

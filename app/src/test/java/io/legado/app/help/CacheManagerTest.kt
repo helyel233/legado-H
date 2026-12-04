@@ -3,6 +3,7 @@ package io.legado.app.help
 import io.legado.app.data.dao.BoundedCacheValue
 import io.legado.app.data.dao.CacheDao
 import io.legado.app.data.entities.Cache
+import io.legado.app.help.webView.WebJsExtensions
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -181,12 +182,13 @@ class CacheManagerTest {
     }
 
     @Test
-    fun `WebCacheManager memory bridge delegates cleanly without leaking across tests`() {
-        WebCacheManager.putMemory("wm_mem_key", "cached-js-val")
-        assertEquals("cached-js-val", WebCacheManager.getFromMemory("wm_mem_key"))
+    fun `CacheBridge memory bridge delegates cleanly without leaking across tests`() {
+        val bridge = WebJsExtensions.CacheBridge("test-token")
+        bridge.putMemory("test-token", "wm_mem_key", "cached-js-val")
+        assertEquals("cached-js-val", bridge.getFromMemory("test-token", "wm_mem_key"))
         assertEquals("cached-js-val", CacheManager.getFromMemory("wm_mem_key"))
 
-        WebCacheManager.deleteMemory("wm_mem_key")
-        assertNull(WebCacheManager.getFromMemory("wm_mem_key"))
+        bridge.deleteMemory("test-token", "wm_mem_key")
+        assertNull(bridge.getFromMemory("test-token", "wm_mem_key"))
     }
 }

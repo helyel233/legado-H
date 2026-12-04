@@ -16,7 +16,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import io.legado.app.R
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameJava
@@ -49,9 +48,6 @@ internal object BookInfoUseWebHost {
         val binding = webView.getTag(R.id.book_info_useweb_source_binding) as? SourceBinding
         if (binding != null && binding.source === source) return
         configure(webView)
-        if (binding == null) {
-            webView.addJavascriptInterface(WebCacheManager, nameCache)
-        }
         val injectionScript = if (source != null) {
             val webJsExtensions = WebJsExtensions(
                 source,
@@ -59,10 +55,12 @@ internal object BookInfoUseWebHost {
                 webView,
                 bridgeToken = WebJsExtensions.newBridgeToken()
             )
-            webView.addJavascriptInterface(source, nameSource)
+            webView.addJavascriptInterface(webJsExtensions.cacheBridge, nameCache)
+            webView.addJavascriptInterface(webJsExtensions.sourceBridge, nameSource)
             webView.addJavascriptInterface(webJsExtensions, nameJava)
             webJsExtensions.buildInjectionString()
         } else {
+            webView.removeJavascriptInterface(nameCache)
             webView.removeJavascriptInterface(nameSource)
             webView.removeJavascriptInterface(nameJava)
             null

@@ -40,7 +40,6 @@ import io.legado.app.data.entities.RssSource
 import io.legado.app.databinding.ActivityVideoPlayerBinding
 import io.legado.app.help.GlideImageGetter
 import io.legado.app.help.TextViewTagHandler
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -473,10 +472,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 val webView = pooledWebView.realWebView
                 webView.onResume()
                 webView.webViewClient = CustomWebViewClient()
-                webView.addJavascriptInterface(WebCacheManager, nameCache)
                 val source = VideoPlay.source
                 if (source != null) {
-                    webView.addJavascriptInterface(source, nameSource)
                     val webJsExtensions = WebJsExtensions(
                         source,
                         null,
@@ -484,6 +481,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                         bridgeToken = WebJsExtensions.newBridgeToken()
                     )
                     webJsInjectionScript = webJsExtensions.buildInjectionString()
+                    webView.addJavascriptInterface(webJsExtensions.cacheBridge, nameCache)
+                    webView.addJavascriptInterface(webJsExtensions.sourceBridge, nameSource)
                     webView.addJavascriptInterface(webJsExtensions, nameJava)
                 } else {
                     webJsInjectionScript = null

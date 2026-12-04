@@ -53,7 +53,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.databinding.DialogWebViewBinding
 import io.legado.app.help.book.ParagraphRuleJsExtensions
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.review.ReviewWindowPrefetcher
@@ -1622,9 +1621,9 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             currentWebView.removeJavascriptInterface(nameCache)
         } else {
             source?.let { source ->
+                val token = WebJsExtensions.newBridgeToken()
+                webJsBridgeToken = token
                 (activity as? AppCompatActivity)?.let { currentActivity ->
-                    val token = WebJsExtensions.newBridgeToken()
-                    webJsBridgeToken = token
                     val webJsExtensions =
                         WebJsExtensions(
                             source, currentActivity, currentWebView, bookType,
@@ -1632,8 +1631,8 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                         )
                     currentWebView.addJavascriptInterface(webJsExtensions, nameJava)
                 }
-                currentWebView.addJavascriptInterface(source, nameSource)
-                currentWebView.addJavascriptInterface(WebCacheManager, nameCache)
+                currentWebView.addJavascriptInterface(WebJsExtensions.SourceBridge(source, token), nameSource)
+                currentWebView.addJavascriptInterface(WebJsExtensions.CacheBridge(token), nameCache)
             }
         }
     }

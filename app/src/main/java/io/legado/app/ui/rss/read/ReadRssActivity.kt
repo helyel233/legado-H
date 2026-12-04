@@ -38,7 +38,6 @@ import io.legado.app.constant.AppConst.imagePathKey
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.databinding.ActivityRssReadBinding
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
@@ -524,8 +523,8 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
                 webJsBridgeToken = token
                 val webJsExtensions = WebJsExtensions(it, this, currentWebView, bridgeToken = token)
                 currentWebView.addJavascriptInterface(webJsExtensions, nameJava)
-                currentWebView.addJavascriptInterface(it, nameSource)
-                currentWebView.addJavascriptInterface(WebCacheManager, nameCache)
+                currentWebView.addJavascriptInterface(webJsExtensions.sourceBridge, nameSource)
+                currentWebView.addJavascriptInterface(webJsExtensions.cacheBridge, nameCache)
             }
         }
     }

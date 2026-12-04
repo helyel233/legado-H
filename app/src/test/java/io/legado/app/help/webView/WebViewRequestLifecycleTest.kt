@@ -1,5 +1,6 @@
 package io.legado.app.help.webView
 
+import io.legado.app.data.entities.BookSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,5 +141,38 @@ class WebViewRequestLifecycleTest {
         assertFalse(page.isCurrent)
         assertNull(lease.currentPage())
         assertNull(lease.startPage())
+    }
+
+    @Test
+    fun sourceAndCacheBridgesRejectMissingOrWrongToken() {
+        val token = "bridge-secret-token"
+        val sourceBridge = WebJsExtensions.SourceBridge(
+            BookSource(bookSourceUrl = "https://example.com", bookSourceName = "Demo"),
+            token
+        )
+        val cacheBridge = WebJsExtensions.CacheBridge(token)
+
+        assertEquals("Demo", sourceBridge.getTag(token))
+        assertEquals("https://example.com", sourceBridge.getKey(token))
+
+        fun assertRejected(block: () -> Unit) {
+            val threw = try {
+                block()
+                false
+            } catch (_: SecurityException) {
+                true
+            }
+            assertTrue(threw)
+        }
+
+        assertRejected { sourceBridge.getTag(null) }
+        assertRejected { sourceBridge.getTag("") }
+        assertRejected { sourceBridge.getTag("wrong-token") }
+        assertRejected { sourceBridge.getLoginInfo("wrong-token") }
+        assertRejected { cacheBridge.get("wrong-token", "k") }
+        assertRejected { cacheBridge.getFromMemory(null, "k") }
+        assertRejected { cacheBridge.getFile("", "k") }
+        // Void bridge methods ignore invalid tokens silently without touching CacheManager.
+        cacheBridge.put("wrong-token", "k", "v")
     }
 }

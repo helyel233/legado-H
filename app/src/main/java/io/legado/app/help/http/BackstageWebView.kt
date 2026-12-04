@@ -19,7 +19,6 @@ import io.legado.app.constant.AppConst
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.exception.NoStackTraceException
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.webView.PooledWebView
@@ -133,7 +132,7 @@ class BackstageWebView(
             when {
                 !html.isNullOrEmpty() -> {
                     if (isRule) {
-                        webView.addJavascriptInterface(WebCacheManager, nameCache)
+                        webView.addJavascriptInterface(WebJsExtensions.CacheBridge(webJsBridgeToken), nameCache)
                         tag?.let { key ->
                            appDb.bookSourceDao.getBookSource(key)?.let {
                                webView.webChromeClient = object : WebChromeClient() {
@@ -145,11 +144,11 @@ class BackstageWebView(
                                        return true
                                    }
                                }
-                               webView.addJavascriptInterface(it as BaseSource, nameSource)
                                val webJsExtensions = WebJsExtensions(
                                    it, null, webView,
                                    bridgeToken = webJsBridgeToken
                                )
+                               webView.addJavascriptInterface(webJsExtensions.sourceBridge, nameSource)
                                webView.addJavascriptInterface(webJsExtensions, nameJava)
                             }
                         }
