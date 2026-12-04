@@ -65,7 +65,6 @@ import splitties.systemservices.powerManager
 import java.lang.ref.WeakReference
 import java.net.URLDecoder
 import androidx.core.graphics.createBitmap
-import io.legado.app.help.WebCacheManager
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
 import android.os.Handler
 import android.os.Looper
@@ -186,7 +185,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
                             bridgeToken = WebJsExtensions.newBridgeToken()
                         )
                         currentWebView.addJavascriptInterface(webJsExtensions, nameJava)
-                        currentWebView.addJavascriptInterface(WebCacheManager, nameCache)
+                        currentWebView.addJavascriptInterface(webJsExtensions.cacheBridge, nameCache)
                         val injectionScript = webJsExtensions.buildInjectionScript2()
                         val headIndex = pageHtml.indexOf("<head", ignoreCase = true)
                         pageHtml = if (headIndex >= 0) {
