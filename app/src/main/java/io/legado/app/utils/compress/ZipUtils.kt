@@ -389,7 +389,6 @@ object ZipUtils {
             if (!entryFile.exists()) {
                 entryFile.createNewFile()
                 entryFile.setReadable(true)
-                entryFile.setExecutable(true)
             }
             FileOutputStream(entryFile).use {
                 zipInputStream.copyTo(it)
@@ -451,18 +450,16 @@ object ZipUtils {
     fun getFilesPath(zipFile: File?): List<String>? {
         if (zipFile == null) return null
         val paths = ArrayList<String>()
-        val zip = ZipFile(zipFile)
-        val entries = zip.entries()
-        while (entries.hasMoreElements()) {
-            val entryName = (entries.nextElement() as ZipEntry).name
-            if (entryName.contains("../")) {
-                DebugLog.e(javaClass.name, "entryName: $entryName is dangerous!")
-                paths.add(entryName)
-            } else {
+        ZipFile(zipFile).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entryName = (entries.nextElement() as ZipEntry).name
+                if (entryName.contains("../")) {
+                    DebugLog.e(javaClass.name, "entryName: $entryName is dangerous!")
+                }
                 paths.add(entryName)
             }
         }
-        zip.close()
         return paths
     }
 
@@ -489,13 +486,13 @@ object ZipUtils {
     fun getComments(zipFile: File?): List<String>? {
         if (zipFile == null) return null
         val comments = ArrayList<String>()
-        val zip = ZipFile(zipFile)
-        val entries = zip.entries()
-        while (entries.hasMoreElements()) {
-            val entry = entries.nextElement() as ZipEntry
-            comments.add(entry.comment)
+        ZipFile(zipFile).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement() as ZipEntry
+                comments.add(entry.comment)
+            }
         }
-        zip.close()
         return comments
     }
 
