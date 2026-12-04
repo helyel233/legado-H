@@ -166,6 +166,31 @@ val okHttpClientManga by lazy {
     }
 }
 
+internal data class ParsedProxySpec(
+    val type: String,
+    val host: String,
+    val port: Int,
+    val username: String = "",
+    val password: String = ""
+)
+
+private val proxyPattern = Regex("^(http|socks4|socks5)://(\\[[0-9a-fA-F:]+]|[^:@\\s]+):(\\d{1,5})(?:@([^@]+)@(.*))?$", RegexOption.IGNORE_CASE)
+
+internal fun parseProxySpec(proxy: String): ParsedProxySpec? {
+    val match = proxyPattern.matchEntire(proxy.trim()) ?: return null
+    val type = if (match.groupValues[1].equals("http", ignoreCase = true)) "http" else "socks"
+    val host = match.groupValues[2].trim().removeSurrounding("[", "]")
+    val port = match.groupValues[3].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+    if (host.isEmpty()) return null
+    return ParsedProxySpec(
+        type = type,
+        host = host,
+        port = port,
+        username = match.groupValues[4],
+        password = match.groupValues[5]
+    )
+}
+
 /**
  * 缓存代理okHttp
  */
@@ -178,40 +203,26 @@ fun getProxyClient(proxy: String? = null, scope: DnsScope = DnsScope.OTHER): OkH
     synchronized(proxyClientCache) {
         proxyClientCache[cacheKey]?.let { return it }
     }
-    val r = Regex("(http|socks4|socks5)://(.*):(\\d{2,5})(@.*@.*)?")
-    val ms = r.findAll(proxy)
-    val group = ms.first()
-    var username = ""       //代理服务器验证用户名
-    var password = ""       //代理服务器验证密码
-    val type = if (group.groupValues[1] == "http") "http" else "socks"
-    val host = group.groupValues[2]
-    val port = group.groupValues[3].toInt()
-    if (group.groupValues[4] != "") {
-        username = group.groupValues[4].split("@")[1]
-        password = group.groupValues[4].split("@")[2]
+    val parsed = parseProxySpec(proxy) ?: return getHttpClient(scope)
+    val builder = getHttpClient(scope).newBuilder().withoutCronet()
+    if (parsed.type == "http") {
+        // Let OkHttp resolve the proxy host using this client's DNS. The
+        // destination hostname still belongs to the proxy.
+        builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(parsed.host, parsed.port)))
+    } else {
+        builder.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(parsed.host, parsed.port)))
     }
-    if (host != "") {
-        val builder = getHttpClient(scope).newBuilder().withoutCronet()
-        if (type == "http") {
-            // Let OkHttp resolve the proxy host using this client's DNS. The
-            // destination hostname still belongs to the proxy.
-            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(host, port)))
-        } else {
-            builder.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(host, port)))
-        }
-        if (username != "" && password != "") {
-            builder.proxyAuthenticator { _, response -> //设置代理服务器账号密码
-                if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
-                val credential: String = Credentials.basic(username, password)
-                response.request.newBuilder()
-                    .header("Proxy-Authorization", credential)
-                    .build()
-            }
-        }
-        val proxyClient = builder.build()
-        return synchronized(proxyClientCache) {
-            proxyClientCache.getOrPut(cacheKey) { proxyClient }
+    if (parsed.username.isNotEmpty() && parsed.password.isNotEmpty()) {
+        builder.proxyAuthenticator { _, response -> //设置代理服务器账号密码
+            if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
+            val credential: String = Credentials.basic(parsed.username, parsed.password)
+            response.request.newBuilder()
+                .header("Proxy-Authorization", credential)
+                .build()
         }
     }
-    return getHttpClient(scope)
+    val proxyClient = builder.build()
+    return synchronized(proxyClientCache) {
+        proxyClientCache.getOrPut(cacheKey) { proxyClient }
+    }
 }
