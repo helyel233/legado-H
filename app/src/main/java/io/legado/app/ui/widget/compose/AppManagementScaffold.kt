@@ -386,7 +386,7 @@ private fun AppManagementTopAction(
                 cornerRadius = palette.miuix.actionRadius,
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
-                    .height(32.dp)
+                    .defaultMinSize(minHeight = 32.dp)
             ) {
                 Text(
                     text = action.text,

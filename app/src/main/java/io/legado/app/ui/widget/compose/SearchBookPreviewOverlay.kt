@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -318,7 +319,7 @@ private fun SearchBookPreviewAction(
     val palette = renderConfig.palette
     Box(
         modifier = modifier
-            .height(42.dp)
+            .defaultMinSize(minHeight = 42.dp)
             .clip(RoundedCornerShape(palette.actionRadius))
             .background(
                 if (emphatic) palette.accent.copy(alpha = 0.17f)

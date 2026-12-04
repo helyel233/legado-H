@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -342,7 +343,7 @@ private fun StepButton(
     LegadoMiuixCard(
         modifier = Modifier
             .width(48.dp)
-            .height(52.dp)
+            .defaultMinSize(minHeight = 52.dp)
             .clickable(enabled = enabled, onClick = onClick),
         color = if (enabled) palette.surfaceVariant else palette.surfaceVariant.copy(alpha = 0.42f),
         contentColor = if (enabled) palette.primaryText else palette.secondaryText.copy(alpha = 0.52f),
@@ -350,7 +351,9 @@ private fun StepButton(
         insidePadding = PaddingValues(0.dp)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

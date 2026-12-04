@@ -1315,7 +1315,7 @@ private fun NumberPickerStepButton(
     LegadoMiuixCard(
         modifier = Modifier
             .width(48.dp)
-            .height(52.dp)
+            .defaultMinSize(minHeight = 52.dp)
             .clickable(enabled = enabled, onClick = onClick),
         color = if (enabled) palette.surfaceVariant else palette.surfaceVariant.copy(alpha = 0.42f),
         contentColor = if (enabled) palette.primaryText else palette.secondaryText.copy(alpha = 0.52f),
@@ -1323,7 +1323,9 @@ private fun NumberPickerStepButton(
         insidePadding = PaddingValues(0.dp)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
