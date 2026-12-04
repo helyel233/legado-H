@@ -1,5 +1,37 @@
 # 更新日志
 
+## 3.6.1 版（2026-12-04）
+
+安全与稳定性批次：WebView JS 桥全量 token 门控、凭据迁入独立加密存储并从系统备份排除、Web 服务图片接口与 HTTPS 信任链收紧；同时删除 5 个遗留管理 Activity（约 4600 行），修复音频包导入、代理地址与若干资源泄漏。**仅修复与重构 → patch + 1。**
+
+### 安全
+
+- **WebView JS 桥**：新增 `SourceBridge` / `CacheBridge` 两个 token 门控桥，替换此前直接暴露给网页的 `BaseSource` 与全局 `WebCacheManager`；进程内 8 处注入点统一改用新桥，token 校验抽为可测纯函数
+- **凭据存储**：敏感键（WebDAV 密码、S3 密钥 / 会话令牌、AI Tavily Key、Web 服务口令）从默认 SharedPreferences 迁入独立 `legado_secure_prefs.xml`，并从 `backup_rules` / `data_extraction_rules` 排除，避免系统备份把本机 KeyStore 密文带到新机后永久 401；旧键启动时懒迁移
+- **备份 / 恢复**：手工与云端备份按备份密码二次加密写入 `config.xml`，恢复时经 SecurePrefs 用本机 KeyStore 重新加密；WebDAV 鉴权失败清理改走 SecurePrefs
+- **登录信息**：书源登录信息加密由 androidId 派生 AES 升级为 KeyStore AES-GCM，旧密文读取时自动迁移
+- **Web 服务图片接口**：`getImg` 拒绝绝对路径、`file:` / `content:` 协议与 `..` 穿越
+- **HTTPS**：`ObsoleteUrlFactory` 不再注入接受任意证书的 TrustManager，改用平台默认信任链
+
+### 重构
+
+- 删除 5 个遗留 XML 管理 Activity（ThemeManage / TopBarManage / NavigationBarManage / CoverCollectionManage / SmartGroupRule，约 4661 行），功能由外观工作台 `AppearanceKitActivity`、`ThemePackageEditDialog`、`RuleEditDialog` 等承接
+- CodeEditViewModel 代码格式化改用 BackstageWebView 的 result 入参，不再经内存缓存传 JS
+
+### 修复
+
+- **音频包导入**：改为先解压到 `.staging_*` 校验、再移入正式目录，最后事务内替换记录并删旧文件，中途失败不会丢库；顺带清理上次中断残留
+- **代理地址**：解析抽为纯函数，支持 http / socks4 / socks5、IPv6 方括号主机与 1..65535 端口，用户名密码可含 `@`，无法解析时回退直连而不再抛异常
+- **图片缓存**：ImageProvider 淘汰回调不再主动 `recycle()`，避免 IO 线程写缓存时主线程仍在 drawBitmap
+- **ZIP**：`ZipFile` 改用 `use{}` 关闭，解压不再设置可执行位，`../` 危险条目不再返回给调用方
+- **正文接口**：移除 30 秒章节轮询（阻塞 HTTP 线程），未找到直接返回
+- **UI 字号**：4 处固定高度改 `defaultMinSize(minHeight=…)`，大字号下按钮不再裁切
+- **书单入口**：`BookCollectionActivity` 注册 singleTop
+
+### 测试
+
+- 新增 `ProxySpecParserTest`、`BookControllerImageSrcTest`；`WebViewRequestLifecycleTest` 补桥 token 拒绝用例；`CacheManagerTest` 同步到 `CacheBridge`
+
 ## 3.6.0 版（2026-12-03）
 
 常规底栏重做：接入四态材质与贴底圆角裁剪、显示文字标签并移除闪烁胶囊指示器；评论缓存新增已读自动清理，红点简化为单一实心点。**仅新特性 → minor + 0.1，patch 归零，主版本不变。**
