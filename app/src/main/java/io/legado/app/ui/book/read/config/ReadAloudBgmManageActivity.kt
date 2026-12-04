@@ -528,71 +528,117 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     ): Int {
         val normalizedType = ReadAloudBgmTrack.normalizeAssetType(assetType)
         val metadata = readAudioPackageMetadata(uri)
-        if (replaceOld) {
-            appDb.readAloudBgmDao.tracksByType(normalizedType).forEach { track ->
-                runCatching { File(track.filePath).delete() }
-            }
-            appDb.readAloudBgmDao.deleteTracksByType(normalizedType)
-            appDb.readAloudBgmDao.deleteGroupsByType(normalizedType)
-        }
         val folder = File(filesDir, "readAloudAudio/$normalizedType").apply { mkdirs() }
-        val groupIds = mutableMapOf<String, Long>()
-        val nextSortByGroup = mutableMapOf<Long, Int>()
-        var imported = 0
-        contentResolver.openInputStream(uri)?.use { input ->
-            ZipInputStream(input).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    val entryName = entry.name
-                    if (!entry.isDirectory && entryName.isSupportedAudioEntry()) {
-                        val fileName = entryName.substringAfterLast('/').ifBlank {
-                            "audio-${System.currentTimeMillis()}.mp3"
-                        }
-                        val info = metadata[fileName.lowercase(Locale.ROOT)]
-                            ?: metadata[entryName.substringAfterLast('/').lowercase(Locale.ROOT)]
-                        val extension = fileName.substringAfterLast('.', "mp3").lowercase(Locale.ROOT)
-                        val target = File(
-                            folder,
-                            "${System.currentTimeMillis()}_${imported}_${fileName.toSafeFileName(extension)}"
-                        )
-                        target.outputStream().use { output -> zip.copyTo(output) }
-                        val checksum = target.inputStream().use { MD5Utils.md5Encode(it) }
-                        val fallbackGroup = fallbackGroupName(entryName)
-                        val groupName = info?.groupName?.ifBlank { fallbackGroup } ?: fallbackGroup
-                        val groupId = groupIds.getOrPut(groupName) { ensureGroup(groupName, normalizedType) }
-                        val sortOrder = nextSortByGroup.getOrPut(groupId) {
-                            (appDb.readAloudBgmDao.maxTrackOrder(groupId, normalizedType) ?: 0) + 1
-                        }
-                        nextSortByGroup[groupId] = sortOrder + 1
-                        val now = System.currentTimeMillis()
-                        appDb.readAloudBgmDao.insertTrack(
-                            ReadAloudBgmTrack(
-                                groupId = groupId,
-                                assetType = normalizedType,
+        // 上次导入被中断会留下 .staging_*：只有本次调用的 finally 会清自己的，这里顺手扫掉旧残骸
+        folder.listFiles { file -> file.isDirectory && file.name.startsWith(".staging_") }
+            ?.forEach { it.deleteRecursively() }
+        val stagingDir = File(folder, ".staging_${System.currentTimeMillis()}").apply { mkdirs() }
+        val stagedEntries = mutableListOf<StagedAudioEntry>()
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                ZipInputStream(input).use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        val entryName = entry.name
+                        if (!entry.isDirectory && entryName.isSupportedAudioEntry()) {
+                            val fileName = entryName.substringAfterLast('/').ifBlank {
+                                "audio-${System.currentTimeMillis()}.mp3"
+                            }
+                            val info = metadata[fileName.lowercase(Locale.ROOT)]
+                                ?: metadata[entryName.substringAfterLast('/').lowercase(Locale.ROOT)]
+                            val extension = fileName.substringAfterLast('.', "mp3").lowercase(Locale.ROOT)
+                            val finalName = "${System.currentTimeMillis()}_${stagedEntries.size}_${fileName.toSafeFileName(extension)}"
+                            val stagedFile = File(stagingDir, finalName)
+                            stagedFile.outputStream().use { output -> zip.copyTo(output) }
+                            val checksum = stagedFile.inputStream().use { MD5Utils.md5Encode(it) }
+                            val fallbackGroup = fallbackGroupName(entryName)
+                            val groupName = info?.groupName?.ifBlank { fallbackGroup } ?: fallbackGroup
+                            stagedEntries += StagedAudioEntry(
+                                stagedFile = stagedFile,
+                                finalFile = File(folder, finalName),
+                                fileName = fileName,
+                                groupName = groupName,
                                 name = info?.name?.ifBlank { fallbackTrackName(fileName) }
                                     ?: fallbackTrackName(fileName),
-                                fileName = fileName,
-                                filePath = target.absolutePath,
                                 tags = info?.tags?.ifBlank { fallbackTags(groupName, fileName) }
                                     ?: fallbackTags(groupName, fileName),
                                 checksum = checksum,
-                                durationMs = readDuration(target),
-                                defaultVolume = (info?.volume ?: 1f).coerceIn(0f, 1f),
-                                sortOrder = sortOrder,
-                                createdAt = now,
-                                updatedAt = now
+                                durationMs = readDuration(stagedFile),
+                                defaultVolume = (info?.volume ?: 1f).coerceIn(0f, 1f)
                             )
-                        )
-                        imported += 1
+                        }
+                        zip.closeEntry()
+                        entry = zip.nextEntry
                     }
-                    zip.closeEntry()
-                    entry = zip.nextEntry
+                }
+            } ?: error(appCtx.getString(R.string.ra_cfg_cannot_read_audio_package))
+            if (stagedEntries.isEmpty()) error(appCtx.getString(R.string.ra_cfg_no_importable_audio_package))
+
+            // 全部解压校验通过后再移入正式目录并在事务内替换，最后删旧文件，防止失败丢库
+            stagedEntries.forEach { item ->
+                if (!item.stagedFile.renameTo(item.finalFile)) {
+                    item.stagedFile.copyTo(item.finalFile, overwrite = true)
+                    item.stagedFile.delete()
                 }
             }
-        } ?: error(appCtx.getString(R.string.ra_cfg_cannot_read_audio_package))
-        if (imported == 0) error(appCtx.getString(R.string.ra_cfg_no_importable_audio_package))
-        return imported
+            val oldFilePaths = if (replaceOld) {
+                appDb.readAloudBgmDao.tracksByType(normalizedType).map { it.filePath }
+            } else {
+                emptyList()
+            }
+            appDb.runInTransaction {
+                if (replaceOld) {
+                    appDb.readAloudBgmDao.deleteTracksByType(normalizedType)
+                    appDb.readAloudBgmDao.deleteGroupsByType(normalizedType)
+                }
+                val groupIds = mutableMapOf<String, Long>()
+                val nextSortByGroup = mutableMapOf<Long, Int>()
+                val now = System.currentTimeMillis()
+                stagedEntries.forEach { item ->
+                    val groupId = groupIds.getOrPut(item.groupName) { ensureGroup(item.groupName, normalizedType) }
+                    val sortOrder = nextSortByGroup.getOrPut(groupId) {
+                        (appDb.readAloudBgmDao.maxTrackOrder(groupId, normalizedType) ?: 0) + 1
+                    }
+                    nextSortByGroup[groupId] = sortOrder + 1
+                    appDb.readAloudBgmDao.insertTrack(
+                        ReadAloudBgmTrack(
+                            groupId = groupId,
+                            assetType = normalizedType,
+                            name = item.name,
+                            fileName = item.fileName,
+                            filePath = item.finalFile.absolutePath,
+                            tags = item.tags,
+                            checksum = item.checksum,
+                            durationMs = item.durationMs,
+                            defaultVolume = item.defaultVolume,
+                            sortOrder = sortOrder,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+            oldFilePaths.forEach { path -> runCatching { File(path).delete() } }
+            return stagedEntries.size
+        } catch (t: Throwable) {
+            stagedEntries.forEach { runCatching { it.finalFile.delete() } }
+            throw t
+        } finally {
+            runCatching { stagingDir.deleteRecursively() }
+        }
     }
+
+    private data class StagedAudioEntry(
+        val stagedFile: File,
+        val finalFile: File,
+        val fileName: String,
+        val groupName: String,
+        val name: String,
+        val tags: String,
+        val checksum: String,
+        val durationMs: Long,
+        val defaultVolume: Float
+    )
 
     private fun buildAudioPackageZip(assetType: String): File {
         val normalizedType = ReadAloudBgmTrack.normalizeAssetType(assetType)
