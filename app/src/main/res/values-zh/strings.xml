@@ -1172,6 +1172,7 @@
     <string name="ssl_error_dialog_title">安全证书警告</string>
     <string name="ssl_error_dialog_message">%1$s 的安全证书校验失败（%2$s），存在中间人风险。是否仅本次继续加载？</string>
     <string name="ssl_error_continue_once">仅本次继续</string>
+    <string name="import_source_skipped_invalid">已跳过 %1$d 条无效/空书源</string>
     <string name="anti_alias">抗锯齿</string>
     <string name="pref_anti_alias_summary">绘制图片时抗锯齿</string>
     <string name="upload_url">上传 URL</string>

@@ -12,6 +12,7 @@ import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
+import io.legado.app.data.entities.rule.BookListRule
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.AppConfig
@@ -96,11 +97,79 @@ internal fun prepareBookSourceForImport(
 }
 
 
+internal data class BookSourceFilterResult(
+    val valid: List<BookSource>,
+    val skippedCount: Int
+)
+
+private fun hasAnyNonBlank(vararg values: String?): Boolean =
+    values.any { !it.isNullOrBlank() }
+
+private fun BookListRule.hasAnyRule(): Boolean = hasAnyNonBlank(
+    bookList, name, author, intro, kind, lastChapter, updateTime, bookUrl, coverUrl, wordCount
+)
+
+private fun hasAnyCoreRule(source: BookSource): Boolean {
+    if (hasAnyNonBlank(
+            source.searchUrl,
+            source.exploreUrl,
+            source.exploreScreen,
+            source.loginUrl,
+            source.loginUi,
+            source.loginCheckJs
+        )
+    ) {
+        return true
+    }
+    if (source.ruleSearch?.let { !it.checkKeyWord.isNullOrBlank() || it.hasAnyRule() } == true) {
+        return true
+    }
+    if (source.ruleExplore?.hasAnyRule() == true) {
+        return true
+    }
+    if (source.ruleBookInfo?.let {
+            hasAnyNonBlank(
+                it.init, it.name, it.author, it.intro, it.kind, it.lastChapter,
+                it.updateTime, it.coverUrl, it.tocUrl, it.wordCount, it.canReName, it.downloadUrls
+            )
+        } == true
+    ) {
+        return true
+    }
+    if (source.ruleToc?.let {
+            hasAnyNonBlank(
+                it.preUpdateJs, it.chapterList, it.chapterName, it.chapterUrl, it.formatJs,
+                it.isVolume, it.isVip, it.isPay, it.updateTime, it.nextTocUrl
+            )
+        } == true
+    ) {
+        return true
+    }
+    return source.ruleContent?.let {
+        hasAnyNonBlank(
+            it.content, it.subContent, it.title, it.nextContentUrl, it.webJs,
+            it.sourceRegex, it.replaceRegex, it.imageStyle, it.imageDecode, it.payAction, it.callBackJs
+        )
+    } == true
+}
+
+private fun isValidBookSource(source: BookSource): Boolean {
+    if (source.bookSourceUrl.isBlank()) return false
+    return source.bookSourceName.isNotBlank() || hasAnyCoreRule(source)
+}
+
+internal fun filterValidBookSources(items: List<BookSource>): BookSourceFilterResult {
+    val valid = items.filter(::isValidBookSource)
+    return BookSourceFilterResult(valid = valid, skippedCount = items.size - valid.size)
+}
+
 class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     var isAddGroup = false
     var groupName: String? = null
     val errorLiveData = MutableLiveData<String>()
     val successLiveData = MutableLiveData<Int>()
+    val skippedInvalidCountLiveData = MutableLiveData<Int>()
+    private var skippedInvalidCount = 0
 
     val allSources = arrayListOf<BookSource>()
     val checkSources = arrayListOf<BookSourcePart?>()
@@ -232,8 +301,15 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         }.start()
     }
 
+    private fun appendFilteredSources(items: List<BookSource>) {
+        val result = filterValidBookSources(items)
+        skippedInvalidCount += result.skippedCount
+        allSources.addAll(result.valid)
+    }
+
     fun importSource(text: String) {
         execute {
+            skippedInvalidCount = 0
             val mText = text.trim()
             when {
                 mText.isJsonObject() -> {
@@ -246,21 +322,14 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                         }
                     }.onFailure {
                         GSON.fromJsonObject<BookSource>(mText).getOrThrow().let {
-                            if (it.bookSourceUrl.isEmpty()) {
-                                throw NoStackTraceException("不是书源")
-                            }
-                            allSources.add(it)
+                            appendFilteredSources(listOf(it))
                         }
                     }
                 }
 
                 mText.isJsonArray() -> GSON.fromJsonArray<BookSource>(mText).getOrThrow()
                     .let { items ->
-                        val source = items.firstOrNull() ?: return@let
-                        if (source.bookSourceUrl.isEmpty()) {
-                            throw NoStackTraceException("不是书源")
-                        }
-                        allSources.addAll(items)
+                        appendFilteredSources(items)
                     }
 
                 mText.isAbsUrl() -> {
@@ -271,16 +340,18 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                     val uri = Uri.parse(mText)
                     uri.inputStream(context).getOrThrow().use { inputS ->
                         GSON.fromJsonArray<BookSource>(inputS).getOrThrow().let {
-                            val source = it.firstOrNull() ?: return@let
-                            if (source.bookSourceUrl.isEmpty()) {
-                                throw NoStackTraceException("不是书源")
-                            }
-                            allSources.addAll(it)
+                            appendFilteredSources(it)
                         }
                     }
                 }
 
                 else -> throw NoStackTraceException(context.getString(R.string.wrong_format))
+            }
+            if (allSources.isEmpty()) {
+                throw NoStackTraceException("不是书源")
+            }
+            if (skippedInvalidCount > 0) {
+                skippedInvalidCountLiveData.postValue(skippedInvalidCount)
             }
         }.onError {
             errorLiveData.postValue(UiErrorMapper.messageFor(it).text)
@@ -292,7 +363,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
 
     private suspend fun importSourceUrl(url: String) {
         RuleUpdate.cacheBookSourceMap[url]?.also {
-            allSources.addAll(it)
+            appendFilteredSources(it)
             RuleUpdate.cacheBookSourceMap.remove(url)
             return
         }
@@ -305,11 +376,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             }
         }.useLimitedImportStream {
             GSON.fromJsonArray<BookSource>(it).getOrThrow().let { list ->
-                val source = list.firstOrNull() ?: return@let
-                if (source.bookSourceUrl.isEmpty()) {
-                    throw NoStackTraceException("不是书源")
-                }
-                allSources.addAll(list)
+                appendFilteredSources(list)
             }
         }
     }

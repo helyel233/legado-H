@@ -59,6 +59,7 @@ import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
 
 /**
@@ -224,11 +225,18 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                     errorMsg = getString(R.string.wrong_format)
                 }
             }
+            val skippedObserver = Observer<Int> { skipped ->
+                if (skipped != null && skipped > 0) {
+                    context?.toastOnUi(getString(R.string.import_source_skipped_invalid, skipped))
+                }
+            }
             viewModel.errorLiveData.observe(viewLifecycleOwner, errorObserver)
             viewModel.successLiveData.observe(viewLifecycleOwner, successObserver)
+            viewModel.skippedInvalidCountLiveData.observe(viewLifecycleOwner, skippedObserver)
             onDispose {
                 viewModel.errorLiveData.removeObserver(errorObserver)
                 viewModel.successLiveData.removeObserver(successObserver)
+                viewModel.skippedInvalidCountLiveData.removeObserver(skippedObserver)
             }
         }
 

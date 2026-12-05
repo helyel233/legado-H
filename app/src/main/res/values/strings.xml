@@ -1580,6 +1580,7 @@
     <string name="ssl_error_dialog_title">Certificate warning</string>
     <string name="ssl_error_dialog_message">The security certificate for %1$s is invalid (%2$s). Continue anyway for this request only?</string>
     <string name="ssl_error_continue_once">Continue once</string>
+    <string name="import_source_skipped_invalid">Skipped %1$d invalid/empty book source(s)</string>
     <string name="anti_alias">Anti-Aliasing</string>
     <string name="pref_anti_alias_summary">Anti-Aliasing when draw picture</string>
     <string name="upload_url">upload url</string>
