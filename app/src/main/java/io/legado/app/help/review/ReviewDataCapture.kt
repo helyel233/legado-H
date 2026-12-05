@@ -44,6 +44,7 @@ internal object ReviewDataCapture {
         }).build()
     }
     const val PROTOCOL = "idea_comment"
+    internal const val DATA_TEMPLATE_MARKER = "legado-review-data-style"
 
     /**
      * 当前评论类型能否走数据接口。
@@ -246,7 +247,7 @@ internal object ReviewDataCapture {
         )
         doc.selectFirst("html")?.attr("data-theme", if (isNightTheme) "dark" else "light")
         doc.head().appendElement("style")
-            .attr("id", ReviewLiteTemplate.DATA_TEMPLATE_MARKER)
+            .attr("id", DATA_TEMPLATE_MARKER)
             .text(buildTemplateCss(accentColorHex))
         doc.body().attr("data-review-protocol", PROTOCOL)
 

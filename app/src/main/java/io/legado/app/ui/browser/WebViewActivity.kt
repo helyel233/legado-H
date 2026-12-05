@@ -70,8 +70,8 @@ import android.os.Handler
 import android.os.Looper
 import io.legado.app.data.entities.Book
 import io.legado.app.help.config.AppConfig
-import io.legado.app.help.review.ReviewLiteTemplate
 import io.legado.app.help.review.ReviewSnapshotManager
+import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.utils.configureOfflineResourceLoading
 
 class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
@@ -133,16 +133,14 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
      * 只影响携带 fallbackHtml 的评论打开链路，其余 WebView 行为不变。
      */
     private fun applyFallbackSnapshot() {
+        if (isFinishing || isDestroyed) return
         val rawHtml = fallbackHtml ?: return
         if (fallbackApplied) return
         fallbackApplied = true
         cancelFallbackTimeout()
-        val html = ReviewLiteTemplate.apply(
-            rawHtml,
-            AppConfig.isNightTheme,
-            String.format("#%06X", 0xFFFFFF and accentColor),
-            offlineMode = true,
-        )
+        val html = fallbackReviewResourceBook?.let {
+            ReviewSnapshotStore.injectStyle(it, rawHtml)
+        } ?: rawHtml
         currentWebView.settings.configureOfflineResourceLoading(true)
         currentWebView.loadDataWithBaseURL(
             viewModel.baseUrl.ifBlank { "https://localhost/" },
@@ -468,6 +466,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     }
 
     override fun onDestroy() {
+        cancelFallbackTimeout()
         cancelFirstPageReveal()
         WebViewPool.release(pooledWebView)
         super.onDestroy()

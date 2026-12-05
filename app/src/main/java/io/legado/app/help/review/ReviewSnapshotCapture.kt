@@ -63,6 +63,17 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal fun cleanSharedCss(css: String): String {
+    return css
+        .replace(Regex("""@font-face\s*\{[^}]*\}""", RegexOption.IGNORE_CASE), "")
+        .replace(
+            Regex("""@import\s+(?:url\s*\([^)]*\)|["'][^"']*["'])[^;]*;?""", RegexOption.IGNORE_CASE),
+            "",
+        )
+        .replace(Regex("""url\s*\(\s*(?!['"]?data:)[^)]*\)""", RegexOption.IGNORE_CASE), "none")
+        .trim()
+}
+
 /**
  * 评论页快照抓取引擎。
  *
@@ -277,7 +288,7 @@ object ReviewSnapshotCapture {
                     )
                 }
             }
-            val snapshotHtml = prepareSnapshotHtml(source, book, url, page.html)
+            val snapshotHtml = if (useData) page.html else prepareSnapshotHtml(source, book, url, page.html)
             val engineName = if (useData) "data" else ReviewSnapshotStore.ENGINE_WEB_V3
             val snapshot = ReviewSnapshot(
                 bookUrl = book.bookUrl,
@@ -370,17 +381,6 @@ object ReviewSnapshotCapture {
             }
         }
         return doc.outerHtml()
-    }
-
-    private fun cleanSharedCss(css: String): String {
-        return css
-            .replace(Regex("""@font-face\s*\{[^}]*\}""", RegexOption.IGNORE_CASE), "")
-            .replace(
-                Regex("""@import\s+(?:url\s*\([^)]*\)|["'][^"']*["'])[^;]*;?""", RegexOption.IGNORE_CASE),
-                "",
-            )
-            .replace(Regex("""url\s*\([^)]*\)""", RegexOption.IGNORE_CASE), "none")
-            .trim()
     }
 
     private data class SnapshotPageResult(

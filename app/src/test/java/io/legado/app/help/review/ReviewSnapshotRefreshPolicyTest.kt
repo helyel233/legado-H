@@ -65,7 +65,8 @@ class ReviewSnapshotRefreshPolicyTest {
         val doc = Jsoup.parse("<html><head></head><body></body></html>")
         doc.head().appendElement("script").text("void 0;")
         doc.head().appendElement("link").attr("rel", "stylesheet").attr("href", "/static/app.css")
-        doc.head().appendElement("style").text(".card{background:url(/image.png)}")
+        doc.head().appendElement("style")
+            .text(".card{background:url(/image.png)}.ico{background:url(data:image/svg+xml,a)}")
         doc.body().appendElement("div").addClass("comment-card").attr("data-comment-id", "1")
             .appendElement("div").addClass("reply-section").text("reply")
         val rawHtml = doc.outerHtml()
@@ -78,7 +79,9 @@ class ReviewSnapshotRefreshPolicyTest {
         )
         val parsed = Jsoup.parse(cleaned)
         assertTrue(parsed.select("script, link").isEmpty())
-        assertTrue(parsed.select("style").first()?.data()?.contains("background:none") == true)
+        val styleCss = parsed.select("style").first()?.data().orEmpty()
+        assertTrue(styleCss.contains("background:none"))
+        assertTrue(styleCss.contains("url(data:image/svg+xml,a)"))
         assertTrue(cleaned.contains("legado-review-style:0123456789ab"))
         assertEquals(1, parsed.select(".reply-section").size)
 
@@ -112,5 +115,30 @@ class ReviewSnapshotRefreshPolicyTest {
 
         val removed = ReviewSnapshotStore.injectStyleCss(html, null)
         assertEquals("<html><head></head><body></body></html>", removed)
+    }
+
+    @Test
+    fun cleanSharedCssStripsExternalUrlsButKeepsDataUri() {
+        val raw = "@import url(\"https://example.com/a.css\");" +
+            "@font-face { font-family: 'F'; src: url(https://example.com/f.woff2); }" +
+            ".icon { background: url(data:image/svg+xml,icon); }" +
+            ".bg { background-image: url(\"https://example.com/bg.png\"); }"
+
+        val cleaned = cleanSharedCss(raw)
+
+        assertFalse(cleaned.contains("@import"))
+        assertFalse(cleaned.contains("@font-face"))
+        assertFalse(cleaned.contains("bg.png"))
+        assertTrue(cleaned.contains("url(data:image/svg+xml,icon)"))
+        assertTrue(cleaned.contains("background-image: none;"))
+    }
+
+    @Test
+    fun isLegacyEngineFlagsOnlyBlankAndWeb() {
+        assertTrue(ReviewSnapshotStore.isLegacyEngine(null))
+        assertTrue(ReviewSnapshotStore.isLegacyEngine(""))
+        assertTrue(ReviewSnapshotStore.isLegacyEngine("web"))
+        assertFalse(ReviewSnapshotStore.isLegacyEngine(ReviewSnapshotStore.ENGINE_WEB_V3))
+        assertFalse(ReviewSnapshotStore.isLegacyEngine("data"))
     }
 }

@@ -4,12 +4,6 @@ import org.jsoup.Jsoup
 
 /** 评论后台续载的覆盖保护与快照清洗策略。 */
 internal object ReviewSnapshotRefreshPolicy {
-    private val FONT_FACE_REGEX = Regex("""@font-face\s*\{[^}]*\}""", RegexOption.IGNORE_CASE)
-    private val CSS_IMPORT_REGEX = Regex(
-        """@import\s+(?:url\s*\([^)]*\)|["'][^"']*["'])[^;]*;?""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val CSS_URL_REGEX = Regex("""url\s*\([^)]*\)""", RegexOption.IGNORE_CASE)
     private val NON_RESOLVABLE_IMG_SRC_REGEX =
         Regex("""^(?:data:|javascript:|about:|#)""", RegexOption.IGNORE_CASE)
     private const val COMMENT_CARD_SELECTOR = "[data-comment-id], .comment-card"
@@ -70,11 +64,7 @@ internal object ReviewSnapshotRefreshPolicy {
         }
         doc.select("style").forEach { style ->
             val css = style.data().ifBlank { style.html() }
-            val cleaned = CSS_IMPORT_REGEX.replace(
-                FONT_FACE_REGEX.replace(css, ""),
-                ""
-            )
-            style.html(CSS_URL_REGEX.replace(cleaned, "none"))
+            style.html(cleanSharedCss(css))
         }
         if (!cacheReplies) {
             doc.select(".reply-section").remove()
