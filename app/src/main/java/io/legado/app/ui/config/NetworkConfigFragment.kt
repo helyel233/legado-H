@@ -170,6 +170,12 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.pref_cronet),
                             summary = str(R.string.pref_cronet_summary),
                             defaultValue = false
+                        ),
+                        switch(
+                            key = PreferKey.strictSourceTls,
+                            title = str(R.string.pref_strict_source_tls),
+                            summary = str(R.string.pref_strict_source_tls_summary),
+                            defaultValue = false
                         )
                     )
                 ),

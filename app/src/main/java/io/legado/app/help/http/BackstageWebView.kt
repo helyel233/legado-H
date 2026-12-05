@@ -252,13 +252,12 @@ class BackstageWebView(
             mHandler.postDelayed(runnable, 100L + delayTime)
         }
 
-        @SuppressLint("WebViewClientOnReceivedSslError")
         override fun onReceivedSslError(
             view: WebView?,
             handler: SslErrorHandler?,
             error: SslError?
         ) {
-            handler?.proceed()
+            WebViewSslHelper.handleBackgroundSslError(handler)
         }
 
         private inner class EvalJsRunnable(
@@ -399,13 +398,12 @@ class BackstageWebView(
             }
         }
 
-        @SuppressLint("WebViewClientOnReceivedSslError")
         override fun onReceivedSslError(
             view: WebView?,
             handler: SslErrorHandler?,
             error: SslError?
         ) {
-            handler?.proceed()
+            WebViewSslHelper.handleBackgroundSslError(handler)
         }
 
         private inner class LoadJsRunnable(

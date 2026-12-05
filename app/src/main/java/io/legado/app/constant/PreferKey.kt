@@ -404,6 +404,7 @@ object PreferKey {
     const val syncBookProgress = "syncBookProgress"
     const val syncBookProgressPlus = "syncBookProgressPlus"
     const val cronet = "Cronet"
+    const val strictSourceTls = "strictSourceTls"
     const val networkDnsConfig = "networkDnsConfigV1"
     const val antiAlias = "antiAlias"
     const val highBrush = "highBrush"

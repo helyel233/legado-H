@@ -1167,6 +1167,11 @@
     <string name="need_login">需要登录</string>
     <string name="pref_cronet">优先使用 Cronet</string>
     <string name="pref_cronet_summary">使用 Cronet 网络组件</string>
+    <string name="pref_strict_source_tls">书源严格校验 TLS 证书</string>
+    <string name="pref_strict_source_tls_summary">关闭时兼容自签或过期证书书源；AI、云同步与导入始终严格校验</string>
+    <string name="ssl_error_dialog_title">安全证书警告</string>
+    <string name="ssl_error_dialog_message">%1$s 的安全证书校验失败（%2$s），存在中间人风险。是否仅本次继续加载？</string>
+    <string name="ssl_error_continue_once">仅本次继续</string>
     <string name="anti_alias">抗锯齿</string>
     <string name="pref_anti_alias_summary">绘制图片时抗锯齿</string>
     <string name="upload_url">上传 URL</string>

@@ -77,6 +77,11 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
 
     val isCronet = appCtx.getPrefBoolean(PreferKey.cronet)
+    var strictSourceTls: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.strictSourceTls, false)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.strictSourceTls, value)
+        }
     var useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias)
     var useHighRefreshRate = appCtx.getPrefBoolean(PreferKey.highBrush, true)
     var userAgent: String = getPrefUserAgent()

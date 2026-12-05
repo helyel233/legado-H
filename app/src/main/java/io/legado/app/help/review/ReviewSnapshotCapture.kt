@@ -26,6 +26,7 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.cache.CacheOperationDiagnostics
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.CookieManager as AppCookieManager
+import io.legado.app.help.http.WebViewSslHelper
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.webView.WebJsExtensions.Companion.JS_URL
@@ -590,13 +591,12 @@ object ReviewSnapshotCapture {
                 installDomMutationObserver()
             }
 
-            @SuppressLint("WebViewClientOnReceivedSslError")
             override fun onReceivedSslError(
                 view: WebView?,
                 handler: SslErrorHandler?,
                 error: SslError?,
             ) {
-                handler?.proceed()
+                WebViewSslHelper.handleBackgroundSslError(handler)
             }
 
             override fun onReceivedError(

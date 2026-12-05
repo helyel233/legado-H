@@ -1,6 +1,7 @@
 package io.legado.app.help
 
 import android.util.Base64
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.SSLHelper
 import okhttp3.ConnectionSpec
 import io.legado.app.help.http.dns.DnsScope
@@ -28,19 +29,29 @@ object JsWebSocketManager {
     private const val DEFAULT_READ_TIMEOUT_MS = 30_000L
     private const val IDLE_TIMEOUT_MS = 5 * 60 * 1000L
 
-    private val client: OkHttpClient by lazy {
+    private val strictClient: OkHttpClient by lazy { buildClient(strictTls = true) }
+    private val relaxedClient: OkHttpClient by lazy { buildClient(strictTls = false) }
+
+    private fun currentClient(): OkHttpClient =
+        if (AppConfig.strictSourceTls) strictClient else relaxedClient
+
+    private fun buildClient(strictTls: Boolean): OkHttpClient {
         val specs = arrayListOf(
             ConnectionSpec.MODERN_TLS,
             ConnectionSpec.COMPATIBLE_TLS,
             ConnectionSpec.CLEARTEXT
         )
-        OkHttpClient.Builder()
+        return OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .callTimeout(0, TimeUnit.MILLISECONDS)
-            .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory, SSLHelper.unsafeTrustManager)
-            .hostnameVerifier(SSLHelper.unsafeHostnameVerifier)
+            .apply {
+                if (!strictTls) {
+                    sslSocketFactory(SSLHelper.unsafeSSLSocketFactory, SSLHelper.unsafeTrustManager)
+                    hostnameVerifier(SSLHelper.unsafeHostnameVerifier)
+                }
+            }
             .connectionSpecs(specs)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
@@ -69,7 +80,7 @@ object JsWebSocketManager {
                 .headers(parseHeaders(headerJson))
                 .build()
             val connection = Connection(url)
-            connection.webSocket = client.newWebSocket(request, connection)
+            connection.webSocket = currentClient().newWebSocket(request, connection)
             connections[key] = connection
             if (!connection.openLatch.await(timeoutMs.coercePositive(DEFAULT_OPEN_TIMEOUT_MS), TimeUnit.MILLISECONDS)) {
                 connections.remove(key)

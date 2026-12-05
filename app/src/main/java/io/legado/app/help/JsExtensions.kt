@@ -632,7 +632,11 @@ interface JsExtensions : JsEncodeUtils {
             DnsRequestContext.withScope(getNetworkDnsScope()) {
                 rhinoContextOrNull?.ensureActive()
                 Jsoup.connect(urlStr)
-                    .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                    .apply {
+                        if (!AppConfig.strictSourceTls) {
+                            sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                        }
+                    }
                     .timeout(timeout ?: 30000)
                     .ignoreContentType(true)
                     .followRedirects(false)
@@ -660,7 +664,11 @@ interface JsExtensions : JsEncodeUtils {
             DnsRequestContext.withScope(getNetworkDnsScope()) {
                 rhinoContextOrNull?.ensureActive()
                 Jsoup.connect(urlStr)
-                    .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                    .apply {
+                        if (!AppConfig.strictSourceTls) {
+                            sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                        }
+                    }
                     .timeout(timeout ?: 30000)
                     .ignoreContentType(true)
                     .followRedirects(false)
@@ -688,7 +696,11 @@ interface JsExtensions : JsEncodeUtils {
             DnsRequestContext.withScope(getNetworkDnsScope()) {
                 rhinoContextOrNull?.ensureActive()
                 Jsoup.connect(urlStr)
-                    .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                    .apply {
+                        if (!AppConfig.strictSourceTls) {
+                            sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+                        }
+                    }
                     .timeout(timeout ?: 30000)
                     .ignoreContentType(true)
                     .followRedirects(false)

@@ -55,6 +55,7 @@ import io.legado.app.databinding.DialogWebViewBinding
 import io.legado.app.help.book.ParagraphRuleJsExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
+import io.legado.app.help.http.WebViewSslHelper
 import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebJsExtensions
@@ -2218,12 +2219,14 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             }
         }
 
-        @SuppressLint("WebViewClientOnReceivedSslError")
         override fun onReceivedSslError(
             view: WebView?, handler: SslErrorHandler?, error: SslError?
         ) {
-            if (ownsLease(lease) && view === currentWebView) handler?.proceed()
-            else handler?.cancel()
+            if (ownsLease(lease) && view === currentWebView) {
+                WebViewSslHelper.handleForegroundSslError(activity as? AppCompatActivity, handler, error)
+            } else {
+                handler?.cancel()
+            }
         }
 
         @Volatile

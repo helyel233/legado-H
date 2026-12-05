@@ -25,11 +25,12 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-private data class ProxyClientKey(val proxy: String, val scope: DnsScope)
+private data class ProxyClientKey(val proxy: String, val scope: DnsScope, val strictSourceTls: Boolean)
 private val proxyClientCache = object : LinkedHashMap<ProxyClientKey, OkHttpClient>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ProxyClientKey, OkHttpClient>?): Boolean = size > 32
 }
-private val scopedClients = ConcurrentHashMap<DnsScope, OkHttpClient>()
+private data class ScopedClientKey(val scope: DnsScope, val strictSourceTls: Boolean)
+private val scopedClients = ConcurrentHashMap<ScopedClientKey, OkHttpClient>()
 
 val okHttpClient: OkHttpClient get() = getHttpClient(DnsScope.OTHER)
 val readingHttpClient: OkHttpClient get() = getHttpClient(DnsScope.READING)
@@ -39,18 +40,24 @@ val mediaHttpClient: OkHttpClient get() = getHttpClient(DnsScope.MEDIA)
 val syncHttpClient: OkHttpClient get() = getHttpClient(DnsScope.SYNC)
 val importHttpClient: OkHttpClient get() = getHttpClient(DnsScope.IMPORT)
 
-fun getHttpClient(scope: DnsScope): OkHttpClient = scopedClients.getOrPut(scope) {
-    baseHttpClient.newBuilder()
-        .withDnsScope(scope)
-        .apply {
-            // Only book-source reading keeps relaxed TLS for broken novel sites;
-            // sync, AI, import, media, image, and default/ObsoleteUrlFactory clients enforce standard TLS.
-            if (scope == DnsScope.READING) {
-                sslSocketFactory(SSLHelper.unsafeSSLSocketFactory, SSLHelper.unsafeTrustManager)
-                hostnameVerifier(SSLHelper.unsafeHostnameVerifier)
+fun getHttpClient(scope: DnsScope): OkHttpClient {
+    val strictTls = if (scope == DnsScope.READING) AppConfig.strictSourceTls else true
+    return scopedClients.getOrPut(ScopedClientKey(scope, strictTls)) {
+        baseHttpClient.newBuilder()
+            .withDnsScope(scope)
+            .apply {
+                if (scope == DnsScope.AI || scope == DnsScope.SYNC || scope == DnsScope.IMPORT) {
+                    withoutCronet()
+                }
+                // Only book-source reading (when strictSourceTls is off) keeps relaxed TLS for broken novel sites;
+                // sync, AI, import, media, image, and default/ObsoleteUrlFactory clients enforce standard TLS.
+                if (scope == DnsScope.READING && !strictTls) {
+                    sslSocketFactory(SSLHelper.unsafeSSLSocketFactory, SSLHelper.unsafeTrustManager)
+                    hostnameVerifier(SSLHelper.unsafeHostnameVerifier)
+                }
             }
-        }
-        .build()
+            .build()
+    }
 }
 
 val cookieJar by lazy {
@@ -199,7 +206,8 @@ fun getProxyClient(proxy: String? = null, scope: DnsScope = DnsScope.OTHER): OkH
     if (proxy.isNullOrBlank()) {
         return getHttpClient(scope)
     }
-    val cacheKey = ProxyClientKey(proxy, scope)
+    val strictTls = if (scope == DnsScope.READING) AppConfig.strictSourceTls else true
+    val cacheKey = ProxyClientKey(proxy, scope, strictTls)
     synchronized(proxyClientCache) {
         proxyClientCache[cacheKey]?.let { return it }
     }

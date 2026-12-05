@@ -42,6 +42,7 @@ import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.http.CookieManager
+import io.legado.app.help.http.WebViewSslHelper
 import io.legado.app.help.http.readingHttpClient as okHttpClient
 import io.legado.app.help.http.text
 import io.legado.app.data.entities.RssSource
@@ -915,13 +916,10 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
             }
         }
 
-        @SuppressLint("WebViewClientOnReceivedSslError")
         override fun onReceivedSslError(
             view: WebView?, handler: SslErrorHandler?, error: SslError?
         ) {
-            // 设计取舍：私人自签证书的订阅源很常见，cancel 会让这些源全部打不开，
-            // 因此与上游 legado 保持一致继续加载；仅本地缓存证书错误不弹窗打断阅读
-            handler?.proceed()
+            WebViewSslHelper.handleForegroundSslError(this@ReadRssActivity, handler, error)
         }
 
     }

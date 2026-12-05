@@ -1575,6 +1575,11 @@
     <string name="need_login">need login</string>
     <string name="pref_cronet">Prefer Cronet</string>
     <string name="pref_cronet_summary">use Cronet access network</string>
+    <string name="pref_strict_source_tls">Strict TLS for book sources</string>
+    <string name="pref_strict_source_tls_summary">When off, allows self-signed or expired source certificates; AI, cloud sync, and imports always verify strictly</string>
+    <string name="ssl_error_dialog_title">Certificate warning</string>
+    <string name="ssl_error_dialog_message">The security certificate for %1$s is invalid (%2$s). Continue anyway for this request only?</string>
+    <string name="ssl_error_continue_once">Continue once</string>
     <string name="anti_alias">Anti-Aliasing</string>
     <string name="pref_anti_alias_summary">Anti-Aliasing when draw picture</string>
     <string name="upload_url">upload url</string>
