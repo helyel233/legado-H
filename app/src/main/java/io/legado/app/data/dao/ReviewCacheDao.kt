@@ -16,6 +16,16 @@ data class ReviewCacheEvictCandidate(
     val sizeBytes: Long,
 )
 
+data class ReviewCachePrefetchMeta(
+    val savedAt: Long,
+    val downloadEngine: String,
+)
+
+data class ReviewChapterStats(
+    val count: Int,
+    val totalBytes: Long,
+)
+
 @Dao
 interface ReviewCacheDao {
 
@@ -31,8 +41,16 @@ interface ReviewCacheDao {
     @Query("SELECT 1 FROM review_cache WHERE cacheKey = :cacheKey LIMIT 1")
     fun exists(cacheKey: String): Int?
 
-    @Query("SELECT savedAt FROM review_cache WHERE cacheKey = :cacheKey LIMIT 1")
-    fun savedAt(cacheKey: String): Long?
+
+    @Query("SELECT savedAt, downloadEngine FROM review_cache WHERE cacheKey = :cacheKey LIMIT 1")
+    fun prefetchMeta(cacheKey: String): ReviewCachePrefetchMeta?
+
+    @Query(
+        """SELECT COUNT(*) AS count, COALESCE(SUM(sizeBytes), 0) AS totalBytes FROM review_cache
+        WHERE bookUrl = :bookUrl AND chapterUrl = :chapterUrl
+        AND savedAt >= :validAfter AND TRIM(downloadEngine) NOT IN ('', 'web')"""
+    )
+    fun chapterStats(bookUrl: String, chapterUrl: String, validAfter: Long): ReviewChapterStats
 
     @Query("SELECT buttonSrc FROM review_cache WHERE bookUrl = :bookUrl AND chapterUrl = :chapterUrl")
     fun buttonSrcsForChapter(bookUrl: String, chapterUrl: String): List<String>
@@ -40,8 +58,6 @@ interface ReviewCacheDao {
     @Query("SELECT DISTINCT chapterUrl FROM review_cache WHERE bookUrl = :bookUrl")
     fun chapterUrlsForBook(bookUrl: String): List<String>
 
-    @Query("SELECT DISTINCT bookUrl FROM review_cache")
-    fun cachedBookUrls(): List<String>
 
     @Query("SELECT chapterUrl, COUNT(*) AS count FROM review_cache WHERE bookUrl = :bookUrl GROUP BY chapterUrl")
     fun chapterCountsForBook(bookUrl: String): List<ReviewChapterCount>

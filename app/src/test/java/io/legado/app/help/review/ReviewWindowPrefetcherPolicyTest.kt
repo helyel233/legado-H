@@ -113,6 +113,15 @@ class ReviewWindowPrefetcherPolicyTest {
     }
 
     @Test
+    fun lookaheadBudgetStopsAtCountAndByteLimits() {
+        val byteLimit = 10L * 1024 * 1024
+
+        assertFalse(ReviewWindowPrefetcher.lookaheadBudgetReached(count = 79, bytes = byteLimit - 1))
+        assertTrue(ReviewWindowPrefetcher.lookaheadBudgetReached(count = 80, bytes = 0))
+        assertTrue(ReviewWindowPrefetcher.lookaheadBudgetReached(count = 0, bytes = byteLimit))
+    }
+
+    @Test
     fun singleFlightDeduplicatesConcurrentSameKeyAndAllowsSubsequentRun() = runBlocking {
         val key = "book-sf|ch-1|btn-same"
         val executions = AtomicInteger(0)

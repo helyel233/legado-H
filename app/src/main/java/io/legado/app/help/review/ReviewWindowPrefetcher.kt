@@ -48,6 +48,9 @@ object ReviewWindowPrefetcher {
     private const val LOOKAHEAD_MAX_BUTTONS = 80
     private const val LOOKAHEAD_MAX_BYTES = 10L * 1024 * 1024
 
+    internal fun lookaheadBudgetReached(count: Int, bytes: Long): Boolean =
+        count >= LOOKAHEAD_MAX_BUTTONS || bytes >= LOOKAHEAD_MAX_BYTES
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<Unit>>()
     private val failedUntil = ConcurrentHashMap<String, Long>()
@@ -245,31 +248,39 @@ object ReviewWindowPrefetcher {
         windowChapterCount: Int,
     ) {
         if (!isChapterInActiveWindow(book, chapter)) return
+        val ttlDays = AppConfig.reviewSnapshotTtlDays
+        val isLookahead = chapter.index > expectedCenterIndex
+        val validAfter = if (ttlDays > 0) {
+            maxOf(1L, System.currentTimeMillis() - ttlDays * ONE_DAY_MS)
+        } else 0L
+        val existingStats = if (isLookahead) {
+            ReviewSnapshotStore.chapterStats(book, chapter, validAfter)
+        } else null
+        var lookaheadCaptures = existingStats?.count ?: 0
+        var lookaheadBytes = existingStats?.totalBytes ?: 0L
+        if (isLookahead && lookaheadBudgetReached(lookaheadCaptures, lookaheadBytes)) return
         val content = readChapterContent(book, chapter) ?: return
         val processed = ParagraphRuleProcessor.process(book, chapter, content)
         val buttons = ReviewSnapshotManager.extractReviewButtons(processed)
             .filter { it.hasAction }
         if (buttons.isEmpty()) return
         val bookSource = appDb.bookSourceDao.getBookSource(book.origin) ?: return
-        val ttlDays = AppConfig.reviewSnapshotTtlDays
         val chapterStartMs = System.currentTimeMillis()
-        var lookaheadCaptures = 0
-        var lookaheadBytes = 0L
         for (button in buttons) {
             currentCoroutineContext().ensureActive()
             if (windowPrefetchPaused) return
             if (!canRun(book)) return
             if (ReadBook.book?.bookUrl != book.bookUrl) return
             if (!isChapterInActiveWindow(book, chapter)) return
-            val isLookahead = chapter.index > expectedCenterIndex
-            if (isLookahead &&
-                (lookaheadCaptures >= LOOKAHEAD_MAX_BUTTONS || lookaheadBytes >= LOOKAHEAD_MAX_BYTES)
-            ) break
+            if (isLookahead && lookaheadBudgetReached(lookaheadCaptures, lookaheadBytes)) break
             val key = flightKey(book, chapter, button.src)
             val now = System.currentTimeMillis()
             if (isInCooldown(key, now)) continue
-            val savedAt = ReviewSnapshotStore.getSavedAt(book, chapter, button.src)
-            if (savedAt != null && !isStale(savedAt, now, ttlDays)) {
+            val meta = ReviewSnapshotStore.getPrefetchMeta(book, chapter, button.src)
+            if (meta != null &&
+                !isStale(meta.savedAt, now, ttlDays) &&
+                !ReviewSnapshotStore.isLegacyEngine(meta.downloadEngine)
+            ) {
                 continue
             }
             singleFlight(key) {
