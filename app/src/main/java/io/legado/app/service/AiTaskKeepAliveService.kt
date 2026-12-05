@@ -49,9 +49,8 @@ class AiTaskKeepAliveService : BaseService() {
 
     private fun syncWakeLock() {
         if (AiTaskKeepAlive.activeCount > 0) {
-            if (!wakeLock.isHeld) {
-                wakeLock.acquire()
-            }
+            // 非引用计数锁：每次刷新状态重新续期上限，防止单个任务异常挂起导致整夜不休眠
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
         } else {
             releaseWakeLock()
         }
@@ -93,6 +92,7 @@ class AiTaskKeepAliveService : BaseService() {
     }
 
     companion object {
+        private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L
         const val ACTION_REFRESH = "io.legado.app.action.AI_TASK_REFRESH"
         const val ACTION_STOP = "io.legado.app.action.AI_TASK_STOP"
     }
