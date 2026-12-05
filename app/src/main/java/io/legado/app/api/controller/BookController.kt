@@ -12,6 +12,7 @@ import io.legado.app.data.entities.BookProgress
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.CacheManager
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.BookRemoveCleanup
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.service.relay.RelayContentSanitizer
 import io.legado.app.help.book.isLocal
@@ -319,6 +320,7 @@ object BookController {
         val returnData = ReturnData()
         GSON.fromJsonObject<Book>(postData).getOrNull()?.let { book ->
             book.delete()
+            BookRemoveCleanup.cleanupRemovedBook(book, deleteOriginal = false)
             return returnData.setData("")
         }
         return returnData.setErrorMsg(appCtx.getString(R.string.wrong_format))

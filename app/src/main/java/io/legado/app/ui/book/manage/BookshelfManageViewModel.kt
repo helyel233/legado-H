@@ -10,6 +10,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.BookRemoveCleanup
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -59,9 +60,8 @@ class BookshelfManageViewModel(application: Application) : BaseViewModel(applica
         execute {
             appDb.bookDao.delete(*books.toTypedArray())
             books.forEach {
-                if (it.isLocal) {
-                    LocalBook.deleteBook(it, deleteOriginal)
-                } else {
+                BookRemoveCleanup.cleanupRemovedBook(it, deleteOriginal)
+                if (!it.isLocal) {
                     val source = appDb.bookSourceDao.getBookSource(it.origin)
                     SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, source, it)
                 }

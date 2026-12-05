@@ -22,6 +22,7 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.BookRemoveCleanup
 import io.legado.app.help.book.BookSessionLoadCoordinator
 import io.legado.app.help.book.TocSessionResult
 import io.legado.app.help.book.getExportFileName
@@ -761,9 +762,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 AutoTask.delete(AutoTask.bookTaskId(it.bookUrl))
                 it.delete()
                 inBookshelf = false
-                if (it.isLocal) {
-                    LocalBook.deleteBook(it, deleteOriginal)
-                }
+                BookRemoveCleanup.cleanupRemovedBook(it, deleteOriginal)
             }
         }.onSuccess {
             success?.invoke()
