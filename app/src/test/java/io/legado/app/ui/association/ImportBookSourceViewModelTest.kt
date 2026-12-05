@@ -1,13 +1,90 @@
 package io.legado.app.ui.association
 
+import android.app.Application
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ImportBookSourceViewModelTest {
+
+    @Test
+    fun filterValidBookSourcesKeepsOnlyUsableEntries() {
+        val valid = BookSource(
+            bookSourceUrl = "https://valid.example",
+            bookSourceName = "valid",
+            searchUrl = "https://valid.example/search"
+        )
+        val result = filterValidBookSources(
+            listOf(
+                valid,
+                BookSource(bookSourceUrl = "  "),
+                BookSource(bookSourceUrl = "https://empty.example"),
+                BookSource()
+            )
+        )
+
+        assertEquals(listOf(valid), result.valid)
+        assertEquals(3, result.skippedCount)
+    }
+
+    @Test
+    fun filterValidBookSourcesRejectsAllInvalidEntries() {
+        val result = filterValidBookSources(
+            listOf(
+                BookSource(),
+                BookSource(bookSourceUrl = " "),
+                BookSource(bookSourceUrl = "https://empty.example")
+            )
+        )
+
+        assertTrue(result.valid.isEmpty())
+        assertEquals(3, result.skippedCount)
+    }
+
+    @Test
+    fun resetImportStateClearsPreviousImportData() {
+        val viewModel = ImportBookSourceViewModel(RuntimeEnvironment.getApplication())
+        viewModel.skippedInvalidCountLiveData.value = 3
+        viewModel.allSources.add(
+            BookSource(
+                bookSourceUrl = "https://old.example",
+                bookSourceName = "old"
+            )
+        )
+        viewModel.checkSources.add(null)
+        viewModel.selectStatus.add(true)
+        viewModel.newSourceStatus.add(true)
+        viewModel.updateSourceStatus.add(true)
+
+        viewModel.resetImportState()
+
+        assertTrue(viewModel.allSources.isEmpty())
+        assertTrue(viewModel.checkSources.isEmpty())
+        assertTrue(viewModel.selectStatus.isEmpty())
+        assertTrue(viewModel.newSourceStatus.isEmpty())
+        assertTrue(viewModel.updateSourceStatus.isEmpty())
+        assertEquals(0, viewModel.skippedInvalidCountLiveData.value)
+    }
+
+    @Test
+    fun newerImportMakesOlderGenerationStale() {
+        val viewModel = ImportBookSourceViewModel(RuntimeEnvironment.getApplication())
+
+        val firstGeneration = viewModel.beginImportGeneration()
+        val secondGeneration = viewModel.beginImportGeneration()
+
+        assertTrue(viewModel.isCurrentImportGeneration(secondGeneration))
+        assertTrue(!viewModel.isCurrentImportGeneration(firstGeneration))
+    }
 
     @Test
     fun staleLocalCandidateFromOldUrlIsIgnored() {

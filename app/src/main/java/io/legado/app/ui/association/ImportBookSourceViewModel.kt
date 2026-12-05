@@ -16,6 +16,7 @@ import io.legado.app.data.entities.rule.BookListRule
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
 import io.legado.app.help.source.SourceHelp
@@ -169,7 +170,8 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     val errorLiveData = MutableLiveData<String>()
     val successLiveData = MutableLiveData<Int>()
     val skippedInvalidCountLiveData = MutableLiveData<Int>()
-    private var skippedInvalidCount = 0
+    private var importJob: Coroutine<*>? = null
+    private var importGeneration = 0L
 
     val allSources = arrayListOf<BookSource>()
     val checkSources = arrayListOf<BookSourcePart?>()
@@ -301,15 +303,36 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         }.start()
     }
 
-    private fun appendFilteredSources(items: List<BookSource>) {
-        val result = filterValidBookSources(items)
-        skippedInvalidCount += result.skippedCount
-        allSources.addAll(result.valid)
+    internal fun resetImportState() {
+        allSources.clear()
+        checkSources.clear()
+        selectStatus.clear()
+        newSourceStatus.clear()
+        updateSourceStatus.clear()
+        skippedInvalidCountLiveData.value = 0
+        pendingConflictIndicesState.value = emptySet()
+        conflictRefreshErrorsState.value = emptyMap()
+        conflictRefreshTokens.clear()
+        nextConflictRefreshToken++
     }
 
+    internal fun beginImportGeneration(): Long = ++importGeneration
+
+    internal fun isCurrentImportGeneration(generation: Long): Boolean =
+        generation == importGeneration
+
     fun importSource(text: String) {
-        execute {
-            skippedInvalidCount = 0
+        importJob?.cancel()
+        val generation = beginImportGeneration()
+        resetImportState()
+        importJob = execute {
+            val parsedSources = ArrayList<BookSource>()
+            var skippedCount = 0
+            fun appendFiltered(items: List<BookSource>) {
+                val result = filterValidBookSources(items)
+                skippedCount += result.skippedCount
+                parsedSources.addAll(result.valid)
+            }
             val mText = text.trim()
             when {
                 mText.isJsonObject() -> {
@@ -317,53 +340,66 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                         val json = JsonPath.parse(mText)
                         json.read<List<String>>("$.sourceUrls")
                     }.onSuccess { listUrl ->
-                        listUrl.forEach {
-                            importSourceUrl(it)
+                        listUrl.forEach { url ->
+                            importSourceUrl(url, ::appendFiltered)
                         }
                     }.onFailure {
                         GSON.fromJsonObject<BookSource>(mText).getOrThrow().let {
-                            appendFilteredSources(listOf(it))
+                            appendFiltered(listOf(it))
                         }
                     }
                 }
 
                 mText.isJsonArray() -> GSON.fromJsonArray<BookSource>(mText).getOrThrow()
-                    .let { items ->
-                        appendFilteredSources(items)
-                    }
+                    .let(::appendFiltered)
 
                 mText.isAbsUrl() -> {
-                    importSourceUrl(mText)
+                    importSourceUrl(mText, ::appendFiltered)
                 }
 
                 mText.isUri() -> {
                     val uri = Uri.parse(mText)
                     uri.inputStream(context).getOrThrow().use { inputS ->
-                        GSON.fromJsonArray<BookSource>(inputS).getOrThrow().let {
-                            appendFilteredSources(it)
-                        }
+                        GSON.fromJsonArray<BookSource>(inputS).getOrThrow().let(::appendFiltered)
                     }
                 }
 
                 else -> throw NoStackTraceException(context.getString(R.string.wrong_format))
             }
-            if (allSources.isEmpty()) {
+            if (parsedSources.isEmpty()) {
                 throw NoStackTraceException("不是书源")
             }
-            if (skippedInvalidCount > 0) {
-                skippedInvalidCountLiveData.postValue(skippedInvalidCount)
+            val conflicts = parsedSources.map { importedSource ->
+                val localSource = appDb.bookSourceDao.getBookSourcePart(importedSource.bookSourceUrl)
+                resolveBookSourceImportConflict(importedSource, localSource)
             }
+            Triple(parsedSources, conflicts, skippedCount)
         }.onError {
-            errorLiveData.postValue(UiErrorMapper.messageFor(it).text)
+            if (!isCurrentImportGeneration(generation)) return@onError
+            errorLiveData.value = UiErrorMapper.messageFor(it).text
             AppLog.put("ImportError:${it.localizedMessage}", it)
-        }.onSuccess {
-            comparisonSource()
+        }.onSuccess { (parsedSources, conflicts, skippedCount) ->
+            if (!isCurrentImportGeneration(generation)) return@onSuccess
+            allSources.addAll(parsedSources)
+            conflicts.forEach { conflict ->
+                checkSources.add(conflict.localSource)
+                selectStatus.add(conflict.selectedByDefault)
+                newSourceStatus.add(conflict.isNew)
+                updateSourceStatus.add(conflict.isUpdate)
+            }
+            if (skippedCount > 0) {
+                skippedInvalidCountLiveData.value = skippedCount
+            }
+            successLiveData.value = allSources.size
         }
     }
 
-    private suspend fun importSourceUrl(url: String) {
+    private suspend fun importSourceUrl(
+        url: String,
+        onItems: (List<BookSource>) -> Unit
+    ) {
         RuleUpdate.cacheBookSourceMap[url]?.also {
-            appendFilteredSources(it)
+            onItems(it)
             RuleUpdate.cacheBookSourceMap.remove(url)
             return
         }
@@ -375,23 +411,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                 url(url)
             }
         }.useLimitedImportStream {
-            GSON.fromJsonArray<BookSource>(it).getOrThrow().let { list ->
-                appendFilteredSources(list)
-            }
-        }
-    }
-
-    private fun comparisonSource() {
-        execute {
-            allSources.forEach { importedSource ->
-                val localSource = appDb.bookSourceDao.getBookSourcePart(importedSource.bookSourceUrl)
-                val conflict = resolveBookSourceImportConflict(importedSource, localSource)
-                checkSources.add(conflict.localSource)
-                selectStatus.add(conflict.selectedByDefault)
-                newSourceStatus.add(conflict.isNew)
-                updateSourceStatus.add(conflict.isUpdate)
-            }
-            successLiveData.postValue(allSources.size)
+            GSON.fromJsonArray<BookSource>(it).getOrThrow().let(onItems)
         }
     }
 
