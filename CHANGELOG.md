@@ -1,5 +1,32 @@
 # 更新日志
 
+## 3.7.2 版（2026-12-05）
+
+段评快照缓存收口：样式注入统一到 `ReviewSnapshotStore`、缓存计量与统计去掉 DB 往返；并修复 AI 任务唤醒锁不释放的问题。**仅重构、优化与修复 → patch + 1。**
+
+### 重构
+
+- 删除 `ReviewLiteTemplate` 与其单测，样式注入统一由 `ReviewSnapshotStore.injectStyle` 承担；`ReviewDataCapture` 自带 `DATA_TEMPLATE_MARKER` 常量
+- `cleanSharedCss` 提为共用函数（抓拍与刷新策略共用），`url()` 清洗保留内联 `data:` 图片，不再把内联封面一并抹掉
+- 数据接口抓拍不再走 `prepareSnapshotHtml`（数据接口产物已是干净结构）
+
+### 优化
+
+- 快照内存缓存计量改用 `html.length * 2`，避免每次 put/remove 复制整份 ByteArray
+- 样式总字节统计与全量清理改为直接遍历缓存目录，移除 `ReviewCacheDao.cachedBookUrls` 与逐书 `getBook`
+- `needsStyleRefresh` 主线程不查盘：未命中内存缓存时返回 true，交由 IO 协程回落校验并预热
+- 预取判断改用 `prefetchMeta`（含 `downloadEngine`）与按章 `chapterStats`；前瞻预算在开跑前一次性统计，web 引擎的旧快照会重抓
+- `trimSnapshotCacheToEntryLimit` 与 `pruneIfNeeded` 改为一次快照 + `compute` 原子节流，避免并发重复清理
+
+### 修复
+
+- **AI 任务唤醒锁**：`AiTaskKeepAliveService` 改为带 30 分钟超时的 `acquire()` 续期，单个任务异常挂起不再导致整夜不休眠
+- **WebView 回退快照**：增加 `isFinishing / isDestroyed` 守卫，`onDestroy` 取消 fallback 超时
+
+### 测试
+
+- `ReviewSnapshotRefreshPolicyTest` 补 CSS 清洗用例；`ReviewWindowPrefetcherPolicyTest` 补前瞻预算判定用例；移除 `ReviewLiteTemplateTest`
+
 ## 3.7.1 版（2026-12-05）
 
 评论快照缓存重写：阅读时按章节事件预热评论，支持联网优先与快照优先，并集中管理快照有效期、容量和共享样式。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
