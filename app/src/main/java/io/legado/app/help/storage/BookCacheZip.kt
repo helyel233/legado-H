@@ -376,7 +376,8 @@ object BookCacheZip {
         var complete = true
         source.listFiles()?.forEach { file ->
             if (!includeReviews && file.isDirectory &&
-                file.name == ReviewSnapshotStore.REVIEWS_DIR_NAME
+                (file.name == ReviewSnapshotStore.REVIEWS_DIR_NAME ||
+                    file.name == ReviewSnapshotStore.STYLE_DIR_NAME)
             ) {
                 return@forEach
             }

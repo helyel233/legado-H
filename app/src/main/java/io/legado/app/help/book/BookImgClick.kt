@@ -17,10 +17,9 @@ import io.legado.app.help.http.StrResponse
 import io.legado.app.help.review.ReviewSnapshot
 import io.legado.app.help.review.ReviewParagraphTemplate
 import io.legado.app.help.review.ReviewWindowPrefetcher
-import io.legado.app.help.review.ReviewSnapshotCapture
-import io.legado.app.help.review.ReviewSnapshotManager
 import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.help.review.SyntheticParaContent
+import io.legado.app.utils.NetworkUtils
 import io.legado.app.help.source.SourceVerificationHelp
 import io.legado.app.model.ReadBook
 import io.legado.app.model.analyzeRule.AnalyzeRule
@@ -42,13 +41,12 @@ import splitties.init.appCtx
 /**
  * 图片/评论点击统一入口。
  *
- * “评论打开方式”三模式（[AppConfig.reviewOpenMode]，默认联网优先）：
+ * “评论打开方式”两模式（[AppConfig.reviewOpenMode]，默认联网优先）：
  * - 联网优先（[AppConfig.ReviewOpenMode.NETWORK]）：点击评论直接执行原 click/js
  *   加载在线评论页；若该按钮存在本地快照，则在网络加载失败/超时时自动用缓存兜底，
  *   无快照则展示正常错误；
- * - 缓存优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）：命中缓存立即用快照秒开
- *   （0 秒可见），同时后台静默 SWR 刷新真实评论页；无缓存则按正常网络链路打开；
- * - 纯快照（[AppConfig.ReviewOpenMode.OFFLINE]）：仅读取本地快照，未命中时严格零联网并提示；命中过期快照时仍会在后台按需刷新。
+ * - 快照优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）：命中有效快照立即打开且不刷新；
+ *   未命中或在线快照过期时按正常网络链路打开。
  *
  * 同一套 click/js 执行逻辑同时服务用户点击与后台抓取：抓取时传入拦截宿主
  * （click 分支替换 java 宿主；js 分支挂 AnalyzeRule 钩子），其余环境完全一致。
@@ -56,17 +54,13 @@ import splitties.init.appCtx
 object BookImgClick {
 
     internal enum class OpenAction {
-        OPEN_SNAPSHOT_AND_REFRESH,
-        OPEN_SNAPSHOT_OFFLINE,
-        BLOCK_NO_SNAPSHOT,
+        OPEN_SNAPSHOT,
         OPEN_NETWORK,
     }
 
     internal fun decideOpenAction(mode: String, hasSnapshot: Boolean): OpenAction = when (mode) {
-        AppConfig.ReviewOpenMode.OFFLINE ->
-            if (hasSnapshot) OpenAction.OPEN_SNAPSHOT_OFFLINE else OpenAction.BLOCK_NO_SNAPSHOT
         AppConfig.ReviewOpenMode.SNAPSHOT_FIRST ->
-            if (hasSnapshot) OpenAction.OPEN_SNAPSHOT_AND_REFRESH else OpenAction.OPEN_NETWORK
+            if (hasSnapshot) OpenAction.OPEN_SNAPSHOT else OpenAction.OPEN_NETWORK
         else -> OpenAction.OPEN_NETWORK
     }
 
@@ -113,7 +107,12 @@ object BookImgClick {
         return ReviewContext(book, chapter, useCurrentReadSource = true)
     }
 
-    private fun cachedSnapshot(context: ReviewContext, src: String, syntheticPara: SyntheticParaContent? = null): CachedReviewSnapshot? {
+    private fun cachedSnapshot(
+        context: ReviewContext,
+        src: String,
+        syntheticPara: SyntheticParaContent? = null,
+        allowStaleFallback: Boolean = false,
+    ): CachedReviewSnapshot? {
         // 快照文件损坏/身份不符（require 抛出）按无快照处理：
         // 调用方按各自模式回落网络或提示，不让一个坏文件卡死点击链路
         val snapshot = runCatching {
@@ -122,6 +121,15 @@ object BookImgClick {
             AppLog.put("ReviewSnapshot 快照读取失败，按无快照处理\n${error.localizedMessage}", error)
             null
         } ?: return null
+        if (!allowStaleFallback && NetworkUtils.isAvailable() &&
+            (ReviewSnapshotStore.isLegacyEngine(snapshot.downloadEngine) ||
+                ReviewSnapshotStore.needsStyleRefresh(context.book, snapshot) ||
+                ReviewWindowPrefetcher.isStale(
+                    snapshot.savedAt,
+                    System.currentTimeMillis(),
+                    AppConfig.reviewSnapshotTtlDays,
+                ))
+        ) return null
         val page = if (syntheticPara?.snapshotFallbackAllowed == false) {
             ReviewParagraphTemplate.create(snapshot, syntheticPara)
         } else snapshot
@@ -140,8 +148,6 @@ object BookImgClick {
         context: AppCompatActivity,
         cached: CachedReviewSnapshot,
         source: BookSource? = null,
-        networkRefresher: (suspend () -> Pair<String, String>?)? = null,
-        offlineOnly: Boolean,
         sourceKeyOverride: String? = null,
         onDismiss: (() -> Unit)? = null,
         htmlDirect: String? = null,
@@ -161,8 +167,7 @@ object BookImgClick {
                     BookType.text,
                     cached.snapshot.url.ifBlank { "about:blank" },
                     html,
-                    networkRefresher = networkRefresher,
-                    offlineOnly = offlineOnly,
+                    offlineOnly = true,
                     reviewResourceBook = cached.book,
                     // 内容来自 ReviewSnapshotStore 的快照：身份为离线，允许离线接管
                     isSnapshotHtml = true,
@@ -181,39 +186,7 @@ object BookImgClick {
     }
 
     /**
-     * 构造「快照优先」模式的后台刷新器：解析真实评论页并取回在线 HTML。
-     * 纯本地构造（不产生 IO），可安全在主线程构造后交给对话框异步执行。
-     */
-    private fun buildNetworkRefresher(
-        src: String,
-        cached: CachedReviewSnapshot,
-        snapshotSource: BookSource?,
-        syntheticPara: SyntheticParaContent? = null,
-    ): (suspend () -> Pair<String, String>?)? {
-        if (snapshotSource == null) return null
-        val button = reviewButtonOf(src) ?: return null
-        return refresh@{
-            if (syntheticPara?.snapshotFallbackAllowed == false) {
-                return@refresh fetchOnlineHtml(cached.snapshot.url, snapshotSource)
-            }
-            val page = ReviewSnapshotManager.resolveReviewPageUrl(
-                cached.book, snapshotSource, cached.chapter, button
-            )
-            val onlineUrl = page.url ?: return@refresh null
-            // showBrowser 已带回渲染 HTML 且有效：直接用，不再重复请求
-            val onlineHtml = when {
-                !page.html.isNullOrBlank() &&
-                    ReviewSnapshotCapture.isValidCommentHtml(page.html) -> page.html
-                else -> fetchOnlineHtml(onlineUrl, snapshotSource)?.second
-            } ?: return@refresh null
-            onlineUrl to onlineHtml
-        }
-    }
-
-    /**
      * 打开评论快照。
-     * @param refreshToNetwork 快照优先：后台刷新为最新网络评论页（成功后覆盖）
-     * @param offlineOnly 仅使用快照：WebView 禁止一切 http/https 网络请求
      * @param pclick 段落规则点击值；非空时后台刷新走规则点击脚本解析真实评论页
      * @return true 表示已用快照打开
      */
@@ -221,8 +194,6 @@ object BookImgClick {
         context: AppCompatActivity,
         src: String,
         hostChapter: BookChapter?,
-        refreshToNetwork: Boolean,
-        offlineOnly: Boolean,
         syntheticPara: SyntheticParaContent? = null,
         pclick: String? = null,
         onDismiss: (() -> Unit)? = null,
@@ -231,30 +202,14 @@ object BookImgClick {
         // 先持有本地快照；网络刷新条件不得影响离线快照可用性。
         val resolvedContext = reviewContext(chapter, src) ?: return false
         val cached = cachedSnapshot(resolvedContext, src, syntheticPara) ?: return false
-        // 缓存优先：后台解析真实评论页并加载在线内容，有变化时提示更新
         val snapshotSource = resolveNetworkSource(resolvedContext)
-        val refresher = if (refreshToNetwork) {
-            buildNetworkRefresher(src, cached, snapshotSource, syntheticPara)
-        } else {
-            null
-        }
         val ruleSourceKey = pclick
             ?.let { ParagraphRuleProcessor.ruleIdOfClick(it) }
             ?.let { "paragraph_rule_$it" }
-        if (offlineOnly) {
-            // 纯离线兜底无打开时刷新器：过期快照由后台刷新覆盖，弹窗先用旧快照保证 0 秒可见
-            val ttlDays = AppConfig.reviewSnapshotTtlDays
-            if (ReviewWindowPrefetcher.isStale(
-                    cached.snapshot.savedAt, System.currentTimeMillis(), ttlDays
-                )
-            ) {
-                ReviewWindowPrefetcher.refreshButton(cached.book, cached.chapter, src)
-            }
-        }
         // 快照 HTML 内存直传对话框：不过 Bundle、不写临时文件，
         // 主线程构造对话框即可渲染；进程重建时对话框按身份重读本地快照。
         return showSnapshot(
-            context, cached, snapshotSource, refresher, offlineOnly,
+            context, cached, snapshotSource,
             sourceKeyOverride = ruleSourceKey, onDismiss = onDismiss,
             htmlDirect = cached.snapshot.html
         )
@@ -263,8 +218,7 @@ object BookImgClick {
     /**
      * 段评图标直点路径的**同步热命中**快速通道（点击即弹）。
      *
-     * 在缓存优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）与纯快照
-     * （[AppConfig.ReviewOpenMode.OFFLINE]）模式均生效：只做进程内快照内存缓存查询
+     * 在快照优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）模式生效：只做进程内快照内存缓存查询
      * （无解析、无协程调度），命中即在主线程直接构造并显示对话框；联网优先模式直接返回 false。
      *
      * 未命中返回 false：调用方按原链路走 IO 协程读库（首次/被淘汰），
@@ -286,7 +240,7 @@ object BookImgClick {
     ): Boolean {
         if (context.isFinishing || context.isDestroyed) return false
         val action = decideOpenAction(openMode(), hasSnapshot = true)
-        if (action != OpenAction.OPEN_SNAPSHOT_AND_REFRESH && action != OpenAction.OPEN_SNAPSHOT_OFFLINE) {
+        if (action != OpenAction.OPEN_SNAPSHOT) {
             return false
         }
         // 主线程快速通道：只认调用方给的内存章节，不做任何数据库回退
@@ -301,23 +255,19 @@ object BookImgClick {
                 )
             }
             ?: return false
-        val offlineOnly = action == OpenAction.OPEN_SNAPSHOT_OFFLINE
+        if (NetworkUtils.isAvailable() &&
+            (ReviewSnapshotStore.isLegacyEngine(cached.snapshot.downloadEngine) ||
+                ReviewSnapshotStore.needsStyleRefresh(resolvedContext.book, cached.snapshot) ||
+                ReviewWindowPrefetcher.isStale(
+                    cached.snapshot.savedAt,
+                    System.currentTimeMillis(),
+                    AppConfig.reviewSnapshotTtlDays,
+                ))
+        ) return false
         val snapshotSource = resolveNetworkSource(resolvedContext)
-        val refresher = if (offlineOnly) null else buildNetworkRefresher(src, cached, snapshotSource)
-        if (offlineOnly) {
-            val ttlDays = AppConfig.reviewSnapshotTtlDays
-            if (ReviewWindowPrefetcher.isStale(
-                    cached.snapshot.savedAt, System.currentTimeMillis(), ttlDays
-                )
-            ) {
-                ReviewWindowPrefetcher.refreshButton(cached.book, cached.chapter, src)
-            }
-        }
         return showSnapshot(
             context, cached,
             source = snapshotSource,
-            networkRefresher = refresher,
-            offlineOnly = offlineOnly,
             sourceKeyOverride = pclick
                 ?.let { ParagraphRuleProcessor.ruleIdOfClick(it) }
                 ?.let { "paragraph_rule_$it" },
@@ -327,10 +277,8 @@ object BookImgClick {
     }
 
     /**
-     * 段评图标直点路径的快照消费（与选中文字后的段评菜单同一套三模式语义）：
-     * - 缓存优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）：有缓存 → 立即打开并后台
-     *   SWR 刷新，返回 [ReviewSnapshotConsumption.Opened]；无缓存 → 返回 NotConsumed 回落网络；
-     * - 纯快照（[AppConfig.ReviewOpenMode.OFFLINE]）：有缓存 → 离线打开（过期时后台按需刷新）；无缓存 → 提示并返回 BlockedOffline；
+     * 段评图标直点路径的快照消费（与选中文字后的段评菜单共用打开策略）：
+     * - 快照优先（[AppConfig.ReviewOpenMode.SNAPSHOT_FIRST]）：有效快照立即打开，未命中回落网络；
      * - 联网优先（[AppConfig.ReviewOpenMode.NETWORK]，默认）：直接返回 NotConsumed，
      *   由调用方按原 click/js 链路联网加载，并在失败/超时时用缓存兜底。
      *
@@ -350,30 +298,14 @@ object BookImgClick {
         val mode = openMode()
         val tentative = decideOpenAction(mode, hasSnapshot = true)
         if (tentative == OpenAction.OPEN_NETWORK) return ReviewSnapshotConsumption.NotConsumed
-        val opened = openSnapshotIfCached(
-            context, src, hostChapter,
-            refreshToNetwork = tentative == OpenAction.OPEN_SNAPSHOT_AND_REFRESH,
-            offlineOnly = tentative == OpenAction.OPEN_SNAPSHOT_OFFLINE,
-            pclick = pclick, onDismiss = onDismiss
-        )
-        return when (decideOpenAction(mode, hasSnapshot = opened)) {
-            OpenAction.OPEN_SNAPSHOT_AND_REFRESH,
-            OpenAction.OPEN_SNAPSHOT_OFFLINE -> ReviewSnapshotConsumption.Opened
-            OpenAction.BLOCK_NO_SNAPSHOT -> {
-                context.toastOnUi(R.string.review_no_cached_snapshot)
-                ReviewSnapshotConsumption.BlockedOffline
-            }
-            OpenAction.OPEN_NETWORK -> ReviewSnapshotConsumption.NotConsumed
-        }
+        val opened = openSnapshotIfCached(context, src, hostChapter, pclick = pclick, onDismiss = onDismiss)
+        return if (opened) ReviewSnapshotConsumption.Opened else ReviewSnapshotConsumption.NotConsumed
     }
 
     /** [clickImgSnapshotFirst] 的消费结果 */
     sealed interface ReviewSnapshotConsumption {
         /** 已用快照打开弹窗：调用方不得再执行 click/js */
         object Opened : ReviewSnapshotConsumption
-
-        /** 纯快照模式下无本地快照，已提示用户：调用方不得再执行 click/js */
-        object BlockedOffline : ReviewSnapshotConsumption
 
         /** 未消费：调用方继续执行 click/js 网络链路 */
         object NotConsumed : ReviewSnapshotConsumption
@@ -396,22 +328,11 @@ object BookImgClick {
         val mode = openMode()
         val tentative = decideOpenAction(mode, hasSnapshot = true)
         val opened = if (tentative != OpenAction.OPEN_NETWORK) {
-            openSnapshotIfCached(
-                context, src, hostChapter,
-                refreshToNetwork = tentative == OpenAction.OPEN_SNAPSHOT_AND_REFRESH,
-                offlineOnly = tentative == OpenAction.OPEN_SNAPSHOT_OFFLINE,
-                syntheticPara = syntheticPara
-            )
+            openSnapshotIfCached(context, src, hostChapter, syntheticPara = syntheticPara)
         } else {
             false
         }
-        when (decideOpenAction(mode, hasSnapshot = opened)) {
-            OpenAction.OPEN_SNAPSHOT_AND_REFRESH,
-            OpenAction.OPEN_SNAPSHOT_OFFLINE -> return
-            OpenAction.BLOCK_NO_SNAPSHOT -> context.toastOnUi(R.string.review_no_cached_snapshot)
-            OpenAction.OPEN_NETWORK ->
-                openNetwork(context, scope, click, null, null, src, hostChapter, syntheticPara)
-        }
+        if (!opened) openNetwork(context, scope, click, null, null, src, hostChapter, syntheticPara)
     }
 
     /**
@@ -436,7 +357,9 @@ object BookImgClick {
             // 快照必须在任何网络执行条件、click/js 解析之前读出并持有。
             // 合成入口从锚点缓存地址创建独立段评模板。
             val resolvedContext = reviewContext(chapter, src)
-            val fallback = resolvedContext?.let { cachedSnapshot(it, src, syntheticPara) }
+            val fallback = resolvedContext?.let {
+                cachedSnapshot(it, src, syntheticPara, allowStaleFallback = true)
+            }
             try {
                 val execution = resolvedContext
                     ?: error("无法解析评论所属书籍或章节，无法执行评论网络打开")
@@ -495,8 +418,6 @@ object BookImgClick {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 if (fallback != null && showSnapshot(
                         context, fallback,
-                        networkRefresher = null,
-                        offlineOnly = true,
                         // 该路径无 htmlDirect，显式传 html 走临时文件兜底
                         html = fallback.snapshot.html
                     )
@@ -514,20 +435,8 @@ object BookImgClick {
         }
     }
 
-    /** 从 src 构造评论按钮模型（后台解析/刷新用） */
-    private fun reviewButtonOf(src: String): ReviewSnapshotManager.ReviewButton? {
-        val (urlNoOption, options) = parseSrcOptions(src) ?: return null
-        return ReviewSnapshotManager.ReviewButton(
-            src = src.trim(),
-            click = options["click"]?.takeIf { it.isNotBlank() },
-            js = options["js"]?.takeIf { it.isNotBlank() },
-            urlNoOption = urlNoOption,
-            pclick = options["pclick"]?.takeIf { it.isNotBlank() }
-        )
-    }
-
     /** 后台加载真实网络评论页（带书源 cookie/UA），失败或超时返回 null */
-    private suspend fun fetchOnlineHtml(
+    internal suspend fun fetchOnlineHtml(
         url: String,
         source: BookSource
     ): Pair<String, String>? {
@@ -687,11 +596,12 @@ object BookImgClick {
                         html,
                         preloadJs,
                         config,
-                        networkRefresher = null,
                         fallbackHtml = fallbackHtml,
                         fallbackSavedAt = fallbackSavedAt,
                         reviewResourceBook = reviewResourceBook,
                         syntheticParaContent = syntheticPara,
+                        snapshotChapterUrl = chapter?.url,
+                        snapshotButtonSrc = buttonSrc,
                     )
                 )
             }

@@ -28,6 +28,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 
 /**
  * 评论快照滑动窗口预取器：仅在阅读页串行预取当前章 + 后 N 章（N 受 [WINDOW_LOOKAHEAD_CAP] 上限约束），
@@ -37,16 +39,20 @@ import java.util.concurrent.ConcurrentHashMap
 object ReviewWindowPrefetcher {
 
     private const val TAG = "ReviewWindowPrefetcher"
-    internal const val WINDOW_LOOKAHEAD_CAP = 3
+    internal const val WINDOW_LOOKAHEAD_CAP = 10
     private const val ONE_DAY_MS = 24 * 60 * 60 * 1000L
     private const val CLICK_CAPTURE_DELAY_MS = 3_000L
     private const val BUTTON_TIMEOUT_MS = 90_000L
     private const val COOLDOWN_MS = 5 * 60 * 1000L
     private const val MAX_COOLDOWN_ENTRIES = 256
+    private const val LOOKAHEAD_MAX_BUTTONS = 80
+    private const val LOOKAHEAD_MAX_BYTES = 10L * 1024 * 1024
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<Unit>>()
     private val failedUntil = ConcurrentHashMap<String, Long>()
+    private val windowPrefetchPauseCount = AtomicInteger(0)
+    private val windowPrefetchPaused get() = windowPrefetchPauseCount.get() > 0
 
     private val windowScheduler = ConflatedWindowScheduler<Book>(
         scope = scope,
@@ -68,6 +74,12 @@ object ReviewWindowPrefetcher {
         val lookahead = preDownloadNum.coerceIn(0, WINDOW_LOOKAHEAD_CAP)
         val endIndex = minOf(centerIndex + lookahead, chapterSize - 1)
         return centerIndex..endIndex
+    }
+
+    private fun isChapterInActiveWindow(book: Book, chapter: BookChapter): Boolean {
+        if (ReadBook.book?.bookUrl != book.bookUrl) return false
+        val range = windowRange(ReadBook.durChapterIndex, AppConfig.preDownloadNum, ReadBook.chapterSize)
+        return chapter.index in range
     }
 
     internal fun isStale(savedAt: Long, now: Long, ttlDays: Int): Boolean {
@@ -92,7 +104,23 @@ object ReviewWindowPrefetcher {
         windowScheduler.send(book)
     }
 
+    fun onChapterSaved(book: Book, chapter: BookChapter) {
+        if (ReadBook.book?.bookUrl != book.bookUrl) return
+        val range = windowRange(ReadBook.durChapterIndex, AppConfig.preDownloadNum, ReadBook.chapterSize)
+        if (chapter.index in range) prefetch(book)
+    }
+
+    fun setWindowPrefetchPaused(paused: Boolean) {
+        if (paused) {
+            windowPrefetchPauseCount.incrementAndGet()
+        } else {
+            val remaining = windowPrefetchPauseCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
+            if (remaining == 0) ReadBook.book?.let(::prefetch)
+        }
+    }
+
     private suspend fun runPrefetchWindow(book: Book) {
+        if (windowPrefetchPaused) return
         if (!canRun(book)) return
         if (ReadBook.book?.bookUrl != book.bookUrl) return
         val chapterSize = ReadBook.chapterSize
@@ -103,17 +131,18 @@ object ReviewWindowPrefetcher {
         val chapters = range.mapNotNull { index ->
             appDb.bookChapterDao.getChapter(book.bookUrl, index)
         }
-        for (chapter in chapters) {
+        for ((position, chapter) in chapters.withIndex()) {
             currentCoroutineContext().ensureActive()
+            if (windowPrefetchPaused) return
             if (!canRun(book)) return
-            if (ReadBook.book?.bookUrl != book.bookUrl || ReadBook.durChapterIndex != centerIndex) {
-                return
-            }
+            if (ReadBook.book?.bookUrl != book.bookUrl) return
+            if (!isChapterInActiveWindow(book, chapter)) continue
             runCatching { prefetchChapter(book, chapter, centerIndex, windowChapterCount) }
                 .onFailure { error ->
                     if (error is CancellationException) throw error
                     AppLog.put("$TAG 章节预取异常\n${error.localizedMessage}", error)
                 }
+            if (position < chapters.lastIndex) delay(Random.nextLong(400L, 801L))
         }
     }
 
@@ -215,6 +244,7 @@ object ReviewWindowPrefetcher {
         expectedCenterIndex: Int,
         windowChapterCount: Int,
     ) {
+        if (!isChapterInActiveWindow(book, chapter)) return
         val content = readChapterContent(book, chapter) ?: return
         val processed = ParagraphRuleProcessor.process(book, chapter, content)
         val buttons = ReviewSnapshotManager.extractReviewButtons(processed)
@@ -223,12 +253,18 @@ object ReviewWindowPrefetcher {
         val bookSource = appDb.bookSourceDao.getBookSource(book.origin) ?: return
         val ttlDays = AppConfig.reviewSnapshotTtlDays
         val chapterStartMs = System.currentTimeMillis()
+        var lookaheadCaptures = 0
+        var lookaheadBytes = 0L
         for (button in buttons) {
             currentCoroutineContext().ensureActive()
+            if (windowPrefetchPaused) return
             if (!canRun(book)) return
-            if (ReadBook.book?.bookUrl != book.bookUrl || ReadBook.durChapterIndex != expectedCenterIndex) {
-                return
-            }
+            if (ReadBook.book?.bookUrl != book.bookUrl) return
+            if (!isChapterInActiveWindow(book, chapter)) return
+            val isLookahead = chapter.index > expectedCenterIndex
+            if (isLookahead &&
+                (lookaheadCaptures >= LOOKAHEAD_MAX_BUTTONS || lookaheadBytes >= LOOKAHEAD_MAX_BYTES)
+            ) break
             val key = flightKey(book, chapter, button.src)
             val now = System.currentTimeMillis()
             if (isInCooldown(key, now)) continue
@@ -246,7 +282,17 @@ object ReviewWindowPrefetcher {
                             captureSource, book, chapter, button.src, url, page.html, page.preloadJs
                         )
                     }
+                    val capturedBytes = capture.snapshot.html.toByteArray(Charsets.UTF_8).size.toLong()
+                    if (isLookahead && lookaheadBytes + capturedBytes > LOOKAHEAD_MAX_BYTES) {
+                        AppLog.putDebug("$TAG 前瞻章评论缓存达到 10MB 预算：${chapter.title}")
+                        lookaheadBytes = LOOKAHEAD_MAX_BYTES
+                        return@runCapture true
+                    }
                     ReviewSnapshotStore.put(book, capture.snapshot)
+                    if (isLookahead) {
+                        lookaheadCaptures++
+                        lookaheadBytes += capturedBytes
+                    }
                     !capture.snapshot.partial
                 }
             }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Looper
 import android.util.AtomicFile
+import android.net.Uri
 import androidx.collection.LruCache
 import io.legado.app.R
 import io.legado.app.constant.AppLog
@@ -13,6 +14,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.ReviewCache
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.cache.CacheOperationDiagnostics
+import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.GSON
 import io.legado.app.utils.MD5Utils
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +28,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 评论页快照实体：一章的某个评论按钮对应一份“真实评论页”网页快照。
- * html 已在抓取时穷尽展开/回复/加载更多，并把样式与图片内联，可完全离线渲染。
+ * html 已在抓取时穷尽展开/回复/加载更多；共享 CSS 单独按评论页 host 保存，
+ * 图片仍使用原始 URL（离线不加载图片）。
  *
  * 快照主键 = chapter.url + buttonSrc：目录前插章节、重新排序后 index 会变化，
  * url 才是稳定标识；chapterIndex 只作为兼容/展示字段。
@@ -60,7 +63,7 @@ data class ReviewSnapshot(
 )
 
 /**
- * 评论页快照存储（单表 Room `review_cache` 作为唯一真相源）。
+ * 评论页快照存储（单表 Room `review_cache` 作为唯一真相源；共享 CSS 写入 review_style/）。
  *
  * 兼容策略：
  * - 首次访问某本书时，按书只读扫描旧 `<book_cache>/<book folder>/reviews/r_*.json`
@@ -70,20 +73,19 @@ data class ReviewSnapshot(
 object ReviewSnapshotStore {
 
     const val REVIEWS_DIR_NAME = "reviews"
+    const val STYLE_DIR_NAME = "review_style"
+    const val ENGINE_WEB_V3 = "web_v3"
     private const val FILE_PREFIX = "r_"
     private const val FILE_SUFFIX = ".json"
 
-    /** 约 12MB 字符上限：覆盖预热带 3 章窗口 + 近期点击章，超出按 LRU 淘汰 */
-    private const val SNAPSHOT_CACHE_MAX_CHARS = 12 * 1024 * 1024
+    private const val SNAPSHOT_CACHE_MAX_BYTES = 28 * 1024 * 1024
+    private const val SNAPSHOT_CACHE_MAX_ENTRIES = 260
 
     /** 排版期段评角标有界内存 LRU 缓存上限 */
     private const val CHAPTER_BADGE_CACHE_MAX_ENTRIES = 256
 
-    /** 离线评论快照保留天数（与 TTL 无关：TTL 只决定是否重新抓取）。 */
-    private const val RETENTION_DAYS = 30
-
-    /** 单书离线评论快照总大小上限（32MB），超出按 LRU 淘汰至 90% 水位。 */
-    private const val MAX_CACHE_BYTES = 32L * 1024 * 1024
+    private const val MAX_CACHE_BYTES = 64L * 1024 * 1024
+    private const val MAX_CACHE_ENTRIES = 600
 
     /** 全局离线评论快照总大小上限（128MB），超出按 LRU 淘汰至 90% 水位。 */
     private const val GLOBAL_MAX_CACHE_BYTES = 128L * 1024 * 1024
@@ -103,8 +105,14 @@ object ReviewSnapshotStore {
     /**
      * 段评快照内存缓存（点击即读路径专用）。
      */
-    private val snapshotCache = object : LruCache<String, ReviewSnapshot>(SNAPSHOT_CACHE_MAX_CHARS) {
-        override fun sizeOf(key: String, value: ReviewSnapshot): Int = value.html.length.coerceAtLeast(1)
+    private val snapshotCache = object : LruCache<String, ReviewSnapshot>(SNAPSHOT_CACHE_MAX_BYTES) {
+        override fun sizeOf(key: String, value: ReviewSnapshot): Int =
+            value.html.toByteArray(Charsets.UTF_8).size.coerceAtLeast(1)
+    }
+
+    /** 共享 CSS 文本缓存：注入发生在 WebView 主线程回调里，避免每开一次评论页都读盘。写/删样式时整体失效。 */
+    private val styleCache = object : LruCache<String, String>(8) {
+        override fun sizeOf(key: String, value: String): Int = 1
     }
 
     /** 排版期章节级已缓存 buttonSrc 集合的有界 LRU 缓存，key = "$bookUrl|${chapterUrl.trim()}" */
@@ -281,6 +289,99 @@ object ReviewSnapshotStore {
         return File(BookHelp.getCacheDir(book), REVIEWS_DIR_NAME)
     }
 
+    fun styleFile(book: Book, hostHash: String): File =
+        File(File(BookHelp.getCacheDir(book), STYLE_DIR_NAME), "style_${hostHash}.css")
+
+    private fun styleDir(book: Book): File = File(BookHelp.getCacheDir(book), STYLE_DIR_NAME)
+
+    private fun styleBytes(book: Book): Long =
+        styleDir(book).listFiles()
+            ?.asSequence()
+            ?.filter { it.isFile && it.name.startsWith("style_") && it.extension.equals("css", true) }
+            ?.sumOf(File::length)
+            ?: 0L
+
+    private fun totalStyleBytesAll(): Long =
+        appDb.reviewCacheDao.cachedBookUrls()
+            .asSequence()
+            .mapNotNull(appDb.bookDao::getBook)
+            .sumOf(::styleBytes)
+
+    private fun deleteStyles(book: Book) {
+        styleCache.evictAll()
+        val directory = styleDir(book)
+        directory.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("style_") && it.extension.equals("css", true) }
+            ?.forEach { file ->
+                if (!file.delete()) AppLog.put("删除评论共享样式失败：${file.absolutePath}")
+            }
+    }
+
+    fun styleHostHash(url: String): String? {
+        val host = Uri.parse(url).host?.takeIf { it.isNotBlank() } ?: return null
+        return MD5Utils.md5Encode(host).take(12)
+    }
+
+    fun readStyle(book: Book, hostHash: String): String? {
+        val key = "${book.bookUrl}|$hostHash"
+        styleCache.get(key)?.let { return it }
+        val text = styleFile(book, hostHash).takeIf { it.isFile }?.readText(Charsets.UTF_8) ?: return null
+        styleCache.put(key, text)
+        return text
+    }
+
+    fun writeStyle(book: Book, hostHash: String, css: String) {
+        val file = styleFile(book, hostHash)
+        file.parentFile?.let { dir ->
+            if (!dir.exists() && !dir.mkdirs()) error("Cannot create review style directory: ${dir.absolutePath}")
+        }
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        try {
+            val stream = atomicFile.startWrite()
+            output = stream
+            stream.write(css.toByteArray(Charsets.UTF_8))
+            atomicFile.finishWrite(stream)
+            output = null
+            styleCache.put("${book.bookUrl}|$hostHash", css)
+        } catch (error: Throwable) {
+            output?.let(atomicFile::failWrite)
+            throw error
+        }
+    }
+
+    private val STYLE_MARKER_REGEX = Regex("""<!--\s*legado-review-style:([a-fA-F0-9]{12})\s*-->""")
+
+    internal fun injectStyleCss(html: String, css: String?): String {
+        val replacement = css?.let {
+            val safeCss = Regex("</style", RegexOption.IGNORE_CASE).replace(it) { "<\\/style" }
+            "<style>$safeCss</style>"
+        }.orEmpty()
+        return STYLE_MARKER_REGEX.replaceFirst(html, Regex.escapeReplacement(replacement))
+    }
+
+    fun injectStyle(book: Book, html: String): String {
+        val match = STYLE_MARKER_REGEX.find(html) ?: return html
+        val hostHash = match.groupValues[1]
+        val css = try {
+            readStyle(book, hostHash)
+        } catch (error: Exception) {
+            AppLog.put("读取评论共享样式失败：${book.name} / $hostHash", error)
+            null
+        }
+        return injectStyleCss(html, css)
+    }
+
+    fun needsStyleRefresh(book: Book, snapshot: ReviewSnapshot): Boolean {
+        val hostHash = STYLE_MARKER_REGEX
+            .find(snapshot.html)?.groupValues?.getOrNull(1) ?: return false
+        val file = styleFile(book, hostHash)
+        return !file.isFile || file.length() <= 0L
+    }
+
+    fun isLegacyEngine(engine: String?): Boolean =
+        engine.isNullOrBlank() || engine.trim() == "web"
+
     /** 兼容旧版文件名计算：以章节 URL + buttonSrc 为主键 */
     fun fileName(chapterUrl: String, buttonSrc: String): String {
         return "$FILE_PREFIX${MD5Utils.md5Encode16("${chapterUrl.trim()}|${buttonSrc.trim()}")}$FILE_SUFFIX"
@@ -352,6 +453,7 @@ object ReviewSnapshotStore {
                 snapshotCacheKey(book.bookUrl, normalizedChapterUrl, normalizedButtonSrc),
                 cachedSnapshot,
             )
+            trimSnapshotCacheToEntryLimit()
             lastAccessAtCache[dbKey] = now
 
             if (!isSupplementChapterUrl(normalizedChapterUrl) &&
@@ -367,7 +469,7 @@ object ReviewSnapshotStore {
                 }
             }
 
-            maybePrune(book)
+            pruneIfNeeded(book)
             // 通知阅读页把对应段评气泡标成「已缓存」。观察者异常不得影响写入结果
             runCatching {
                 writeObserver?.onSnapshotWritten(
@@ -440,6 +542,7 @@ object ReviewSnapshotStore {
         val entity = appDb.reviewCacheDao.get(dbKey) ?: return null
         val snapshot = entity.toSnapshot()
         snapshotCache.put(memKey, snapshot)
+        trimSnapshotCacheToEntryLimit()
         lastAccessAtCache[dbKey] = entity.lastAccessAt
         maybeTouchLastAccessAsync(dbKey, entity.lastAccessAt)
         return snapshot
@@ -451,6 +554,15 @@ object ReviewSnapshotStore {
         lastAccessAtCache[dbKey] = now
         ioScope.launch {
             runCatching { appDb.reviewCacheDao.touchLastAccessAt(dbKey, now) }
+        }
+    }
+
+    private fun trimSnapshotCacheToEntryLimit() {
+        synchronized(snapshotCache) {
+            while (snapshotCache.snapshot().size > SNAPSHOT_CACHE_MAX_ENTRIES) {
+                val eldestKey = snapshotCache.snapshot().keys.firstOrNull() ?: return
+                snapshotCache.remove(eldestKey)
+            }
         }
     }
 
@@ -585,27 +697,6 @@ object ReviewSnapshotStore {
         return loaded
     }
 
-    /**
-     * 仅静默刷新元数据时间戳（用于 SNAPSHOT_FIRST 内容无实质变化时更新保鲜期）。
-     * 不触发 writeObserver，避免已有气泡无效重绘。
-     */
-    fun touchSavedAt(book: Book, chapterUrl: String, buttonSrc: String, savedAt: Long): Boolean {
-        if (book.bookUrl.isBlank() || chapterUrl.isBlank() || buttonSrc.isBlank() || savedAt <= 0L) {
-            return false
-        }
-        return runCatching {
-            val dbKey = ReviewCache.cacheKey(book.bookUrl, chapterUrl, buttonSrc)
-            val updated = appDb.reviewCacheDao.touchSavedAt(dbKey, savedAt)
-            if (updated <= 0) return false
-            val memKey = snapshotCacheKey(book.bookUrl, chapterUrl, buttonSrc)
-            snapshotCache.get(memKey)?.let { existing ->
-                if (savedAt > existing.savedAt) {
-                    snapshotCache.put(memKey, existing.copy(savedAt = savedAt))
-                }
-            }
-            true
-        }.getOrDefault(false)
-    }
 
     /** Validate an extracted snapshot file. */
     @Suppress("UNUSED_PARAMETER")
@@ -675,13 +766,14 @@ object ReviewSnapshotStore {
 
     /**
      * 离线评论快照的保留策略：
-     * 1. 删除超过 [RETENTION_DAYS] 天的过期条目（单书 + 全局）；
-     * 2. 单书上限 [MAX_CACHE_BYTES]（32MB），超限时按 `lastAccessAt ASC, savedAt ASC` 淘汰至 90% 水位；
+     * 1. 删除超过设置有效期的条目（单书 + 全局）；
+     * 2. 单书上限 [MAX_CACHE_BYTES]（64MB）和 [MAX_CACHE_ENTRIES] 条，超限时按 LRU 淘汰；
      * 3. 全局上限 [GLOBAL_MAX_CACHE_BYTES]（128MB），超限时按 `lastAccessAt ASC, savedAt ASC` 淘汰至 90% 水位。
      */
     fun prune(book: Book, now: Long = System.currentTimeMillis()): Int {
         val dao = appDb.reviewCacheDao
-        val expireBefore = now - RETENTION_DAYS * 24L * 60 * 60 * 1000L
+        val ttlDays = AppConfig.reviewSnapshotTtlDays.coerceIn(1, 30)
+        val expireBefore = now - ttlDays * 24L * 60 * 60 * 1000L
         var removed = 0
         var otherBooksAffected = false
 
@@ -695,17 +787,20 @@ object ReviewSnapshotStore {
         }
 
         if (book.bookUrl.isNotBlank()) {
-            var bookBytes = dao.totalBytesForBook(book.bookUrl)
-            if (bookBytes > MAX_CACHE_BYTES) {
+            var bookBytes = dao.totalBytesForBook(book.bookUrl) + styleBytes(book)
+            var bookCount = dao.countForBook(book.bookUrl)
+            if (bookBytes > MAX_CACHE_BYTES || bookCount > MAX_CACHE_ENTRIES) {
                 val targetBookBytes = MAX_CACHE_BYTES * EVICT_WATERMARK_NUMERATOR / EVICT_WATERMARK_DENOMINATOR
-                while (bookBytes > targetBookBytes) {
+                val targetBookCount = MAX_CACHE_ENTRIES * EVICT_WATERMARK_NUMERATOR / EVICT_WATERMARK_DENOMINATOR
+                while (bookBytes > targetBookBytes || bookCount > targetBookCount) {
                     val candidates = dao.oldestEntriesForBook(book.bookUrl, EVICT_BATCH_SIZE)
                     if (candidates.isEmpty()) break
                     val keys = ArrayList<String>(candidates.size)
                     for (candidate in candidates) {
                         keys.add(candidate.cacheKey)
                         bookBytes -= candidate.sizeBytes
-                        if (bookBytes <= targetBookBytes) break
+                        bookCount--
+                        if (bookBytes <= targetBookBytes && bookCount <= targetBookCount) break
                     }
                     if (keys.isEmpty()) break
                     val deleted = dao.deleteByKeys(keys)
@@ -716,7 +811,7 @@ object ReviewSnapshotStore {
             }
         }
 
-        var globalBytes = dao.totalBytesAll()
+        var globalBytes = dao.totalBytesAll() + totalStyleBytesAll()
         if (globalBytes > GLOBAL_MAX_CACHE_BYTES) {
             val targetGlobalBytes =
                 GLOBAL_MAX_CACHE_BYTES * EVICT_WATERMARK_NUMERATOR / EVICT_WATERMARK_DENOMINATOR
@@ -795,14 +890,14 @@ object ReviewSnapshotStore {
     fun totalBytes(book: Book): Long {
         if (book.bookUrl.isBlank()) return 0L
         ensureLegacyImported(book)
-        return appDb.reviewCacheDao.totalBytesForBook(book.bookUrl)
+        return appDb.reviewCacheDao.totalBytesForBook(book.bookUrl) + styleBytes(book)
     }
 
     /**
      * 全局评论快照总占用字节数，供评论设置页展示。
      */
     fun totalBytesAll(): Long {
-        return appDb.reviewCacheDao.totalBytesAll()
+        return appDb.reviewCacheDao.totalBytesAll() + totalStyleBytesAll()
     }
 
     /**
@@ -813,6 +908,7 @@ object ReviewSnapshotStore {
         if (book.bookUrl.isBlank()) return 0
         markLegacyImported(book.bookUrl)
         val removed = appDb.reviewCacheDao.deleteByBook(book.bookUrl)
+        deleteStyles(book)
         clearBookCache(book)
         return removed
     }
@@ -823,6 +919,7 @@ object ReviewSnapshotStore {
      */
     fun clearAllGlobal(): Int {
         val removed = appDb.reviewCacheDao.deleteAll()
+        appDb.bookDao.all.forEach(::deleteStyles)
         snapshotCache.evictAll()
         synchronized(chapterBadgeCache) {
             chapterBadgeCache.evictAll()
@@ -831,17 +928,29 @@ object ReviewSnapshotStore {
         return removed
     }
 
-    /** 同一本书最多每 [PRUNE_INTERVAL_MS] 清理一次，避免高频触发淘汰查询。 */
-    private fun maybePrune(book: Book) {
+    /** 同一本书最多每 [PRUNE_INTERVAL_MS] 清理一次（改 TTL 后的立即清理走 [pruneExpiredAll]）。 */
+    fun pruneIfNeeded(book: Book) {
         val now = System.currentTimeMillis()
-        val last = lastPruneAt.putIfAbsent(book.bookUrl, now)
+        val last = lastPruneAt[book.bookUrl]
         if (last != null && now - last < PRUNE_INTERVAL_MS) return
-        if (last != null) lastPruneAt[book.bookUrl] = now
+        lastPruneAt[book.bookUrl] = now
         runCatching { prune(book, now) }
             .onSuccess { count ->
                 if (count > 0) AppLog.put("清理过期/超额评论快照 $count 个：${book.name}")
             }
             .onFailure { AppLog.put("清理评论快照失败：${book.name}", it) }
+    }
+
+    fun pruneExpiredAll() {
+        val ttlDays = AppConfig.reviewSnapshotTtlDays.coerceIn(1, 30)
+        val expireBefore = System.currentTimeMillis() - ttlDays * 24L * 60 * 60 * 1000L
+        val removed = appDb.reviewCacheDao.deleteExpiredAll(expireBefore)
+        if (removed > 0) {
+            snapshotCache.evictAll()
+            synchronized(chapterBadgeCache) { chapterBadgeCache.evictAll() }
+            lastAccessAtCache.clear()
+            AppLog.put("按评论快照有效期清理过期缓存 $removed 个")
+        }
     }
 
     /** 统计已缓存评论的真实章节 URL 集合（排除书评伪章节）。 */

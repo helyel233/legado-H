@@ -47,13 +47,16 @@ class CommentConfigFragment : ComposeSettingFragment() {
                 value = AppConfig.ReviewOpenMode.SNAPSHOT_FIRST,
                 label = str(R.string.menu_review_open_mode_snapshot_first)
             ),
-            SettingChoiceOption(
-                value = AppConfig.ReviewOpenMode.OFFLINE,
-                label = str(R.string.menu_review_open_mode_offline)
-            )
         )
         val rawOpenMode = stringSetting(PreferKey.reviewOpenMode, AppConfig.ReviewOpenMode.NETWORK)
         val selectedOpenMode = ReviewOpenModePolicy.normalize(rawOpenMode)
+        val ttlDays = AppConfig.reviewSnapshotTtlDays
+        val ttlOptions = listOf(1, 3, 5, 7, 30).map { days ->
+            SettingChoiceOption(
+                value = days.toString(),
+                label = str(R.string.menu_review_snapshot_ttl_days, days)
+            )
+        }
         val clearSummary = cachedTotalBytes?.let { bytes ->
             str(R.string.review_cache_clear_all_summary, ConvertUtils.formatFileSize(bytes))
         } ?: str(R.string.review_cache_clear_all_summary_loading)
@@ -69,6 +72,26 @@ class CommentConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.menu_sync_cache_review),
                             summary = str(R.string.ps_sync_cache_review),
                             defaultValue = true
+                        ),
+                        SettingChoiceSpec(
+                            key = PreferKey.reviewSnapshotTtlDays,
+                            title = str(R.string.menu_review_snapshot_ttl),
+                            summary = choiceDisplayLabel(ttlOptions, ttlDays.toString()),
+                            options = ttlOptions,
+                            selectedValue = ttlDays.toString(),
+                            visible = cacheEnabled,
+                            onSelected = { value ->
+                                value.toIntOrNull()?.let { selectedDays ->
+                                    AppConfig.reviewSnapshotTtlDays = selectedDays
+                                    lifecycleScope.launch(Dispatchers.IO) {
+                                        ReviewSnapshotStore.pruneExpiredAll()
+                                        withContext(Dispatchers.Main) {
+                                            if (isAdded) refreshCachedTotalBytesAsync()
+                                        }
+                                    }
+                                }
+                                refreshSettings()
+                            }
                         ),
                         switch(
                             key = PreferKey.autoPruneOldReviewCache,

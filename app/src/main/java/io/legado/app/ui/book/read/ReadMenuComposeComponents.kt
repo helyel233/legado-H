@@ -103,10 +103,7 @@ data class ReadMenuTitleBarActions(
     val onEffectiveReplacesClick: () -> Unit,
     val onLogClick: () -> Unit,
     val onHelpClick: () -> Unit,
-    val onToggleCacheReviewClick: () -> Unit,
-    val onReviewOpenModeClick: () -> Unit,
-    val onReviewSnapshotTtlClick: () -> Unit,
-    val onTogglePreheatWifiOnlyClick: () -> Unit
+    val onToggleCacheReviewClick: () -> Unit
 )
 
 data class ReadMenuActionBarState(
@@ -268,10 +265,7 @@ fun ReadMenuTitleBar(
                             onEffectiveReplacesClick = actions.onEffectiveReplacesClick,
                             onLogClick = actions.onLogClick,
                             onHelpClick = actions.onHelpClick,
-                            onToggleCacheReviewClick = actions.onToggleCacheReviewClick,
-                            onReviewOpenModeClick = actions.onReviewOpenModeClick,
-                            onReviewSnapshotTtlClick = actions.onReviewSnapshotTtlClick,
-                            onTogglePreheatWifiOnlyClick = actions.onTogglePreheatWifiOnlyClick
+                            onToggleCacheReviewClick = actions.onToggleCacheReviewClick
                         )
                         val handle = ModernActionPopup.show(
                             context = context,
@@ -849,12 +843,6 @@ private fun readMenuButtonIconRes(
 }
 
 /** 打开方式的短标签：悬在菜单标题里，不能带选项页那句很长的括注 */
-private fun reviewOpenModeShortLabelRes(mode: String): Int = when (mode) {
-    AppConfig.ReviewOpenMode.OFFLINE -> R.string.review_open_mode_short_offline
-    AppConfig.ReviewOpenMode.SNAPSHOT_FIRST -> R.string.review_open_mode_short_snapshot_first
-    else -> R.string.review_open_mode_short_network
-}
-
 private fun buildOverflowActions(
     isLocalBook: Boolean,
     isEpub: Boolean,
@@ -877,10 +865,7 @@ private fun buildOverflowActions(
     onEffectiveReplacesClick: () -> Unit,
     onLogClick: () -> Unit,
     onHelpClick: () -> Unit,
-    onToggleCacheReviewClick: () -> Unit,
-    onReviewOpenModeClick: () -> Unit,
-    onReviewSnapshotTtlClick: () -> Unit,
-    onTogglePreheatWifiOnlyClick: () -> Unit
+    onToggleCacheReviewClick: () -> Unit
 ): List<ModernActionPopup.Action> {
     val actions = mutableListOf<ModernActionPopup.Action>()
     actions.add(ModernActionPopup.Action(title = appCtx.getString(R.string.bookmark_add), invoke = onAddBookmarkClick))
@@ -939,42 +924,6 @@ private fun buildOverflowActions(
                 invoke = onToggleCacheReviewClick
             )
         )
-        actions.add(
-            ModernActionPopup.Action(
-                // 当前生效值放在副标题里：不开弹窗也能看出是哪一档，标题不用被拉长
-                title = appCtx.getString(R.string.menu_review_open_mode),
-                description = appCtx.getString(
-                    R.string.review_current_value,
-                    appCtx.getString(reviewOpenModeShortLabelRes(AppConfig.reviewOpenMode))
-                ),
-                invoke = onReviewOpenModeClick
-            )
-        )
-        if (cacheReviewOn) {
-            val ttlDays = AppConfig.reviewSnapshotTtlDays
-            actions.add(
-                ModernActionPopup.Action(
-                    title = appCtx.getString(R.string.menu_review_snapshot_ttl),
-                    description = appCtx.getString(
-                        R.string.review_current_value,
-                        if (ttlDays <= 0) {
-                            appCtx.getString(R.string.menu_review_snapshot_ttl_never)
-                        } else {
-                            appCtx.getString(R.string.menu_review_snapshot_ttl_days, ttlDays)
-                        }
-                    ),
-                    invoke = onReviewSnapshotTtlClick
-                )
-            )
-            actions.add(
-                ModernActionPopup.Action(
-                    title = appCtx.getString(R.string.menu_review_preheat_wifi_only),
-                    checked = AppConfig.reviewPreheatWifiOnly,
-                    persistent = true,
-                    invoke = onTogglePreheatWifiOnlyClick
-                )
-            )
-        }
     }
     actions.add(ModernActionPopup.Action(title = appCtx.getString(R.string.log), invoke = onLogClick))
     actions.add(ModernActionPopup.Action(title = appCtx.getString(R.string.help), invoke = onHelpClick))

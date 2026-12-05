@@ -1010,6 +1010,13 @@ class ReadBookActivity : BaseReadBookActivity(),
         // 每次回前台重新挂上：段评快照可能在阅读期间由预热协程写入
         ReviewSnapshotStore.setWriteObserver(reviewSnapshotWriteObserver)
         val highlightBookUrl = ReadBook.book?.bookUrl
+        if (isInitFinish) {
+            ReadBook.book?.let { book ->
+                lifecycleScope.launch(IO) {
+                    ReviewSnapshotStore.pruneIfNeeded(book)
+                }
+            }
+        }
         lifecycleScope.launch {
             val revision = withContext(IO) { HighlightRules.store.revision() }
             val changed = highlightRulesRevision?.let { it != revision } == true
@@ -2278,12 +2285,15 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     /**
      * 段评预热带：当前章排版完成后，后台抓取当前章及后续预下载窗口内的评论快照，
-     * 使用户点段评图标时本地已有快照（缓存优先/纯快照模式下 0 秒可见）。
+     * 使用户点段评图标时本地已有快照（快照优先模式下 0 秒可见）。
      * 翻章时经 CONFLATED 通道合并最新窗口，不打断正在进行的单个按钮抓拍。
      */
     private fun preheatReviewSnapshots() {
         val book = ReadBook.book ?: return
         ReviewWindowPrefetcher.prefetch(book)
+        lifecycleScope.launch(IO) {
+            ReviewSnapshotStore.pruneIfNeeded(book)
+        }
         warmUpCommentWebView()
     }
 
@@ -2333,71 +2343,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-    override fun togglePreheatWifiOnly() {
-        AppConfig.reviewPreheatWifiOnly = !AppConfig.reviewPreheatWifiOnly
-        toastOnUi(
-            if (AppConfig.reviewPreheatWifiOnly) {
-                R.string.review_preheat_wifi_only_on
-            } else {
-                R.string.review_preheat_wifi_only_off
-            }
-        )
-        // 关闭限制后立即补一次预热，不必等下次翻章
-        if (!AppConfig.reviewPreheatWifiOnly) {
-            preheatReviewSnapshots()
-        }
-    }
     // endregion
-
-    /**
-     * 评论打开方式选择：联网优先 / 缓存优先 / 纯快照。
-     * 段评菜单（选中文字）与段评图标直点共用此值，三模式语义见 [BookImgClick]。
-     * 选项文案自带括注说明，避免只有名称看不出差别。
-     */
-    override fun showReviewOpenModeDialog() {
-        val modes = listOf(
-            AppConfig.ReviewOpenMode.NETWORK to R.string.menu_review_open_mode_network,
-            AppConfig.ReviewOpenMode.SNAPSHOT_FIRST to R.string.menu_review_open_mode_snapshot_first,
-            AppConfig.ReviewOpenMode.OFFLINE to R.string.menu_review_open_mode_offline
-        )
-        val current = AppConfig.reviewOpenMode
-        val actions = modes.map { (key, labelRes) ->
-            ModernActionPopup.Action(
-                title = getString(labelRes),
-                checked = key == current
-            ) {
-                if (key != AppConfig.reviewOpenMode) {
-                    AppConfig.reviewOpenMode = key
-                }
-            }
-        }
-        showReaderActionPopup(actions)
-    }
-
-    /**
-     * 段评快照保鲜期选择：超过该天数的快照在预热/刷新时按需重抓；
-     * 过期不删除，点击时仍先用旧快照保证 0 秒可见。
-     */
-    override fun showReviewSnapshotTtlDialog() {
-        val presets = listOf(1, 3, 7, 30, 0)
-        val current = AppConfig.reviewSnapshotTtlDays
-        val actions = presets.map { days ->
-            val label = if (days <= 0) {
-                getString(R.string.menu_review_snapshot_ttl_never)
-            } else {
-                getString(R.string.menu_review_snapshot_ttl_days, days)
-            }
-            ModernActionPopup.Action(
-                title = label,
-                checked = days == current
-            ) {
-                if (days != AppConfig.reviewSnapshotTtlDays) {
-                    AppConfig.reviewSnapshotTtlDays = days
-                }
-            }
-        }
-        showReaderActionPopup(actions)
-    }
 
     override suspend fun upContentAwait(
         relativePosition: Int,
@@ -2437,6 +2383,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (relativePosition == 0) {
             upSeekBarProgress()
             preheatReviewSnapshots()
+            maybePruneOldReviewCache()
             updateRecoveryActionBar()
         }
         loadStates = false
@@ -3104,6 +3051,8 @@ class ReadBookActivity : BaseReadBookActivity(),
             epubCoreCommittedChapterIndex = chapterIndex
             if (chapterIndex != oldDisplayedChapterIndex) {
                 upMenuView()
+                preheatReviewSnapshots()
+                maybePruneOldReviewCache()
                 scheduleDirectEpubPrefetch(chapterIndex, epubCoreRequestSeq)
             }
             pageChanged()
@@ -3113,6 +3062,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         ReadBook.saveRead(true)
         if (chapterIndex != oldChapterIndex) {
             upMenuView()
+            preheatReviewSnapshots()
+            maybePruneOldReviewCache()
             scheduleDirectEpubPrefetch(chapterIndex, epubCoreRequestSeq)
         }
         pageChanged()
@@ -3181,6 +3132,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (schedulePrefetch) {
             scheduleDirectEpubPrefetch(chapterIndex, requestSeq)
         }
+        preheatReviewSnapshots()
+        maybePruneOldReviewCache()
         AppLog.putDebug(
             "EPUB core commit: chapter=$chapterIndex, page=$chapterPageIndex, " +
                     "pages=$epubCorePageCount, seq=$requestSeq"
@@ -4748,9 +4701,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             ) {
                 BookImgClick.ReviewSnapshotConsumption.Opened -> {
                     commentBrowserShowing = true
-                    return@async
-                }
-                BookImgClick.ReviewSnapshotConsumption.BlockedOffline -> {
                     return@async
                 }
                 BookImgClick.ReviewSnapshotConsumption.NotConsumed -> Unit

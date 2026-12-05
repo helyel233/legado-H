@@ -39,7 +39,7 @@ class ReviewWindowPrefetcherPolicyTest {
         assertEquals(9..9, ReviewWindowPrefetcher.windowRange(centerIndex = 9, preDownloadNum = 2, chapterSize = 10))
         assertEquals(3..3, ReviewWindowPrefetcher.windowRange(centerIndex = 3, preDownloadNum = 0, chapterSize = 10))
         assertEquals(3..3, ReviewWindowPrefetcher.windowRange(centerIndex = 3, preDownloadNum = -5, chapterSize = 10))
-        assertEquals(2..5, ReviewWindowPrefetcher.windowRange(centerIndex = 2, preDownloadNum = 10, chapterSize = 20))
+        assertEquals(2..12, ReviewWindowPrefetcher.windowRange(centerIndex = 2, preDownloadNum = 10, chapterSize = 20))
         assertEquals(0..0, ReviewWindowPrefetcher.windowRange(centerIndex = 0, preDownloadNum = 2, chapterSize = 1))
         assertTrue(ReviewWindowPrefetcher.windowRange(centerIndex = 0, preDownloadNum = 2, chapterSize = 0).isEmpty())
         assertTrue(ReviewWindowPrefetcher.windowRange(centerIndex = -1, preDownloadNum = 2, chapterSize = 5).isEmpty())

@@ -8,9 +8,9 @@ import io.legado.app.help.config.AppConfig
  */
 internal object ReviewOpenModePolicy {
 
-    /** 将历史 4 模式取值及未知值平滑归一到当前三模式（历史 snapshot_only 保持映射到缓存优先）。 */
+    /** 将历史模式取值及未知值平滑归一到两种现行模式。 */
     fun normalize(raw: String?): String = when (raw) {
-        AppConfig.ReviewOpenMode.OFFLINE -> AppConfig.ReviewOpenMode.OFFLINE
+        "offline" -> AppConfig.ReviewOpenMode.SNAPSHOT_FIRST
         AppConfig.ReviewOpenMode.SNAPSHOT_FIRST, "snapshot_only" -> AppConfig.ReviewOpenMode.SNAPSHOT_FIRST
         AppConfig.ReviewOpenMode.NETWORK, "network_only" -> AppConfig.ReviewOpenMode.NETWORK
         else -> AppConfig.ReviewOpenMode.NETWORK

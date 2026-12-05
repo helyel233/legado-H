@@ -57,8 +57,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         /** 缓存优先：命中缓存立即秒开，后台静默 SWR 刷新 */
         const val SNAPSHOT_FIRST = "snapshot_first"
 
-        /** 纯快照：仅使用本地快照，未命中时严格零联网并提示 */
-        const val OFFLINE = "offline"
     }
 
 
@@ -1900,9 +1898,8 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     /**
-     * 评论打开方式：network（联网优先） / snapshot_first（缓存优先） / offline（纯快照）。
-     * 图标直点与选中文字后的段评菜单共用此值（见 [BookImgClick] 的三模式语义）。
-     * 历史偏好值 snapshot_only / network_only 自动归一到对应取值。
+     * 评论打开方式：network（联网优先） / snapshot_first（快照优先）。
+     * 图标直点与选中文字后的段评菜单共用此值；历史模式值自动归一。
      */
     var reviewOpenMode: String
         get() = ReviewOpenModePolicy.normalize(
@@ -1934,9 +1931,9 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefInt(
             PreferKey.reviewSnapshotTtlDays,
             DEFAULT_REVIEW_SNAPSHOT_TTL_DAYS
-        ).coerceAtLeast(0)
+        ).let { if (it <= 0) DEFAULT_REVIEW_SNAPSHOT_TTL_DAYS else it.coerceIn(1, 30) }
         set(value) {
-            appCtx.putPrefInt(PreferKey.reviewSnapshotTtlDays, value.coerceAtLeast(0))
+            appCtx.putPrefInt(PreferKey.reviewSnapshotTtlDays, value.coerceIn(1, 30))
         }
 
     /**

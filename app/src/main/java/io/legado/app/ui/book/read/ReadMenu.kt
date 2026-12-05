@@ -781,15 +781,6 @@ class ReadMenu @JvmOverloads constructor(
                             onHelpClick = { callBack.showHelp() },
                             onToggleCacheReviewClick = {
                                 callBack.toggleCacheReview()
-                            },
-                            onReviewOpenModeClick = {
-                                callBack.showReviewOpenModeDialog()
-                            },
-                            onReviewSnapshotTtlClick = {
-                                callBack.showReviewSnapshotTtlDialog()
-                            },
-                            onTogglePreheatWifiOnlyClick = {
-                                callBack.togglePreheatWifiOnly()
                             }
                         ),
                         style = barStyle,
@@ -1307,8 +1298,5 @@ class ReadMenu @JvmOverloads constructor(
 
         /** 评论/段评设置（阅读页三点菜单真实入口） */
         fun toggleCacheReview() = Unit
-        fun showReviewOpenModeDialog() = Unit
-        fun showReviewSnapshotTtlDialog() = Unit
-        fun togglePreheatWifiOnly() = Unit
     }
 }

@@ -3,6 +3,7 @@ package io.legado.app.help.review
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.net.http.SslError
 import android.view.View
 import android.webkit.RenderProcessGoneDetail
@@ -48,6 +49,8 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.apache.commons.text.StringEscapeUtils
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Comment
 import splitties.init.appCtx
 import java.io.ByteArrayInputStream
 import java.io.StringReader
@@ -66,7 +69,7 @@ import kotlin.coroutines.resumeWithException
  * 支持两条路径：
  * 1. Data Engine（JSON 数据直拉）：协议受支持时通过 [ReviewDataCapture] 直接拉取并拼装干净 HTML；
  * 2. Web Engine（无头 WebView 抓拍）：加载评论页并循环穷尽「展开/查看回复/加载更多/懒加载」，
- *    稳定后在主线程直接抽取干净 DOM HTML（不下载/内联 CSS、字体或图片资源）。
+ *    稳定后抽取原始 DOM，样式按评论页 host 合并保存；不内联字体、头像或图片。
  */
 object ReviewSnapshotCapture {
 
@@ -85,12 +88,11 @@ object ReviewSnapshotCapture {
     private val PAGE_EXECUTION_TIMEOUT_MS get() = ReviewDownloadConfig.Number.PAGE_TIMEOUT.value.toLong()
     private const val HEADLESS_VIEWPORT_WIDTH = 1080
     private const val HEADLESS_VIEWPORT_HEIGHT = 1920
+    private const val MAX_SHARED_STYLE_BYTES = 300 * 1024
 
-    /** 每轮之间的等待 */
-    private const val EXPAND_ROUND_INTERVAL_MS = 800L
-
-    /** 连续几轮稳定才判定完成（含慢加载评论） */
-    private const val STABLE_ROUNDS_TO_FINISH = 3
+    private const val EXPAND_ROUND_INTERVAL_MS = 100L
+    private const val DOM_QUIET_INTERVAL_MS = 350L
+    private const val DOM_QUIET_TIMEOUT_MS = 3_000L
 
     private val pagePermits = Semaphore(1)
 
@@ -275,7 +277,8 @@ object ReviewSnapshotCapture {
                     )
                 }
             }
-            val engineName = if (useData) "data" else "web"
+            val snapshotHtml = prepareSnapshotHtml(source, book, url, page.html)
+            val engineName = if (useData) "data" else ReviewSnapshotStore.ENGINE_WEB_V3
             val snapshot = ReviewSnapshot(
                 bookUrl = book.bookUrl,
                 chapterUrl = chapter.url,
@@ -284,7 +287,7 @@ object ReviewSnapshotCapture {
                 buttonSrc = buttonSrc,
                 url = url,
                 title = "",
-                html = page.html,
+                html = snapshotHtml,
                 resourceKeys = emptyList(),
                 partial = false,
                 savedAt = System.currentTimeMillis(),
@@ -298,12 +301,86 @@ object ReviewSnapshotCapture {
                 droppedResources = 0,
                 engine = engineName,
             ).also {
-                trace?.done(CacheOperationDiagnostics.Metrics(outputChars = page.html.length))
+                trace?.done(CacheOperationDiagnostics.Metrics(outputChars = snapshotHtml.length))
             }
         } catch (error: Throwable) {
             trace?.fail(error)
             throw error
         }
+    }
+
+    private suspend fun prepareSnapshotHtml(
+        source: BaseSource,
+        book: Book,
+        pageUrl: String,
+        html: String,
+    ): String {
+        val doc = Jsoup.parse(html, pageUrl)
+        val hostHash = ReviewSnapshotStore.styleHostHash(pageUrl)
+        val styleExists = !hostHash.isNullOrBlank() &&
+            ReviewSnapshotStore.styleFile(book, hostHash).let { it.isFile && it.length() > 0L }
+        val css = StringBuilder()
+        val seenUrls = HashSet<String>()
+        var styleLimitReached = false
+        for (element in doc.select("style, meta[name=legado-review-css]")) {
+            if (styleExists) {
+                element.remove()
+                continue
+            }
+            val rawCss = if (element.tagName().equals("style", ignoreCase = true)) {
+                element.data().ifBlank { element.html() }
+            } else {
+                val cssUrl = element.attr("content").trim()
+                if (cssUrl.isBlank() || !seenUrls.add(cssUrl)) {
+                    element.remove()
+                    continue
+                }
+                try {
+                    AnalyzeUrl(
+                        cssUrl,
+                        source = source,
+                        coroutineContext = currentCoroutineContext(),
+                    ).getStrResponseAwait().body.orEmpty()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    AppLog.putDebug("评论 CSS 获取失败：$cssUrl (${error.localizedMessage})")
+                    ""
+                }
+            }
+            element.remove()
+            if (styleLimitReached) continue
+            val cleaned = cleanSharedCss(rawCss)
+            if (cleaned.isBlank()) continue
+            val candidate = if (css.isEmpty()) cleaned else "\n$cleaned"
+            val usedBytes = css.toString().toByteArray(Charsets.UTF_8).size
+            if (candidate.toByteArray(Charsets.UTF_8).size > MAX_SHARED_STYLE_BYTES - usedBytes) {
+                AppLog.putDebug("评论 CSS 超过 300KB 上限，忽略后续样式：$pageUrl")
+                styleLimitReached = true
+                continue
+            }
+            css.append(candidate)
+        }
+        doc.head()?.appendChild(Comment("legado-review-style:${hostHash.orEmpty()}"))
+        if (!styleExists && !hostHash.isNullOrBlank() && css.isNotBlank()) {
+            try {
+                ReviewSnapshotStore.writeStyle(book, hostHash, css.toString())
+            } catch (error: Exception) {
+                AppLog.put("写入评论共享样式失败：${book.name} / $hostHash", error)
+            }
+        }
+        return doc.outerHtml()
+    }
+
+    private fun cleanSharedCss(css: String): String {
+        return css
+            .replace(Regex("""@font-face\s*\{[^}]*\}""", RegexOption.IGNORE_CASE), "")
+            .replace(
+                Regex("""@import\s+(?:url\s*\([^)]*\)|["'][^"']*["'])[^;]*;?""", RegexOption.IGNORE_CASE),
+                "",
+            )
+            .replace(Regex("""url\s*\([^)]*\)""", RegexOption.IGNORE_CASE), "none")
+            .trim()
     }
 
     private data class SnapshotPageResult(
@@ -490,11 +567,10 @@ object ReviewSnapshotCapture {
         private var destroyed = false
         private var expandRounds = 0
         private var totalExpandClicks = 0
-        private var stableRounds = 0
-        private var lastTextLen = -1
-        private var lastHeight = -1
-        private var lastNodes = -1
         private var expandLoopActive = false
+        private var expandFinished = false
+        private var domQuietStartedAt = 0L
+        private var domObserverInstalled = false
         private val cacheReplies = AppConfig.cacheReviewReplies
         private var jsInjectedForPage = false
         private val extractionStarted = AtomicBoolean(false)
@@ -510,7 +586,8 @@ object ReviewSnapshotCapture {
         val client = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 if (destroyed) return
-                mHandler.postDelayed({ expandRound() }, 1500L)
+                domQuietStartedAt = SystemClock.elapsedRealtime()
+                installDomMutationObserver()
             }
 
             @SuppressLint("WebViewClientOnReceivedSslError")
@@ -673,36 +750,78 @@ object ReviewSnapshotCapture {
         }
 
         private fun expandRound() {
-            if (destroyed) return
+            if (destroyed || expandFinished) return
+            if (SystemClock.elapsedRealtime() - domQuietStartedAt >= DOM_QUIET_TIMEOUT_MS) {
+                expandFinished = true
+                afterExpandLoop()
+                return
+            }
             if (expandLoopActive) return
             expandLoopActive = true
             webView.evaluateJavascript(expandJs(cacheReplies, paginationEnabled)) { json ->
                 mHandler.post {
-                    if (destroyed) return@post
+                    if (destroyed || expandFinished) return@post
                     expandLoopActive = false
                     val stats = parseStats(json)
                     if (stats == null) {
                         expandRounds++
-                        mHandler.postDelayed({ expandRound() }, EXPAND_ROUND_INTERVAL_MS)
+                        waitForDomQuiet()
                         return@post
                     }
-                    val stable = stats.clicked == 0 &&
-                        stats.textLen == lastTextLen &&
-                        stats.height == lastHeight &&
-                        stats.nodes == lastNodes
                     totalExpandClicks += stats.clicked
-                    lastTextLen = stats.textLen
-                    lastHeight = stats.height
-                    lastNodes = stats.nodes
-                    stableRounds = if (stable) stableRounds + 1 else 0
                     expandRounds++
-                    if (stableRounds >= STABLE_ROUNDS_TO_FINISH) {
-                        afterExpandLoop()
-                    } else {
+                    if (stats.clicked > 0) {
+                        domQuietStartedAt = SystemClock.elapsedRealtime()
                         mHandler.postDelayed({ expandRound() }, EXPAND_ROUND_INTERVAL_MS)
+                    } else {
+                        waitForDomQuiet()
                     }
                 }
             }
+        }
+
+        private fun installDomMutationObserver() {
+            if (destroyed || domObserverInstalled) return
+            domObserverInstalled = true
+            webView.evaluateJavascript(
+                """(() => {
+                    if (window.__legadoReviewObserver) return true;
+                    window.__legadoReviewMutationAt = Date.now();
+                    window.__legadoReviewObserver = new MutationObserver(() => {
+                        window.__legadoReviewMutationAt = Date.now();
+                    });
+                    window.__legadoReviewObserver.observe(document.documentElement, {
+                        subtree: true, childList: true, attributes: true, characterData: true
+                    });
+                    return true;
+                })()""".trimIndent()
+            ) {
+                if (!destroyed) expandRound()
+            }
+        }
+
+        private fun waitForDomQuiet() {
+            if (destroyed || expandFinished) return
+            val elapsed = SystemClock.elapsedRealtime() - domQuietStartedAt
+            if (elapsed >= DOM_QUIET_TIMEOUT_MS) {
+                expandFinished = true
+                afterExpandLoop()
+                return
+            }
+            mHandler.postDelayed({
+                if (destroyed || expandFinished) return@postDelayed
+                webView.evaluateJavascript(
+                    "Date.now() - (window.__legadoReviewMutationAt || 0) >= $DOM_QUIET_INTERVAL_MS"
+                ) { raw ->
+                    if (destroyed || expandFinished) return@evaluateJavascript
+                    if (raw?.trim() == "true") {
+                        expandFinished = true
+                        afterExpandLoop()
+                    } else {
+                        expandRound()
+                    }
+                }
+            }, DOM_QUIET_INTERVAL_MS)
         }
 
         private fun afterExpandLoop() {
@@ -876,7 +995,7 @@ object ReviewSnapshotCapture {
             "})()"
 
     /**
-     * 轻量干净 DOM 抽取脚本：克隆当前文档，剔除脚本/内嵌框架/外链样式与字体声明，
+     * 轻量干净 DOM 抽取脚本：克隆当前文档，保留样式顺序供共享样式采集，
      * 视设置移除回复层，并将保留图片的相对 src 解析为绝对地址后序列化输出。
      */
     private fun buildCleanDomJs(cacheReplies: Boolean): String {
@@ -893,13 +1012,14 @@ object ReviewSnapshotCapture {
             "root.querySelectorAll('link').forEach(function(el){" +
             "var rel=(el.getAttribute('rel')||'').toLowerCase();" +
             "var asAttr=(el.getAttribute('as')||'').toLowerCase();" +
-            "if(rel.indexOf('stylesheet')>=0||(rel.indexOf('preload')>=0&&asAttr==='font')){" +
-            "if(el.parentNode)el.parentNode.removeChild(el);}});" +
-            "root.querySelectorAll('style').forEach(function(el){" +
-            "var text=el.textContent||'';" +
-            "text=text.replace(/@font-face\\s*\\{[^}]*\\}/ig,'');" +
-            "text=text.replace(/@import\\s+(?:url\\s*\\([^)]*\\)|[\"'][^\"']*[\"'])[^;]*;?/ig,'');" +
-            "el.textContent=text;});" +
+            "if(rel.indexOf('stylesheet')>=0){" +
+            "var marker=document.createElement('meta');" +
+            "marker.setAttribute('name','legado-review-css');" +
+            "try{marker.setAttribute('content',new URL(el.getAttribute('href')||el.href,document.baseURI).href);}catch(e){}" +
+            "if(el.parentNode)el.parentNode.replaceChild(marker,el);" +
+            "}else if(rel.indexOf('preload')>=0&&asAttr==='font'){" +
+            "if(el.parentNode)el.parentNode.removeChild(el);" +
+            "}else if(el.parentNode)el.parentNode.removeChild(el);});" +
             stripRepliesJs +
             "root.querySelectorAll('img[src]').forEach(function(el){" +
             "var raw=(el.getAttribute('src')||'').trim();" +

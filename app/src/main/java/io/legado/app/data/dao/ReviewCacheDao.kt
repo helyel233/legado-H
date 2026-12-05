@@ -40,21 +40,20 @@ interface ReviewCacheDao {
     @Query("SELECT DISTINCT chapterUrl FROM review_cache WHERE bookUrl = :bookUrl")
     fun chapterUrlsForBook(bookUrl: String): List<String>
 
+    @Query("SELECT DISTINCT bookUrl FROM review_cache")
+    fun cachedBookUrls(): List<String>
+
     @Query("SELECT chapterUrl, COUNT(*) AS count FROM review_cache WHERE bookUrl = :bookUrl GROUP BY chapterUrl")
     fun chapterCountsForBook(bookUrl: String): List<ReviewChapterCount>
 
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM review_cache WHERE bookUrl = :bookUrl")
     fun totalBytesForBook(bookUrl: String): Long
 
+    @Query("SELECT COUNT(*) FROM review_cache WHERE bookUrl = :bookUrl")
+    fun countForBook(bookUrl: String): Int
+
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM review_cache")
     fun totalBytesAll(): Long
-
-    @Query(
-        """UPDATE review_cache
-        SET savedAt = CASE WHEN savedAt < :savedAt THEN :savedAt ELSE savedAt END
-        WHERE cacheKey = :cacheKey"""
-    )
-    fun touchSavedAt(cacheKey: String, savedAt: Long): Int
 
     @Query("UPDATE review_cache SET lastAccessAt = :lastAccessAt WHERE cacheKey = :cacheKey")
     fun touchLastAccessAt(cacheKey: String, lastAccessAt: Long): Int

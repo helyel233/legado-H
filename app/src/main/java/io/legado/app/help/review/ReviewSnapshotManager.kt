@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeout
 object ReviewSnapshotManager {
 
     /** 评论网络打开链路有本地快照时的网络加载上限。 */
-    const val NETWORK_FALLBACK_LOAD_TIMEOUT_MS = 5_000L
+    const val NETWORK_FALLBACK_LOAD_TIMEOUT_MS = 2_000L
 
     /** 单个按钮解析评论页地址的超时。 */
     private const val RESOLVE_TIMEOUT_MS = 20_000L

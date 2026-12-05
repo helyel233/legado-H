@@ -8,21 +8,21 @@ import org.junit.Test
 class ReviewOpenModePolicyTest {
 
     @Test
-    fun offlineModeBlocksNetworkWhenSnapshotMissingAndOpensOfflineWhenHit() {
+    fun snapshotFirstFallsBackToNetworkWhenSnapshotMissing() {
         assertEquals(
-            BookImgClick.OpenAction.BLOCK_NO_SNAPSHOT,
-            BookImgClick.decideOpenAction(AppConfig.ReviewOpenMode.OFFLINE, hasSnapshot = false),
+            BookImgClick.OpenAction.OPEN_NETWORK,
+            BookImgClick.decideOpenAction(AppConfig.ReviewOpenMode.SNAPSHOT_FIRST, hasSnapshot = false),
         )
         assertEquals(
-            BookImgClick.OpenAction.OPEN_SNAPSHOT_OFFLINE,
-            BookImgClick.decideOpenAction(AppConfig.ReviewOpenMode.OFFLINE, hasSnapshot = true),
+            BookImgClick.OpenAction.OPEN_SNAPSHOT,
+            BookImgClick.decideOpenAction(AppConfig.ReviewOpenMode.SNAPSHOT_FIRST, hasSnapshot = true),
         )
     }
 
     @Test
     fun snapshotFirstAndNetworkModesKeepExistingFallbackSemantics() {
         assertEquals(
-            BookImgClick.OpenAction.OPEN_SNAPSHOT_AND_REFRESH,
+            BookImgClick.OpenAction.OPEN_SNAPSHOT,
             BookImgClick.decideOpenAction(AppConfig.ReviewOpenMode.SNAPSHOT_FIRST, hasSnapshot = true),
         )
         assertEquals(
@@ -42,8 +42,8 @@ class ReviewOpenModePolicyTest {
     @Test
     fun normalizeReviewOpenModeMapsLegacyAndUnknownValuesCleanly() {
         assertEquals(
-            AppConfig.ReviewOpenMode.OFFLINE,
-            ReviewOpenModePolicy.normalize(AppConfig.ReviewOpenMode.OFFLINE),
+            AppConfig.ReviewOpenMode.SNAPSHOT_FIRST,
+            ReviewOpenModePolicy.normalize("offline"),
         )
         assertEquals(
             AppConfig.ReviewOpenMode.SNAPSHOT_FIRST,

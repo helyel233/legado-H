@@ -118,11 +118,11 @@ import io.legado.app.data.entities.Book
 import io.legado.app.help.review.REVIEW_ERROR_BRIDGE_NAME
 import io.legado.app.help.review.ReviewErrorKind
 import io.legado.app.help.review.ReviewErrorPageContent
-import io.legado.app.help.review.ReviewLiteTemplate
 import io.legado.app.help.review.ReviewParaContentInjector
 import io.legado.app.help.review.ReviewSnapshotManager
 import io.legado.app.help.review.ReviewSnapshotRefreshPolicy
 import io.legado.app.help.review.ReviewSnapshotStore
+import io.legado.app.help.book.BookImgClick
 import io.legado.app.help.review.SyntheticParaContent
 import io.legado.app.help.review.classifyReviewError
 import io.legado.app.help.review.reviewErrorPageHtml
@@ -174,12 +174,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
     }
 
     /**
-     * “快照优先”模式的后台网络刷新器：返回最新在线评论页 (url, html)，
-     * 加载成功后覆盖当前快照；失败/超时返回 null 则继续停留快照。
-     */
-    private var networkRefresher: (suspend () -> Pair<String, String>?)? = null
-
-    /**
      * “网络优先”模式的兜底快照：网络加载失败/超时时切换为本地快照。
      */
     private var fallbackHtml: String? = null
@@ -198,6 +192,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
 
     /** 快照抓取时间（savedAt）：徽章显示「快照 · N 前」用，0 = 未知只显示「快照」 */
     private var snapshotSavedAt = 0L
+    private var pausesReviewPrefetch = false
 
     /** 兜底快照的抓取时间：网络失败切快照时快照身份可能缺失，单独随 fallbackHtml 传入 */
     private var fallbackSnapshotSavedAt = 0L
@@ -342,7 +337,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         config: String? = null,
         webViewSession: CommentWebViewSession? = null,
         onDismiss: (() -> Unit)? = null,
-        networkRefresher: (suspend () -> Pair<String, String>?)? = null,
         fallbackHtml: String? = null,
         fallbackSavedAt: Long = 0L,
         offlineOnly: Boolean = false,
@@ -357,7 +351,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
     ) : this() {
         this.webViewSession = webViewSession
         this.onDismissAction = onDismiss
-        this.networkRefresher = networkRefresher
         this.fallbackHtml = fallbackHtml
         this.fallbackSnapshotSavedAt = fallbackSavedAt
         // 调用方（快照点击链路，已在 IO 协程）可预先写盘传入引用，
@@ -469,6 +462,10 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
 
     override fun onStart() {
         super.onStart()
+        if (!pausesReviewPrefetch) {
+            pausesReviewPrefetch = true
+            ReviewWindowPrefetcher.setWindowPrefetchPaused(true)
+        }
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (arguments?.getString("config").isNullOrBlank() && isSnapshotLaunch(arguments)) {
             expandSnapshotSheet(force = true)
@@ -478,6 +475,11 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         lease.scope.launch(Dispatchers.Main) {
             if (ownsLease(lease)) applyPendingConfig()
         }
+    }
+
+    override fun onStop() {
+        releaseReviewPrefetchPause()
+        super.onStop()
     }
 
     override fun show(manager: FragmentManager, tag: String?) {
@@ -987,15 +989,8 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                             else JS_URL + html
                         }
                         if (displayingSnapshotHtml) {
-                            ReviewLiteTemplate.apply(
-                                spliced,
-                                AppConfig.isNightTheme,
-                                snapshotAccentHex(),
-                                offlineMode = offlineMode,
-                            )
-                        } else {
-                            spliced
-                        }
+                            reviewResourceBook?.let { ReviewSnapshotStore.injectStyle(it, spliced) } ?: spliced
+                        } else spliced
                     }
                     Triple(analyzeUrl.url, analyzeUrl.headerMap, spliceHtml)
                 }
@@ -1023,114 +1018,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                     }
                 }
                 currentWebView.clearHistory()
-                // “快照优先”：快照先显示，后台抓取最新评论页并与当前展示快照比对内容摘要。
-                // 无实质变化时仅静默刷新元数据时间戳，不再触发 loadDataWithBaseURL 整页重绘闪烁；
-                // 若检测到有效评论更新：用户未在打字/二级页时自动切换并尽量还原滚动位置，
-                // 否则回退展示顶部更新提示条由用户决定；回写快照库前先清洗并校验不截断旧快照。
-                val refresher = networkRefresher
-                if (refresher != null) {
-                    lease.scope.launch(IO) {
-                        val refreshed = runCatching { refresher() }.getOrNull() ?: return@launch
-                        val evaluation = withContext(Dispatchers.Default) {
-                            ReviewSnapshotRefreshPolicy.evaluateRefreshDetail(
-                                displayedDocumentHtml,
-                                refreshed.second
-                            )
-                        }
-                        if (evaluation.decision == ReviewSnapshotRefreshPolicy.RefreshDecision.NO_CHANGE) {
-                            val now = System.currentTimeMillis()
-                            val book = reviewResourceBook
-                            val chUrl = snapshotChapterUrl
-                            val btnSrc = snapshotButtonSrc
-                            if (book != null && !chUrl.isNullOrBlank() && !btnSrc.isNullOrBlank()) {
-                                ReviewSnapshotStore.touchSavedAt(book, chUrl, btnSrc, now)
-                            }
-                            withContext(Dispatchers.Main) {
-                                if (ownsLease(lease) && isAdded && !isHidden) {
-                                    snapshotSavedAt = now
-                                    updateSourceBadge()
-                                }
-                            }
-                            return@launch
-                        }
-                        val reloadUrl = refreshed.first.ifBlank { document.first }
-                        val canAutoSwitchContent =
-                            evaluation.refreshedIsCommentPage &&
-                                withContext(Dispatchers.Default) {
-                                    ReviewSnapshotRefreshPolicy.shouldOverwriteSnapshot(
-                                        displayedDocumentHtml,
-                                        evaluation.refreshedCardCount
-                                    )
-                                }
-                        val action = withContext(Dispatchers.Main) {
-                            if (!ownsLease(lease) || !isAdded || isHidden || displayingErrorPage) {
-                                return@withContext null
-                            }
-                            val canGoBack = ::currentWebView.isInitialized && currentWebView.canGoBack()
-                            val busy = if (!canAutoSwitchContent || canGoBack) {
-                                true
-                            } else {
-                                withTimeoutOrNull(300L) {
-                                    runCatching { isUserBusyInWebView(lease) }.getOrDefault(true)
-                                } ?: true
-                            }
-                            val decided = ReviewSnapshotRefreshPolicy.decideRefreshUiAction(
-                                evaluation = evaluation,
-                                canAutoSwitchContent = canAutoSwitchContent,
-                                canGoBack = canGoBack,
-                                isUserBusy = busy,
-                            )
-                            pendingNetworkRefresh = reloadUrl to refreshed.second
-                            if (decided == ReviewSnapshotRefreshPolicy.RefreshUiAction.AUTO_SWITCH) {
-                                applyPendingNetworkRefresh()
-                            } else {
-                                showUpdateBanner()
-                            }
-                            decided
-                        }
-                        val switched = action == ReviewSnapshotRefreshPolicy.RefreshUiAction.AUTO_SWITCH
-                        if (switched) {
-                            val book = reviewResourceBook
-                            val chUrl = snapshotChapterUrl
-                            val btnSrc = snapshotButtonSrc
-                            if (book != null && !chUrl.isNullOrBlank() && !btnSrc.isNullOrBlank()) {
-                                runCatching {
-                                    val existing = ReviewSnapshotStore.getByKey(book, chUrl, btnSrc)
-                                    if (existing != null &&
-                                        ReviewSnapshotRefreshPolicy.shouldOverwriteSnapshot(
-                                            existing.html,
-                                            evaluation.refreshedCardCount,
-                                            evaluation.refreshedReplyItemCount,
-                                            AppConfig.cacheReviewReplies,
-                                        )
-                                    ) {
-                                        val sanitizedHtml = withContext(Dispatchers.Default) {
-                                            ReviewSnapshotRefreshPolicy.sanitizeForSnapshot(
-                                                refreshed.second,
-                                                reloadUrl,
-                                                AppConfig.cacheReviewReplies
-                                            )
-                                        }
-                                        if (sanitizedHtml.isNotBlank()) {
-                                            val now = System.currentTimeMillis()
-                                            ReviewSnapshotStore.put(
-                                                book,
-                                                existing.copy(
-                                                    url = reloadUrl,
-                                                    html = sanitizedHtml,
-                                                    savedAt = now,
-                                                    downloadEngine = "web",
-                                                )
-                                            )
-                                        }
-                                    }
-                                }.onFailure { error ->
-                                    AppLog.put("段评自动切换后回写快照失败：${error.localizedMessage}", error)
-                                }
-                            }
-                        }
-                    }
-                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -1453,7 +1340,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
 
     private fun isReviewSheetContext(args: Bundle? = arguments): Boolean {
         return displayingSnapshotHtml ||
-            networkRefresher != null ||
             fallbackHtml != null ||
             reviewResourceBook != null ||
             syntheticParaContent != null ||
@@ -1492,56 +1378,92 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     }
 
-    /**
-     * 检测用户当前是否在评论页内输入（聚焦输入框/可编辑节点）或正打开评论输入弹窗。
-     * 若处于交互忙态，后台刷新回退为顶部提示条，避免整页重载清空草稿。
-     */
-    private suspend fun isUserBusyInWebView(lease: WebViewRequestLifecycle): Boolean {
-        if (!::currentWebView.isInitialized || !ownsLease(lease)) return true
-        val js = """(() => {
-            try {
-                const el = document.activeElement;
-                const tag = el && el.tagName ? el.tagName.toUpperCase() : '';
-                const editing = tag === 'INPUT' || tag === 'TEXTAREA' || (el && el.isContentEditable === true);
-                const modal = document.getElementById('commentModalOverlay');
-                const modalOpen = !!(modal && getComputedStyle(modal).display !== 'none' && getComputedStyle(modal).visibility !== 'hidden');
-                return editing || modalOpen;
-            } catch (e) {
-                return false;
-            }
-        })()""".trimIndent()
-        return suspendCancellableCoroutine { cont ->
-            currentWebView.evaluateJavascript(js) { raw ->
-                if (cont.isActive) {
-                    cont.resume(raw?.trim()?.equals("true", ignoreCase = true) == true)
-                }
-            }
-        }
-    }
-
     private fun applyPendingNetworkRefresh() {
         val refresh = pendingNetworkRefresh ?: return
         val lease = requestLifecycle?.takeIf(::ownsLease) ?: return
-        hideUpdateBanner()
-        val wasSnapshot = displayingSnapshotHtml
-        displayingSnapshotHtml = false
-        updateSourceBadge()
-        if (wasSnapshot && !displayingErrorPage) {
-            activity?.toastOnUi(getString(R.string.review_snapshot_updated_toast))
-        }
         val (reloadUrl, newHtml) = refresh
-        displayedDocumentHtml = newHtml
-        currentWebView.evaluateJavascript("window.scrollY") { value ->
-            if (!ownsLease(lease)) return@evaluateJavascript
-            pendingRestoreScrollY = value?.trim()?.toFloatOrNull()?.toInt() ?: -1
-            needClearHistory = true
-            currentWebView.loadDataWithBaseURL(
-                reloadUrl,
-                newHtml,
-                "text/html",
-                "utf-8",
-                reloadUrl
-            )
+        val existingHtml = displayedDocumentHtml.orEmpty()
+        lease.scope.launch(IO) {
+            val (cardCount, replyCount) = withContext(Dispatchers.Default) {
+                ReviewSnapshotRefreshPolicy.countCardsAndReplies(newHtml)
+            }
+            val passesVisibleGate = withContext(Dispatchers.Default) {
+                ReviewSnapshotRefreshPolicy.shouldOverwriteSnapshot(
+                    existingHtml,
+                    cardCount,
+                    replyCount,
+                    AppConfig.cacheReviewReplies,
+                )
+            }
+            if (!passesVisibleGate) {
+                AppLog.putDebug("评论后台续载内容未通过卡数门，取消切换：$reloadUrl")
+                withContext(Dispatchers.Main) { hideUpdateBanner() }
+                return@launch
+            }
+            val book = reviewResourceBook
+            val chapterUrl = snapshotChapterUrl
+            val buttonSrc = snapshotButtonSrc
+            if (book != null && !chapterUrl.isNullOrBlank() && !buttonSrc.isNullOrBlank()) {
+                runCatching {
+                    val existing = ReviewSnapshotStore.getByKey(book, chapterUrl, buttonSrc)
+                    if (existing != null && ReviewSnapshotRefreshPolicy.shouldOverwriteSnapshot(
+                            existing.html,
+                            cardCount,
+                            replyCount,
+                            AppConfig.cacheReviewReplies,
+                        )
+                    ) {
+                        val styleHash = Regex(
+                            """<!--\s*legado-review-style:([a-fA-F0-9]{12})\s*-->"""
+                        ).find(existing.html)?.groupValues?.getOrNull(1)
+                        val sanitized = withContext(Dispatchers.Default) {
+                            ReviewSnapshotRefreshPolicy.sanitizeForSnapshot(
+                                newHtml,
+                                reloadUrl,
+                                AppConfig.cacheReviewReplies,
+                                styleHash?.let { "legado-review-style:$it" },
+                            )
+                        }
+                        ReviewSnapshotStore.put(
+                            book,
+                            existing.copy(
+                                url = reloadUrl,
+                                html = sanitized,
+                                savedAt = System.currentTimeMillis(),
+                                downloadEngine = ReviewSnapshotStore.ENGINE_WEB_V3,
+                            ),
+                        )
+                    }
+                }.onFailure { error ->
+                    AppLog.put("评论后台续载回写快照失败：${error.localizedMessage}", error)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (!ownsLease(lease) || !isAdded || isHidden) return@withContext
+                hideUpdateBanner()
+                val wasSnapshot = displayingSnapshotHtml
+                offlineMode = false
+                displayingSnapshotHtml = false
+                currentWebView.settings.configureOfflineResourceLoading(false)
+                attachOnlineJsBridges(arguments?.getInt("bookType", 0) ?: 0, lease)
+                updateSourceBadge()
+                if (wasSnapshot && !displayingErrorPage) {
+                    activity?.toastOnUi(getString(R.string.review_snapshot_updated_toast))
+                }
+                displayedDocumentHtml = newHtml
+                currentWebView.evaluateJavascript("window.scrollY") { value ->
+                    if (!ownsLease(lease)) return@evaluateJavascript
+                    pendingRestoreScrollY = value?.trim()?.toFloatOrNull()?.toInt() ?: -1
+                    needClearHistory = true
+                    currentWebView.loadDataWithBaseURL(
+                        reloadUrl,
+                        newHtml,
+                        "text/html",
+                        "utf-8",
+                        reloadUrl,
+                    )
+                }
+            }
         }
     }
 
@@ -1620,20 +1542,24 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             currentWebView.removeJavascriptInterface(nameSource)
             currentWebView.removeJavascriptInterface(nameCache)
         } else {
-            source?.let { source ->
-                val token = WebJsExtensions.newBridgeToken()
-                webJsBridgeToken = token
-                (activity as? AppCompatActivity)?.let { currentActivity ->
-                    val webJsExtensions =
-                        WebJsExtensions(
-                            source, currentActivity, currentWebView, bookType,
-                            callback = this, requestLifecycle = lease, bridgeToken = token
-                        )
-                    currentWebView.addJavascriptInterface(webJsExtensions, nameJava)
-                }
-                currentWebView.addJavascriptInterface(WebJsExtensions.SourceBridge(source, token), nameSource)
-                currentWebView.addJavascriptInterface(WebJsExtensions.CacheBridge(token), nameCache)
+            attachOnlineJsBridges(bookType, lease)
+        }
+    }
+
+    private fun attachOnlineJsBridges(bookType: Int, lease: WebViewRequestLifecycle) {
+        source?.let { source ->
+            val token = WebJsExtensions.newBridgeToken()
+            webJsBridgeToken = token
+            (activity as? AppCompatActivity)?.let { currentActivity ->
+                val webJsExtensions =
+                    WebJsExtensions(
+                        source, currentActivity, currentWebView, bookType,
+                        callback = this, requestLifecycle = lease, bridgeToken = token
+                    )
+                currentWebView.addJavascriptInterface(webJsExtensions, nameJava)
             }
+            currentWebView.addJavascriptInterface(WebJsExtensions.SourceBridge(source, token), nameSource)
+            currentWebView.addJavascriptInterface(WebJsExtensions.CacheBridge(token), nameCache)
         }
     }
 
@@ -1671,25 +1597,13 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         fallbackTimeoutRunnable = null
     }
 
-    private fun snapshotAccentHex(): String {
-        return runCatching {
-            val color = context?.accentColor ?: return "#3B82F6"
-            String.format("#%06X", 0xFFFFFF and color)
-        }.getOrDefault("#3B82F6")
-    }
-
     /** 网络优先兑底：网络加载失败/真正超时后切换为本地评论快照 */
     private fun applyFallbackSnapshot() {
         val rawHtml = fallbackHtml ?: return
         if (fallbackApplied) return
         fallbackApplied = true
         cancelFallbackTimeout()
-        val html = ReviewLiteTemplate.apply(
-            rawHtml,
-            AppConfig.isNightTheme,
-            snapshotAccentHex(),
-            offlineMode = true,
-        )
+        val html = reviewResourceBook?.let { ReviewSnapshotStore.injectStyle(it, rawHtml) } ?: rawHtml
         // 兑底快照属于离线内容：切换后禁止一切网络请求
         offlineMode = true
         markDisplayingSnapshot(fallbackSnapshotSavedAt)
@@ -1711,6 +1625,51 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             "utf-8",
             null
         )
+        launchBackgroundRefreshAfterFallback(rawHtml)
+    }
+
+    private fun launchBackgroundRefreshAfterFallback(existingHtml: String) {
+        val book = reviewResourceBook ?: return
+        val chapterUrl = snapshotChapterUrl?.takeIf { it.isNotBlank() } ?: return
+        val buttonSrc = snapshotButtonSrc?.takeIf { it.isNotBlank() } ?: return
+        val bookSource = source as? io.legado.app.data.entities.BookSource ?: return
+        val lease = requestLifecycle?.takeIf(::ownsLease) ?: return
+        val refreshUrl = currentWebView.url
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: arguments?.getString("url").orEmpty()
+        lease.scope.launch(IO) {
+            val refreshed = try {
+                BookImgClick.fetchOnlineHtml(refreshUrl, bookSource)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                AppLog.put("评论后台续载失败：$refreshUrl", error)
+                null
+            } ?: run {
+                AppLog.putDebug("评论后台续载没有获取到 HTML：$refreshUrl")
+                return@launch
+            }
+            val (cardCount, replyCount) = withContext(Dispatchers.Default) {
+                ReviewSnapshotRefreshPolicy.countCardsAndReplies(refreshed.second)
+            }
+            val canOfferUpdate = withContext(Dispatchers.Default) {
+                ReviewSnapshotRefreshPolicy.shouldOverwriteSnapshot(
+                    existingHtml,
+                    cardCount,
+                    replyCount,
+                    AppConfig.cacheReviewReplies,
+                )
+            }
+            if (!canOfferUpdate) {
+                AppLog.putDebug("评论后台续载内容未通过卡数门，不展示更新提示：$refreshUrl")
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (!ownsLease(lease) || !isAdded || isHidden || displayingErrorPage) return@withContext
+                pendingNetworkRefresh = refreshed
+                showUpdateBanner()
+            }
+        }
     }
 
     /**
@@ -1820,7 +1779,14 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         onDismissAction = null
     }
 
+    private fun releaseReviewPrefetchPause() {
+        if (!pausesReviewPrefetch) return
+        pausesReviewPrefetch = false
+        ReviewWindowPrefetcher.setWindowPrefetchPaused(false)
+    }
+
     override fun onDestroyView() {
+        releaseReviewPrefetchPause()
         pendingNetworkRefresh = null
         displayedDocumentHtml = null
         closeViewRequests()
@@ -1853,6 +1819,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
     }
 
     override fun onDismiss(dialog: DialogInterface) {
+        releaseReviewPrefetchPause()
         if (dialog === this.dialog) {
             closeViewRequests()
             notifyDismissAction()

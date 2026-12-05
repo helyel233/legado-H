@@ -15,6 +15,7 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.book.library.LibraryCloudSync
 import io.legado.app.help.review.ReviewSnapshotStore
+import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.help.search.LibrarySearchIndexer
 import io.legado.app.help.config.AppConfig
 import io.legado.app.model.analyzeRule.AnalyzeUrl
@@ -250,6 +251,7 @@ object BookHelp {
             LibraryCloudSync.enqueueUpload(book, bookChapter, content)
             //saveImages(bookSource, book, bookChapter, content)
             postEvent(EventBus.SAVE_CONTENT, Pair(book, bookChapter))
+            ReviewWindowPrefetcher.onChapterSaved(book, bookChapter)
         } catch (e: Exception) {
             e.printStackTrace()
             AppLog.put("保存正文失败 ${book.name} ${bookChapter.title}", e)
