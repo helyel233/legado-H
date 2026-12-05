@@ -54,6 +54,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.dialog.TextDialog
+import io.legado.app.utils.LogRedactor
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
@@ -95,7 +96,7 @@ class DebugLogDialog : ComposeDialogFragment() {
             event.url?.let { append("\nURL: $it") }
             append("\n\n${event.message}")
             event.detail?.let { append("\n\n$it") }
-            event.throwable?.let { append("\n\n${it.stackTraceToString()}") }
+            event.throwable?.let { append("\n\n${LogRedactor.redactThrowable(it)}") }
         }
     }
 

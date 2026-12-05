@@ -3,6 +3,7 @@ package io.legado.app.data.repository.debug
 import io.legado.app.model.debug.DebugCategory
 import io.legado.app.model.debug.DebugEvent
 import io.legado.app.model.debug.DebugLevel
+import io.legado.app.utils.LogRedactor
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,8 +48,9 @@ object DebugEventCenter {
 
     suspend fun emit(event: DebugEvent) {
         val boundedEvent = event.copy(
-            message = event.message.limitForEvent(MAX_MESSAGE_CHARS),
-            detail = event.detail?.limitForEvent(MAX_DETAIL_CHARS)
+            message = LogRedactor.redact(event.message).limitForEvent(MAX_MESSAGE_CHARS),
+            url = event.url?.let(LogRedactor::redact),
+            detail = event.detail?.let(LogRedactor::redact)?.limitForEvent(MAX_DETAIL_CHARS)
         )
         synchronized(_events) {
             _events.addFirst(boundedEvent)
@@ -119,7 +121,7 @@ object DebugEventCenter {
                     event.duration?.let { append("耗时: ${it}ms\n") }
                     event.sourceName?.let { append("书源: $it\n") }
                     event.detail?.let { append("\n详情:\n$it\n") }
-                    event.throwable?.let { append("\n异常:\n${it.stackTraceToString()}\n") }
+                    event.throwable?.let { append("\n异常:\n${LogRedactor.redactThrowable(it)}\n") }
                     append("\n")
                 }
             }

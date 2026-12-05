@@ -37,6 +37,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.dialog.TextDialog
+import io.legado.app.utils.LogRedactor
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.showDialogFragment
 import java.util.Date
@@ -82,13 +83,13 @@ class AppLogDialog : ComposeDialogFragment() {
                                 ) { _, item ->
                                     LogItem(
                                         time = LogUtils.logTimeFormat.format(Date(item.first)),
-                                        message = item.second,
+                                        message = LogRedactor.redact(item.second),
                                         throwable = item.third,
                                         style = style,
                                         onClick = {
                                             item.third?.let { throwable ->
                                                 fragment.showDialogFragment(
-                                                    TextDialog("Log", throwable.stackTraceToString())
+                                                    TextDialog("Log", LogRedactor.redactThrowable(throwable).orEmpty())
                                                 )
                                             }
                                         }
