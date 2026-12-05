@@ -4,6 +4,13 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.7.3 · 2026/12/05**
+
+- AppLog 与调试日志导出会隐藏密码、令牌等敏感信息
+- 移除全局 Cronet TLS 绕过，WebView 与 WebSocket 改用平台证书校验
+- 从书架移除在线书籍时同步清理其离线章节缓存
+- 导入书源时过滤空或无效条目；连续导入会清理旧状态，不再显示过期结果
+
 **vH.3.7.2 · 2026/12/05**
 
 - 评论快照样式注入统一到 SnapshotStore 一套实现（删除轻量模板），并保留内联 data: 图片不被清洗掉
