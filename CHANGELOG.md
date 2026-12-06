@@ -1,5 +1,29 @@
 # 更新日志
 
+## 3.8.2 版（2026-12-06）
+
+性能与可靠性批次：启动任务错峰与每日维护节流、内存压力分级回收、云端阅读进度区分「未找到 / 拉取失败」避免旧进度覆盖本地，探索页玻璃背景加签名复用。**仅修复与优化 → patch + 1。**
+
+### 优化
+
+- **启动错峰**：Cronet 预下载、中文字典预加载、云端进度下载统一延后 2 秒，避开首屏 Room 查询与封面解码高峰
+- **每日维护**：新增 `StartupMaintenanceGate`，启动后错峰 4 秒并 24 小时节流一次，集中清理过期缓存、过期搜索记录、无效规则 / 缓存、备份缓存、回收站与阅读背景缓存（手动清缓存不受节流影响）
+- **内存回收**：新增 `AppMemoryTrimPolicy`，`onTrimMemory` 按 MODERATE / AGGRESSIVE 分级 trim Glide，严重时 `clearMemory`
+- **探索页**：`shouldRebindGlassBackground` 让标题与子控件只在玻璃签名变化时重绑；内存压力时清理 `needSave=false` 的浏览数据
+
+### 修复
+
+- **云端进度同步**：WebDAV 404 改为抛 `ObjectNotFoundException`，进度拉取改为 `ProgressFetchResult`（Found / NotFound / Error）；新增 `CloudProgressSyncPolicy.decide`——远端更靠前才应用，否则只标记已同步，拉取失败留待重试，不再把「没有远端进度」当错误、也不会用旧进度覆盖本地
+- 进度上传 / 下载写回 `books.syncTime`；`uploadBookProgress` 改传 `Book` 实体自行取进度（ReadBook / ReadManga 调用点同步）
+
+### 测试
+
+- 新增 `AppMemoryTrimPolicyTest`、`StartupMaintenanceGateTest`、`CloudProgressSyncPolicyTest`、`ExploreGlassBindCacheTest`
+
+### 文档
+
+- 删除 8 份已落地计划文档（书源 UX、fork 移植、玻璃全 App 接入、评论缓存重写、superpowers 两份、v4 架构等），新增「性能与备份可靠性」实施计划并更新 playbook / README 链接
+
 ## 3.8.1 版（2026-12-06）
 
 阅读与书源两条主线：阅读页新增跳转历史返回，书源导入支持分组选择与重复检测；同时修复浏览器文件选择、同名不同源进度串用，并把中文断行与探索列表做了性能收口。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
