@@ -1,5 +1,34 @@
 # 更新日志
 
+## 3.8.1 版（2026-12-06）
+
+阅读与书源两条主线：阅读页新增跳转历史返回，书源导入支持分组选择与重复检测；同时修复浏览器文件选择、同名不同源进度串用，并把中文断行与探索列表做了性能收口。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
+
+### 新特性
+
+- **阅读跳转返回**：新增 `ReadJumpHistoryStack`（上限 20 条、相邻同位置去重）；目录 / 搜索跳转前记录锚点，阅读菜单与阅读页底部提示条可一键「返回跳转前位置」，退出阅读自动清空
+- **书源导入分组**：导入弹窗改为 Compose 实现，新增分组选择弹窗（已有 / 导入分组、过滤输入、恢复已选状态），分组 chip 支持批量全选
+- **重复书源检测**：新增 `BookSourceDuplicateFilter`，按 host 与同名聚类重复书源，书源管理页可选择清理冗余副本
+
+### 修复
+
+- **内置浏览器文件选择**：WebView 内 `<input type=file>` 接 `ActivityResultContracts` 打开系统文件选择器，回调只消费一次
+- **进度串用**：书身份判定抽为 `isSameBookIdentity` / `shouldCopyExistingProgress`，阅读进度只在 `bookUrl` 一致时复用
+- **导入中断**：书源导入忽略上一轮过期的异步结果
+
+### 优化
+
+- **中文断行**：`ZhLayout` 断行逻辑抽为纯函数 `computeZhLineBreaks`（无 Android 依赖、可单测），新增 `ZhLineBreaksTest`
+- **探索列表**：新增 `ExploreBindBatchPolicy` 每批 24 条绑定；书源与分类列表加 `LruCache(32)` 与并发去重，行复用时校验位置与源，异步返回不再错行注入
+
+### 测试
+
+- 新增 `ReadJumpHistoryStackTest`、`ImportSourceGroupPickerRestorationTest`、`BookSourceDuplicateFilterTest`、`ExploreSourceCacheTest`、`ZhLineBreaksTest`、`PendingFileChooserCallbackTest`、`BookIdentityTest`
+
+### 文档
+
+- `docs/book-source-ux-plan.md`、`docs/fork-porting-plan.md` 与 `docs/superpowers/plans/` 实施计划入库
+
 ## 3.7.3 版（2026-12-05）
 
 安全、书架缓存与书源导入修复。**仅修复与优化 → patch + 1。**
