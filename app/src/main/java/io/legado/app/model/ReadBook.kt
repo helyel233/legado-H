@@ -162,6 +162,7 @@ object ReadBook : CoroutineScope by MainScope() {
 
     /* 跳转进度前进度记录 */
     var lastBookProgress: BookProgress? = null
+    val jumpHistory = ReadJumpHistoryStack()
 
     /* web端阅读进度记录 */
     var webBookProgress: BookProgress? = null
@@ -382,6 +383,7 @@ object ReadBook : CoroutineScope by MainScope() {
         callBack?.upPageAnim()
         upWebBook(book)
         lastBookProgress = null
+        clearJumpHistory()
         webBookProgress = null
         TextFile.clear()
         chapterLoads.clearLoads()
@@ -395,6 +397,9 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun upData(book: Book) {
         stopReadAloudForBookSwitch(book)
+        if (ReadBook.book?.bookUrl != book.bookUrl) {
+            clearJumpHistory()
+        }
         releaseAndCancel()
         ReadBook.book = book
         refreshParagraphRuleLayoutKey()
@@ -533,6 +538,45 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun clearLastBookProgress() {
         lastBookProgress = null
+    }
+
+    fun recordJumpOrigin(
+        label: String = "",
+        chapterIndex: Int = durChapterIndex,
+        chapterPos: Int = durChapterPos
+    ): Boolean = synchronized(jumpHistory) {
+        jumpHistory.push(ReadJumpAnchor(chapterIndex, chapterPos, label))
+    }
+
+    fun clearJumpHistory() {
+        synchronized(jumpHistory) {
+            jumpHistory.clear()
+        }
+    }
+
+    fun returnToPreviousJump(): Boolean {
+        val anchor = synchronized(jumpHistory) { jumpHistory.pop() } ?: return false
+        if (!ReadBookChapterIndexPolicy.canSelect(anchor.chapterIndex, chapterSize)) {
+            return false
+        }
+        val currentBook = book
+        val callback = callBack
+        if (currentBook != null && !currentBook.isEpub && currentBook.usesDirectReader && callback != null) {
+            clearTextChapter()
+            callback.openDirectTextChapter(anchor.chapterIndex, anchor.chapterPos)
+            return true
+        }
+        durChapterIndex = anchor.chapterIndex
+        durChapterPos = anchor.chapterPos
+        saveRead()
+        clearTextChapter()
+        if (currentBook?.isEpub == true) {
+            callback?.upContent(resetPageOffset = false)
+        } else {
+            callback?.upContent()
+            loadContent(resetPageOffset = false)
+        }
+        return true
     }
 
     fun clearTextChapter() {

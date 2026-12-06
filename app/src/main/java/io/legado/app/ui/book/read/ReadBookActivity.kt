@@ -602,6 +602,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var lastReaderNightMode = AppConfig.isNightTheme
     private var epubLoadingWindow: EpubLoadingWindowOverlay? = null
     private var recoveryDismissedForErrorMsg: String? = null
+    private var jumpReturnChipDismissed = false
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -750,6 +751,15 @@ class ReadBookActivity : BaseReadBookActivity(),
                             return@withContext
                         }
                         if (target != null) {
+                            val originPos = ReadBook.durChapterPos
+                            val isSameTargetNoOp = target.chapterIndex == currentIndex &&
+                                target.fragmentId == null &&
+                                originPos == 0
+                            if (!isSameTargetNoOp && ReadBook.recordJumpOrigin(url, currentIndex, originPos)) {
+                                jumpReturnChipDismissed = false
+                                updateJumpReturnChip()
+                                upMenu()
+                            }
                             if (target.chapterIndex == currentIndex && target.fragmentId != null) {
                                 val scheduled = binding.epubReadView.navigateDirectToFragment(target.fragmentId) { success ->
                                     if (!success &&
@@ -840,6 +850,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         upScreenTimeOut()
         ReadBook.register(this)
         setupSourceRecoveryBar()
+        setupJumpReturnChip()
         viewModel.sourceSwitchRecoveryLiveData.observe(this) {
             updateRecoveryActionBar()
         }
@@ -1191,6 +1202,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
         }
+        menu.findItem(R.id.menu_jump_return)?.isVisible = !ReadBook.jumpHistory.isEmpty
         lifecycleScope.launch {
             val show = ReadBook.inBookshelf && withContext(IO) {
                 AppWebDav.isOk
@@ -1205,6 +1217,11 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_jump_return -> {
+                binding.readMenu.runMenuOut()
+                performJumpHistoryReturn()
+            }
+
             R.id.menu_change_source,
             R.id.menu_book_change_source -> {
                 binding.readMenu.runMenuOut()
@@ -2190,6 +2207,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         loadStates = true
         runOnUiThread {
             updateRecoveryActionBar()
+            updateJumpReturnChip()
         }
     }
 
@@ -2258,6 +2276,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     onFinish = {
                         if (relativePosition == 0) {
                             upSeekBarProgress()
+                            updateJumpReturnChip()
                         }
                         loadStates = false
                         success?.invoke()
@@ -2277,6 +2296,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 preheatReviewSnapshots()
                 maybePruneOldReviewCache()
                 updateRecoveryActionBar()
+                updateJumpReturnChip()
             }
             loadStates = false
             success?.invoke()
@@ -2385,6 +2405,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             preheatReviewSnapshots()
             maybePruneOldReviewCache()
             updateRecoveryActionBar()
+            updateJumpReturnChip()
         }
         loadStates = false
     }
@@ -2662,7 +2683,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         )
         requestedReaderTemplate = baseConfig.readerTemplate
         val visualRestoreProgress = binding.epubReadView.currentPage()
-            ?.takeIf { !effectiveResetPageOffset && it.chapterIndex == chapterIndex }
+            ?.takeIf {
+                !effectiveResetPageOffset &&
+                    it.chapterIndex == chapterIndex &&
+                    (!book.isEpub || it.pageIndex == ReadBook.durChapterPos)
+            }
             ?.let { binding.epubReadView.currentDirectProgress() }
         epubCoreLoading = true
         epubCoreLoadingChapterIndex = chapterIndex
@@ -5702,6 +5727,52 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    private fun setupJumpReturnChip() = binding.run {
+        val surface = themeCardColorOrDefault()
+        val border = UiCorner.borderLineColor(this@ReadBookActivity)
+        llJumpReturnChip.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 18.dpToPx().toFloat()
+            setColor(surface)
+            setStroke(1.dpToPx(), border)
+        }
+        tvJumpReturnAction.setTextColor(accentColor)
+        tvJumpReturnDismiss.setTextColor(secondaryTextColor)
+        tvJumpReturnAction.setOnClickListener {
+            performJumpHistoryReturn()
+        }
+        tvJumpReturnDismiss.setOnClickListener {
+            jumpReturnChipDismissed = true
+            updateJumpReturnChip()
+        }
+    }
+
+    private fun updateJumpReturnChip() {
+        if (isFinishing || isDestroyed) return
+        binding.run {
+            if (ReadBook.jumpHistory.isEmpty) {
+                jumpReturnChipDismissed = false
+                llJumpReturnChip.isVisible = false
+                return
+            }
+            if (jumpReturnChipDismissed) {
+                llJumpReturnChip.isVisible = false
+                return
+            }
+            val navInset = navigationBar.height.takeIf { it > 0 } ?: 0
+            llJumpReturnChip.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = navInset + 56.dpToPx()
+            }
+            llJumpReturnChip.isVisible = true
+        }
+    }
+
+    private fun performJumpHistoryReturn() {
+        ReadBook.returnToPreviousJump()
+        updateJumpReturnChip()
+        upMenu()
+    }
+
     override fun changeSourceSingle() {
         lifecycleScope.launch {
             val book = ReadBook.book ?: return@launch
@@ -5947,6 +6018,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         epubHostOverlaySettleRunnable = null
         if (!isChangingConfigurations) {
             ReadAloudAppCapsuleHost.updateReadBookPanelActive(false)
+            ReadBook.clearJumpHistory()
         }
         clearRestoreProcessState()
         super.onDestroy()

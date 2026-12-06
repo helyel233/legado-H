@@ -3522,4 +3522,14 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="review_update_banner_action">点击更新</string>
     <string name="code_view">查看代码</string>
     <string name="code_edit">编辑代码</string>
+
+    <string name="incoming_source_groups">自带分组</string>
+    <string name="existing_source_groups">已有分组</string>
+    <string name="filter_or_input_group_hint">输入新分组或筛选已有分组</string>
+    <string name="no_matching_groups">没有匹配的分组</string>
+    <string name="duplicate_book_source">重复书源</string>
+    <string name="select_redundant_sources">选中冗余副本</string>
+    <string name="duplicate_cluster_host">%1$s（%2$d 条）</string>
+    <string name="duplicate_cluster_name">同名：%1$s（%2$d 条）</string>
+    <string name="jump_return_origin">返回原位置</string>
 </resources>

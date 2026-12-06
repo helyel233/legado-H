@@ -45,6 +45,12 @@
     </group>
 
     <item
+        android:id="@+id/menu_jump_return"
+        android:title="@string/jump_return_origin"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_add_bookmark"
         android:title="@string/bookmark_add"
         app:showAsAction="never" />
