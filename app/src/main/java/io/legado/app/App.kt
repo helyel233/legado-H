@@ -8,8 +8,11 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.StrictMode
 import android.util.Log
+import com.bumptech.glide.Glide
 import com.github.liuyueyi.quick.transfer.constants.TransType
 import com.jeremyliao.liveeventbus.LiveEventBus
 import com.jeremyliao.liveeventbus.logger.DefaultLogger
@@ -36,9 +39,13 @@ import io.legado.app.data.entities.rule.ExploreRule
 import io.legado.app.data.entities.rule.SearchRule
 import io.legado.app.help.AppFreezeMonitor
 import io.legado.app.help.AppCloudStorage
+import io.legado.app.help.AppMemoryTrimPolicy
 import io.legado.app.help.CrashHandler
 import io.legado.app.help.DefaultData
+import io.legado.app.help.MemoryTrimTier
+import io.legado.app.help.StartupMaintenanceGate
 import io.legado.app.ui.debuglog.DebugFloatingBallManager
+import io.legado.app.ui.main.explore.ExploreAdapter
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
@@ -73,7 +80,9 @@ import io.legado.app.utils.LogUtils
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.isDebuggable
+import io.legado.app.utils.putPrefLong
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -154,8 +164,6 @@ class App : Application() {
             LogUtils.init(this@App)
             LogUtils.d("App", "onCreate")
             LogUtils.logDeviceInfo()
-            //预下载Cronet so
-            Cronet.preDownload()
             createNotificationChannels()
             LiveEventBus.config()
                 .lifecycleObserverAlwaysActive(true)
@@ -174,37 +182,84 @@ class App : Application() {
             CoverCollectionManager.preloadSelectedAssignmentsAsync()
             //启动书架状态匹配器（聚合主页等页面判断书籍是否在书架）
             BookshelfMatcher.start()
-            //清除过期数据
-            appDb.cacheDao.clearDeadline(System.currentTimeMillis())
-            if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
-                val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
-                appDb.searchBookDao.clearExpired(clearTime)
-            }
-            appDb.searchBookDao.clearUnsafeRows()
-            RuleBigDataHelp.clearInvalid()
-            BookHelp.clearInvalidCache()
-            Backup.clearCache()
-            SourceRecycleBinHelp.cleanupExpired()
-            ReadBookConfig.clearBgAndCache()
-//            ThemeConfig.clearBg() //每次手动切换主题时清理多余图片
-            //初始化简繁转换引擎
-            when (AppConfig.chineseConverterType) {
-                1 -> {
-                    ChineseUtils.fixT2sDict()
-                    ChineseUtils.preLoad(true, TransType.TRADITIONAL_TO_SIMPLE)
-                }
-
-                2 -> ChineseUtils.preLoad(true, TransType.SIMPLE_TO_TRADITIONAL)
-            }
-            //调整排序序号
-            SourceHelp.adjustSortNumber()
-            //同步阅读记录
-            if (AppConfig.syncBookProgress) {
-                AppCloudStorage.downloadAllBookProgress()
-            }
             AutoTaskService.restoreSchedule(appCtx)
+
+            // 延后非首屏任务：避开首屏书架 Room 查询与封面解码高峰
+            launch(Dispatchers.IO) {
+                delay(2_000L)
+                runCatching { Cronet.preDownload() }
+                runCatching {
+                    when (AppConfig.chineseConverterType) {
+                        1 -> {
+                            ChineseUtils.fixT2sDict()
+                            ChineseUtils.preLoad(true, TransType.TRADITIONAL_TO_SIMPLE)
+                        }
+
+                        2 -> ChineseUtils.preLoad(true, TransType.SIMPLE_TO_TRADITIONAL)
+                    }
+                }
+                if (AppConfig.syncBookProgress) {
+                    runCatching { AppCloudStorage.downloadAllBookProgress() }
+                        .onFailure {
+                            if (it is CancellationException) throw it
+                            AppLog.put("启动同步阅读进度失败\n${it.localizedMessage}", it)
+                        }
+                }
+            }
+
+            // 每日维护层：错峰 4 秒 + 24 小时节流，避开首屏锁竞争（手动清缓存不受节流影响）
+            launch(Dispatchers.IO) {
+                delay(4_000L)
+                val nowMs = System.currentTimeMillis()
+                val lastRunAtMs = getPrefLong(PREF_LAST_MAINTENANCE_RUN_AT, 0L)
+                if (!StartupMaintenanceGate.shouldRun(lastRunAtMs, nowMs)) return@launch
+                runCatching {
+                    appDb.cacheDao.clearDeadline(nowMs)
+                    if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+                        val clearTime = nowMs - TimeUnit.DAYS.toMillis(1)
+                        appDb.searchBookDao.clearExpired(clearTime)
+                    }
+                    appDb.searchBookDao.clearUnsafeRows()
+                    RuleBigDataHelp.clearInvalid()
+                    BookHelp.clearInvalidCache()
+                    Backup.clearCache()
+                    SourceRecycleBinHelp.cleanupExpired()
+                    ReadBookConfig.clearBgAndCache()
+                    SourceHelp.adjustSortNumber()
+                    putPrefLong(PREF_LAST_MAINTENANCE_RUN_AT, System.currentTimeMillis())
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    AppLog.put("启动定时维护任务失败\n${it.localizedMessage}", it)
+                }
+            }
         }
         UiPerfMetrics.markAppColdStartEnd()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val tier = AppMemoryTrimPolicy.classify(level)
+        val glideTrim = {
+            runCatching {
+                val glide = Glide.get(this)
+                glide.trimMemory(level)
+                if (tier == MemoryTrimTier.AGGRESSIVE) {
+                    glide.clearMemory()
+                }
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            glideTrim()
+        } else {
+            Handler(Looper.getMainLooper()).post { glideTrim() }
+        }
+        if (tier != MemoryTrimTier.NONE) {
+            ExploreAdapter.trimMemory(aggressive = tier == MemoryTrimTier.AGGRESSIVE)
+        }
+    }
+
+    companion object {
+        private const val PREF_LAST_MAINTENANCE_RUN_AT = "startupLastMaintenanceRunAt"
     }
 
     private fun repairReaderDataBeforeUi() {
