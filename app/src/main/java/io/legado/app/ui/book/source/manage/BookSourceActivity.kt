@@ -10,10 +10,16 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -71,6 +77,7 @@ import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixActionRow
+import io.legado.app.ui.widget.compose.LocalLayoutTokens
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.replaceByIndex
 import io.legado.app.ui.widget.compose.replaceFirst
@@ -143,6 +150,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     private val searchQueryState = mutableStateOf("")
     private val showSourceHostState = mutableStateOf(false)
     private val sourceHostHeaders = mutableStateMapOf<String, String?>()
+    private val redundantDuplicateUrlsState = mutableStateOf<Set<String>>(emptySet())
+    private var duplicateHeaders: Map<String, String> = emptyMap()
     private val debugMessagesState = mutableStateMapOf<String, String>()
     private val isCheckingState = mutableStateOf(Debug.isChecking)
     private val qrResult = registerForActivityResult(QrCodeResult()) {
@@ -301,39 +310,62 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     onBack = { finish() },
                     onSelectAll = { selectAll(true) },
                     onInvertSelection = { revertSelection() }
-                ) {
-                    BookSourceScreen(
-                        sources = sourcesState,
-                        selectedUrls = selectedUrls.value,
-                        isSelectMode = isSelectMode.value,
-                        showSourceHost = showSourceHostState.value,
-                        sourceHostHeaders = sourceHostHeaders,
-                        debugMessages = debugMessagesState,
-                        isChecking = isCheckingState.value,
-                        reorderEnabled = sort == BookSourceSort.Default &&
-                            searchQueryState.value.isBlank() &&
-                            !groupSourcesByDomain,
-                        onReorder = { reordered ->
-                            val ordered = if (sortAscending) reordered else reordered.asReversed()
-                            viewModel.upOrder(
-                                ordered.mapIndexed { index, source ->
-                                    source.copy(customOrder = index)
+                ) { palette ->
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (isDuplicateFilter() && redundantDuplicateUrlsState.value.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = LocalLayoutTokens.current.pageHorizontalDp.dp,
+                                        vertical = 6.dp
+                                    ),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                LegadoMiuixActionButton(
+                                    text = getString(R.string.select_redundant_sources),
+                                    palette = palette.miuix,
+                                    onClick = ::selectRedundantDuplicates,
+                                    prominentOutline = true,
+                                    insidePadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            BookSourceScreen(
+                                sources = sourcesState,
+                                selectedUrls = selectedUrls.value,
+                                isSelectMode = isSelectMode.value,
+                                showSourceHost = showSourceHostState.value,
+                                sourceHostHeaders = sourceHostHeaders,
+                                debugMessages = debugMessagesState,
+                                isChecking = isCheckingState.value,
+                                reorderEnabled = sort == BookSourceSort.Default &&
+                                    searchQueryState.value.isBlank() &&
+                                    !groupSourcesByDomain,
+                                onReorder = { reordered ->
+                                    val ordered = if (sortAscending) reordered else reordered.asReversed()
+                                    viewModel.upOrder(
+                                        ordered.mapIndexed { index, source ->
+                                            source.copy(customOrder = index)
+                                        }
+                                    )
+                                },
+                                onToggleSelect = ::toggleSourceSelection,
+                                onToggleEnabled = ::toggleSourceEnabled,
+                                onEdit = ::edit,
+                                sourceMenuActions = ::sourceMenuActions,
+                                emptyHint = when {
+                                    sourcesState.isNotEmpty() || isListLoading.value -> null
+                                    searchQueryState.value.isBlank() ->
+                                        getString(R.string.book_source_empty_import)
+
+                                    else ->
+                                        getString(R.string.book_source_empty_filter)
                                 }
                             )
-                        },
-                        onToggleSelect = ::toggleSourceSelection,
-                        onToggleEnabled = ::toggleSourceEnabled,
-                        onEdit = ::edit,
-                        sourceMenuActions = ::sourceMenuActions,
-                        emptyHint = when {
-                            sourcesState.isNotEmpty() || isListLoading.value -> null
-                            searchQueryState.value.isBlank() ->
-                                getString(R.string.book_source_empty_import)
-
-                            else ->
-                                getString(R.string.book_source_empty_filter)
                         }
-                    )
+                    }
                 }
             }
         }
@@ -503,7 +535,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
             marked(R.string.need_login),
             marked(R.string.no_group),
             marked(R.string.enabled_explore),
-            marked(R.string.disabled_explore)
+            marked(R.string.disabled_explore),
+            marked(R.string.duplicate_book_source)
         )
         fun groupLabel(group: String): String =
             if (query == "group:$group") group + currentMark else group
@@ -522,7 +555,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     4 -> updateSearchQuery(getString(R.string.no_group))
                     5 -> updateSearchQuery(getString(R.string.enabled_explore))
                     6 -> updateSearchQuery(getString(R.string.disabled_explore))
-                    7 -> showSourceGroupFilterDialog()
+                    7 -> updateSearchQuery(getString(R.string.duplicate_book_source))
+                    8 -> showSourceGroupFilterDialog()
                 }
             }
             return
@@ -542,6 +576,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 4 -> updateSearchQuery(getString(R.string.no_group))
                 5 -> updateSearchQuery(getString(R.string.enabled_explore))
                 6 -> updateSearchQuery(getString(R.string.disabled_explore))
+                7 -> updateSearchQuery(getString(R.string.duplicate_book_source))
                 else -> updateSearchQuery("group:${groupSnapshot[index - fixedLabels.size]}")
             }
         }
@@ -556,29 +591,58 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     private fun pageMenuActions(): List<AppManagementMenuAction> {
-        return listOf(
-            AppManagementMenuAction(getString(R.string.import_local)) {
-                importDoc.launch {
-                    mode = HandleFileContract.FILE
-                    allowExtensions = arrayOf("txt", "json")
-                }
-            },
-            AppManagementMenuAction(getString(R.string.import_on_line)) {
-                showImportDialog()
-            },
-            AppManagementMenuAction(getString(R.string.import_by_qr_code)) {
-                qrResult.launch()
-            },
-            AppManagementMenuAction(
-                text = getString(R.string.group_sources_by_domain),
-                checked = groupSourcesByDomain
-            ) {
-                setGroupSourcesByDomain(!groupSourcesByDomain)
-            },
-            AppManagementMenuAction(getString(R.string.help)) {
-                showHelp("SourceMBookHelp")
+        return buildList {
+            if (isDuplicateFilter() && redundantDuplicateUrlsState.value.isNotEmpty()) {
+                add(
+                    AppManagementMenuAction(getString(R.string.select_redundant_sources)) {
+                        selectRedundantDuplicates()
+                    }
+                )
             }
-        )
+            add(
+                AppManagementMenuAction(getString(R.string.import_local)) {
+                    importDoc.launch {
+                        mode = HandleFileContract.FILE
+                        allowExtensions = arrayOf("txt", "json")
+                    }
+                }
+            )
+            add(
+                AppManagementMenuAction(getString(R.string.import_on_line)) {
+                    showImportDialog()
+                }
+            )
+            add(
+                AppManagementMenuAction(getString(R.string.import_by_qr_code)) {
+                    qrResult.launch()
+                }
+            )
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.group_sources_by_domain),
+                    checked = groupSourcesByDomain
+                ) {
+                    setGroupSourcesByDomain(!groupSourcesByDomain)
+                }
+            )
+            add(
+                AppManagementMenuAction(getString(R.string.help)) {
+                    showHelp("SourceMBookHelp")
+                }
+            )
+        }
+    }
+
+    private fun isDuplicateFilter(searchKey: String? = searchQueryState.value): Boolean {
+        return searchKey == getString(R.string.duplicate_book_source)
+    }
+
+    private fun selectRedundantDuplicates() {
+        val redundant = redundantDuplicateUrlsState.value
+        if (redundant.isEmpty()) return
+        selectedUrls.value = redundant
+        isSelectMode.value = true
+        upCountView()
     }
 
     private fun setSort(next: BookSourceSort) {
@@ -588,7 +652,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     private fun setGroupSourcesByDomain(enabled: Boolean) {
         groupSourcesByDomain = enabled
-        showSourceHostState.value = enabled
+        showSourceHostState.value = if (isDuplicateFilter()) true else enabled
         LocalConfig.bookSourceGroupByDomain = enabled
         updateSourceHostHeaders(sourcesState)
         refreshBookSources()
@@ -602,6 +666,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     private fun upBookSource(searchKey: String? = null) {
+        val duplicateMode = isDuplicateFilter(searchKey)
         sourceFlowJob?.cancel()
         sourceFlowJob = lifecycleScope.launch {
             when {
@@ -633,6 +698,10 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     appDb.bookSourceDao.flowDisabledExplore()
                 }
 
+                duplicateMode -> {
+                    appDb.bookSourceDao.flowAll()
+                }
+
                 searchKey.startsWith("group:") -> {
                     val key = searchKey.substringAfter("group:")
                     appDb.bookSourceDao.flowGroupSearch(key)
@@ -643,60 +712,84 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 }
             }.map { data ->
                 hostMap.clear()
-                if (groupSourcesByDomain) {
-                    data.sortedWith(
-                        compareBy<BookSourcePart> { getSourceHost(it.bookSourceUrl) == "#" }
-                            .thenBy { getSourceHost(it.bookSourceUrl) }
-                            .thenByDescending { it.lastUpdateTime })
-                } else if (sortAscending) {
-                    when (sort) {
-                        BookSourceSort.Weight -> data.sortedBy { it.weight }
-                        BookSourceSort.Name -> data.sortedWith { o1, o2 ->
-                            o1.bookSourceName.cnCompare(o2.bookSourceName)
+                if (duplicateMode) {
+                    val result = BookSourceDuplicateFilter.analyze(
+                        sources = data,
+                        hostOf = { NetworkUtils.getSubDomainOrNull(it) },
+                        hostHeaderFormatter = { host, count ->
+                            getString(R.string.duplicate_cluster_host, host, count)
+                        },
+                        nameHeaderFormatter = { name, count ->
+                            getString(R.string.duplicate_cluster_name, name, count)
                         }
-
-                        BookSourceSort.Url -> data.sortedBy { it.bookSourceUrl }
-                        BookSourceSort.Update -> data.sortedByDescending { it.lastUpdateTime }
-                        BookSourceSort.Respond -> data.sortedBy { it.respondTime }
-                        BookSourceSort.Enable -> data.sortedWith { o1, o2 ->
-                            var sort = -o1.enabled.compareTo(o2.enabled)
-                            if (sort == 0) {
-                                sort = o1.bookSourceName.cnCompare(o2.bookSourceName)
-                            }
-                            sort
-                        }
-
-                        else -> data
-                    }
+                    )
+                    result.orderedSources to result
                 } else {
-                    when (sort) {
-                        BookSourceSort.Weight -> data.sortedByDescending { it.weight }
-                        BookSourceSort.Name -> data.sortedWith { o1, o2 ->
-                            o2.bookSourceName.cnCompare(o1.bookSourceName)
-                        }
-
-                        BookSourceSort.Url -> data.sortedByDescending { it.bookSourceUrl }
-                        BookSourceSort.Update -> data.sortedBy { it.lastUpdateTime }
-                        BookSourceSort.Respond -> data.sortedByDescending { it.respondTime }
-                        BookSourceSort.Enable -> data.sortedWith { o1, o2 ->
-                            var sort = o1.enabled.compareTo(o2.enabled)
-                            if (sort == 0) {
-                                sort = o1.bookSourceName.cnCompare(o2.bookSourceName)
+                    val sorted = if (groupSourcesByDomain) {
+                        data.sortedWith(
+                            compareBy<BookSourcePart> { getSourceHost(it.bookSourceUrl) == "#" }
+                                .thenBy { getSourceHost(it.bookSourceUrl) }
+                                .thenByDescending { it.lastUpdateTime })
+                    } else if (sortAscending) {
+                        when (sort) {
+                            BookSourceSort.Weight -> data.sortedBy { it.weight }
+                            BookSourceSort.Name -> data.sortedWith { o1, o2 ->
+                                o1.bookSourceName.cnCompare(o2.bookSourceName)
                             }
-                            sort
-                        }
 
-                        else -> data.reversed()
+                            BookSourceSort.Url -> data.sortedBy { it.bookSourceUrl }
+                            BookSourceSort.Update -> data.sortedByDescending { it.lastUpdateTime }
+                            BookSourceSort.Respond -> data.sortedBy { it.respondTime }
+                            BookSourceSort.Enable -> data.sortedWith { o1, o2 ->
+                                var sort = -o1.enabled.compareTo(o2.enabled)
+                                if (sort == 0) {
+                                    sort = o1.bookSourceName.cnCompare(o2.bookSourceName)
+                                }
+                                sort
+                            }
+
+                            else -> data
+                        }
+                    } else {
+                        when (sort) {
+                            BookSourceSort.Weight -> data.sortedByDescending { it.weight }
+                            BookSourceSort.Name -> data.sortedWith { o1, o2 ->
+                                o2.bookSourceName.cnCompare(o1.bookSourceName)
+                            }
+
+                            BookSourceSort.Url -> data.sortedByDescending { it.bookSourceUrl }
+                            BookSourceSort.Update -> data.sortedBy { it.lastUpdateTime }
+                            BookSourceSort.Respond -> data.sortedByDescending { it.respondTime }
+                            BookSourceSort.Enable -> data.sortedWith { o1, o2 ->
+                                var sort = o1.enabled.compareTo(o2.enabled)
+                                if (sort == 0) {
+                                    sort = o1.bookSourceName.cnCompare(o2.bookSourceName)
+                                }
+                                sort
+                            }
+
+                            else -> data.reversed()
+                        }
                     }
+                    sorted to null
                 }
             }.flowWithLifecycleAndDatabaseChange(
                 lifecycle,
                 table = AppDatabase.BOOK_SOURCE_TABLE_NAME
             ).catch {
                 AppLog.put("书源界面更新书源出错", it)
-            }            .flowOn(IO).conflate().collect { data ->
+            }            .flowOn(IO).conflate().collect { (data, duplicateResult) ->
                 // 首批数据已到（哪怕为空）：空态提示可以显示了
                 isListLoading.value = false
+                if (duplicateResult != null) {
+                    redundantDuplicateUrlsState.value = duplicateResult.redundantUrls
+                    duplicateHeaders = duplicateResult.headersByUrl
+                    showSourceHostState.value = true
+                } else {
+                    redundantDuplicateUrlsState.value = emptySet()
+                    duplicateHeaders = emptyMap()
+                    showSourceHostState.value = groupSourcesByDomain
+                }
                 sourcesState.replaceByIndex(data, ::sameBookSourcePartContent)
                 val currentUrls = data.mapTo(mutableSetOf()) { it.bookSourceUrl }
                 selectedUrls.value = selectedUrls.value.filter { it in currentUrls }.toSet()
@@ -1094,6 +1187,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     private fun buildSourceHostHeaders(sources: List<BookSourcePart>): Map<String, String?> {
+        if (isDuplicateFilter()) return duplicateHeaders
         if (!groupSourcesByDomain) return emptyMap()
         val headers = linkedMapOf<String, String?>()
         var lastHost: String? = null

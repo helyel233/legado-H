@@ -88,7 +88,7 @@ internal fun prepareBookSourceForImport(
         if (options.addGroup) {
             val groups = linkedSetOf<String>()
             source.bookSourceGroup?.splitNotBlank(AppPattern.splitGroupRegex)?.let(groups::addAll)
-            groups.add(group)
+            groups.addAll(splitTrimmedGroups(group))
             source.bookSourceGroup = groups.joinToString(",")
         } else {
             source.bookSourceGroup = group
@@ -159,6 +159,56 @@ private fun isValidBookSource(source: BookSource): Boolean {
     return source.bookSourceName.isNotBlank() || hasAnyCoreRule(source)
 }
 
+internal data class IncomingGroupStat(
+    val name: String,
+    val count: Int
+)
+
+internal fun splitTrimmedGroups(groupText: String?): Set<String> {
+    if (groupText.isNullOrBlank()) return emptySet()
+    val groups = linkedSetOf<String>()
+    groupText.split(AppPattern.splitGroupRegex).forEach { part ->
+        val trimmed = part.trim()
+        if (trimmed.isNotEmpty()) {
+            groups.add(trimmed)
+        }
+    }
+    return groups
+}
+
+internal fun summarizeIncomingGroups(sources: List<BookSource>): List<IncomingGroupStat> {
+    val counts = mutableMapOf<String, Int>()
+    sources.forEach { source ->
+        splitTrimmedGroups(source.bookSourceGroup).forEach { group ->
+            counts[group] = (counts[group] ?: 0) + 1
+        }
+    }
+    return counts.entries
+        .map { IncomingGroupStat(name = it.key, count = it.value) }
+        .sortedWith(compareByDescending<IncomingGroupStat> { it.count }.thenBy { it.name })
+}
+
+internal fun indicesForIncomingGroup(sources: List<BookSource>, group: String): List<Int> {
+    if (group.isBlank()) return emptyList()
+    return sources.indices.filter { index ->
+        group in splitTrimmedGroups(sources[index].bookSourceGroup)
+    }
+}
+
+internal fun mergeGroupInput(
+    currentInput: String,
+    clickedGroup: String,
+    appendMode: Boolean
+): String {
+    val target = clickedGroup.trim()
+    if (target.isEmpty()) return currentInput
+    if (!appendMode) return target
+    val groups = linkedSetOf<String>()
+    groups.addAll(splitTrimmedGroups(currentInput))
+    groups.add(target)
+    return groups.joinToString(",")
+}
+
 internal fun filterValidBookSources(items: List<BookSource>): BookSourceFilterResult {
     val valid = items.filter(::isValidBookSource)
     return BookSourceFilterResult(valid = valid, skippedCount = items.size - valid.size)
@@ -178,6 +228,10 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     val selectStatus = androidx.compose.runtime.mutableStateListOf<Boolean>()
     val newSourceStatus = arrayListOf<Boolean>()
     val updateSourceStatus = arrayListOf<Boolean>()
+
+    private val _existingGroupsState =
+        androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
+    val existingGroupsState: androidx.compose.runtime.State<List<String>> = _existingGroupsState
 
     private val pendingConflictIndicesState =
         androidx.compose.runtime.mutableStateOf<Set<Int>>(emptySet())
@@ -232,6 +286,14 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             }
             return count
         }
+
+    fun loadExistingGroups() {
+        execute {
+            appDb.bookSourceDao.allGroups()
+        }.onSuccess { groups ->
+            _existingGroupsState.value = groups
+        }
+    }
 
     fun importSelect(onSuccess: () -> Unit, onError: (Throwable) -> Unit) {
         executeLazy {
@@ -322,6 +384,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         generation == importGeneration
 
     fun importSource(text: String) {
+        loadExistingGroups()
         importJob?.cancel()
         val generation = beginImportGeneration()
         resetImportState()

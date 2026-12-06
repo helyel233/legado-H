@@ -14,20 +14,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,18 +44,17 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
 import io.legado.app.R
-import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.widget.compose.AppDialogFrame
-import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppListSpacing
+import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
-import io.legado.app.ui.widget.compose.showComposeTextFormDialogWithChecks
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.dialog.CodeDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
@@ -78,6 +80,20 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
     override val dialogSize: AppDialogSize = AppDialogSize.Management
 
     private val viewModel by viewModels<ImportBookSourceViewModel>()
+    private var editedSourceTrigger by mutableIntStateOf(0)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        childFragmentManager.setFragmentResultListener(
+            ImportSourceGroupPickerDialog.RESULT_KEY,
+            viewLifecycleOwner
+        ) { _, result ->
+            viewModel.groupName = result.getString(ImportSourceGroupPickerDialog.RESULT_GROUP)
+            viewModel.isAddGroup =
+                result.getBoolean(ImportSourceGroupPickerDialog.RESULT_APPEND_MODE)
+            editedSourceTrigger++
+        }
+    }
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
@@ -106,20 +122,13 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
         }
     }
 
-    private fun showGroupDialog(onOptionsChanged: () -> Unit = {}) {
-        showComposeTextFormDialogWithChecks(
-            title = getString(R.string.diy_edit_source_group),
-            labels = listOf(getString(R.string.group_name)),
-            initialValues = listOf(viewModel.groupName ?: ""),
-            checkboxLabels = listOf(getString(R.string.custom_group_summary)),
-            checkedIndices = if (viewModel.isAddGroup) setOf(0) else emptySet(),
-            positiveText = getString(android.R.string.ok),
-            negativeText = getString(R.string.cancel),
-            onPositive = { values, checked ->
-                viewModel.isAddGroup = checked.getOrNull(0) ?: false
-                viewModel.groupName = values.getOrNull(0)
-                onOptionsChanged()
-            }
+    private fun showGroupDialog() {
+        showDialogFragment(
+            ImportSourceGroupPickerDialog.create(
+                initialGroup = viewModel.groupName ?: "",
+                initialAppendMode = viewModel.isAddGroup,
+                existingGroups = viewModel.existingGroupsState.value
+            )
         )
     }
 
@@ -156,7 +165,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
             },
             onSelected = { index ->
                 when (index) {
-                    0 -> showGroupDialog(onOptionsChanged)
+                    0 -> showGroupDialog()
                     1 -> {
                         val selectAllNew = viewModel.isSelectAllNew
                         viewModel.newSourceStatus.forEachIndexed { i, b ->
@@ -198,8 +207,8 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
         var keepGroup by remember { mutableStateOf(AppConfig.importKeepGroup) }
         var keepEnable by remember { mutableStateOf(AppConfig.importKeepEnable) }
         var showComment by remember { mutableStateOf(AppConfig.importShowComment) }
-        var customGroup by remember { mutableStateOf(viewModel.groupName) }
-        var addGroup by remember { mutableStateOf(viewModel.isAddGroup) }
+        var customGroup by remember(editedSourceTrigger) { mutableStateOf(viewModel.groupName) }
+        var addGroup by remember(editedSourceTrigger) { mutableStateOf(viewModel.isAddGroup) }
         val syncOptions = {
             keepName = AppConfig.importKeepName
             keepGroup = AppConfig.importKeepGroup
@@ -254,7 +263,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                     LegadoMiuixActionButton(
                         text = getString(R.string.diy_source_group),
                         palette = palette,
-                        onClick = { showGroupDialog(syncOptions) },
+                        onClick = { showGroupDialog() },
                         cornerRadius = style.actionRadius
                     )
                     LegadoMiuixActionButton(
@@ -367,10 +376,13 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                         )
                     }
                     ImportLoadState.SUCCESS -> {
-                        refreshTrigger
+                        val uiTrigger = refreshTrigger + editedSourceTrigger
                         val allSources = viewModel.allSources
                         val selectStatus = viewModel.selectStatus
                         val checkSources = viewModel.checkSources
+                        val incomingGroups = remember(uiTrigger, allSources.size) {
+                            summarizeIncomingGroups(allSources)
+                        }
 
                         val selectAllText = if (viewModel.isSelectAll) {
                             getString(R.string.select_cancel_count, viewModel.selectCount, allSources.size)
@@ -396,6 +408,46 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 .padding(vertical = 6.dp)
                         )
 
+                        if (incomingGroups.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.incoming_source_groups),
+                                color = style.secondaryText,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                            )
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 120.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                incomingGroups.forEach { stat ->
+                                    val indices = remember(uiTrigger, allSources.size, stat.name) {
+                                        indicesForIncomingGroup(allSources, stat.name)
+                                    }
+                                    val allSelected = indices.isNotEmpty() &&
+                                        indices.all { selectStatus.getOrNull(it) == true }
+                                    KeepOptionChip(
+                                        text = "${stat.name} (${stat.count})",
+                                        checked = allSelected,
+                                        palette = palette,
+                                        cornerRadius = style.actionRadius
+                                    ) {
+                                        val target = !allSelected
+                                        indices.forEach { idx ->
+                                            if (idx in selectStatus.indices) {
+                                                viewModel.selectStatus[idx] = target
+                                            }
+                                        }
+                                        refreshTrigger++
+                                    }
+                                }
+                            }
+                        }
+
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -406,6 +458,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 allSources,
                                 key = { index, it -> "${it.bookSourceUrl}#$index" }
                             ) { index, item ->
+                                uiTrigger
                                 val isChecked = selectStatus.getOrNull(index) ?: false
                                 val localSource = checkSources.getOrNull(index)
                                 val stateText = when {
@@ -418,12 +471,14 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 } else {
                                     null
                                 }
+                                val groupText = item.bookSourceGroup?.trim()?.takeIf { it.isNotEmpty() }
                                 ImportSourceItemRow(
                                     name = item.bookSourceName ?: "",
                                     isChecked = isChecked,
                                     stateText = stateText,
                                     style = style,
                                     comment = comment,
+                                    groupText = groupText,
                                     onCodeView = {
                                         showDialogFragment(
                                             CodeDialog(
@@ -488,6 +543,173 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
         requestId?.toInt()?.let {
             GSON.fromJsonObject<BookSource>(code).getOrNull()?.let { source ->
                 viewModel.updateEditedSource(it, source)
+                editedSourceTrigger++
+            }
+        }
+    }
+}
+
+class ImportSourceGroupPickerDialog : ComposeDialogFragment() {
+
+    override val dialogSize: AppDialogSize = AppDialogSize.Form
+
+    @OptIn(ExperimentalLayoutApi::class)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val initialGroup = arguments?.getString(ARG_INITIAL_GROUP).orEmpty()
+        val initialAppendMode = arguments?.getBoolean(ARG_INITIAL_APPEND_MODE) ?: false
+        val existingGroups = arguments?.getStringArrayList(ARG_EXISTING_GROUPS).orEmpty()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val style = rememberAppDialogStyle()
+                val palette = style.toMiuixPalette()
+                var groupInput by rememberSaveable { mutableStateOf(initialGroup) }
+                var appendMode by rememberSaveable { mutableStateOf(initialAppendMode) }
+                val filterKey by remember(groupInput, appendMode) {
+                    derivedStateOf {
+                        if (appendMode) {
+                            val lastSep = groupInput.lastIndexOfAny(charArrayOf(',', '，', ';', '；'))
+                            if (lastSep >= 0) {
+                                groupInput.substring(lastSep + 1).trim()
+                            } else {
+                                groupInput.trim()
+                            }
+                        } else {
+                            groupInput.trim()
+                        }
+                    }
+                }
+                val filteredGroups by remember(existingGroups, filterKey) {
+                    derivedStateOf {
+                        if (filterKey.isBlank()) {
+                            existingGroups
+                        } else {
+                            existingGroups.filter { it.contains(filterKey, ignoreCase = true) }
+                        }
+                    }
+                }
+                val selectedGroupSet by remember(groupInput) {
+                    derivedStateOf {
+                        splitTrimmedGroups(groupInput)
+                    }
+                }
+
+                AppDialogFrame(
+                    title = stringResource(R.string.diy_edit_source_group),
+                    scrollContent = false,
+                    content = {
+                        AppDialogTextField(
+                            value = groupInput,
+                            onValueChange = { groupInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = stringResource(R.string.group_name),
+                            placeholder = stringResource(R.string.filter_or_input_group_hint),
+                            singleLine = true
+                        )
+                        if (existingGroups.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.existing_source_groups),
+                                color = style.secondaryText,
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            if (filteredGroups.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.no_matching_groups),
+                                    color = style.secondaryText,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 220.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    filteredGroups.forEach { group ->
+                                        KeepOptionChip(
+                                            text = group,
+                                            checked = group in selectedGroupSet,
+                                            palette = palette,
+                                            cornerRadius = style.actionRadius
+                                        ) {
+                                            groupInput = mergeGroupInput(groupInput, group, appendMode)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        KeepOptionChip(
+                            text = stringResource(R.string.custom_group_summary),
+                            checked = appendMode,
+                            palette = palette,
+                            cornerRadius = style.actionRadius
+                        ) {
+                            appendMode = it
+                        }
+                    },
+                    actions = {
+                        LegadoMiuixActionButton(
+                            text = stringResource(R.string.cancel),
+                            palette = palette,
+                            onClick = { dismissAllowingStateLoss() },
+                            cornerRadius = style.actionRadius
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        LegadoMiuixActionButton(
+                            text = stringResource(android.R.string.ok),
+                            palette = palette,
+                            onClick = {
+                                parentFragmentManager.setFragmentResult(
+                                    RESULT_KEY,
+                                    Bundle().apply {
+                                        putString(
+                                            RESULT_GROUP,
+                                            groupInput.trim().ifEmpty { null }
+                                        )
+                                        putBoolean(RESULT_APPEND_MODE, appendMode)
+                                    }
+                                )
+                                dismissAllowingStateLoss()
+                            },
+                            primary = true,
+                            cornerRadius = style.actionRadius
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    companion object {
+        const val RESULT_KEY = "importSourceGroupPicker"
+        const val RESULT_GROUP = "group"
+        const val RESULT_APPEND_MODE = "appendMode"
+
+        private const val ARG_INITIAL_GROUP = "initialGroup"
+        private const val ARG_INITIAL_APPEND_MODE = "initialAppendMode"
+        private const val ARG_EXISTING_GROUPS = "existingGroups"
+
+        fun create(
+            initialGroup: String,
+            initialAppendMode: Boolean,
+            existingGroups: List<String>
+        ): ImportSourceGroupPickerDialog {
+            return ImportSourceGroupPickerDialog().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_INITIAL_GROUP, initialGroup)
+                    putBoolean(ARG_INITIAL_APPEND_MODE, initialAppendMode)
+                    putStringArrayList(ARG_EXISTING_GROUPS, ArrayList(existingGroups))
+                }
             }
         }
     }

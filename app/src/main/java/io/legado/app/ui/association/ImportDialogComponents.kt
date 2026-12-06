@@ -49,6 +49,7 @@ fun ImportSourceItemRow(
     stateText: String,
     style: AppDialogStyle,
     comment: String? = null,
+    groupText: String? = null,
     onCodeView: (() -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -84,6 +85,16 @@ fun ImportSourceItemRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (!groupText.isNullOrBlank()) {
+                Text(
+                    text = groupText.trim(),
+                    color = style.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
             if (comment != null) {
                 Text(
                     text = comment,

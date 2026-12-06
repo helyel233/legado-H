@@ -47,12 +47,9 @@ private fun BookSource.getExploreKindsKey(): String {
     )
 }
 
-private fun BookSourcePart.getExploreKindsKey(): String {
-    return getBookSource()!!.getExploreKindsKey()
-}
-
 suspend fun BookSourcePart.exploreKinds(): List<ExploreKind> {
-    return getBookSource()!!.exploreKinds()
+    val source = withContext(Dispatchers.IO) { getBookSource() } ?: return emptyList()
+    return source.exploreKinds()
 }
 
 suspend fun BookSource.exploreKinds(): List<ExploreKind> {
@@ -136,9 +133,8 @@ private fun String.isValidExploreKindsRule(): Boolean {
 
 suspend fun BookSourcePart.clearExploreKindsCache() {
     withContext(Dispatchers.IO) {
-        val exploreKindsKey = getExploreKindsKey()
-        aCache.remove(exploreKindsKey)
-        exploreKindsMap.remove(exploreKindsKey)
+        val source = getBookSource() ?: return@withContext
+        source.clearExploreKindsCache()
     }
 }
 

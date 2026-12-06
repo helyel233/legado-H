@@ -12,6 +12,7 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.source.SourceRecycleBinHelp
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
+import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.normalizeFileName
 import io.legado.app.utils.outputStream
@@ -209,6 +210,30 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
         sortAscending: Boolean,
         sort: BookSourceSort
     ): List<BookSource> {
+        if (searchKey == appCtx.getString(R.string.duplicate_book_source)) {
+            val all = appDb.bookSourceDao.all
+            val byUrl = all.associateBy { it.bookSourceUrl }
+            val parts = all.map {
+                BookSourcePart(
+                    bookSourceUrl = it.bookSourceUrl,
+                    bookSourceName = it.bookSourceName,
+                    enabled = it.enabled,
+                    lastUpdateTime = it.lastUpdateTime,
+                    respondTime = it.respondTime
+                )
+            }
+            val result = BookSourceDuplicateFilter.analyze(
+                sources = parts,
+                hostOf = { NetworkUtils.getSubDomainOrNull(it) },
+                hostHeaderFormatter = { host, count ->
+                    appCtx.getString(R.string.duplicate_cluster_host, host, count)
+                },
+                nameHeaderFormatter = { name, count ->
+                    appCtx.getString(R.string.duplicate_cluster_name, name, count)
+                }
+            )
+            return result.orderedSources.mapNotNull { byUrl[it.bookSourceUrl] }
+        }
         return when {
             searchKey.isNullOrEmpty() -> {
                 appDb.bookSourceDao.all
