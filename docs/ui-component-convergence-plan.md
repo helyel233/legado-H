@@ -89,7 +89,7 @@
 2. **薄原语层（`widget/compose/`）**：只负责视觉外壳、交互状态、系统内边距（`imePadding` / `navigationBarsPadding`）与无障碍热区，**严禁持有 ViewModel、数据库实体、网络请求或业务枚举**。
 3. **领域组合层（各业务包内）**：组装业务状态、动画与领域逻辑。
 
-**新增硬约束（材质单一来源）**：本方案不新增任何材质参数与判定。表面态只能来自 `rememberAppSurfaceState()`，其内部只消费 `rememberResolvedThemeTokens()` / `GlassSurface` / `SurfaceStyles`，与 `BaseBottomSheetDialogFragment` 读同一来源。`ui-architecture-v4-plan.md` 与 `glass-appwide-adoption-plan.md` 仍是上游定义方。
+**新增硬约束（材质单一来源）**：本方案不新增任何材质参数与判定。表面态只能来自 `rememberAppSurfaceState()`，其内部只消费 `rememberResolvedThemeTokens()` / `GlassSurface` / `SurfaceStyles`，与 `BaseBottomSheetDialogFragment` 读同一来源。
 
 ---
 
