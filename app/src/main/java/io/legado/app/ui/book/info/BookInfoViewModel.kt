@@ -31,7 +31,6 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isNotShelf
-import io.legado.app.help.book.isSameNameAuthor
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
@@ -58,6 +57,15 @@ import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import splitties.init.appCtx
+
+internal fun isSameBookIdentity(a: Book?, b: Book?): Boolean {
+    if (a == null || b == null) return false
+    return a.bookUrl.isNotBlank() && a.bookUrl == b.bookUrl
+}
+
+internal fun shouldCopyExistingProgress(target: Book, existingByUrl: Book?): Boolean {
+    return isSameBookIdentity(target, existingByUrl)
+}
 
 class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     val bookData = MutableLiveData<Book>()
@@ -106,32 +114,33 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                     upResolvedBook(book)
                     return@execute
                 }
-            }
-            appDb.bookDao.getBook(name, author)?.let { book ->
-                if (!book.isNotShelf) {
-                    inBookshelf = true
-                    upBook(book)
-                } else {
-                    upResolvedBook(book)
-                }
-                return@execute
-            }
-            appDb.searchBookDao.getFirstByNameAuthor(name, author)?.toBook()?.let { book ->
-                upResolvedBook(book)
-                return@execute
-            }
-            if (bookUrl.isNotBlank() && origin.isNotBlank()) {
-                upResolvedBook(
-                    Book(
-                        name = name,
-                        author = author,
-                        bookUrl = bookUrl,
-                        origin = origin,
-                        originName = originName,
-                        coverUrl = coverUrl.takeIf { it.isNotBlank() }
+                if (origin.isNotBlank()) {
+                    upResolvedBook(
+                        Book(
+                            name = name,
+                            author = author,
+                            bookUrl = bookUrl,
+                            origin = origin,
+                            originName = originName,
+                            coverUrl = coverUrl.takeIf { it.isNotBlank() }
+                        )
                     )
-                )
-                return@execute
+                    return@execute
+                }
+            } else {
+                appDb.bookDao.getBook(name, author)?.let { book ->
+                    if (!book.isNotShelf) {
+                        inBookshelf = true
+                        upBook(book)
+                    } else {
+                        upResolvedBook(book)
+                    }
+                    return@execute
+                }
+                appDb.searchBookDao.getFirstByNameAuthor(name, author)?.toBook()?.let { book ->
+                    upResolvedBook(book)
+                    return@execute
+                }
             }
             throw NoStackTraceException("未找到书籍")
         }.onError {
@@ -150,9 +159,10 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                     upResolvedBook(book)
                     return@execute
                 }
-            }
-            appDb.bookDao.getBook(name, author)?.let { book ->
-                upResolvedBook(book)
+            } else {
+                appDb.bookDao.getBook(name, author)?.let { book ->
+                    upResolvedBook(book)
+                }
             }
         }
     }
@@ -169,9 +179,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
 
     private fun resolveShelfBook(candidate: Book): Book? {
         if (candidate.bookUrl.isNotBlank()) {
-            appDb.bookDao.getBook(candidate.bookUrl)
+            return appDb.bookDao.getBook(candidate.bookUrl)
                 ?.takeUnless { it.isNotShelf }
-                ?.let { return it }
         }
         if (candidate.name.isBlank()) return null
         return appDb.bookDao.getBook(candidate.name, candidate.author)
@@ -602,15 +611,16 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             if (book.order == 0) {
                 book.order = appDb.bookDao.minOrder - 1
             }
-            appDb.bookDao.getBook(book.name, book.author)?.let {
-                book.durChapterIndex = it.durChapterIndex
-                book.durChapterPos = it.durChapterPos
-                book.durChapterTitle = it.durChapterTitle
+            val existingByUrl = appDb.bookDao.getBook(book.bookUrl)
+            if (shouldCopyExistingProgress(book, existingByUrl) && existingByUrl != null) {
+                book.durChapterIndex = existingByUrl.durChapterIndex
+                book.durChapterPos = existingByUrl.durChapterPos
+                book.durChapterTitle = existingByUrl.durChapterTitle
             }
             book.save()
-            if (ReadBook.book?.isSameNameAuthor(book) == true) {
+            if (isSameBookIdentity(ReadBook.book, book)) {
                 ReadBook.book = book
-            } else if (AudioPlay.book?.isSameNameAuthor(book) == true) {
+            } else if (isSameBookIdentity(AudioPlay.book, book)) {
                 AudioPlay.book = book
             }
         }.onSuccess {
@@ -715,25 +725,26 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 if (book.order == 0) {
                     book.order = appDb.bookDao.minOrder - 1
                 }
-                appDb.bookDao.getBook(book.name, book.author)?.let {
-                    book.durChapterIndex = it.durChapterIndex
-                    book.durChapterPos = it.durChapterPos
-                    book.durChapterTitle = it.durChapterTitle
+                val existingByUrl = appDb.bookDao.getBook(book.bookUrl)
+                if (shouldCopyExistingProgress(book, existingByUrl) && existingByUrl != null) {
+                    book.durChapterIndex = existingByUrl.durChapterIndex
+                    book.durChapterPos = existingByUrl.durChapterPos
+                    book.durChapterTitle = existingByUrl.durChapterTitle
                 }
                 book.save()
-                if (ReadBook.book?.isSameNameAuthor(book) == true) {
+                if (isSameBookIdentity(ReadBook.book, book)) {
                     ReadBook.book = book
                     ReadBook.inBookshelf = true
                 }
-                if (ReadManga.book?.isSameNameAuthor(book) == true) {
+                if (isSameBookIdentity(ReadManga.book, book)) {
                     ReadManga.book = book
                     ReadManga.inBookshelf = true
                 }
-                if (AudioPlay.book?.isSameNameAuthor(book) == true) {
+                if (isSameBookIdentity(AudioPlay.book, book)) {
                     AudioPlay.book = book
                     AudioPlay.inBookshelf = true
                 }
-                if (VideoPlay.book?.isSameNameAuthor(book) == true) {
+                if (isSameBookIdentity(VideoPlay.book, book)) {
                     VideoPlay.book = book
                     VideoPlay.inBookshelf = true
                 }
