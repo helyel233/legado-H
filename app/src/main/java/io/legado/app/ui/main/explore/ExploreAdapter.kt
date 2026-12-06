@@ -24,7 +24,6 @@ import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppLog
-import io.legado.app.data.appDb
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
@@ -61,13 +60,33 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.views.onLongClick
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.collections.set
 import kotlin.text.isNullOrEmpty
 
+internal object ExploreBindBatchPolicy {
+    const val INITIAL_BATCH_SIZE = 24
+    const val NEXT_BATCH_SIZE = 24
+
+    fun nextRange(total: Int, renderedCount: Int): IntRange? {
+        if (total <= 0 || renderedCount >= total) return null
+        val start = renderedCount.coerceAtLeast(0)
+        val batchSize = if (start == 0) INITIAL_BATCH_SIZE else NEXT_BATCH_SIZE
+        return start until (start + batchSize).coerceAtMost(total)
+    }
+}
+
 class ExploreAdapter(context: Context, val callBack: CallBack) :
     RecyclerAdapter<BookSourcePart, ItemFindBookBinding>(context) {
+    private data class FlexboxBindState(
+        var token: Long = 0L,
+        var boundSourceUrl: String? = null,
+        var boundKinds: List<ExploreKind>? = null,
+        var completed: Boolean = false
+    )
+
     companion object {
         val exploreInfoMapList = LruCache<String, InfoMap>(99)
     }
@@ -84,8 +103,9 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     private var pendingViewRestore: Pair<String?, Int>? = null
     private var scrollTo = -1
     private var lastClickTime: Long = 0
-    private val sourceKinds = ConcurrentHashMap<String, List<ExploreKind>>()
-    private val inFlightKinds = ConcurrentHashMap<String, CompletableDeferred<List<ExploreKind>>>()
+    private val sourceCache = LruCache<String, BookSource>(32)
+    private val sourceKinds = LruCache<String, List<ExploreKind>>(32)
+    private val inFlightKinds = ConcurrentHashMap<String, CompletableDeferred<Pair<BookSource?, List<ExploreKind>>>>()
     private val inFlightViewNames = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     private var saveInfoMapJob: Job? = null
 
@@ -123,22 +143,50 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 getItemByLayoutPosition(exIndex)?.bookSourceUrl == item.bookSourceUrl
             if (expandedHere) {
                 ivStatus.setImageResource(R.drawable.ic_arrow_down)
-                rotateLoading.loadingColor = context.accentColor
-                rotateLoading.visible()
-                Coroutine.async(callBack.scope) {
-                    loadExploreKinds(item)
-                }.onSuccess { kindList ->
-                    //异步期间行可能被复用为其它源，校验位置与源后再注入，避免错行与错误点击
-                    if (holder.layoutPosition == exIndex &&
-                        getItemByLayoutPosition(exIndex)?.bookSourceUrl == item.bookSourceUrl
-                    ) {
-                        upKindList(this@run, item, kindList, exIndex)
-                    }
-                }.onFinally {
+                evictIfStale(item.bookSourceUrl, item.lastUpdateTime)
+                val cachedKinds = sourceKinds.get(item.bookSourceUrl)
+                val cachedSource = sourceCache.get(item.bookSourceUrl)
+                val state = getFlexboxBindState(flexbox)
+                if (state.completed &&
+                    state.boundSourceUrl == item.bookSourceUrl &&
+                    flexbox.childCount > 0 &&
+                    cachedKinds != null &&
+                    cachedSource != null &&
+                    state.boundKinds === cachedKinds
+                ) {
                     rotateLoading.gone()
+                    flexbox.visible()
                     if (scrollTo >= 0) {
                         callBack.scrollTo(scrollTo)
                         scrollTo = -1
+                    }
+                    return@run
+                }
+                if (!cachedKinds.isNullOrEmpty() && cachedSource != null) {
+                    rotateLoading.gone()
+                    upKindList(this@run, item, cachedSource, cachedKinds, exIndex)
+                    if (scrollTo >= 0) {
+                        callBack.scrollTo(scrollTo)
+                        scrollTo = -1
+                    }
+                } else {
+                    rotateLoading.loadingColor = context.accentColor
+                    rotateLoading.visible()
+                    Coroutine.async(callBack.scope) {
+                        loadExploreKinds(item)
+                    }.onSuccess { (bookSource, kindList) ->
+                        //异步期间行可能被复用为其它源，校验位置与源后再注入，避免错行与错误点击
+                        if (holder.layoutPosition == exIndex &&
+                            getItemByLayoutPosition(exIndex)?.bookSourceUrl == item.bookSourceUrl
+                        ) {
+                            upKindList(this@run, item, bookSource, kindList, exIndex)
+                        }
+                    }.onFinally {
+                        rotateLoading.gone()
+                        if (scrollTo >= 0) {
+                            callBack.scrollTo(scrollTo)
+                            scrollTo = -1
+                        }
                     }
                 }
             } else kotlin.runCatching {
@@ -151,12 +199,23 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     }
 
     @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
-    private fun upKindList(binding: ItemFindBookBinding, item: BookSourcePart, kinds: List<ExploreKind>, exIndex: Int) {
+    private fun upKindList(
+        binding: ItemFindBookBinding,
+        item: BookSourcePart,
+        source: BookSource?,
+        kinds: List<ExploreKind>,
+        exIndex: Int
+    ) {
         val flexbox = binding.flexbox
+        recyclerFlexbox(flexbox)
+        val state = getFlexboxBindState(flexbox)
+        val bindToken = ++state.token
+        state.boundSourceUrl = item.bookSourceUrl
+        state.boundKinds = kinds
+        state.completed = false
         if (kinds.isEmpty()) {
             //解析不到分类时给一行提示，而不是无声的空白展开行（下拉刷新可重试）
             kotlin.runCatching {
-                recyclerFlexbox(flexbox)
                 // 复用同一条创建路径，提示条也跟随材质，不会退化成硬编码纯色块
                 val tv = getFlexboxChild(flexbox)
                 flexbox.addView(tv)
@@ -166,14 +225,13 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 tv.isClickable = false
                 tv.setOnTouchListener(null)
                 tv.alpha = 0.65f
+                state.completed = true
             }
             return
         }
         val sourceUrl = item.bookSourceUrl
         kotlin.runCatching {
-            recyclerFlexbox(flexbox)
             flexbox.visible()
-            val source by lazy { appDb.bookSourceDao.getBookSource(sourceUrl) }
             val infoMap by lazy {
                 exploreInfoMapList[sourceUrl] ?:  InfoMap(sourceUrl).also {
                     exploreInfoMapList.put(sourceUrl, it)
@@ -190,7 +248,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                         }
                     })
             }
-            kinds.forEach { kind ->
+            fun appendKindView(kind: ExploreKind) {
                 val type = kind.type
                 val title = kind.title
                 val viewName = kind.viewName
@@ -537,6 +595,30 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     }
                 }
             }
+            fun bindChunk(renderedCount: Int) {
+                val range = ExploreBindBatchPolicy.nextRange(kinds.size, renderedCount)
+                if (range == null) {
+                    state.completed = true
+                    return
+                }
+                for (i in range) {
+                    appendKindView(kinds[i])
+                }
+                val nextRendered = range.last + 1
+                if (nextRendered >= kinds.size) {
+                    state.completed = true
+                } else {
+                    flexbox.postOnAnimation {
+                        if (state.token != bindToken || !flexbox.isAttachedToWindow) {
+                            return@postOnAnimation
+                        }
+                        kotlin.runCatching {
+                            bindChunk(nextRendered)
+                        }
+                    }
+                }
+            }
+            bindChunk(0)
         }
     }
 
@@ -627,8 +709,30 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         background = GlassSurface.filletControlBackground(this, GlassSamplingDomain.WALLPAPER)
     }
 
+    private fun getFlexboxBindState(flexbox: FlexboxLayout): FlexboxBindState {
+        return (flexbox.getTag(R.id.tag1) as? FlexboxBindState) ?: FlexboxBindState().also {
+            flexbox.setTag(R.id.tag1, it)
+        }
+    }
+
+    private fun invalidateFlexboxBindState(flexbox: FlexboxLayout) {
+        val state = getFlexboxBindState(flexbox)
+        state.token++
+        state.boundSourceUrl = null
+        state.boundKinds = null
+        state.completed = false
+    }
+
+    override fun onViewRecycled(holder: ItemViewHolder) {
+        super.onViewRecycled(holder)
+        (holder.binding as? ItemFindBookBinding)?.let {
+            recyclerFlexbox(it.flexbox)
+        }
+    }
+
     @Synchronized
     private fun recyclerFlexbox(flexbox: FlexboxLayout) {
+        invalidateFlexboxBindState(flexbox)
         val children = flexbox.children.toList()
         if (children.isEmpty()) return
         flexbox.removeAllViews()
@@ -756,13 +860,12 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         val position = exIndex
         if (position < 0) return false
         val source = getItem(position) ?: return false
-        if (!sourceKinds[source.bookSourceUrl].isNullOrEmpty()) return false
+        if (!sourceKinds.get(source.bookSourceUrl).isNullOrEmpty()) return false
         refreshExplore(source, position, null)
         return true
     }
 
     fun onPause() {
-        sourceKinds.clear()
         saveInfoMapJob?.cancel()
         saveInfoMapJob = callBack.scope.launch {
             exploreInfoMapList.snapshot().filter { (_, infoMap) -> infoMap.needSave }.map { (_, infoMap) ->
@@ -773,10 +876,24 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         }
     }
 
-    private suspend fun loadExploreKinds(source: BookSourcePart): List<ExploreKind> {
+    private fun clearSourceCache(url: String) {
+        sourceKinds.remove(url)
+        sourceCache.remove(url)
+    }
+
+    private fun evictIfStale(url: String, lastUpdateTime: Long) {
+        if (sourceCache.get(url)?.let { it.lastUpdateTime != lastUpdateTime } == true) {
+            clearSourceCache(url)
+        }
+    }
+
+    private suspend fun loadExploreKinds(source: BookSourcePart): Pair<BookSource?, List<ExploreKind>> {
         val url = source.bookSourceUrl
-        sourceKinds[url]?.takeIf { it.isNotEmpty() }?.let {
-            return it
+        evictIfStale(url, source.lastUpdateTime)
+        val cachedSource = sourceCache.get(url)
+        val cachedKinds = sourceKinds.get(url)?.takeIf { it.isNotEmpty() }
+        if (cachedSource != null && cachedKinds != null) {
+            return cachedSource to cachedKinds
         }
         // 同源已有在途求值：等待它完成，避免行复用导致的重复 JS 求值
         val existing = inFlightKinds[url]
@@ -787,10 +904,11 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 throw e
             } catch (t: Throwable) {
                 // 求值失败的在途任务会让等待者直接吃异常；缓存为空时重新尝试一次
-                sourceKinds[url]?.takeIf { it.isNotEmpty() } ?: emptyList()
+                sourceCache.get(url) to
+                    (sourceKinds.get(url)?.takeIf { it.isNotEmpty() } ?: emptyList())
             }
         }
-        val deferred = CompletableDeferred<List<ExploreKind>>()
+        val deferred = CompletableDeferred<Pair<BookSource?, List<ExploreKind>>>()
         val prev = inFlightKinds.putIfAbsent(url, deferred)
         if (prev != null) {
             return try {
@@ -798,18 +916,28 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                sourceKinds[url]?.takeIf { it.isNotEmpty() } ?: emptyList()
+                sourceCache.get(url) to
+                    (sourceKinds.get(url)?.takeIf { it.isNotEmpty() } ?: emptyList())
             }
         }
         try {
-            var kinds = source.exploreKinds()
-            if (kinds.isEmpty()) {
-                source.clearExploreKindsCache()
-                kinds = source.exploreKinds()
+            evictIfStale(url, source.lastUpdateTime)
+            val bookSource = sourceCache.get(url) ?: withContext(IO) {
+                source.getBookSource()
+            }?.also {
+                sourceCache.put(url, it)
             }
-            sourceKinds[url] = kinds
-            deferred.complete(kinds)
-            return kinds
+            var kinds = sourceKinds.get(url)?.takeIf { it.isNotEmpty() }
+                ?: bookSource?.exploreKinds()
+                ?: emptyList()
+            if (kinds.isEmpty() && bookSource != null) {
+                bookSource.clearExploreKindsCache()
+                kinds = bookSource.exploreKinds()
+            }
+            sourceKinds.put(url, kinds)
+            val result = bookSource to kinds
+            deferred.complete(result)
+            return result
         } catch (t: Throwable) {
             deferred.completeExceptionally(t)
             throw t
@@ -819,10 +947,23 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     }
 
     private fun refreshExplore(source: BookSourcePart, position: Int, binding: ItemFindBookBinding?) {
+        val url = source.bookSourceUrl
+        clearSourceCache(url)
+        binding?.flexbox?.let { invalidateFlexboxBindState(it) }
         binding?.rotateLoading?.visible()
         Coroutine.async(callBack.scope) {
-            source.clearExploreKindsCache()
-            sourceKinds[source.bookSourceUrl] = source.exploreKinds()
+            val bookSource = withContext(IO) {
+                source.getBookSource()
+            }?.also {
+                sourceCache.put(url, it)
+            }
+            if (bookSource != null) {
+                bookSource.clearExploreKindsCache()
+                sourceKinds.put(url, bookSource.exploreKinds())
+            } else {
+                source.clearExploreKindsCache()
+                sourceKinds.put(url, emptyList())
+            }
         }.onSuccess {
             notifyItemChanged(position, false)
         }.onFinally {
@@ -834,6 +975,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         val source = getItem(position) ?: return true
         val actions = buildList {
             add(ModernActionPopup.Action(context.getString(R.string.edit)) {
+                clearSourceCache(source.bookSourceUrl)
                 callBack.editSource(source.bookSourceUrl)
             })
             add(ModernActionPopup.Action(context.getString(R.string.to_top)) {
@@ -854,6 +996,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 refreshExplore(source, position, binding)
             })
             add(ModernActionPopup.Action(context.getString(R.string.delete)) {
+                clearSourceCache(source.bookSourceUrl)
                 callBack.deleteSource(source)
             })
         }
