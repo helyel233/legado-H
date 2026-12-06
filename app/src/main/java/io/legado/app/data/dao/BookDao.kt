@@ -502,6 +502,9 @@ interface BookDao {
     @Query("update books set durChapterTime = :time where bookUrl = :bookUrl")
     fun updateReadTime(bookUrl: String, time: Long)
 
+    @Query("update books set syncTime = :syncTime where bookUrl = :bookUrl")
+    fun updateSyncTime(bookUrl: String, syncTime: Long)
+
     @Query(
         """
         update books set

@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import splitties.init.appCtx
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.system.measureTimeMillis
 
 class WebDavCloudStorageBackend : CloudStorageBackend {
@@ -35,6 +36,7 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
 
     private val defaultWebDavUrl = "https://dav.jianguoyun.com/dav/"
     private val configMutex = Mutex()
+    private val ensuredDirs = ConcurrentHashMap.newKeySet<String>()
     @Volatile
     private var configuredWebDav: ConfiguredWebDav? = null
     var defaultBookWebDav: RemoteBookWebDav? = null
@@ -80,23 +82,35 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
         if (!WebDav(rootUrl, auth).check()) {
             configuredWebDav = null
             defaultBookWebDav = null
+            ensuredDirs.clear()
             SecurePrefs.remove(PreferKey.webDavPassword)
             appCtx.toastOnUi(R.string.webdav_application_authorization_error)
             throw WebDavException(appCtx.getString(R.string.webdav_application_authorization_error))
         }
     }
 
-    private suspend fun makeRootDirs(rootUrl: String, auth: Authorization) {
-        val elapsed = measureTimeMillis {
-            listOf("", "bookProgress/", "books/", "background/", "themes/", "navigationBars/", "topBars/", "coverCollections/", "bubbles/", "uiPackages/", "uiPackages/art/", "uiPackages/param/")
-                .forEach { WebDav(rootUrl + it, auth).makeAsDir() }
+    private suspend fun ensureDirUrl(dirUrl: String, auth: Authorization): Boolean {
+        if (ensuredDirs.contains(dirUrl)) return true
+        val created = WebDav(dirUrl, auth).makeAsDir()
+        if (created) {
+            ensuredDirs.add(dirUrl)
         }
-        AppLog.put("WebDAV目录初始化完成: ${elapsed}ms")
+        return created
+    }
+
+    private suspend fun ensureDirs(dirUrls: List<String>, auth: Authorization): Boolean {
+        var ok = true
+        for (dirUrl in dirUrls) {
+            if (!ensureDirUrl(dirUrl, auth)) {
+                ok = false
+            }
+        }
+        return ok
     }
 
     override suspend fun makeDir(path: String): Boolean {
         val webDav = ensureConfigured(prepareRoot = false)
-        return WebDav(resolve(webDav.config.rootUrl, path), webDav.authorization).makeAsDir()
+        return ensureDirs(dirUrlsFor(webDav.config.rootUrl, path, isDirectory = true), webDav.authorization)
     }
 
     override suspend fun listFiles(path: String): List<CloudStorageFile> {
@@ -123,22 +137,26 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
     }
 
     override suspend fun upload(path: String, localPath: String, contentType: String) {
-        val webDav = ensureConfigured()
+        val webDav = ensureConfigured(prepareRoot = false)
+        ensureDirs(dirUrlsFor(webDav.config.rootUrl, path, isDirectory = false), webDav.authorization)
         WebDav(resolve(webDav.config.rootUrl, path), webDav.authorization).upload(localPath, contentType)
     }
 
     override suspend fun upload(path: String, file: File, contentType: String) {
-        val webDav = ensureConfigured()
+        val webDav = ensureConfigured(prepareRoot = false)
+        ensureDirs(dirUrlsFor(webDav.config.rootUrl, path, isDirectory = false), webDav.authorization)
         WebDav(resolve(webDav.config.rootUrl, path), webDav.authorization).upload(file, contentType)
     }
 
     override suspend fun upload(path: String, byteArray: ByteArray, contentType: String) {
-        val webDav = ensureConfigured()
+        val webDav = ensureConfigured(prepareRoot = false)
+        ensureDirs(dirUrlsFor(webDav.config.rootUrl, path, isDirectory = false), webDav.authorization)
         WebDav(resolve(webDav.config.rootUrl, path), webDav.authorization).upload(byteArray, contentType)
     }
 
     override suspend fun upload(path: String, uri: Uri, contentType: String) {
-        val webDav = ensureConfigured()
+        val webDav = ensureConfigured(prepareRoot = false)
+        ensureDirs(dirUrlsFor(webDav.config.rootUrl, path, isDirectory = false), webDav.authorization)
         WebDav(resolve(webDav.config.rootUrl, path), webDav.authorization).upload(uri, contentType)
     }
 
@@ -171,6 +189,7 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
         if (latestConfig == null) {
             configuredWebDav = null
             defaultBookWebDav = null
+            ensuredDirs.clear()
             if (required) throw NoStackTraceException("WebDAV not configured")
             return ConfiguredWebDav(WebDavConfig(normalizedRootUrl(), "", ""), Authorization("", ""))
         }
@@ -182,15 +201,20 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
             if (lockedConfig == null) {
                 configuredWebDav = null
                 defaultBookWebDav = null
+                ensuredDirs.clear()
                 if (required) throw NoStackTraceException("WebDAV not configured")
                 return@withLock ConfiguredWebDav(WebDavConfig(normalizedRootUrl(), "", ""), Authorization("", ""))
             }
             configuredWebDav?.takeIf { it.config == lockedConfig }?.let { configured ->
                 if (!prepareRoot || configured.rootReady) return@withLock configured
             }
+            val configChanged = configuredWebDav?.config != lockedConfig
             val auth = Authorization(lockedConfig.account, lockedConfig.password)
-            if (checkAuth && configuredWebDav?.config != lockedConfig) {
+            if (checkAuth && configChanged) {
                 checkAuthorization(lockedConfig.rootUrl, auth)
+            }
+            if (configChanged) {
+                ensuredDirs.clear()
             }
             val base = ConfiguredWebDav(
                 config = lockedConfig,
@@ -198,7 +222,7 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
                 rootReady = configuredWebDav?.takeIf { it.config == lockedConfig }?.rootReady == true
             )
             val configured = if (prepareRoot && !base.rootReady) {
-                makeRootDirs(lockedConfig.rootUrl, auth)
+                ensureDirUrl(lockedConfig.rootUrl, auth)
                 base.copy(rootReady = true)
             } else {
                 base
@@ -206,6 +230,26 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
             defaultBookWebDav = RemoteBookWebDav("${lockedConfig.rootUrl}books/", auth)
             configuredWebDav = configured
             configured
+        }
+    }
+
+    companion object {
+        internal fun dirUrlsFor(rootUrl: String, path: String, isDirectory: Boolean): List<String> {
+            val normalizedRoot = if (rootUrl.endsWith("/")) rootUrl else "$rootUrl/"
+            val cleanPath = path.trim().trimStart('/')
+            val dirPart = if (isDirectory) {
+                cleanPath.trimEnd('/')
+            } else {
+                cleanPath.substringBeforeLast('/', "")
+            }
+            val result = mutableListOf(normalizedRoot)
+            if (dirPart.isEmpty()) return result
+            var current = normalizedRoot
+            dirPart.split('/').filter { it.isNotEmpty() }.forEach { segment ->
+                current += "$segment/"
+                result.add(current)
+            }
+            return result
         }
     }
 }

@@ -444,6 +444,16 @@ open class WebDav(
                     AppLog.put("服务器不支持BasicAuth认证")
                 }
             }
+            if (response.code == 404) {
+                val message = if (body.isNotBlank()) {
+                    Jsoup.parse(body).getElementsByTag("s:message").firstOrNull()?.text()
+                } else {
+                    null
+                }
+                throw ObjectNotFoundException(
+                    message ?: "$path doesn't exist. code:${response.code}"
+                )
+            }
 
             if (response.message.isNotBlank() || body.isBlank()) {
                 throw WebDavException("${url}\n${response.code}:${response.message}")

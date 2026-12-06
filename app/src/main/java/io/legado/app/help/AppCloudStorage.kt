@@ -41,8 +41,14 @@ import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isJson
 import io.legado.app.utils.normalizeFileName
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
 import java.util.UUID
@@ -832,7 +838,11 @@ object AppCloudStorage {
             val bookProgress = BookProgress(book)
             val json = GSON.toJson(bookProgress)
             storage(S3ContainerScope.DEFAULT).upload(getProgressPath(book.name, book.author), json.toByteArray(), "application/json")
-            book.syncTime = System.currentTimeMillis()
+            val syncedAt = System.currentTimeMillis()
+            book.syncTime = syncedAt
+            withContext(IO) {
+                appDb.bookDao.updateSyncTime(book.bookUrl, syncedAt)
+            }
             onSuccess?.invoke()
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
@@ -844,47 +854,88 @@ object AppCloudStorage {
         if (!AppConfig.syncBookProgress || !NetworkUtils.isAvailable() || !selectBackend().isOk) return
         val json = GSON.toJson(bookProgress)
         storage(S3ContainerScope.DEFAULT).upload(getProgressPath(bookProgress.name, bookProgress.author), json.toByteArray(), "application/json")
+        val syncedAt = System.currentTimeMillis()
+        withContext(IO) {
+            appDb.bookDao.getBook(bookProgress.name, bookProgress.author)?.let {
+                appDb.bookDao.updateSyncTime(it.bookUrl, syncedAt)
+            }
+        }
         onSuccess?.invoke()
     }
 
-    suspend fun getBookProgress(book: Book): BookProgress? {
+    suspend fun getBookProgressResult(book: Book): ProgressFetchResult {
         val path = getProgressPath(book.name, book.author)
-        kotlin.runCatching {
+        return try {
             val byteArray = storage(S3ContainerScope.DEFAULT).download(path)
             val json = String(byteArray)
-            if (json.isJson()) {
-                return GSON.fromJsonObject<BookProgress>(json).getOrNull()
+            val progress = if (json.isJson()) {
+                GSON.fromJsonObject<BookProgress>(json).getOrNull()
+            } else {
+                null
             }
-        }.onFailure {
+            if (progress != null) {
+                ProgressFetchResult.Found(progress)
+            } else {
+                ProgressFetchResult.NotFound
+            }
+        } catch (_: ObjectNotFoundException) {
+            ProgressFetchResult.NotFound
+        } catch (e: Throwable) {
             currentCoroutineContext().ensureActive()
-            io.legado.app.constant.AppLog.put("获取书籍进度失败\n${it.localizedMessage}", it)
+            if (e.message?.startsWith("S3 object not found (404)") == true) {
+                ProgressFetchResult.NotFound
+            } else {
+                io.legado.app.constant.AppLog.put("获取书籍进度失败\n${e.localizedMessage}", e)
+                ProgressFetchResult.Error(e)
+            }
         }
-        return null
+    }
+
+    suspend fun getBookProgress(book: Book): BookProgress? {
+        return (getBookProgressResult(book) as? ProgressFetchResult.Found)?.progress
     }
 
     suspend fun downloadAllBookProgress() {
         if (!NetworkUtils.isAvailable() || !selectBackend().isOk) return
-        val files = storage(S3ContainerScope.DEFAULT).listFiles(BOOK_PROGRESS_DIR)
+        val files = try {
+            storage(S3ContainerScope.DEFAULT).listFiles(BOOK_PROGRESS_DIR)
+        } catch (_: ObjectNotFoundException) {
+            return
+        }
         val map = files.associateBy { it.displayName }
-        appDb.bookDao.all.forEach { book ->
-            val file = map[getProgressFileName(book.name, book.author)] ?: return@forEach
-            if (file.lastModify <= book.syncTime) return@forEach
-            getBookProgress(book)?.let { progress ->
-                appDb.runInTransaction {
-                    val latest = appDb.bookDao.getBook(book.bookUrl) ?: return@runInTransaction
-                    if (file.lastModify <= latest.syncTime) return@runInTransaction
-                    if (progress.durChapterIndex > latest.durChapterIndex ||
-                        (progress.durChapterIndex == latest.durChapterIndex &&
-                            progress.durChapterPos > latest.durChapterPos)
-                    ) {
-                        appDb.bookDao.updateSyncedProgress(
-                            bookUrl = latest.bookUrl,
-                            durChapterIndex = progress.durChapterIndex,
-                            durChapterPos = progress.durChapterPos,
-                            durChapterTitle = progress.durChapterTitle,
-                            durChapterTime = progress.durChapterTime,
-                            syncTime = System.currentTimeMillis()
-                        )
+        val candidates = appDb.bookDao.all.mapNotNull { book ->
+            val file = map[getProgressFileName(book.name, book.author)] ?: return@mapNotNull null
+            if (file.lastModify <= book.syncTime) null else book to file
+        }
+        if (candidates.isEmpty()) return
+        val semaphore = Semaphore(4)
+        coroutineScope {
+            candidates.forEach { (book, file) ->
+                launch(IO) {
+                    val fetchResult = semaphore.withPermit {
+                        getBookProgressResult(book)
+                    }
+                    appDb.runInTransaction {
+                        val latest = appDb.bookDao.getBook(book.bookUrl) ?: return@runInTransaction
+                        if (file.lastModify <= latest.syncTime) return@runInTransaction
+                        val syncedAt = maxOf(file.lastModify, System.currentTimeMillis())
+                        when (CloudProgressSyncPolicy.decide(latest.durChapterIndex, latest.durChapterPos, fetchResult)) {
+                            SyncMergeAction.APPLY_REMOTE_AND_MARK_SYNCED -> {
+                                val progress = (fetchResult as ProgressFetchResult.Found).progress
+                                appDb.bookDao.updateSyncedProgress(
+                                    bookUrl = latest.bookUrl,
+                                    durChapterIndex = progress.durChapterIndex,
+                                    durChapterPos = progress.durChapterPos,
+                                    durChapterTitle = progress.durChapterTitle,
+                                    durChapterTime = progress.durChapterTime,
+                                    syncTime = syncedAt
+                                )
+                            }
+                            SyncMergeAction.MARK_SYNCED_ONLY -> {
+                                appDb.bookDao.updateSyncTime(latest.bookUrl, syncedAt)
+                            }
+                            SyncMergeAction.RETRY_LATER -> Unit
+                        }
                     }
                 }
             }

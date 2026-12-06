@@ -541,7 +541,7 @@ object ReadManga : CoroutineScope by MainScope() {
             ) {
                 // 服务器没有进度或者进度比服务器快，上传现有进度
                 Coroutine.async(Coroutine.defaultScope) {
-                    AppCloudStorage.uploadBookProgress(BookProgress(book), uploadSuccessAction)
+                    AppCloudStorage.uploadBookProgress(book, onSuccess = uploadSuccessAction)
                     book.update()
                 }
             } else if (progress.durChapterIndex > book.durChapterIndex ||
