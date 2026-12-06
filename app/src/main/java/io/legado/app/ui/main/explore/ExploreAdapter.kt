@@ -18,6 +18,7 @@ import androidx.appcompat.widget.AppCompatSpinner
 import androidx.collection.LruCache
 import androidx.core.content.ContextCompat
 import androidx.core.view.children
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayout
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
@@ -33,10 +34,13 @@ import io.legado.app.databinding.ItemFilletTextBinding
 import io.legado.app.databinding.ItemFindBookBinding
 import io.legado.app.databinding.ItemFilletSelectorSingleBinding
 import io.legado.app.databinding.ItemFilletCompleteTextBinding
+import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.glass.GLASS_SIGNATURE_TAG
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.login.SourceLoginActivity
@@ -78,6 +82,12 @@ internal object ExploreBindBatchPolicy {
     }
 }
 
+internal fun shouldRebindGlassBackground(
+    lastSignature: String?,
+    currentSignature: String,
+    hasBackground: Boolean
+): Boolean = !hasBackground || lastSignature != currentSignature
+
 class ExploreAdapter(context: Context, val callBack: CallBack) :
     RecyclerAdapter<BookSourcePart, ItemFindBookBinding>(context) {
     private data class FlexboxBindState(
@@ -89,6 +99,22 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
 
     companion object {
         val exploreInfoMapList = LruCache<String, InfoMap>(99)
+
+        fun trimMemory(aggressive: Boolean) {
+            val cleanKeys = exploreInfoMapList.snapshot()
+                .entries
+                .filter { !it.value.needSave }
+                .map { it.key }
+            if (cleanKeys.isEmpty()) return
+            val evictCount = if (aggressive) cleanKeys.size else cleanKeys.size / 2
+            for (i in 0 until evictCount) {
+                val key = cleanKeys[i]
+                val current = exploreInfoMapList[key]
+                if (current != null && !current.needSave) {
+                    exploreInfoMapList.remove(key)
+                }
+            }
+        }
     }
     private var modernMenuPopup: ModernActionPopup.Handle? = null
     private val recycler = arrayListOf<TextView>()
@@ -125,10 +151,15 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             // 无玻璃档返回底栏 solid 同款实底壳层，不受强度 0 影响，也不走这里的回退。
             // 注意：行内禁止使用 StableLiquidGlassView（每帧按采样源整树录制 RenderNode，
             // 行内绑定会让宿主 RecyclerView 重入录制直接 native 崩溃，见 1.25.9 修复）。
-            llTitle.background = GlassSurface.rowBackground(
-                llTitle,
-                GlassSamplingDomain.WALLPAPER
-            ) ?: ContextCompat.getDrawable(context, R.drawable.bg_find_book_group)
+            val glassSig = exploreGlassSignature()
+            val lastTitleSig = llTitle.getTag(GLASS_SIGNATURE_TAG) as? String
+            if (shouldRebindGlassBackground(lastTitleSig, glassSig, llTitle.background != null)) {
+                llTitle.background = GlassSurface.rowBackground(
+                    llTitle,
+                    GlassSamplingDomain.WALLPAPER
+                ) ?: ContextCompat.getDrawable(context, R.drawable.bg_find_book_group)
+                llTitle.setTag(GLASS_SIGNATURE_TAG, glassSig)
+            }
             if (holder.layoutPosition == itemCount - 1) {
                 root.setPadding(16.dpToPx(), 12.dpToPx(), 16.dpToPx(), 12.dpToPx())
             } else {
@@ -154,6 +185,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     cachedSource != null &&
                     state.boundKinds === cachedKinds
                 ) {
+                    flexbox.children.forEach { it.applyGlassControlBackground(glassSig) }
                     rotateLoading.gone()
                     flexbox.visible()
                     if (scrollTo >= 0) {
@@ -207,6 +239,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         exIndex: Int
     ) {
         val flexbox = binding.flexbox
+        val glassSig = exploreGlassSignature()
         recyclerFlexbox(flexbox)
         val state = getFlexboxBindState(flexbox)
         val bindToken = ++state.token
@@ -217,7 +250,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             //解析不到分类时给一行提示，而不是无声的空白展开行（下拉刷新可重试）
             kotlin.runCatching {
                 // 复用同一条创建路径，提示条也跟随材质，不会退化成硬编码纯色块
-                val tv = getFlexboxChild(flexbox)
+                val tv = getFlexboxChild(flexbox, glassSig)
                 flexbox.addView(tv)
                 flexbox.visible()
                 tv.text = context.getString(R.string.explore_kinds_empty)
@@ -254,7 +287,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 val viewName = kind.viewName
                 when (type) {
                     Type.url -> {
-                        val tv = getFlexboxChild(flexbox)
+                        val tv = getFlexboxChild(flexbox, glassSig)
                         flexbox.addView(tv)
                         kind.style().apply {
                             when (this.layout_justifySelf) {
@@ -319,7 +352,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     }
 
                     Type.button -> {
-                        val tv = getFlexboxChild(flexbox)
+                        val tv = getFlexboxChild(flexbox, glassSig)
                         flexbox.addView(tv)
                         kind.style().apply {
                             when (this.layout_justifySelf) {
@@ -380,7 +413,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     }
 
                     Type.text -> {
-                        val ti = getFlexboxChildText(flexbox)
+                        val ti = getFlexboxChildText(flexbox, glassSig)
                         flexbox.addView(ti)
                         kind.style().apply {
                             when (this.layout_justifySelf) {
@@ -443,7 +476,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     Type.toggle -> {
                         var newName = title
                         var left = true
-                        val tv = getFlexboxChild(flexbox)
+                        val tv = getFlexboxChild(flexbox, glassSig)
                         flexbox.addView(tv)
                         kind.style().apply {
                             when (this.layout_justifySelf) {
@@ -526,7 +559,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     }
 
                     Type.select -> {
-                        val sl = getFlexboxChildSelect(flexbox)
+                        val sl = getFlexboxChildSelect(flexbox, glassSig)
                         flexbox.addView(sl)
                         kind.style().apply {
                             when (this.layout_justifySelf) {
@@ -666,36 +699,36 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     }
 
     @Synchronized
-    private fun getFlexboxChild(flexbox: FlexboxLayout): TextView {
-        // 回收复用的控件也重新套用主题背景，保证主题/透明度变化后同步
+    private fun getFlexboxChild(flexbox: FlexboxLayout, glassSig: String): TextView {
+        // 回收复用的控件也按签名决定是否重铺主题/玻璃背景，避免重复创建 Drawable 与重绑跟踪
         return (if (recycler.isEmpty()) {
             ItemFilletTextBinding.inflate(inflater, flexbox, false).root
         } else {
             recycler.removeAt(recycler.lastIndex)
         }).apply {
-            applyGlassControlBackground()
+            applyGlassControlBackground(glassSig)
         }
     }
 
     @Synchronized
-    private fun getFlexboxChildText(flexbox: FlexboxLayout): AutoCompleteTextView {
+    private fun getFlexboxChildText(flexbox: FlexboxLayout, glassSig: String): AutoCompleteTextView {
         return (if (textRecycler.isEmpty()) {
             ItemFilletCompleteTextBinding.inflate(inflater, flexbox, false).root
         } else {
             textRecycler.removeAt(textRecycler.lastIndex)
         }).apply {
-            applyGlassControlBackground()
+            applyGlassControlBackground(glassSig)
         }
     }
 
     @Synchronized
-    private fun getFlexboxChildSelect(flexbox: FlexboxLayout): LinearLayout {
+    private fun getFlexboxChildSelect(flexbox: FlexboxLayout, glassSig: String): LinearLayout {
         return (if (selectRecycler.isEmpty()) {
             ItemFilletSelectorSingleBinding.inflate(inflater, flexbox, false).root
         } else {
             selectRecycler.removeAt(selectRecycler.lastIndex)
         }).apply {
-            applyGlassControlBackground()
+            applyGlassControlBackground(glassSig)
         }
     }
 
@@ -705,8 +738,14 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
      * 统一走 [GlassSurface.filletControlBackground]：设备降级（墨水屏 / 低内存）时
      * 玻璃入口返回 null，回退主题纯色控件背景，行为与改造前一致。
      */
-    private fun View.applyGlassControlBackground() {
+    private fun exploreGlassSignature(): String =
+        "${GlassSurface.configSignature(context)}|${ThemeConfig.hasUsableBgImage(context)}|${AppConfig.isEInkMode}"
+
+    private fun View.applyGlassControlBackground(glassSig: String) {
+        val lastSig = getTag(GLASS_SIGNATURE_TAG) as? String
+        if (!shouldRebindGlassBackground(lastSig, glassSig, background != null)) return
         background = GlassSurface.filletControlBackground(this, GlassSamplingDomain.WALLPAPER)
+        setTag(GLASS_SIGNATURE_TAG, glassSig)
     }
 
     private fun getFlexboxBindState(flexbox: FlexboxLayout): FlexboxBindState {
@@ -728,6 +767,30 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         (holder.binding as? ItemFindBookBinding)?.let {
             recyclerFlexbox(it.flexbox)
         }
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        clearFlexboxPools()
+    }
+
+    @Synchronized
+    private fun clearFlexboxPools() {
+        for (view in recycler) {
+            GlassSurface.releaseBackgroundTracking(view)
+            view.setTag(GLASS_SIGNATURE_TAG, null)
+        }
+        recycler.clear()
+        for (view in textRecycler) {
+            GlassSurface.releaseBackgroundTracking(view)
+            view.setTag(GLASS_SIGNATURE_TAG, null)
+        }
+        textRecycler.clear()
+        for (view in selectRecycler) {
+            GlassSurface.releaseBackgroundTracking(view)
+            view.setTag(GLASS_SIGNATURE_TAG, null)
+        }
+        selectRecycler.clear()
     }
 
     @Synchronized
