@@ -13,6 +13,7 @@ import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceError
@@ -20,6 +21,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.addCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.view.size
 import io.legado.app.R
@@ -75,6 +77,26 @@ import io.legado.app.help.review.ReviewSnapshotManager
 import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.utils.configureOfflineResourceLoading
 
+internal class PendingFileChooserCallback<T> {
+    private var callback: ((T?) -> Unit)? = null
+
+    fun replace(newCallback: (T?) -> Unit) {
+        val previous = callback
+        callback = newCallback
+        previous?.invoke(null)
+    }
+
+    fun deliver(value: T?) {
+        val current = callback ?: return
+        callback = null
+        current.invoke(value)
+    }
+
+    fun cancel() {
+        deliver(null)
+    }
+}
+
 class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     companion object {
         // 是否输出日志
@@ -108,6 +130,12 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
             viewModel.saveImage(webPic, uri.toString())
         }
     }
+    private val pendingFileChooser = PendingFileChooserCallback<Array<Uri>>()
+    private val fileChooserLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            pendingFileChooser.deliver(uris)
+        }
 
     private fun refresh() {
         currentWebView.reload()
@@ -467,6 +495,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     }
 
     override fun onDestroy() {
+        pendingFileChooser.cancel()
         cancelFallbackTimeout()
         cancelFirstPageReveal()
         WebViewPool.release(pooledWebView)
@@ -551,6 +580,24 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
                 }
             }
             return false
+        }
+
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: ValueCallback<Array<Uri>>?,
+            fileChooserParams: FileChooserParams?
+        ): Boolean {
+            if (filePathCallback == null) return false
+            val intent = runCatching { fileChooserParams?.createIntent() }.getOrNull()
+                ?: return false
+            pendingFileChooser.replace { filePathCallback.onReceiveValue(it) }
+            return runCatching {
+                fileChooserLauncher.launch(intent)
+                true
+            }.getOrElse {
+                pendingFileChooser.cancel()
+                true
+            }
         }
         
     }
