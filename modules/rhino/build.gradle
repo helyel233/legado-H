@@ -35,7 +35,7 @@ android {
 }
 
 dependencies {
-    api libs.mozilla.rhino
+    api libs.htmlunit.core.js
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)

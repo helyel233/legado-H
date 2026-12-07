@@ -6,11 +6,21 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.RssSource
 import io.legado.app.model.SharedJsScope
 import io.legado.app.help.http.dns.DnsScope
-import org.mozilla.javascript.Scriptable
+import org.htmlunit.corejs.javascript.TopLevel
 import kotlin.coroutines.CoroutineContext
 
-fun BaseSource.getShareScope(coroutineContext: CoroutineContext? = null, dnsScope: DnsScope = getNetworkDnsScope()): Scriptable? {
-    return SharedJsScope.getScope(jsLib, coroutineContext, dnsScope)
+fun BaseSource.getShareScope(
+    coroutineContext: CoroutineContext? = null,
+    dnsScope: DnsScope = getNetworkDnsScope(),
+): TopLevel? {
+    val bookSource = this as? BookSource
+    return SharedJsScope.getScope(
+        jsLib = jsLib,
+        coroutineContext = coroutineContext,
+        dnsScope = dnsScope,
+        bookSourceScope = bookSource != null,
+        scopeNamespace = bookSource?.let { BookSourceStorageScope.namespace(it.bookSourceUrl) },
+    )
 }
 
 fun BaseSource.getSourceType(): Int {

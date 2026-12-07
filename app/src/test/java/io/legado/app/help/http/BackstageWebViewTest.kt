@@ -8,8 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.ContextFactory
+import org.htmlunit.corejs.javascript.Context
+import org.htmlunit.corejs.javascript.ContextFactory
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -74,7 +74,7 @@ class BackstageWebViewTest {
         // into the shared Robolectric sandbox classloader.
         val cx = ContextFactory().enterContext()
         try {
-            cx.optimizationLevel = -1
+            cx.setInterpretedMode(true)
             val scope = cx.initStandardObjects()
             return cx.evaluateString(
                 scope,

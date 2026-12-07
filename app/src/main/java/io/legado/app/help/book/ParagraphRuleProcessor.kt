@@ -26,12 +26,12 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeout
-import org.mozilla.javascript.NativeArray
-import org.mozilla.javascript.NativeObject
-import org.mozilla.javascript.Scriptable
-import org.mozilla.javascript.Scriptable.NOT_FOUND
-import org.mozilla.javascript.Undefined
-import org.mozilla.javascript.Wrapper
+import org.htmlunit.corejs.javascript.NativeArray
+import org.htmlunit.corejs.javascript.NativeObject
+import org.htmlunit.corejs.javascript.Scriptable
+import org.htmlunit.corejs.javascript.Scriptable.NOT_FOUND
+import org.htmlunit.corejs.javascript.Undefined
+import org.htmlunit.corejs.javascript.Wrapper
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import java.util.LinkedHashMap
@@ -279,7 +279,7 @@ object ParagraphRuleProcessor {
             compiledScript(jsLibCacheKey(rule.jsLib), rule.jsLib).eval(scope, coroutineContext)
         }
         compiledScript(clickCacheKey(js), js).eval(scope, coroutineContext)
-        writeVars(rule.id, scope, initialVars)
+        writeVars(rule.id, scope.globalThis, initialVars)
         return true
     }
 
@@ -297,7 +297,7 @@ object ParagraphRuleProcessor {
         val scope = buildScope(rule, book, chapter, current.content, ctx, coroutineContext, null)
         val script = buildRuleScript(rule, ctx)
         val jsResult = RhinoScriptEngine.eval(script, scope, coroutineContext)
-        writeVars(rule.id, scope, initialVars)
+        writeVars(rule.id, scope.globalThis, initialVars)
         return applyChapterResult(current, paragraphs, jsResult).wrapPclicks(rule.id)
     }
 
@@ -315,7 +315,7 @@ object ParagraphRuleProcessor {
         val scope = buildScope(rule, book, chapter, content, ctx, coroutineContext, null)
         val script = buildRuleScript(rule, ctx)
         val jsResult = RhinoScriptEngine.eval(script, scope, coroutineContext)
-        writeVars(rule.id, scope, initialVars)
+        writeVars(rule.id, scope.globalThis, initialVars)
         return wrapPclicks(rule.id, applyResult(content, paragraphs, jsResult))
     }
 
@@ -462,7 +462,7 @@ object ParagraphRuleProcessor {
         ctx: Map<String, Any?>,
         coroutineContext: CoroutineContext,
         browserCallback: BrowserCallback?
-    ): Scriptable {
+    ): ScriptBindings {
         val java = ParagraphRuleJsExtensions(rule, browserCallback)
         val bindings = buildScriptBindings { bindings ->
             bindings["java"] = java

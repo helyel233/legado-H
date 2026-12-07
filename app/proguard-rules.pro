@@ -203,6 +203,7 @@ cn.hutool.core.util.**{*;}
 -keepnames class androidx.room.**
 -keepnames class androidx.sqlite.db.**
 -keepnames class com.script.**
+-keepnames class org.htmlunit.corejs.**
 -keepnames class org.mozilla.**
 -keepnames class cn.hutool.**
 -keepnames class splitties.init.AppCtxKt

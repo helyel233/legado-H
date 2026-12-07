@@ -20,8 +20,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
-import org.mozilla.javascript.NativeArray
-import org.mozilla.javascript.NativeObject
+import org.htmlunit.corejs.javascript.NativeArray
+import org.htmlunit.corejs.javascript.NativeObject
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -242,7 +242,7 @@ object AiImageService {
             val scope = if (sharedScope == null) {
                 RhinoScriptEngine.getRuntimeScope(bindings)
             } else {
-                bindings.apply { prototype = sharedScope }
+                bindings.apply { chainTo(sharedScope) }
             }
             RhinoScriptEngine.eval(
                 buildString {

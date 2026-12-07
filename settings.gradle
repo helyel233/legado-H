@@ -40,6 +40,12 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.github.*")
             }
         }
+        maven {
+            url = uri("${rootDir}/third_party/maven")
+            content {
+                includeGroup("org.htmlunit")
+            }
+        }
         mavenCentral()
 
         //镜像仓库,无法连接源仓库自行启用镜像仓库,不要提交修改

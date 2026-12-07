@@ -134,7 +134,7 @@ class ParagraphRuleJsExtensions(
         val scope = if (sharedScope == null) {
             RhinoScriptEngine.getRuntimeScope(bindings)
         } else {
-            bindings.apply { prototype = sharedScope }
+            bindings.apply { chainTo(sharedScope) }
         }
         return RhinoScriptEngine.eval(jsStr, scope)
     }

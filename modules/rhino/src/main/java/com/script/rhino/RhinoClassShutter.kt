@@ -24,9 +24,10 @@
  */
 package com.script.rhino
 
-import org.mozilla.javascript.ClassShutter
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.Scriptable
+import org.htmlunit.corejs.javascript.ClassShutter
+import org.htmlunit.corejs.javascript.Context
+import org.htmlunit.corejs.javascript.Scriptable
+import org.htmlunit.corejs.javascript.VarScope
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.lang.reflect.Member
@@ -41,6 +42,8 @@ import java.util.Collections
  * @since 1.6
  */
 object RhinoClassShutter : ClassShutter {
+
+    private val hostObjectClassAccess = ThreadLocal<Set<String>>()
 
     private val protectedClassNamesMatcher by lazy {
         listOf(
@@ -84,6 +87,8 @@ object RhinoClassShutter : ClassShutter {
             "cn.hutool.core.util.ReflectUtil",
             "cn.hutool.core.util.SerializeUtil",
             "cn.hutool.core.util.ClassUtil",
+            "org.htmlunit.corejs.javascript.DefiningClassLoader",
+            "org.htmlunit.corejs.javascript.NestedScriptScope",
             "org.mozilla.javascript.DefiningClassLoader",
             "io.legado.app.data.AppDatabase",
             "io.legado.app.data.AppDatabase_Impl",
@@ -110,6 +115,7 @@ object RhinoClassShutter : ClassShutter {
             "java.lang.invoke",
             "io.legado.app.data.dao",
             "com.script",
+            "org.htmlunit.corejs",
             "org.mozilla",
             "sun",
             "libcore",
@@ -238,7 +244,21 @@ object RhinoClassShutter : ClassShutter {
         return visibleToScripts(clazz.name)
     }
 
-    fun wrapJavaClass(scope: Scriptable, javaClass: Class<*>): Scriptable {
+    fun <T> withHostObjectClassAccess(clazz: Class<*>, block: () -> T): T {
+        val previous = hostObjectClassAccess.get().orEmpty()
+        hostObjectClassAccess.set(previous + clazz.name)
+        return try {
+            block()
+        } finally {
+            if (previous.isEmpty()) {
+                hostObjectClassAccess.remove()
+            } else {
+                hostObjectClassAccess.set(previous)
+            }
+        }
+    }
+
+    fun wrapJavaClass(scope: VarScope, javaClass: Class<*>): Scriptable {
         return when (javaClass) {
             System::class.java -> {
                 ProtectedNativeJavaClass(scope, javaClass, systemClassProtectedName)
@@ -251,6 +271,9 @@ object RhinoClassShutter : ClassShutter {
     override fun visibleToScripts(fullClassName: String): Boolean {
         if (protectedClassNamesMatcher.match(fullClassName)) {
             return false
+        }
+        if (fullClassName in hostObjectClassAccess.get().orEmpty()) {
+            return true
         }
         if (fullClassName.startsWith(LEGADO_PACKAGE_PREFIX)) {
             return isLegadoClassAllowed(fullClassName)

@@ -5,9 +5,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.NativeArray
-import org.mozilla.javascript.NativeObject
+import org.htmlunit.corejs.javascript.Context
+import org.htmlunit.corejs.javascript.NativeArray
+import org.htmlunit.corejs.javascript.NativeObject
 
 class AutoTaskProtocolTest {
 

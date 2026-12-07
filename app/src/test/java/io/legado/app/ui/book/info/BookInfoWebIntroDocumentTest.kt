@@ -6,8 +6,8 @@ import android.webkit.WebView
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mozilla.javascript.Context
-import org.mozilla.javascript.Scriptable
+import org.htmlunit.corejs.javascript.Context
+import org.htmlunit.corejs.javascript.TopLevel
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -79,10 +79,10 @@ class BookInfoWebIntroDocumentTest {
         assertEquals(listOf(2L), f.applied)
     }
 
-    private fun inDocument(block: (Context, Scriptable) -> Unit) {
+    private fun inDocument(block: (Context, TopLevel) -> Unit) {
         val context = Context.enter()
         try {
-            context.optimizationLevel = -1
+            context.setInterpretedMode(true)
             val scope = context.initStandardObjects()
             context.evaluateString(scope, """
                 var owner = { content: '7' };
