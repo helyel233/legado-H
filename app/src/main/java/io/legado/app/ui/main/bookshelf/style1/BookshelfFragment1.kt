@@ -59,6 +59,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     private var hasPreservedGroupIndex = false
     private var topOverlaySpace = 0
     private var topOverlayEnabled = false
+    private var topOverlayInitialized = false
     private var structureVersion = 0
     private val appearanceRefreshRunnable = Runnable { refreshAppearanceNow() }
     override val groupId: Long get() = selectedGroup?.groupId ?: 0
@@ -138,6 +139,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     }
 
     override fun onDestroyView() {
+        topOverlayInitialized = false
         view?.removeCallbacks(appearanceRefreshRunnable)
         binding.viewPagerBookshelfPager.unregisterOnPageChangeCallback(pageChangeCallback)
         binding.viewPagerBookshelfPager.adapter = null
@@ -236,8 +238,12 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     override fun onResume() {
         super.onResume()
         binding.viewPagerBookshelfPager.isUserInputEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
-        binding.root.post {
-            updateTopBarOverlay()
+        val expectedOverlay = binding.topBar.isOverlayMode() && binding.topBar.supportsBackdropBlur()
+        val expectedSpace = if (expectedOverlay) binding.topBar.height else 0
+        if (!topOverlayInitialized || topOverlayEnabled != expectedOverlay || topOverlaySpace != expectedSpace) {
+            binding.root.post {
+                updateTopBarOverlay()
+            }
         }
     }
 
@@ -273,6 +279,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
         }
         topOverlayEnabled = overlay
         topOverlaySpace = newSpace
+        topOverlayInitialized = true
         bookGroups.forEach { group ->
             findBooksFragment(group.groupId)?.setTopOverlaySpace(topOverlaySpace, topOverlayEnabled)
         }

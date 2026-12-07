@@ -28,5 +28,6 @@
 
     <item name="status_bar_backdrop_view" type="id" />
     <item name="status_bar_inset_base_top_padding" type="id" />
+    <item name="status_bar_inset_attach_listener" type="id" />
 
 </resources>

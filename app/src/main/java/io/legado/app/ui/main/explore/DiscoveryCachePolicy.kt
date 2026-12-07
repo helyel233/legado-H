@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets
 internal object DiscoveryCachePolicy {
 
     const val MAX_SQLITE_VALUE_BYTES: Long = 512L * 1024L
+    fun isSuiteConfigRefreshCurrent(capturedRaw: String, latestRaw: String): Boolean =
+        capturedRaw == latestRaw
     private const val MAX_NAME_LENGTH = 512
     private const val MAX_AUTHOR_LENGTH = 512
     private const val MAX_ORIGIN_NAME_LENGTH = 512

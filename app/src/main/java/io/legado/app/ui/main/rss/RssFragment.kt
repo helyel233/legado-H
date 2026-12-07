@@ -11,6 +11,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.widget.SearchView
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
@@ -117,6 +118,11 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     private var rssTopOverlayEnabled = false
     private var pendingRenderCurrentSort = false
     private var lastRssGlassSignature = ""
+    private var appliedRssSourceLayout = -1
+    private val modernRssLayoutChangeListener =
+        View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateRssSourceNameWidth()
+        }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
@@ -137,7 +143,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             applyRssMode()
         }
         // 兜底重读：UP_PAGE_LAYOUT 事件为主通道，这里保证漏订阅/进程切换后切回订阅页仍按最新列数
-        applyRssSourceLayout()
+        if (!usingModernRss) {
+            applyRssSourceLayout()
+        }
         refreshRowGlassOnConfigChange()
         if (pendingRenderCurrentSort && usingModernRss) {
             binding.root.post {
@@ -215,6 +223,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         } else {
             initClassicRecycler()
             observeClassicRssSources()
+            ViewCompat.requestApplyInsets(binding.titleBar)
         }
         activity?.invalidateOptionsMenu()
     }
@@ -276,7 +285,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         binding.recyclerView.setEdgeEffectColor(primaryColor)
         binding.recyclerView.clipToPadding = false
         binding.recyclerView.applyMainBottomBarPadding(withInitialPadding = true)
-        applyRssSourceLayout()
+        applyRssSourceLayout(force = true)
         if (binding.recyclerView.adapter !== adapter) {
             binding.recyclerView.adapter = adapter
         }
@@ -299,8 +308,11 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         }
     }
 
-    private fun applyRssSourceLayout() {
+    private fun applyRssSourceLayout(force: Boolean = false) {
         val columns = AppConfig.rssSourceLayout
+        val currentSpanCount = (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount
+        if (!force && appliedRssSourceLayout == columns && currentSpanCount == columns) return
+        appliedRssSourceLayout = columns
         (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount = columns
         adapter.setColumns(columns)
     }
@@ -337,10 +349,8 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
             currentRssScrollTarget()?.canScrollVertically(-1) == true
         }
-        val updateSourceNameWidth = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            updateRssSourceNameWidth()
-        }
-        binding.topBar.addOnLayoutChangeListener(updateSourceNameWidth)
+        binding.topBar.removeOnLayoutChangeListener(modernRssLayoutChangeListener)
+        binding.topBar.addOnLayoutChangeListener(modernRssLayoutChangeListener)
         binding.topBar.post(::updateRssSourceNameWidth)
         binding.swipeRefreshLayout.setOnRefreshListener {
             refreshCurrentRssContent()

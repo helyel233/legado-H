@@ -35,7 +35,9 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 聚合主页 Fragment：以模块为单位聚合展示多个书源/订阅源的发现内容。
@@ -336,16 +338,22 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(R.layout.fragment_hom
     }
 
     private fun navigateToExplore(sourceUrl: String, exploreUrl: String?, title: String?) {
-        val context = requireContext()
-        if (appDb.rssSourceDao.has(sourceUrl)) {
-            RssSortActivity.start(context, exploreUrl, sourceUrl, key = title)
-            return
-        }
-        if (exploreUrl.isNullOrBlank()) return
-        startActivity<ExploreShowActivity> {
-            putExtra("exploreName", title ?: "")
-            putExtra("sourceUrl", sourceUrl)
-            putExtra("exploreUrl", exploreUrl)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val isRssSource = withContext(Dispatchers.IO) {
+                appDb.rssSourceDao.has(sourceUrl)
+            }
+            if (!isAdded) return@launch
+            val context = context ?: return@launch
+            if (isRssSource) {
+                RssSortActivity.start(context, exploreUrl, sourceUrl, key = title)
+                return@launch
+            }
+            if (exploreUrl.isNullOrBlank()) return@launch
+            startActivity<ExploreShowActivity> {
+                putExtra("exploreName", title ?: "")
+                putExtra("sourceUrl", sourceUrl)
+                putExtra("exploreUrl", exploreUrl)
+            }
         }
     }
 

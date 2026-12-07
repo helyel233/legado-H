@@ -167,6 +167,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -233,7 +234,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private val composeDiscoverListStyle = mutableIntStateOf(AppConfig.bookshelfListItemStyle)
     private val composeDiscoverScrollToTopSignal = mutableIntStateOf(0)
     private val composeSuiteScrollToTopSignal = mutableIntStateOf(0)
-    private val composeSuiteConfig = mutableStateOf(DiscoverySuiteStore.load())
+    private val composeSuiteConfig = mutableStateOf(DiscoverySuiteStore.peekCached() ?: DiscoverySuiteConfig())
     private val composeSelectedSuiteId = mutableStateOf(DiscoverySuiteStore.selectedSuiteId())
     private val composeSuiteWidgetBooks = mutableStateMapOf<String, List<SearchBook>>()
     private val composeSuiteRankedWidgetBooks = mutableStateMapOf<String, Map<String, List<SearchBook>>>()
@@ -308,6 +309,11 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private var discoveryModeLoaded = false
     private var modernTopOverlaySpace = -1
     private var discoverDefaultFiltersAppliedKey: String? = null
+    private var suiteConfigLoaded = false
+    private var lastSuiteConfigRaw: String? = null
+    private var lastSuiteSelectedId: String? = null
+    private var suiteConfigRefreshJob: Job? = null
+    private var lastModernDiscoverLayoutFingerprint: String? = null
     private var classicDiscoveryErrorState: ClassicDiscoverErrorState? = null
     private var modeCrossfadeAnimator: ValueAnimator? = null
 
@@ -633,12 +639,15 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     }
 
     private fun initSuiteMode() {
-        refreshSuiteConfig()
+        refreshSuiteConfig(force = true)
         binding.swipeRefreshLayout.isRefreshing = false
     }
 
     private fun stopSuiteMode() {
         saveCurrentSuiteSnapshot()
+        suiteConfigRefreshJob?.cancel()
+        suiteConfigRefreshJob = null
+        suiteConfigLoaded = false
         suiteLoadJob?.cancel()
         suiteLoadJob = null
         clearSuiteRuntimeState()
@@ -674,18 +683,39 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         return currentWidget.cacheSignature() == widget.cacheSignature()
     }
 
-    private fun refreshSuiteConfig() {
-        val config = DiscoverySuiteStore.load()
-        val selectedId = DiscoverySuiteStore.selectedSuiteId()
-            .takeIf { id -> config.suites.any { it.id == id } }
-            ?: config.suites.firstOrNull()?.id.orEmpty()
-        if (selectedId != DiscoverySuiteStore.selectedSuiteId()) {
-            DiscoverySuiteStore.setSelectedSuiteId(selectedId)
+    private fun refreshSuiteConfig(force: Boolean = false) {
+        val raw = DiscoverySuiteStore.currentRawConfig()
+        val storedSelectedId = DiscoverySuiteStore.selectedSuiteId()
+        if (!force && suiteConfigLoaded && raw == lastSuiteConfigRaw && storedSelectedId == lastSuiteSelectedId) {
+            return
         }
-        composeSuiteConfig.value = config
-        composeSelectedSuiteId.value = selectedId
-        restoreSuiteSnapshot(selectedSuite(config))
-        loadSelectedSuiteWidgets()
+        if (!isAdded || view == null) return
+        suiteConfigRefreshJob?.cancel()
+        suiteConfigRefreshJob = viewLifecycleOwner.lifecycleScope.launch {
+            val capturedRaw = raw
+            val config = withContext(IO) { DiscoverySuiteStore.load() }
+            if (!isAdded || view == null || !usingSuiteDiscovery) return@launch
+            val latestRaw = DiscoverySuiteStore.currentRawConfig()
+            if (!DiscoveryCachePolicy.isSuiteConfigRefreshCurrent(capturedRaw, latestRaw)) {
+                suiteConfigLoaded = false
+                refreshSuiteConfig(force = true)
+                return@launch
+            }
+            val latestStoredSelectedId = DiscoverySuiteStore.selectedSuiteId()
+            val selectedId = latestStoredSelectedId
+                .takeIf { id -> config.suites.any { it.id == id } }
+                ?: config.suites.firstOrNull()?.id.orEmpty()
+            if (selectedId != latestStoredSelectedId) {
+                DiscoverySuiteStore.setSelectedSuiteId(selectedId)
+            }
+            suiteConfigLoaded = true
+            lastSuiteConfigRaw = latestRaw
+            lastSuiteSelectedId = selectedId
+            composeSuiteConfig.value = config
+            composeSelectedSuiteId.value = selectedId
+            restoreSuiteSnapshot(selectedSuite(config))
+            loadSelectedSuiteWidgets()
+        }
     }
 
     private fun loadSelectedSuiteWidgets() {
@@ -1561,7 +1591,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         if (suite.id.isBlank() || suite.id == composeSelectedSuiteId.value) return
         saveCurrentSuiteSnapshot()
         DiscoverySuiteStore.setSelectedSuiteId(suite.id)
-        refreshSuiteConfig()
+        refreshSuiteConfig(force = true)
     }
 
     private fun openSuiteTarget(target: DiscoverySuiteWidgetTarget) {
@@ -1580,7 +1610,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         val current = DiscoverySuiteStore.load()
         DiscoverySuiteStore.save(transform(current))
         selectedId?.let(DiscoverySuiteStore::setSelectedSuiteId)
-        refreshSuiteConfig()
+        refreshSuiteConfig(force = true)
     }
 
     private fun showSuiteSelector() {
@@ -1609,7 +1639,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 index > 0 -> {
                     config.suites.getOrNull(index - 1)?.let { suite ->
                         DiscoverySuiteStore.setSelectedSuiteId(suite.id)
-                        refreshSuiteConfig()
+                        refreshSuiteConfig(force = true)
                     }
                 }
             }
@@ -1968,8 +1998,16 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     private fun applyDiscoverBookLayout(force: Boolean = false) {
         val layoutMode = AppConfig.discoveryPageLayout
+        val listStyle = AppConfig.bookshelfListItemStyle
+        val fingerprint = "$layoutMode|$listStyle"
+        if (!force && lastModernDiscoverLayoutFingerprint == fingerprint &&
+            (layoutMode != 2 || discoverBookAdapter != null)
+        ) {
+            return
+        }
+        lastModernDiscoverLayoutFingerprint = fingerprint
         composeDiscoverLayoutMode.intValue = layoutMode
-        composeDiscoverListStyle.intValue = AppConfig.bookshelfListItemStyle
+        composeDiscoverListStyle.intValue = listStyle
         val useComposeList = layoutMode != 2
         binding.composeDiscoverBooks.isVisible = useComposeList
         binding.rvDiscoverBooks.isGone = useComposeList
@@ -3967,7 +4005,13 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             discoveryModeLoaded = true
         } else if (usingModernDiscovery) {
             applyDiscoverBookLayout()
-            syncDiscoverComposeState()
+            if (composeDiscoverLoading.value != discoverLoading ||
+                composeDiscoverHasMore.value != discoverHasMore ||
+                composeDiscoverLayoutMode.intValue != AppConfig.discoveryPageLayout ||
+                composeDiscoverListStyle.intValue != AppConfig.bookshelfListItemStyle
+            ) {
+                syncDiscoverComposeState()
+            }
         } else if (usingSuiteDiscovery) {
             refreshSuiteConfig()
         }

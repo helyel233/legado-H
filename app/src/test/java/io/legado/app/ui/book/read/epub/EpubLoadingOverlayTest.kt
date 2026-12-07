@@ -29,6 +29,42 @@ class EpubLoadingOverlayTest {
     fun setUpAppCtx() {
         RuntimeEnvironment.getApplication().injectAsAppCtx()
     }
+
+    private fun invokeLegacyTextLayout(value: String, lines: Int): android.text.Layout {
+        val overlay = EpubLoadingOverlay(RuntimeEnvironment.getApplication().resources)
+        val method = EpubLoadingOverlay::class.java.getDeclaredMethod(
+            "textLayout",
+            String::class.java,
+            Float::class.javaPrimitiveType,
+            Float::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            String::class.java,
+            Boolean::class.javaPrimitiveType,
+            Float::class.javaPrimitiveType
+        ).apply { isAccessible = true }
+        return method.invoke(
+            overlay,
+            value,
+            48f,
+            12f,
+            Color.BLACK,
+            lines,
+            "sans",
+            true,
+            0f
+        ) as android.text.Layout
+    }
+
+    @Test
+    @Config(sdk = [21])
+    fun legacyTextLayoutHonorsMaxLines() {
+        val layout = invokeLegacyTextLayout(
+            "A long loading message that should never exceed two lines", 2
+        )
+        assertTrue(layout.lineCount <= 2)
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `built in artwork renders across system bar areas in both appearances`() {

@@ -1,5 +1,6 @@
 package io.legado.app.help.config
 
+import android.os.Build
 import io.legado.app.R
 import com.airbnb.lottie.LottieCompositionFactory
 import com.google.gson.stream.JsonReader
@@ -199,9 +200,21 @@ object AdvancedTitleConfig {
         val match = runCatching { Regex(pattern).find(title) }.getOrNull()
         if (match != null) {
             val groups = match.groups
-            val namedGroups = groups as? MatchNamedGroupCollection
-            val namedS1 = runCatching { namedGroups?.get("s1")?.value }.getOrNull()
-            val namedS2 = runCatching { namedGroups?.get("s2")?.value }.getOrNull()
+            val namedGroups = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                groups as? MatchNamedGroupCollection
+            } else {
+                null
+            }
+            val namedS1 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { namedGroups?.get("s1")?.value }.getOrNull()
+            } else {
+                null
+            }
+            val namedS2 = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { namedGroups?.get("s2")?.value }.getOrNull()
+            } else {
+                null
+            }
             val s1 = (namedS1 ?: groups.getOrNull(1)?.value).orEmpty().trim()
             val s2 = (namedS2 ?: groups.getOrNull(2)?.value).orEmpty().trim()
             if (s1.isNotBlank() && s2.isNotBlank()) return Parts(title, s1, s2)

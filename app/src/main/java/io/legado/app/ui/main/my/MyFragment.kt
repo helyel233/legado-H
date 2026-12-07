@@ -412,6 +412,11 @@ class MyFragment : BaseFragment(R.layout.fragment_my_config),
                     actionRow(
                         ConfigTag.MANGA_VIDEO_CONFIG, R.string.manga_video_section,
                         R.string.manga_video_config_summary, R.drawable.ic_image
+                    ),
+                    // 评论抓取/下载原先塞在高级设置里默认折叠，拆成独立页后归入阅读体验域
+                    actionRow(
+                        ConfigTag.COMMENT_CONFIG, R.string.review_config_title,
+                        R.string.review_config_summary, R.drawable.ic_bubble_chart
                     )
                 )
             ),
@@ -521,11 +526,6 @@ class MyFragment : BaseFragment(R.layout.fragment_my_config),
                     actionRow(
                         ConfigTag.ADVANCED_CONFIG, R.string.advanced_setting,
                         R.string.advanced_setting_s, R.drawable.ic_settings
-                    ),
-                    // 评论抓取/下载原先塞在高级设置里默认折叠，拆成独立页后可直接进入
-                    actionRow(
-                        ConfigTag.COMMENT_CONFIG, R.string.review_config_title,
-                        R.string.review_config_summary, R.drawable.ic_bubble_chart
                     ),
                     actionRow("about", R.string.about, null, R.drawable.ic_cfg_about),
                     // 退出不是「进入下一层」，所以标红 + 不带箭头：避免和跳转项混淆

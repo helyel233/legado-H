@@ -11,6 +11,12 @@ import org.junit.Test
 class DiscoveryCachePolicyTest {
 
     @Test
+    fun staleSuiteConfigResultIsRejected() {
+        assertTrue(DiscoveryCachePolicy.isSuiteConfigRefreshCurrent("old", "old"))
+        assertFalse(DiscoveryCachePolicy.isSuiteConfigRefreshCurrent("old", "new"))
+    }
+
+    @Test
     fun countsUtf8WithoutAllocatingEncodedCopy() {
         assertEquals(5L, DiscoveryCachePolicy.utf8ByteCount("hello"))
         assertEquals(6L, DiscoveryCachePolicy.utf8ByteCount("书源"))

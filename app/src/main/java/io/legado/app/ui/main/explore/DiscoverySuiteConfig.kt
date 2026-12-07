@@ -83,6 +83,11 @@ object DiscoverySuiteStore {
     @Volatile
     private var cachedParsed: DiscoverySuiteConfig? = null
 
+    fun peekCached(): DiscoverySuiteConfig? = cachedParsed
+
+    fun currentRawConfig(): String =
+        appCtx.getPrefString(PreferKey.discoverySuiteConfig).orEmpty()
+
     fun load(): DiscoverySuiteConfig {
         val raw = appCtx.getPrefString(PreferKey.discoverySuiteConfig).orEmpty()
         if (raw.isBlank() || raw.length > MAX_CONFIG_CHARS) {

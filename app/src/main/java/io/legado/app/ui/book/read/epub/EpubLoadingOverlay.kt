@@ -175,10 +175,49 @@ internal class EpubLoadingOverlay(private val resources: Resources) {
             typeface = Typeface.create(font, Typeface.NORMAL)
             letterSpacing = tracking
         }
-        return StaticLayout.Builder.obtain(value, 0, value.length, textPaint, width.toInt().coerceAtLeast(1))
-            .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
-            .setIncludePad(false).setLineSpacing(0f, 1.25f).setMaxLines(lines)
-            .setEllipsize(TextUtils.TruncateAt.END).build()
+        val maxWidth = width.toInt().coerceAtLeast(1)
+        val alignment = if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            return StaticLayout.Builder.obtain(value, 0, value.length, textPaint, maxWidth)
+                .setAlignment(alignment)
+                .setIncludePad(false).setLineSpacing(0f, 1.25f).setMaxLines(lines)
+                .setEllipsize(TextUtils.TruncateAt.END).build()
+        }
+        var legacyText = value
+        // lines == 0 与 Builder.setMaxLines(0) 一致：不限行，不截断
+        if (lines == 1) {
+            legacyText = TextUtils.ellipsize(
+                value,
+                textPaint,
+                maxWidth.toFloat(),
+                TextUtils.TruncateAt.END
+            ).toString()
+        } else if (lines > 1) {
+            var low = 0
+            var high = value.length
+            while (low < high) {
+                val middle = (low + high + 1) / 2
+                val candidate = value.take(middle)
+                @Suppress("DEPRECATION")
+                val candidateLayout = StaticLayout(
+                    candidate,
+                    textPaint,
+                    maxWidth,
+                    alignment,
+                    1.25f,
+                    0f,
+                    false
+                )
+                if (candidateLayout.lineCount <= lines) low = middle else high = middle - 1
+            }
+            legacyText = if (low < value.length) {
+                value.take(low).trimEnd() + "…"
+            } else {
+                value
+            }
+        }
+        @Suppress("DEPRECATION")
+        return StaticLayout(legacyText, textPaint, maxWidth, alignment, 1.25f, 0f, false)
     }
 
     private fun fill(color: Int) {

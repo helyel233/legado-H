@@ -77,6 +77,7 @@ import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.pkg.WallpaperTransform
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.lib.theme.ResolvedScopeTokens
 import io.legado.app.lib.theme.ThemeTokenCompiler
 import io.legado.app.lib.theme.WindowSnapshotTransitionController
 import io.legado.app.help.storage.Backup
@@ -337,7 +338,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
     private var mainBackgroundVersion by mutableIntStateOf(0)
     private var mainBackgroundSignature: MainThemeBackgroundSignature? = null
-    private fun currentBottomScopeTokens() =
+    private fun currentBottomScopeTokens(): ResolvedScopeTokens =
         ThemeTokenCompiler.compileFromContext(this).bottomBar
 
     private val bottomBarCornerRadius: Float
@@ -381,6 +382,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
     private val bottomGlassPulseInterpolator by lazy { AccelerateDecelerateInterpolator() }
     private var liquidGlassReady = false
+    private var liquidGlassSampleDirty = true
+    private var lastLiquidGlassSampleSignature: String? = null
+    private var pageScrollDragged = false
     private val liquidGlassSetupRunnable = Runnable {
         if (!isFinishing && !isDestroyed && !isSidebarMode()) {
             setupLiquidGlass()
@@ -388,6 +392,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
     private val liquidGlassSampleRefreshRunnable = Runnable {
         if (!isFinishing && !isDestroyed && isLiquidOrFrostedGlassActive()) {
+            liquidGlassSampleDirty = false
+            lastLiquidGlassSampleSignature = currentLiquidGlassSampleSignature()
             invalidateLiquidGlassSampleTarget()
         }
     }
@@ -538,11 +544,14 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (clipboardImportEnabled) {
             scheduleShibbolethImport(500L)
         }
-        refreshMainThemeBackground()
-        refreshBottomNavigationConfig()
+        val themeChanged = refreshMainThemeBackground()
+        val navChanged = refreshBottomNavigationConfig()
         if (!liquidGlassReady) {
             scheduleLiquidGlassSetup()
-        } else if (isLiquidOrFrostedGlassActive()) {
+        } else if (isLiquidOrFrostedGlassActive() &&
+            (themeChanged || navChanged || liquidGlassSampleDirty ||
+                currentLiquidGlassSampleSignature() != lastLiquidGlassSampleSignature)
+        ) {
             scheduleLiquidGlassSampleRefresh()
         }
         if (isSidebarMode()) {
@@ -820,8 +829,13 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         return mode == GlassMaterialPreset.GLASS || mode == GlassMaterialPreset.FROSTED
     }
 
+    private fun currentLiquidGlassSampleSignature(): String {
+        return "$mainBackgroundVersion|$bottomNavigationConfigSignature|$bottomNavigationGlassSignature|$pagePosition"
+    }
+
     private fun scheduleLiquidGlassSetup(delayMillis: Long = 0L) {
         if (isFinishing || isDestroyed || isSidebarMode()) return
+        liquidGlassSampleDirty = true
         binding.bottomControls.removeCallbacks(liquidGlassSetupRunnable)
         if (delayMillis > 0L) {
             binding.bottomControls.postDelayed(liquidGlassSetupRunnable, delayMillis)
@@ -843,6 +857,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
     private fun resetLiquidGlassBindingState() {
         liquidGlassReady = false
+        liquidGlassSampleDirty = true
     }
 
     private fun setupMainBackgroundLayer() {
@@ -871,16 +886,17 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
     private fun syncLiquidGlassSampleBackground() = binding.run {
         mainBackgroundVersion += 1
+        liquidGlassSampleDirty = true
         invalidateLiquidGlassSampleTarget()
     }
 
     private fun refreshMainThemeBackground(
         force: Boolean = false,
         scheduleWarmup: Boolean = true
-    ) {
+    ): Boolean {
         val signature = MainThemeBackgroundState.signature(this)
         if (!force && signature == mainBackgroundSignature) {
-            return
+            return false
         }
         mainBackgroundSignature = signature
         binding.contentContainer.setBackgroundColor(signature.fallbackColor)
@@ -889,9 +905,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (scheduleWarmup) {
             scheduleLiquidGlassSetup()
         }
+        return true
     }
 
-    private fun refreshBottomNavigationConfig() {
+    private fun refreshBottomNavigationConfig(): Boolean {
         val signature = NavigationBarIconConfig.currentSignature(AppConfig.isNightTheme)
         val packageChanged = bottomNavigationConfigSignature != signature
         if (packageChanged) {
@@ -909,13 +926,16 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             bottomNavigationGlassSignature = glassSignature
         }
         if (packageChanged || glassChanged) {
+            liquidGlassSampleDirty = true
             scheduleLiquidGlassSetup()
             if (packageChanged) {
                 binding.bottomNavigationView.doOnLayout {
                     updateBottomNavigationIndicator(animate = false)
                 }
             }
+            return true
         }
+        return false
     }
 
     /**
@@ -3173,11 +3193,16 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             binding.viewPagerMain.doOnPreDraw {
                 UiPerfMetrics.markEnd(markKey, UiPerfMetrics.METRIC_MAIN_TAB_SWITCH, "pos=$position")
             }
+            liquidGlassSampleDirty = true
             scheduleLiquidGlassSampleRefresh()
         }
 
         override fun onPageScrollStateChanged(state: Int) {
-            if (state == ViewPager2.SCROLL_STATE_IDLE) {
+            if (state != ViewPager2.SCROLL_STATE_IDLE) {
+                pageScrollDragged = true
+                liquidGlassSampleDirty = true
+            } else if (pageScrollDragged || liquidGlassSampleDirty) {
+                pageScrollDragged = false
                 scheduleLiquidGlassSampleRefresh()
             }
         }
