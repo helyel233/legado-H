@@ -3540,4 +3540,6 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="duplicate_cluster_host">%1$s（%2$d 条）</string>
     <string name="duplicate_cluster_name">同名：%1$s（%2$d 条）</string>
     <string name="jump_return_origin">返回原位置</string>
+    <string name="external_intent_private_path_blocked">不允许访问应用私有目录文件</string>
+    <string name="external_intent_payload_too_large">外部导入内容超过 1 MB 上限</string>
 </resources>

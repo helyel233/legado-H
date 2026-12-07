@@ -12,6 +12,7 @@ import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.utils.ExternalIntentSecurityGuard
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
@@ -39,6 +40,10 @@ class SharedReceiverActivity : AppCompatActivity() {
      */
     @SuppressLint("ObsoleteSdkInt")
     private fun initIntent(): Boolean {
+        if (ExternalIntentSecurityGuard.isBlockedFileUri(this, intent.data)) {
+            toastOnUi(R.string.external_intent_private_path_blocked)
+            return false
+        }
         when {
             intent.action == Intent.ACTION_SEND && intent.type == receivingType -> {
                 intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
@@ -60,6 +65,10 @@ class SharedReceiverActivity : AppCompatActivity() {
     }
 
     private fun dispose(text: String): Boolean {
+        if (!ExternalIntentSecurityGuard.isTextPayloadWithinLimit(text)) {
+            toastOnUi(R.string.external_intent_payload_too_large)
+            return false
+        }
         if (text.isBlank()) {
             return false
         }

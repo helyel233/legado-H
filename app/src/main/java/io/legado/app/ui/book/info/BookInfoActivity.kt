@@ -2688,14 +2688,14 @@ class BookInfoActivity :
         tvTabIntro.setOnClickListener { showDetailPage(DetailPage.INTRO) }
         tvTabToc.setOnClickListener { showDetailPage(DetailPage.TOC) }
         tvTocFull.setOnClickListener { openChapterListSafely() }
-        tocScrollView.setOnScrollChangeListener { view, _, scrollY, _, _ ->
-            if (isUpdatingTocPreview) return@setOnScrollChangeListener
-            val child = tocScrollView.getChildAt(0) ?: return@setOnScrollChangeListener
+        tocScrollView.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { view, _, scrollY, _, _ ->
+            if (isUpdatingTocPreview) return@OnScrollChangeListener
+            val child = tocScrollView.getChildAt(0) ?: return@OnScrollChangeListener
             when {
                 scrollY <= 48.dpToPx() -> prependTocPreviewBatch()
                 scrollY + view.height >= child.height - 48.dpToPx() -> appendTocPreviewBatch()
             }
-        }
+        })
         tocScrollView.setOnTouchListener(childScrollTouchListener())
         showDetailPage(DetailPage.INTRO)
     }

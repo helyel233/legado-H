@@ -445,7 +445,12 @@ fun View.shouldHideSoftInput(event: MotionEvent): Boolean {
 }
 
 fun View.applyStatusBarPadding(withInitialPadding: Boolean = false) {
-    val initialPadding = if (withInitialPadding) topPadding else 0
+    val initialPadding = if (withInitialPadding) {
+        (getTag(R.id.status_bar_inset_base_top_padding) as? Int)
+            ?: topPadding.also { setTag(R.id.status_bar_inset_base_top_padding, it) }
+    } else {
+        0
+    }
     setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
         val insets = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars())
         if (this is StatusBarInsetAware) {
@@ -455,6 +460,31 @@ fun View.applyStatusBarPadding(withInitialPadding: Boolean = false) {
         }
         windowInsets
     }
+    requestApplyInsetsWhenAttached()
+}
+
+private fun View.requestApplyInsetsWhenAttached() {
+    (getTag(R.id.status_bar_inset_attach_listener) as? View.OnAttachStateChangeListener)?.let {
+        removeOnAttachStateChangeListener(it)
+        setTag(R.id.status_bar_inset_attach_listener, null)
+    }
+    if (isAttachedToWindow) {
+        ViewCompat.requestApplyInsets(this)
+        return
+    }
+    val listener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {
+            v.removeOnAttachStateChangeListener(this)
+            if (v.getTag(R.id.status_bar_inset_attach_listener) === this) {
+                v.setTag(R.id.status_bar_inset_attach_listener, null)
+            }
+            ViewCompat.requestApplyInsets(v)
+        }
+
+        override fun onViewDetachedFromWindow(v: View) = Unit
+    }
+    setTag(R.id.status_bar_inset_attach_listener, listener)
+    addOnAttachStateChangeListener(listener)
 }
 
 interface StatusBarInsetAware {

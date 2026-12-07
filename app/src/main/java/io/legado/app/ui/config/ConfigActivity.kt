@@ -196,7 +196,8 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             ConfigTag.READING_CONFIG,
             ConfigTag.BOOKSHELF_CONFIG,
             ConfigTag.AUDIO_CONFIG,
-            ConfigTag.MANGA_VIDEO_CONFIG -> listOf(R.string.config_category_reading_experience)
+            ConfigTag.MANGA_VIDEO_CONFIG,
+            ConfigTag.COMMENT_CONFIG -> listOf(R.string.config_category_reading_experience)
 
             ConfigTag.NETWORK_CONFIG -> listOf(R.string.config_category_network_sync)
             ConfigTag.STORAGE_CONFIG -> listOf(R.string.config_category_data_tools)
@@ -212,8 +213,6 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             ConfigTag.BACKUP_CONFIG -> listOf(R.string.config_category_network_sync)
             ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
                 listOf(R.string.config_category_content)
-
-            ConfigTag.COMMENT_CONFIG -> listOf(R.string.config_category_advanced)
 
             else -> return null
         }

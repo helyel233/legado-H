@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.ImageView
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -193,6 +194,7 @@ class ImageCropActivity : BaseActivity<ActivityImageCropBinding>(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.P)
     private fun decodeBitmapWithImageDecoder(
         file: File,
         targetDecodeWidth: Int,

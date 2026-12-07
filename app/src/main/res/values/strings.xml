@@ -3611,4 +3611,6 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="duplicate_cluster_host">%1$s (%2$d)</string>
     <string name="duplicate_cluster_name">Same name: %1$s (%2$d)</string>
     <string name="jump_return_origin">Return to origin</string>
+    <string name="external_intent_private_path_blocked">Access to app private files is not allowed</string>
+    <string name="external_intent_payload_too_large">Imported content exceeds the 1 MB limit</string>
 </resources>

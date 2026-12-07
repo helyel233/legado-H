@@ -20,6 +20,7 @@ import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.book.read.config.HighlightRuleManageActivity
+import io.legado.app.utils.ExternalIntentSecurityGuard
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.canRead
@@ -131,6 +132,16 @@ class FileAssociationActivity :
             )
         }
         resolveImportUri()?.let { data ->
+            if (ExternalIntentSecurityGuard.isBlockedFileUri(this, data)) {
+                toastOnUi(R.string.external_intent_private_path_blocked)
+                finish()
+                return
+            }
+            if (!ExternalIntentSecurityGuard.isTextPayloadWithinLimit(data.toString())) {
+                toastOnUi(R.string.external_intent_payload_too_large)
+                finish()
+                return
+            }
             currentImportUri = data
             if (data.isContentScheme() && data.canRead()) {
                 viewModel.dispatchIntent(data)

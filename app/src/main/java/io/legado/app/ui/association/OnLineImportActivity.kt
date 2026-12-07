@@ -13,7 +13,9 @@ import io.legado.app.model.ReadBook
 import io.legado.app.ui.autoTask.ImportAutoTaskDialog
 import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.utils.ExternalIntentSecurityGuard
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -64,8 +66,27 @@ class OnLineImportActivity :
         viewModel.errorLive.observe(this) {
             finallyDialog(getString(R.string.error), it)
         }
-        intent.data?.let {
+        val data = intent.data ?: run {
+            finish()
+            return
+        }
+        data.let {
+            val rawUri = it.toString()
             val url = it.getQueryParameter("src")
+            if (!ExternalIntentSecurityGuard.isTextPayloadWithinLimit(rawUri) ||
+                !ExternalIntentSecurityGuard.isTextPayloadWithinLimit(url)
+            ) {
+                toastOnUi(R.string.external_intent_payload_too_large)
+                finish()
+                return
+            }
+            if (ExternalIntentSecurityGuard.isBlockedFileUri(this, it) ||
+                ExternalIntentSecurityGuard.isBlockedFileUrlString(this, url)
+            ) {
+                toastOnUi(R.string.external_intent_private_path_blocked)
+                finish()
+                return
+            }
             when (val route = OnlinePackageImportRoute.parse(it.scheme, it.host, it.path, url)) {
                 is OnlinePackageImportRoute.ParagraphRule -> {
                     downloadOnlinePackage(route, OnlineImportPayloadType.PARAGRAPH_RULES)
