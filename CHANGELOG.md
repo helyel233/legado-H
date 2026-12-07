@@ -1,5 +1,33 @@
 # 更新日志
 
+## 3.9.1 版（2026-12-07）
+
+引擎与体验升级：JS 引擎切换 HtmlUnit Rhino 离线版、移植 Legado_Max 的预取与稳定性修复，同时加固外部 Intent 入口与中继唤醒锁。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
+
+### 新特性
+
+- **JS 引擎升级**：Rhino 切换为 `org.htmlunit:htmlunit-core-js` `5.3.0-legado.4-android21.1`（本地离线仓库 `third_party/maven`）；modules/rhino 全部迁到新包名，删除 `VMBridgeReflect` 与 javax.script 适配层，`bindings.prototype` 改 `chainTo`、`optimizationLevel` 改解释模式；`RhinoClassShutter` 新增宿主类 ThreadLocal 放行，判定顺序仍为「protected 黑名单 → host 白名单 → LEGADO 包」；`consumer-rules.pro` / `proguard-rules.pro` 同步 R8 规则
+- **jsLib 后台预热**：书源 JS 库新增 `JsLibraryBundle` 与共享作用域预热，减少首次执行等待
+- **整书换源缓存迁移**：新增 `SourceChangeCacheMigrator`（257 行）与 `ChapterTitleMatcher`，换源时按章节标题匹配迁移已有缓存，避免重新抓取
+- **Legado_Max 移植**：6 项稳定性与性能修复（实体 getter 收敛、ExoPlayer 与音频播放进度策略、书源扩展与订阅源导入等）
+
+### 安全
+
+- 新增 `ExternalIntentSecurityGuard`：拒绝指向应用私有目录的 `file://` 链接，外部文本 / URL 限制 1MB；文件关联、在线导入、书籍详情、分享接收、选词搜索、配置与图片裁剪入口统一接入
+- `MainActivity` 改为 `exported=false`，启动路径统一走 Welcome
+- 中继唤醒锁按连接状态续期（连接中 / 已连接持有，20 分钟续期、30 分钟超时兜底，其余状态立即释放）
+
+### 优化
+
+- 探索套件配置改 IO 异步加载 + 指纹缓存：重复刷新直接跳过，离开页面取消在途任务，主线程不再读盘
+- 主界面移除 bottomScope 快速缓存，统一走 `ThemeTokenCompiler`；EPUB 加载浮层多行文本按行数二分截断
+- 首页、书架、RSS、我的与高级标题配置同步做流畅度调整
+
+### 构建与测试
+
+- 移除过期 lint baseline（1712 条 issue 未覆盖实际报错），`app/build.gradle` 同步
+- 修复评审气泡与 WebView 桥接单测，删除两个失效的 EPUB 探针测试
+
 ## 3.8.2 版（2026-12-06）
 
 性能与可靠性批次：启动任务错峰与每日维护节流、内存压力分级回收、云端阅读进度区分「未找到 / 拉取失败」避免旧进度覆盖本地，探索页玻璃背景加签名复用。**仅修复与优化 → patch + 1。**
