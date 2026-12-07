@@ -178,6 +178,13 @@ android {
             all {
                 maxHeapSize = '1536m'
                 systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+                def dnsBenchmarkReport = System.getProperty('legado.dns.benchmark.report')
+                if (dnsBenchmarkReport) {
+                    systemProperty 'legado.dns.benchmark.report', dnsBenchmarkReport
+                } else {
+                    // 联网 DNS 基准仅在显式指定报告路径时执行，默认离线单测直接排除避免报告 skipped
+                    exclude '**/DnsBenchmarkLiveTest.class'
+                }
             }
         }
     }

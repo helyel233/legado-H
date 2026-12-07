@@ -70,10 +70,11 @@ class ReviewBubbleCacheMarkTest {
         val svg = """<svg viewBox="10 20 32 32"><text>9</text></svg>"""
         val marked = ParagraphBubbleRenderer.injectCachedMark(svg, "#00FF00")
 
-        // 半径 = min(32,32)*0.19 = 6.08，圆心 x = 10+32-6.08*0.94 ≈ 36.28
-        assertTrue(marked.contains("cx=\"36.28\""))
-        assertTrue(marked.contains("cy=\"25.72\""))
-        assertTrue(marked.contains("r=\"6.08\""))
+        // 半径 = min(32,32)*0.14 = 4.48，圆心 x = 10+32-4.48*1.05 ≈ 37.30，y = 20+4.48*1.05 ≈ 24.70
+        assertTrue(marked.contains("cx=\"37.30\""))
+        assertTrue(marked.contains("cy=\"24.70\""))
+        assertTrue(marked.contains("r=\"4.48\""))
+        assertTrue(marked.contains("fill=\"#00FF00\""))
     }
 
     @Test
@@ -83,14 +84,16 @@ class ReviewBubbleCacheMarkTest {
     }
 
     @Test
-    fun markInjectsHighContrastHaloForLightAndDarkColors() {
+    fun markInjectsSingleSolidDotWithoutStroke() {
         val svg = """<svg viewBox="0 0 64 64"><text x="32" y="32">5</text></svg>"""
-        val darkMarkMarked = ParagraphBubbleRenderer.injectCachedMark(svg, "#0A84FF")
-        assertTrue(darkMarkMarked.contains("fill=\"#FFFFFF\""))
-        assertTrue(darkMarkMarked.contains("stroke=\"#0A84FF\""))
+        val darkMarked = ParagraphBubbleRenderer.injectCachedMark(svg, "#0A84FF")
+        assertTrue(darkMarked.contains("fill=\"#0A84FF\""))
+        assertFalse(darkMarked.contains("stroke="))
+        assertEquals(1, Regex("<circle\\b").findAll(darkMarked).count())
 
-        val lightMarkMarked = ParagraphBubbleRenderer.injectCachedMark(svg, "#FFF59D")
-        assertTrue(lightMarkMarked.contains("fill=\"#18181B\""))
-        assertTrue(lightMarkMarked.contains("stroke=\"#FFF59D\""))
+        val lightMarked = ParagraphBubbleRenderer.injectCachedMark(svg, "#FFF59D")
+        assertTrue(lightMarked.contains("fill=\"#FFF59D\""))
+        assertFalse(lightMarked.contains("stroke="))
+        assertEquals(1, Regex("<circle\\b").findAll(lightMarked).count())
     }
 }

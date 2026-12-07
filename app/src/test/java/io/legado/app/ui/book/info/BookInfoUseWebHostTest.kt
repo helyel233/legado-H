@@ -54,11 +54,17 @@ class BookInfoUseWebHostTest {
         try {
             val source = BookSource(bookSourceUrl = "https://source.test")
             BookInfoUseWebHost.bindSource(webView, source)
-            val bridge = shadowOf(webView).getJavascriptInterface(nameJava)
-            assertNotNull(bridge)
+            val javaBridge = shadowOf(webView).getJavascriptInterface(nameJava)
+            val sourceBridge = shadowOf(webView).getJavascriptInterface(nameSource)
+            val cacheBridge = shadowOf(webView).getJavascriptInterface(nameCache)
+            assertNotNull(javaBridge)
+            assertNotNull(sourceBridge)
+            assertNotNull(cacheBridge)
+            assertNotSame(source, sourceBridge)
             repeat(50) { BookInfoUseWebHost.bindSource(webView, source) }
-            assertSame(bridge, shadowOf(webView).getJavascriptInterface(nameJava))
-            assertSame(source, shadowOf(webView).getJavascriptInterface(nameSource))
+            assertSame(javaBridge, shadowOf(webView).getJavascriptInterface(nameJava))
+            assertSame(sourceBridge, shadowOf(webView).getJavascriptInterface(nameSource))
+            assertSame(cacheBridge, shadowOf(webView).getJavascriptInterface(nameCache))
         } finally { webView.destroy() }
     }
 
@@ -68,15 +74,25 @@ class BookInfoUseWebHostTest {
         try {
             val source = BookSource(bookSourceUrl = "https://source.test")
             BookInfoUseWebHost.bindSource(webView, source)
-            val oldBridge = shadowOf(webView).getJavascriptInterface(nameJava)
+            val oldJavaBridge = shadowOf(webView).getJavascriptInterface(nameJava)
+            val oldSourceBridge = shadowOf(webView).getJavascriptInterface(nameSource)
+            val oldCacheBridge = shadowOf(webView).getJavascriptInterface(nameCache)
             val replacement = source.copy()
             BookInfoUseWebHost.bindSource(webView, replacement)
-            assertNotSame(oldBridge, shadowOf(webView).getJavascriptInterface(nameJava))
-            assertSame(replacement, shadowOf(webView).getJavascriptInterface(nameSource))
+            val newJavaBridge = shadowOf(webView).getJavascriptInterface(nameJava)
+            val newSourceBridge = shadowOf(webView).getJavascriptInterface(nameSource)
+            val newCacheBridge = shadowOf(webView).getJavascriptInterface(nameCache)
+            assertNotNull(newJavaBridge)
+            assertNotNull(newSourceBridge)
+            assertNotNull(newCacheBridge)
+            assertNotSame(oldJavaBridge, newJavaBridge)
+            assertNotSame(oldSourceBridge, newSourceBridge)
+            assertNotSame(oldCacheBridge, newCacheBridge)
+            assertNotSame(replacement, newSourceBridge)
             BookInfoUseWebHost.bindSource(webView, null)
             assertNull(shadowOf(webView).getJavascriptInterface(nameJava))
             assertNull(shadowOf(webView).getJavascriptInterface(nameSource))
-            assertNotNull(shadowOf(webView).getJavascriptInterface(nameCache))
+            assertNull(shadowOf(webView).getJavascriptInterface(nameCache))
         } finally { webView.destroy() }
     }
 }
