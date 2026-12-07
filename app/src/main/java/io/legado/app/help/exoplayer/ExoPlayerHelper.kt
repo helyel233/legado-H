@@ -136,6 +136,17 @@ object ExoPlayerHelper {
         return MediaRequest(url, headers.toMap())
     }
 
+    private fun constantBitrateExtractorsFactory(): DefaultExtractorsFactory =
+        DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+
+    private fun progressiveMediaSourceFactory(
+        context: Context,
+        dataSourceFactory: DataSource.Factory,
+    ): DefaultMediaSourceFactory = DefaultMediaSourceFactory(
+        context,
+        constantBitrateExtractorsFactory(),
+    ).setDataSourceFactory(dataSourceFactory).setLiveTargetOffsetMs(5000)
+
     fun createHttpExoPlayer(context: Context): ExoPlayer {
         return ExoPlayer.Builder(context).setLoadControl(
             DefaultLoadControl.Builder().setBufferDurationsMs(
@@ -145,11 +156,7 @@ object ExoPlayerHelper {
                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS / 10
             ).build()
         ).setMediaSourceFactory(
-            DefaultMediaSourceFactory(
-                context,
-                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
-            ).setDataSourceFactory(resolvingDataSource)
-                .setLiveTargetOffsetMs(5000)
+            progressiveMediaSourceFactory(context, resolvingDataSource)
         ).build()
     }
 
@@ -270,10 +277,11 @@ object ExoPlayerHelper {
     fun getMediaSource(context: Context, url: String): MediaSource? {
         val uris = GSON.fromJsonArray<String>(url).getOrNull() ?: return null
         if (uris.isEmpty()) return null
+        val extractorsFactory = constantBitrateExtractorsFactory()
         val mediaSourceBuilder = ConcatenatingMediaSource2.Builder()
         for (uri in uris) {
             mediaSourceBuilder.add(
-                ProgressiveMediaSource.Factory(audioReadDataSourceFactory)
+                ProgressiveMediaSource.Factory(audioReadDataSourceFactory, extractorsFactory)
                     .createMediaSource(MediaItem.fromUri(uri)), 3000
             )
         }
@@ -527,16 +535,15 @@ object ExoPlayerHelper {
         cacheDir: File? = null,
         mimeType: String? = null,
         writable: Boolean = true,
-    ): MediaSource = DefaultMediaSourceFactory(
+    ): MediaSource = progressiveMediaSourceFactory(
+        context,
         mediaPlaybackDataSourceFactory(context, url, headers, cacheDir, writable),
+    ).createMediaSource(
+        MediaItem.Builder()
+            .setUri(url)
+            .setMimeType(mimeType ?: mediaMimeTypeOfUrl(url))
+            .build(),
     )
-        .setLiveTargetOffsetMs(5000)
-        .createMediaSource(
-            MediaItem.Builder()
-                .setUri(url)
-                .setMimeType(mimeType ?: mediaMimeTypeOfUrl(url))
-                .build(),
-        )
 
     /** 播放器扩展名 -> MIME，地址本身看不出流类型时（如 m3u8 只出现在 query 里）使用 */
     fun mimeTypeOfExtension(extension: String?): String? = when (extension?.lowercase()) {

@@ -8,6 +8,8 @@ import io.legado.app.utils.fromJsonObject
 import kotlinx.parcelize.IgnoredOnParcel
 import io.legado.app.R
 import splitties.init.appCtx
+import io.legado.app.model.analyzeRule.parseVariableMap
+import java.util.concurrent.ConcurrentHashMap
 
 @Entity(
     tableName = "rssArticles",
@@ -45,8 +47,8 @@ data class RssArticle(
     @delegate:Transient
     @delegate:Ignore
     @IgnoredOnParcel
-    override val variableMap: HashMap<String, String> by lazy {
-        GSON.fromJsonObject<HashMap<String, String>>(variable).getOrNull() ?: hashMapOf()
+    override val variableMap: ConcurrentHashMap<String, String> by lazy {
+        parseVariableMap(variable)
     }
 
     fun toStar() = RssStar(

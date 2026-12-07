@@ -237,6 +237,7 @@ class AudioPlayActivity :
 
             override fun onStopTrackingTouch(seekBar: SeekBar) {
                 adjustProgress = false
+                if (seekBar.max <= 0) return
                 AudioPlay.adjustProgress(seekBar.progress)
             }
         })

@@ -3,7 +3,7 @@ package io.legado.app.ui.association
 import android.app.Application
 import androidx.core.net.toUri
 import androidx.lifecycle.MutableLiveData
-import com.jayway.jsonpath.JsonPath
+import com.google.gson.JsonParser
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppConst
@@ -19,16 +19,14 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.model.RuleUpdate
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
-import io.legado.app.utils.fromJsonObject
+import io.legado.app.utils.fromJsonArrayOrObject
+import io.legado.app.utils.inputStream
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isJsonArray
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.isUri
-import io.legado.app.utils.jsonPath
-import io.legado.app.utils.readText
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.ui.common.UiErrorMapper
-import splitties.init.appCtx
 
 class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
     var isAddGroup = false
@@ -127,8 +125,11 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
         val mText = text.trim()
         when {
             mText.isJsonObject() -> {
-                val json = JsonPath.parse(mText)
-                val urls = json.read<List<String>>("$.sourceUrls")
+                val urls = runCatching {
+                    JsonParser.parseString(mText).asJsonObject
+                        .getAsJsonArray("sourceUrls")
+                        ?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
+                }.getOrNull()
                 var anySuccess = false
                 if (!urls.isNullOrEmpty()) {
                     // 逐个导入：旧写法任一路失败就整体吞掉转数组解析，用户看到误导性
@@ -140,7 +141,7 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
                     }
                 }
                 if (!anySuccess) {
-                    GSON.fromJsonArray<RssSource>(mText).getOrThrow().let {
+                    GSON.fromJsonArrayOrObject<RssSource>(mText).getOrThrow().let {
                         val source = it.firstOrNull() ?: return@let
                         if (source.sourceUrl.isEmpty()) {
                             throw NoStackTraceException("不是订阅源")
@@ -165,7 +166,33 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
             }
 
             mText.isUri() -> {
-                importSourceAwait(mText.toUri().readText(appCtx))
+                val uri = mText.toUri()
+                val parsed = uri.inputStream(context).getOrThrow().use { inputS ->
+                    GSON.fromJsonArrayOrObject<RssSource>(inputS).getOrThrow()
+                }
+                val first = parsed.firstOrNull()
+                if (first != null && first.sourceUrl.isEmpty() && parsed.size == 1) {
+                    val urls = runCatching {
+                        uri.inputStream(context).getOrThrow().use { inputS ->
+                            val bytes = inputS.readBytes()
+                            if (bytes.size > 1_048_576) return@runCatching null
+                            JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
+                                .getAsJsonArray("sourceUrls")
+                                ?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
+                        }
+                    }.getOrNull()
+                    var anySuccess = false
+                    urls?.forEach { url ->
+                        runCatching { importSourceUrl(url) }
+                            .onSuccess { anySuccess = true }
+                            .onFailure { AppLog.put("导入订阅源失败: $url", it) }
+                    }
+                    if (!anySuccess) {
+                        throw NoStackTraceException("不是订阅源")
+                    }
+                } else if (first != null) {
+                    allSources.addAll(parsed)
+                }
             }
 
             else -> throw NoStackTraceException(context.getString(R.string.wrong_format))
@@ -186,15 +213,12 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
                 url(url)
             }
         }.useLimitedImportStream { body ->
-            val items: List<Map<String, Any>> = jsonPath.parse(body).read("$")
-            for (item in items) {
-                if (!item.containsKey("sourceUrl")) {
+            GSON.fromJsonArrayOrObject<RssSource>(body).getOrThrow().let { list ->
+                val source = list.firstOrNull() ?: return@let
+                if (source.sourceUrl.isEmpty()) {
                     throw NoStackTraceException("不是订阅源")
                 }
-                val jsonItem = jsonPath.parse(item)
-                GSON.fromJsonObject<RssSource>(jsonItem.jsonString()).getOrThrow().let { source ->
-                    allSources.add(source)
-                }
+                allSources.addAll(list)
             }
         }
     }

@@ -361,7 +361,8 @@ object AudioPlay : CoroutineScope by MainScope() {
     fun upDurChapter() {
         val book = book ?: return
         durChapter = appDb.bookChapterDao.getChapter(book.bookUrl, durChapterIndex)
-        durAudioSize = durChapter?.end?.toInt() ?: 0
+        // 历史数据可能写入了 C.TIME_UNSET，过滤非正数避免进度条 max 异常
+        durAudioSize = durChapter?.end?.takeIf { it > 0 }?.toInt() ?: 0
         val title = durChapter?.title ?: appCtx.getString(R.string.data_loading)
         postEvent(EventBus.AUDIO_SUB_TITLE, title)
         postEvent(EventBus.AUDIO_SIZE, durAudioSize)
@@ -407,13 +408,10 @@ object AudioPlay : CoroutineScope by MainScope() {
      
 
     fun adjustProgress(position: Int) {
-        durChapterPos = position
-        saveRead()
-        if (AudioPlayService.isRun) {
-            context.startService<AudioPlayService> {
-                action = IntentAction.adjustProgress
-                putExtra("position", position)
-            }
+        if (!AudioPlayService.isRun) return
+        context.startService<AudioPlayService> {
+            action = IntentAction.adjustProgress
+            putExtra("position", position)
         }
     }
 

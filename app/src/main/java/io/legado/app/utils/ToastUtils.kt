@@ -4,6 +4,7 @@ package io.legado.app.utils
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.View
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import io.legado.app.BuildConfig
@@ -23,13 +24,33 @@ private var toast: Toast? = null
 
 private var toastLegacy: Toast? = null
 
-fun Context.toastOnUi(message: Int, duration: Int = Toast.LENGTH_SHORT) {
-    toastOnUi(getString(message), duration)
+private val toastHandler by lazy { buildMainHandler() }
+
+private const val SHORT_TOAST_CLEAN_DELAY = 3_000L
+
+private const val LONG_TOAST_CLEAN_DELAY = 5_000L
+
+private fun Toast?.releaseWhenDismissed(onDismiss: (Toast?) -> Unit) {
+    @Suppress("DEPRECATION")
+    val targetView = this?.view ?: return
+    targetView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = Unit
+        override fun onViewDetachedFromWindow(v: View) {
+            v.removeOnAttachStateChangeListener(this)
+            onDismiss(this@releaseWhenDismissed)
+        }
+    })
 }
+
+private fun cleanDelayFor(duration: Int): Long =
+    if (duration == Toast.LENGTH_LONG) LONG_TOAST_CLEAN_DELAY else SHORT_TOAST_CLEAN_DELAY
 
 @SuppressLint("InflateParams")
 @Suppress("DEPRECATION")
-fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT) {
+private fun Context.showCustomToast(
+    message: CharSequence?,
+    duration: Int
+) {
     message?.let {
         DebugLogScope.launch {
             runCatching {
@@ -46,32 +67,62 @@ fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT
     runOnUI {
         kotlin.runCatching {
             toast?.cancel()
-            toast = Toast(this)
+            val appContext = applicationContext
+            val newToast = Toast(appContext)
             val isLight = ColorUtils.isColorLight(bottomBackground)
-            ViewToastBinding.inflate(layoutInflater).run {
-                toast?.view = root
+            ViewToastBinding.inflate(appContext.layoutInflater).run {
+                newToast.view = root
                 cvToast.setCardBackgroundColor(bottomBackground)
                 tvText.setTextColor(getPrimaryTextColor(isLight))
                 tvText.text = message
             }
-            toast?.duration = duration
-            toast?.show()
+            newToast.duration = duration
+            newToast.releaseWhenDismissed { dismissed ->
+                if (toast === dismissed) toast = null
+            }
+            toast = newToast
+            newToast.show()
+            toastHandler.postDelayed({
+                if (toast === newToast) toast = null
+            }, cleanDelayFor(duration))
+        }
+    }
+}
+
+fun Context.toastOnUi(message: Int, duration: Int = Toast.LENGTH_SHORT) {
+    toastOnUi(getString(message), duration)
+}
+
+fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT) {
+    showCustomToast(message, duration)
+}
+
+private fun Context.showLegacyToast(message: CharSequence, duration: Int) {
+    runOnUI {
+        kotlin.runCatching {
+            val current = if (toastLegacy == null || BuildConfig.DEBUG || AppConfig.recordLog) {
+                Toast.makeText(applicationContext, message, duration).also { newToast ->
+                    newToast.releaseWhenDismissed { dismissed ->
+                        if (toastLegacy === dismissed) toastLegacy = null
+                    }
+                    toastLegacy = newToast
+                }
+            } else {
+                toastLegacy?.apply {
+                    setText(message)
+                    this.duration = duration
+                }
+            } ?: return@runCatching
+            current.show()
+            toastHandler.postDelayed({
+                if (toastLegacy === current) toastLegacy = null
+            }, cleanDelayFor(duration))
         }
     }
 }
 
 fun Context.toastOnUiLegacy(message: CharSequence) {
-    runOnUI {
-        kotlin.runCatching {
-            if (toastLegacy == null || BuildConfig.DEBUG || AppConfig.recordLog) {
-                toastLegacy = Toast.makeText(this, message, Toast.LENGTH_SHORT)
-            } else {
-                toastLegacy?.setText(message)
-                toastLegacy?.duration = Toast.LENGTH_SHORT
-            }
-            toastLegacy?.show()
-        }
-    }
+    showLegacyToast(message, Toast.LENGTH_SHORT)
 }
 
 fun Context.longToastOnUi(message: Int) {
@@ -83,17 +134,7 @@ fun Context.longToastOnUi(message: CharSequence?) {
 }
 
 fun Context.longToastOnUiLegacy(message: CharSequence) {
-    runOnUI {
-        kotlin.runCatching {
-            if (toastLegacy == null || BuildConfig.DEBUG || AppConfig.recordLog) {
-                toastLegacy = Toast.makeText(this, message, Toast.LENGTH_LONG)
-            } else {
-                toastLegacy?.setText(message)
-                toastLegacy?.duration = Toast.LENGTH_LONG
-            }
-            toastLegacy?.show()
-        }
-    }
+    showLegacyToast(message, Toast.LENGTH_LONG)
 }
 
 fun Fragment.toastOnUi(message: Int) = requireActivity().toastOnUi(message)

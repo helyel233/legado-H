@@ -26,6 +26,8 @@ import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import splitties.init.appCtx
 import io.legado.app.R
+import io.legado.app.model.analyzeRule.parseVariableMap
+import java.util.concurrent.ConcurrentHashMap
 
 @Parcelize
 @Entity(
@@ -63,8 +65,8 @@ data class BookChapter(
     @delegate:Transient
     @delegate:Ignore
     @IgnoredOnParcel
-    override val variableMap: HashMap<String, String> by lazy {
-        GSON.fromJsonObject<HashMap<String, String>>(variable).getOrNull() ?: hashMapOf()
+    override val variableMap: ConcurrentHashMap<String, String> by lazy {
+        parseVariableMap(variable)
     }
 
     fun putImgUrl(value: String?) {
@@ -73,15 +75,13 @@ data class BookChapter(
     }
 
     fun putLyric(value: String?) { //存入歌词文本
-        if (super.putVariable("lyric", value)) {
-            variable = GSON.toJson(variableMap)
+        if (putVariable("lyric", value)) {
             update()
         }
     }
 
     fun putDanmaku(value: String?) { //存入弹幕文本
-        if (super.putVariable("danmaku", value)) {
-            variable = GSON.toJson(variableMap)
+        if (putVariable("danmaku", value)) {
             update()
         }
     }
@@ -95,10 +95,13 @@ data class BookChapter(
     var titleMD5: String? = null
 
     override fun putVariable(key: String, value: String?): Boolean {
-        if (super.putVariable(key, value)) {
-            variable = GSON.toJson(variableMap)
+        return synchronized(variableMap) {
+            val changed = super.putVariable(key, value)
+            if (changed) {
+                variable = GSON.toJson(variableMap)
+            }
+            changed
         }
-        return true
     }
 
     override fun putBigVariable(key: String, value: String?) {

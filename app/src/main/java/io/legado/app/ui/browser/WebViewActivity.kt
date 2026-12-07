@@ -1,6 +1,8 @@
 package io.legado.app.ui.browser
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.net.Uri
@@ -12,6 +14,7 @@ import android.view.MenuItem
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -77,6 +80,26 @@ import io.legado.app.help.review.ReviewSnapshotManager
 import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.utils.configureOfflineResourceLoading
 
+internal fun resolveFileChooserMimeTypes(acceptTypes: Array<String>?): Array<String> {
+    val result = linkedSetOf<String>()
+    acceptTypes.orEmpty().forEach { raw ->
+        val item = raw.trim().lowercase()
+        when {
+            item.isEmpty() -> Unit
+            item == "*/*" -> return arrayOf("*/*")
+            item.contains("/") -> result.add(item)
+            else -> {
+                val ext = item.removePrefix(".")
+                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                    ?: MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(ext.substringAfterLast('.'))
+                mime?.let { result.add(it) }
+            }
+        }
+    }
+    return result.toTypedArray().takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+}
+
 internal class PendingFileChooserCallback<T> {
     private var callback: ((T?) -> Unit)? = null
 
@@ -134,6 +157,9 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+                ?: result.data?.takeIf { result.resultCode == Activity.RESULT_OK }?.clipData?.let { clip ->
+                    Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                }
             pendingFileChooser.deliver(uris)
         }
 
@@ -588,13 +614,25 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
             fileChooserParams: FileChooserParams?
         ): Boolean {
             if (filePathCallback == null) return false
-            val intent = runCatching { fileChooserParams?.createIntent() }.getOrNull()
-                ?: return false
+            val mimeTypes = resolveFileChooserMimeTypes(fileChooserParams?.acceptTypes)
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                if (mimeTypes.size > 1) {
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                } else {
+                    type = mimeTypes.firstOrNull() ?: "*/*"
+                }
+                if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+            }
             pendingFileChooser.replace { filePathCallback.onReceiveValue(it) }
             return runCatching {
                 fileChooserLauncher.launch(intent)
                 true
             }.getOrElse {
+                AppLog.put("启动系统文件选择器失败", it)
                 pendingFileChooser.cancel()
                 true
             }

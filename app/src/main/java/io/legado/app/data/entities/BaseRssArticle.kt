@@ -12,10 +12,13 @@ interface BaseRssArticle : RuleDataInterface {
     var variable: String?
 
     override fun putVariable(key: String, value: String?): Boolean {
-        if (super.putVariable(key, value)) {
-            variable = GSON.toJson(variableMap)
+        return synchronized(variableMap) {
+            val changed = super.putVariable(key, value)
+            if (changed) {
+                variable = GSON.toJson(variableMap)
+            }
+            changed
         }
-        return true
     }
 
     override fun putBigVariable(key: String, value: String?) {

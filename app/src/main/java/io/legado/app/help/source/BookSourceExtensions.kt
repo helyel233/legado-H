@@ -67,36 +67,43 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
             kotlin.runCatching {
                 val ruleStr = when {
                     exploreUrl.startsWith("@js:", true) -> {
-                        aCache.getAsString(exploreKindsKey)?.takeIf { it.isNotBlank() } ?: run {
-                            val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
-                                exploreInfoMapList.put(bookSourceUrl, it)
-                            }
-                            runScriptWithContext {
-                                evalJS(exploreUrl.substring(4)) {
-                                    put("infoMap", exploreInfoMap)
-                                }?.toString()?.trim().orEmpty()
-                            }.also { rule ->
-                                if (rule.isValidExploreKindsRule()) {
-                                    aCache.put(exploreKindsKey, rule)
+                        val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
+                            exploreInfoMapList.put(bookSourceUrl, it)
+                        }
+                        aCache.getAsString(exploreKindsKey)
+                            ?.takeIf { it.isNotBlank() && exploreInfoMap.hasPersisted() }
+                            ?: run {
+                                runScriptWithContext {
+                                    evalJS(exploreUrl.substring(4)) {
+                                        put("infoMap", exploreInfoMap)
+                                    }?.toString()?.trim().orEmpty()
+                                }.also { rule ->
+                                    if (rule.isValidExploreKindsRule()) {
+                                        aCache.put(exploreKindsKey, rule)
+                                    }
+                                    // 分类 JS 的 infoMap 副作用必须立即持久化，避免重启后缓存命中却读到空 map
+                                    exploreInfoMap.saveNow()
                                 }
                             }
-                        }
                     }
                     exploreUrl.startsWith("<js>", true) -> {
-                        aCache.getAsString(exploreKindsKey)?.takeIf { it.isNotBlank() } ?: run {
-                            val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
-                                exploreInfoMapList.put(bookSourceUrl, it)
-                            }
-                            runScriptWithContext {
-                                evalJS(exploreUrl.substring(4, exploreUrl.lastIndexOf("<"))) {
-                                    put("infoMap", exploreInfoMap)
-                                }?.toString()?.trim().orEmpty()
-                            }.also { rule ->
-                                if (rule.isValidExploreKindsRule()) {
-                                    aCache.put(exploreKindsKey, rule)
+                        val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
+                            exploreInfoMapList.put(bookSourceUrl, it)
+                        }
+                        aCache.getAsString(exploreKindsKey)
+                            ?.takeIf { it.isNotBlank() && exploreInfoMap.hasPersisted() }
+                            ?: run {
+                                runScriptWithContext {
+                                    evalJS(exploreUrl.substring(4, exploreUrl.lastIndexOf("<"))) {
+                                        put("infoMap", exploreInfoMap)
+                                    }?.toString()?.trim().orEmpty()
+                                }.also { rule ->
+                                    if (rule.isValidExploreKindsRule()) {
+                                        aCache.put(exploreKindsKey, rule)
+                                    }
+                                    exploreInfoMap.saveNow()
                                 }
                             }
-                        }
                     }
                     else -> exploreUrl
                 }

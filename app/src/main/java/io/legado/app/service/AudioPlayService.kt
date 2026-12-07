@@ -122,6 +122,7 @@ class AudioPlayService : BaseService(),
     private var broadcastReceiver: BroadcastReceiver? = null
     private var needResumeOnAudioFocusGain = false
     private var position = AudioPlay.book?.durChapterPos ?: 0
+    private var lastDuration = 0
     private var dsJob: Job? = null
     private var upNotificationJob: Coroutine<*>? = null
     private var upPlayProgressJob: Job? = null
@@ -326,12 +327,21 @@ class AudioPlayService : BaseService(),
         }
     }
 
+    private fun validDurationMs(): Int {
+        return AudioPlayProgressPolicy.validDurationMs(exoPlayer.duration) ?: 0
+    }
+
     /**
      * 调节进度
      */
     private fun adjustProgress(position: Int) {
-        this.position = position
-        exoPlayer.seekTo(position.toLong())
+        val seekPosition = AudioPlayProgressPolicy.seekPosition(
+            position,
+            exoPlayer.isCurrentMediaItemSeekable,
+        ) ?: return
+        this.position = seekPosition
+        exoPlayer.seekTo(seekPosition.toLong())
+        AudioPlay.playPositionChanged(seekPosition)
     }
 
     /**
@@ -372,16 +382,21 @@ class AudioPlayService : BaseService(),
                     AudioPlay.status = Status.PAUSE
                     postEvent(EventBus.AUDIO_STATE, Status.PAUSE)
                 }
-                postEvent(EventBus.AUDIO_SIZE, exoPlayer.duration.toInt())
+                val duration = validDurationMs()
+                lastDuration = duration
+                if (duration > 0) {
+                    postEvent(EventBus.AUDIO_SIZE, duration)
+                    AudioPlay.saveDurChapter(duration.toLong())
+                }
                 upMediaMetadata()
                 upPlayProgress()
-                AudioPlay.saveDurChapter(exoPlayer.duration)
             }
 
             Player.STATE_ENDED -> {
                 // 结束
                 upPlayProgressJob?.cancel()
-                AudioPlay.playPositionChanged(exoPlayer.duration.toInt())
+                AudioPlayProgressPolicy.validDurationMs(exoPlayer.duration)
+                    ?.let(AudioPlay::playPositionChanged)
                 AudioPlay.next()
             }
         }
@@ -394,7 +409,7 @@ class AudioPlayService : BaseService(),
             .putText(MediaMetadataCompat.METADATA_KEY_TITLE, AudioPlay.durChapter?.title ?: "null")
             .putText(MediaMetadataCompat.METADATA_KEY_ARTIST, AudioPlay.book?.name ?: "null")
             .putText(MediaMetadataCompat.METADATA_KEY_ALBUM, AudioPlay.book?.author ?: "null")
-            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, exoPlayer.duration)
+            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, validDurationMs().toLong())
             .build()
         mediaSessionCompat.setMetadata(metadata)
     }
@@ -466,22 +481,23 @@ class AudioPlayService : BaseService(),
                 AudioPlay.playPositionChanged(durP.toInt())
                 postEvent(EventBus.AUDIO_BUFFER_PROGRESS, exoPlayer.bufferedPosition.toInt())
                 postEvent(EventBus.AUDIO_PROGRESS, AudioPlay.durChapterPos)
-                postEvent(EventBus.AUDIO_SIZE, exoPlayer.duration.toInt())
+                val duration = validDurationMs()
+                if (duration > 0 && duration != lastDuration) {
+                    lastDuration = duration
+                    postEvent(EventBus.AUDIO_SIZE, duration)
+                }
                 upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
                 //更新歌词
                 AudioPlay.callback?.upLyricP(durP.toInt())
                 // === 添加片尾跳过检查 ===
-                if (skipEnds > 0) {
-                    val duration = exoPlayer.duration
-                    if (duration > 0) {
-                        val skipThreshold = duration - (skipEnds * 1000L)
-                        if (durP >= skipThreshold) {
-                            //同Player.STATE_ENDED
-                            upPlayProgressJob?.cancel()
-                            AudioPlay.playPositionChanged(exoPlayer.duration.toInt())
-                            pause = true
-                            AudioPlay.next()
-                        }
+                if (skipEnds > 0 && duration > 0) {
+                    val skipThreshold = duration - (skipEnds * 1000L)
+                    if (durP >= skipThreshold) {
+                        //同Player.STATE_ENDED
+                        upPlayProgressJob?.cancel()
+                        AudioPlay.playPositionChanged(duration)
+                        pause = true
+                        AudioPlay.next()
                     }
                 }
                 delay(500)
@@ -523,6 +539,7 @@ class AudioPlayService : BaseService(),
         )
         mediaSessionCompat.setCallback(object : MediaSessionCompat.Callback() {
             override fun onSeekTo(pos: Long) {
+                if (!exoPlayer.isCurrentMediaItemSeekable) return
                 position = pos.toInt()
                 exoPlayer.seekTo(pos)
             }

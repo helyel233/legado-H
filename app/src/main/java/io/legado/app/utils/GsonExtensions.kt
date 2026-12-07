@@ -11,6 +11,8 @@ import com.google.gson.Strictness
 import com.google.gson.ToNumberPolicy
 import com.google.gson.internal.LinkedTreeMap
 import com.google.gson.reflect.TypeToken
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
 import io.legado.app.data.entities.rule.BookInfoRule
 import io.legado.app.data.entities.rule.ContentRule
@@ -18,6 +20,7 @@ import io.legado.app.data.entities.rule.ExploreRule
 import io.legado.app.data.entities.rule.ReviewRule
 import io.legado.app.data.entities.rule.SearchRule
 import io.legado.app.data.entities.rule.TocRule
+import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
@@ -111,6 +114,53 @@ inline fun <reified T> Gson.fromJsonArray(inputStream: InputStream?): Result<Lis
         }
         @Suppress("UNCHECKED_CAST")
         list as List<T>
+    }
+}
+
+/**
+ * 兼容顶层为数组或单对象两种形态的列表解析（String 版）。
+ */
+inline fun <reified T> Gson.fromJsonArrayOrObject(json: String?): Result<List<T>> {
+    return kotlin.runCatching {
+        if (json == null) {
+            throw JsonSyntaxException("解析字符串为空")
+        }
+        val content = json.trimStart().removePrefix("\uFEFF")
+        if (content.isJsonArray()) {
+            fromJsonArray<T>(content).getOrThrow()
+        } else {
+            listOf(fromJsonObject<T>(content).getOrThrow())
+        }
+    }
+}
+
+/**
+ * 兼容顶层为数组或单对象两种形态的流式列表解析（不将大文件整段读入内存）。
+ */
+inline fun <reified T> Gson.fromJsonArrayOrObject(inputStream: InputStream?): Result<List<T>> {
+    return kotlin.runCatching {
+        if (inputStream == null) {
+            throw JsonSyntaxException("解析流为空")
+        }
+        val reader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
+        reader.mark(1)
+        if (reader.read() != '\uFEFF'.code) {
+            reader.reset()
+        }
+        val jsonReader = JsonReader(reader)
+        if (jsonReader.peek() == JsonToken.BEGIN_ARRAY) {
+            val type = TypeToken.getParameterized(List::class.java, T::class.java).type
+            val list = fromJson<List<T?>>(jsonReader, type)
+            if (list.contains(null)) {
+                throw JsonSyntaxException(
+                    appCtx.getString(R.string.misc_list_cannot_contain_null_elements)
+                )
+            }
+            @Suppress("UNCHECKED_CAST")
+            list as List<T>
+        } else {
+            listOf(fromJson<T>(jsonReader, genericType<T>()))
+        }
     }
 }
 

@@ -17,10 +17,14 @@ interface BaseBook : RuleDataInterface {
     var tocHtml: String?
 
     override fun putVariable(key: String, value: String?): Boolean {
-        if (super.putVariable(key, value)) {
-            variable = GSON.toJson(variableMap)
+        // 同步块保证 map 变更与 variable JSON 序列化原子完成，避免并发写入覆盖
+        return synchronized(variableMap) {
+            val changed = super.putVariable(key, value)
+            if (changed) {
+                variable = GSON.toJson(variableMap)
+            }
+            changed
         }
-        return true
     }
 
     fun putCustomVariable(value: String?) {
