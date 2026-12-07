@@ -11,6 +11,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.help.webView.WebViewPool
+import io.legado.app.model.SharedJsScope
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.SearchBookMergeUtils
 import io.legado.app.utils.printOnDebug
@@ -67,6 +68,7 @@ class ExploreShowViewModel(application: Application) : BaseViewModel(application
             if (bookSource == null && sourceUrl != null) {
                 bookSource = appDb.bookSourceDao.getBookSource(sourceUrl)
             }
+            bookSource?.let { SharedJsScope.prefetch(it.jsLib, it.getNetworkDnsScope()) }
             restoreFromCache()
             explore()
         }

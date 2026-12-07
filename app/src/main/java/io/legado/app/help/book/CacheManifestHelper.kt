@@ -262,7 +262,7 @@ object CacheManifestHelper {
             write(book, manifestChapters) { chapter ->
                 when {
                     book.isAudio || book.isVideo -> cachedUrlOf(chapter) != null
-                    else -> cacheNames.contains(chapter.getFileName())
+                    else -> BookHelp.getChapterCacheFileNames(book, chapter).any(cacheNames::contains)
                 }
             }
         }.onFailure {

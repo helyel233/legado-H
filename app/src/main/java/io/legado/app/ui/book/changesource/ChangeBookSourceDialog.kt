@@ -37,6 +37,8 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
+import io.legado.app.help.book.SourceChangeCacheMigrator
+import io.legado.app.help.book.canMigrateChapterCache
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.surface.SurfaceCorners
@@ -51,6 +53,7 @@ import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeSingleChoiceDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.launch
@@ -63,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
 /**
@@ -453,20 +457,59 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
     private fun changeTo(searchBook: SearchBook) {
         val oldBookType = callBack?.oldBook?.type ?: 0
         if (searchBook.sameBookTypeLocal(oldBookType)) {
-            changeSource(searchBook) {
-                dismissAllowingStateLoss()
-            }
+            askMigrateModeThenChange(searchBook)
         } else {
             showComposeConfirmDialog(
                 title = getString(R.string.book_type_different),
                 message = getString(R.string.soure_change_source),
                 onPositive = {
-                    changeSource(searchBook) {
-                        dismissAllowingStateLoss()
-                    }
+                    askMigrateModeThenChange(searchBook)
                 }
             )
         }
+    }
+
+    private fun askMigrateModeThenChange(searchBook: SearchBook) {
+        val oldBook = callBack?.oldBook
+        if (oldBook == null || !oldBook.canMigrateChapterCache()) {
+            changeSource(searchBook) { dismissAllowingStateLoss() }
+            return
+        }
+        lifecycleScope.launch {
+            val cachedCount = withContext(IO) {
+                SourceChangeCacheMigrator.cachedChapters(oldBook).size
+            }
+            if (!isAdded || isDetached) return@launch
+            if (cachedCount <= 0) {
+                changeSource(searchBook) { dismissAllowingStateLoss() }
+            } else {
+                showMigrateModeDialog(cachedCount) {
+                    changeSource(searchBook) { dismissAllowingStateLoss() }
+                }
+            }
+        }
+    }
+
+    private fun showMigrateModeDialog(cachedCount: Int, onConfirm: () -> Unit) {
+        showComposeSingleChoiceDialog(
+            title = getString(R.string.change_source_migrate_dialog_title),
+            message = getString(R.string.change_source_migrate_summary, cachedCount),
+            labels = listOf(
+                getString(R.string.change_source_migrate_none),
+                getString(R.string.change_source_migrate_index),
+                getString(R.string.change_source_migrate_title),
+            ),
+            descriptions = listOf(
+                getString(R.string.change_source_migrate_none_desc),
+                getString(R.string.change_source_migrate_index_desc),
+                getString(R.string.change_source_migrate_title_desc),
+            ),
+            selectedIndex = AppConfig.changeSourceMigrateMode.coerceIn(0, 2),
+            onPositive = { selected ->
+                AppConfig.changeSourceMigrateMode = selected.coerceIn(0, 2)
+                onConfirm()
+            }
+        )
     }
 
     /**

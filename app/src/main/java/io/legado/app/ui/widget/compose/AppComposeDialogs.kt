@@ -1819,6 +1819,9 @@ class ComposeSingleChoiceDialog : ComposeDialogFragment() {
                 val itemLabels = remember {
                     args.getStringArrayList(ARG_LABELS)?.toList().orEmpty()
                 }
+                val itemDescriptions = remember {
+                    args.getStringArrayList(ARG_DESCRIPTIONS)?.toList().orEmpty()
+                }
                 val allowNoSelection = args.getBoolean(ARG_ALLOW_NO_SELECTION)
                 var selectedIndex by rememberSaveable {
                     mutableStateOf(args.getInt(ARG_SELECTED_INDEX).coerceIn(-1, itemLabels.lastIndex))
@@ -1844,11 +1847,14 @@ class ComposeSingleChoiceDialog : ComposeDialogFragment() {
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             itemsIndexed(itemLabels) { index, label ->
+                                val itemDescription = itemDescriptions.getOrNull(index)?.takeIf { it.isNotBlank() }
                                 LegadoMiuixChoiceRow(
                                     text = label,
                                     selected = selectedIndex == index,
                                     palette = palette,
                                     onClick = { selectedIndex = index },
+                                    description = itemDescription,
+                                    textAlign = if (itemDescriptions.isNotEmpty()) TextAlign.Start else TextAlign.Center,
                                     minHeight = 42.dp
                                 )
                             }
@@ -1891,16 +1897,19 @@ class ComposeSingleChoiceDialog : ComposeDialogFragment() {
             labels: List<String>,
             selectedIndex: Int,
             message: String? = null,
+            descriptions: List<String> = emptyList(),
             positiveText: String,
             negativeText: String,
             allowNoSelection: Boolean = false,
             onPositive: (Int) -> Unit
         ): ComposeSingleChoiceDialog {
             val safeLabels = labels.toList()
+            val safeDescriptions = descriptions.toList()
             return ComposeSingleChoiceDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_TITLE, title)
                     putStringArrayList(ARG_LABELS, ArrayList(safeLabels))
+                    putStringArrayList(ARG_DESCRIPTIONS, ArrayList(safeDescriptions))
                     putInt(ARG_SELECTED_INDEX, selectedIndex)
                     putString(ARG_MESSAGE, message)
                     putString(ARG_POSITIVE_TEXT, positiveText)
@@ -1913,6 +1922,7 @@ class ComposeSingleChoiceDialog : ComposeDialogFragment() {
 
         private const val ARG_TITLE = "title"
         private const val ARG_LABELS = "labels"
+        private const val ARG_DESCRIPTIONS = "descriptions"
         private const val ARG_SELECTED_INDEX = "selectedIndex"
         private const val ARG_MESSAGE = "message"
         private const val ARG_POSITIVE_TEXT = "positiveText"

@@ -1381,6 +1381,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefBoolean(PreferKey.changeSourceLoadWordCount, value)
         }
 
+    var changeSourceMigrateMode: Int
+        get() = appCtx.getPrefInt(PreferKey.changeSourceMigrateMode, 0)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.changeSourceMigrateMode, value)
+        }
+
     var openBookInfoByClickTitle: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.openBookInfoByClickTitle, true)
         set(value) {

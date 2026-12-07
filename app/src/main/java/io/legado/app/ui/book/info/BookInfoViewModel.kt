@@ -42,6 +42,7 @@ import io.legado.app.model.AutoTask
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadBook
 import io.legado.app.model.ReadManga
+import io.legado.app.model.SharedJsScope
 import io.legado.app.model.VideoPlay
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.localBook.LocalBook
@@ -193,6 +194,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             bookSource = if (book.isLocal) null else
                 appDb.bookSourceDao.getBookSource(book.origin)?.also {
                     hasCustomBtn = it.customButton
+                    SharedJsScope.prefetch(it.jsLib, it.getNetworkDnsScope())
                 }
             if (!book.isLocal && bookSource == null) {
                 context.toastOnUi(R.string.error_no_source)
@@ -560,6 +562,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         changeSourceCoroutine = execute {
             bookSource = source.also {
                 hasCustomBtn = it.customButton
+                SharedJsScope.prefetch(it.jsLib, it.getNetworkDnsScope())
             }
             bookData.value?.migrateTo(book, toc)
             if (book.isWebFile) {
