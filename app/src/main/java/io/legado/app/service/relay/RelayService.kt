@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
@@ -28,6 +29,8 @@ class RelayService : BaseService() {
         private const val ACTION_START = "io.legado.app.relay.START"
         private const val ACTION_STOP = "io.legado.app.relay.STOP"
         private const val ACTION_TEST = "io.legado.app.relay.TEST"
+        private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val WAKE_LOCK_RENEW_INTERVAL_MS = 20 * 60 * 1000L
 
         fun start(context: Context) {
             startAction(context, ACTION_START)
@@ -68,9 +71,13 @@ class RelayService : BaseService() {
     private var testTimeoutJob: Job? = null
     private var testCompletionJob: Job? = null
     private var callbackRegistered = false
+    @Volatile
     private var testOnly = false
     private var startGeneration = 0L
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLockAllowed = false
+    private var wakeLockRenewJob: Job? = null
+    private val wakeLockGuard = Any()
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = updateNetwork()
@@ -84,6 +91,27 @@ class RelayService : BaseService() {
         stateJob = lifecycleScope.launch {
             RelayStateRepository.state.collectLatest { state ->
                 if (state != RelayConnectionState.Disabled) startForegroundNotification()
+                if (!testOnly) {
+                    when (state) {
+                        is RelayConnectionState.Connected -> {
+                            acquireOrRenewWakeLock()
+                            startWakeLockRenewLoop()
+                        }
+                        is RelayConnectionState.Connecting,
+                        RelayConnectionState.Authenticating,
+                        is RelayConnectionState.Reconnecting -> {
+                            wakeLockRenewJob?.cancel()
+                            wakeLockRenewJob = null
+                            acquireOrRenewWakeLock()
+                        }
+                        RelayConnectionState.WaitingForNetwork,
+                        RelayConnectionState.Disabled,
+                        RelayConnectionState.UnsupportedPlatform,
+                        is RelayConnectionState.ConfigurationError,
+                        is RelayConnectionState.Failed,
+                        is RelayConnectionState.TestSucceeded -> releaseWakeLock()
+                    }
+                }
                 if (state is RelayConnectionState.Connected && testOnly) {
                     val generation = startGeneration
                     testCompletionJob?.cancel()
@@ -112,13 +140,21 @@ class RelayService : BaseService() {
                     .putBoolean(PreferKey.publicWebRelayEnabled, false)
                     .apply()
                 RelayStateRepository.update(RelayConnectionState.Disabled)
+                relayClient?.stop()
+                relayClient = null
+                releaseWakeLock(disallow = true)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_TEST -> testOnly = true
             else -> testOnly = false
         }
-        if (testOnly) releaseWakeLock() else acquireWakeLock()
+        if (testOnly) {
+            releaseWakeLock(disallow = true)
+        } else {
+            synchronized(wakeLockGuard) { wakeLockAllowed = true }
+            acquireOrRenewWakeLock()
+        }
         startRelay()
         return if (testOnly) START_NOT_STICKY else START_STICKY
     }
@@ -131,7 +167,7 @@ class RelayService : BaseService() {
         stateJob?.cancel()
         relayClient?.stop()
         relayClient = null
-        releaseWakeLock()
+        releaseWakeLock(disallow = true)
         if (callbackRegistered) runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         callbackRegistered = false
         if (!defaultSharedPreferences.getBoolean(PreferKey.publicWebRelayEnabled, false) && !testOnly) {
@@ -190,7 +226,9 @@ class RelayService : BaseService() {
                 stopSelf()
                 return@onSuccess
             }
-            relayClient = RelayClient(config).also { it.start(hasUsableNetwork()) }
+            relayClient = RelayClient(config, onActivity = ::acquireOrRenewWakeLock).also {
+                it.start(hasUsableNetwork())
+            }
             if (testOnly) {
                 testTimeoutJob?.cancel()
                 testTimeoutJob = lifecycleScope.launch {
@@ -218,25 +256,50 @@ class RelayService : BaseService() {
     }
 
     private fun hasUsableNetwork(): Boolean {
-        val network = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = connectivityManager.activeNetwork ?: return false
+            val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+            return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        @Suppress("DEPRECATION")
+        return connectivityManager.activeNetworkInfo?.isConnected == true
     }
 
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = powerManager.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "$packageName:publicWebRelay"
-        ).apply {
-            setReferenceCounted(false)
-            acquire()
+    private fun acquireOrRenewWakeLock() {
+        if (testOnly) return
+        synchronized(wakeLockGuard) {
+            if (!wakeLockAllowed || testOnly) return
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val lock = wakeLock ?: powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "$packageName:publicWebRelay"
+            ).apply {
+                setReferenceCounted(false)
+                wakeLock = this
+            }
+            lock.acquire(WAKE_LOCK_TIMEOUT_MS)
         }
     }
 
-    private fun releaseWakeLock() {
-        wakeLock?.let { lock -> if (lock.isHeld) lock.release() }
-        wakeLock = null
+    private fun startWakeLockRenewLoop() {
+        wakeLockRenewJob?.cancel()
+        wakeLockRenewJob = lifecycleScope.launch {
+            while (!testOnly && RelayStateRepository.state.value is RelayConnectionState.Connected) {
+                delay(WAKE_LOCK_RENEW_INTERVAL_MS)
+                if (!testOnly && RelayStateRepository.state.value is RelayConnectionState.Connected) {
+                    acquireOrRenewWakeLock()
+                }
+            }
+        }
+    }
+
+    private fun releaseWakeLock(disallow: Boolean = false) {
+        wakeLockRenewJob?.cancel()
+        wakeLockRenewJob = null
+        synchronized(wakeLockGuard) {
+            if (disallow) wakeLockAllowed = false
+            wakeLock?.let { lock -> if (lock.isHeld) lock.release() }
+            wakeLock = null
+        }
     }
 }

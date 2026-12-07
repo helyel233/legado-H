@@ -2,6 +2,7 @@ package io.legado.app.service.relay
 
 import android.os.Build
 import android.util.Base64
+import androidx.annotation.RequiresApi
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -39,7 +40,9 @@ internal class RelaySecretStore(private val context: Context) {
 
     private val random = SecureRandom()
     fun loadOrCreate(): RelayIdentity = synchronized(globalLock) {
-        check(isSupported) { "AndroidKeyStore AES-GCM requires Android 6.0 or newer" }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            throw IllegalStateException("AndroidKeyStore AES-GCM requires Android 6.0 or newer")
+        }
         val normalPrefs = context.defaultSharedPreferences
         val secretPrefs = context.getSharedPreferences(SECRET_PREFS, Context.MODE_PRIVATE)
         val storedId = normalPrefs.getString(PreferKey.publicWebRelayDeviceId, null)
@@ -77,6 +80,7 @@ internal class RelaySecretStore(private val context: Context) {
             .apply()
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun encrypt(secret: ByteArray): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         // AndroidKeyStore rejects caller-supplied IVs for encryption when the key requires
@@ -95,6 +99,7 @@ internal class RelaySecretStore(private val context: Context) {
         return Base64.encodeToString(blob, Base64.NO_WRAP)
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun decrypt(encoded: String): ByteArray {
         val blob = Base64.decode(encoded, Base64.NO_WRAP)
         require(blob.size > 2 + IV_BYTES) { "Invalid encrypted secret" }
@@ -108,6 +113,7 @@ internal class RelaySecretStore(private val context: Context) {
         return cipher.doFinal(encrypted)
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }

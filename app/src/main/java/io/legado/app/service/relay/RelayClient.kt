@@ -38,7 +38,8 @@ internal class RelayClient(
         .writeTimeout(15, TimeUnit.SECONDS)
         .pingInterval(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
-        .build()
+        .build(),
+    private val onActivity: () -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val networkAvailable = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -201,6 +202,7 @@ internal class RelayClient(
                         }
                         readyEpoch.set(epoch)
                         onReady()
+                        onActivity()
                         stateRepository.update(
                             RelayConnectionState.Connected(
                                 connectedAt = System.currentTimeMillis(),
@@ -213,7 +215,10 @@ internal class RelayClient(
                         if (!ready.get()) protocolFailure(webSocket, disconnected, "request_before_ready")
                         else if (message.epoch != readyEpoch.get() || readyEpoch.get() <= 0) {
                             protocolFailure(webSocket, disconnected, "stale_request_epoch")
-                        } else handleHttpRequest(webSocket, message, readyEpoch.get())
+                        } else {
+                            onActivity()
+                            handleHttpRequest(webSocket, message, readyEpoch.get())
+                        }
                     }
                     "http_request_end" -> {
                         if (!ready.get()) protocolFailure(webSocket, disconnected, "request_before_ready")
@@ -250,7 +255,10 @@ internal class RelayClient(
                             requestBudget.finish(id)
                         }
                     }
-                    "ping" -> sendControl(webSocket, RelayControlMessage(type = "pong"))
+                    "ping" -> {
+                        onActivity()
+                        sendControl(webSocket, RelayControlMessage(type = "pong"))
+                    }
                     else -> protocolFailure(webSocket, disconnected, "unsupported_control_type")
                 }
             }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseService
@@ -122,7 +123,7 @@ class AutoTaskService : BaseService() {
                 return
             }
             val triggerAt = next.coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MS)
-            val manager = context.getSystemService(AlarmManager::class.java) ?: return
+            val manager = ContextCompat.getSystemService(context, AlarmManager::class.java) ?: return
             val pendingIntent = buildAlarmPendingIntent(context)
             runCatching {
                 when {
@@ -146,7 +147,7 @@ class AutoTaskService : BaseService() {
         }
 
         private fun cancelAlarm(context: Context) {
-            context.getSystemService(AlarmManager::class.java)
+            ContextCompat.getSystemService(context, AlarmManager::class.java)
                 ?.cancel(buildAlarmPendingIntent(context))
         }
 
