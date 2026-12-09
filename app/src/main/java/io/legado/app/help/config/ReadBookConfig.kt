@@ -1274,11 +1274,18 @@ object ReadBookConfig {
             try {
                 bgDrawable = when (curBgType()) {
                     0 -> curBgStr.toColorInt().toDrawable()
-                    1 -> {
-                        val path = "bg" + File.separator + curBgStr
-                        val bitmap = BitmapUtils.decodeAssetsBitmap(appCtx, path, width, height)
-                        bitmap?.resizeAndRecycle(width, height)?.toDrawable(resources)
-                    }
+                    1 -> resolveAssetBgCandidates(curBgStr).asSequence()
+                        .mapNotNull { path ->
+                            // 老配置可能仍写 .jpg，而资源已换成 .webp；缺失时 decodeAssetsBitmap 会抛异常，逐个候选跳过
+                            try {
+                                BitmapUtils.decodeAssetsBitmap(appCtx, path, width, height)
+                            } catch (e: Exception) {
+                                null
+                            }
+                        }
+                        .firstOrNull()
+                        ?.resizeAndRecycle(width, height)
+                        ?.toDrawable(resources)
 
                     else -> {
                         val path = curBgStr.let {
@@ -1404,4 +1411,20 @@ object ReadBookConfig {
 
     }
 
+}
+
+/**
+ * 内置背景图（assets/bg）的候选路径，按优先级排列。
+ *
+ * 内置背景图已从 jpg 转为 webp，但老用户的阅读配置与云备份里仍可能保存 `羊皮纸2.jpg`
+ * 这类旧文件名，因此对 `.jpg`/`.jpeg`（忽略大小写）追加同名 `.webp` 作为回退候选。
+ */
+internal fun resolveAssetBgCandidates(fileName: String): List<String> {
+    if (fileName.isBlank()) return emptyList()
+    val primary = "bg" + File.separator + fileName
+    val lower = fileName.lowercase()
+    if (!lower.endsWith(".jpg") && !lower.endsWith(".jpeg")) return listOf(primary)
+    val baseName = fileName.substringBeforeLast('.')
+    if (baseName.isEmpty()) return listOf(primary)
+    return listOf(primary, "bg" + File.separator + baseName + ".webp")
 }
