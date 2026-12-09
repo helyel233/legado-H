@@ -97,6 +97,30 @@ internal fun exploreKindsInFlightKey(
     version: Long
 ): String = "$sourceUrl|$lastUpdateTime|$version"
 
+internal fun normalizeExploreActionScript(action: String): String {
+    var value = action.trim()
+    if (value.startsWith("@js:", ignoreCase = true)) {
+        return value.substring(4).trim()
+    }
+    if (value.startsWith("<js>", ignoreCase = true) && value.endsWith("</js>", ignoreCase = true)) {
+        return value.substring(4, value.length - 5).trim()
+    }
+    value = when {
+        value.startsWith("{\\{") && value.endsWith("}}") -> value.substring(3, value.length - 2)
+        value.startsWith("{{") && value.endsWith("}}") -> value.substring(2, value.length - 2)
+        value.startsWith("{") && value.endsWith("}") && isExploreExecutableObjectScript(value) ->
+            value.substring(1, value.length - 1)
+        else -> value
+    }
+    return value.trim()
+}
+
+private fun isExploreExecutableObjectScript(value: String): Boolean {
+    return value.contains("java.", ignoreCase = true) ||
+        value.contains("source.", ignoreCase = true) ||
+        value.contains("infoMap", ignoreCase = true)
+}
+
 class ExploreAdapter(context: Context, val callBack: CallBack) :
     RecyclerAdapter<BookSourcePart, ItemFindBookBinding>(context) {
     private data class FlexboxBindState(
@@ -282,20 +306,24 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             }
             val reUiCount = AtomicInteger(0)
             val triggerRefresh = { refreshExplore(item, exIndex, binding) }
-            val sourceJsExtensions by lazy {
-                SourceLoginJsExtensions(context as? AppCompatActivity, source,
-                    callback = object : SourceLoginJsExtensions.Callback {
-                        override fun upUiData(data: Map<String, Any?>?) {
-                        }
+            val jsCallback = object : SourceLoginJsExtensions.Callback {
+                override fun upUiData(data: Map<String, Any?>?) {
+                }
 
-                        override fun reUiView(deltaUp: Boolean) {
-                            reUiCount.incrementAndGet()
-                            // evalButtonClick 在 IO 线程运行，切回主线程再操作 View 避免 CalledFromWrongThreadException
-                            callBack.scope.launch(Main) {
-                                triggerRefresh()
-                            }
-                        }
-                    })
+                override fun reUiView(deltaUp: Boolean) {
+                    reUiCount.incrementAndGet()
+                    // evalButtonClick 在 IO 线程运行，切回主线程再操作 View 避免 CalledFromWrongThreadException
+                    callBack.scope.launch(Main) {
+                        triggerRefresh()
+                    }
+                }
+            }
+            val sourceJsExtensions by lazy {
+                SourceLoginJsExtensions(
+                    context as? AppCompatActivity,
+                    source,
+                    callback = jsCallback
+                )
             }
             fun appendKindView(kind: ExploreKind) {
                 val type = kind.type
@@ -622,19 +650,38 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                         } else {
                             infoV
                         }
-                        val i = chars.indexOf(char)
-                        selector.setSelectionSafely(i)
+                        val initialIndex = if (chars.isEmpty()) -1 else chars.indexOf(char).coerceIn(0, chars.lastIndex)
+                        // 旧值已不在选项里：先对齐到实际显示项，避免下拉显示与 infoMap 长期不一致
+                        chars.getOrNull(initialIndex)?.let { shown ->
+                            if (shown != char) infoMap[title] = shown
+                        }
+                        selector.setSelectionSafely(initialIndex)
                         selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                            var isInitializing = true
+                            var lastSelectedPosition = initialIndex
                             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                                if (isInitializing) { //忽略初始化选择
-                                    isInitializing = false
+                                if (position !in chars.indices || position == lastSelectedPosition) {
                                     return
                                 }
+                                lastSelectedPosition = position
                                 infoMap[title] = chars[position]
-                                if (kind.action != null) {
-                                    callBack.scope.launch(IO) {
-                                        evalButtonClick(kind.action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
+                                callBack.scope.launch(IO) {
+                                    infoMap.saveNow()
+                                    val action = kind.action?.takeIf { it.isNotBlank() }
+                                    if (action != null) {
+                                        evalButtonClick(
+                                            action,
+                                            source,
+                                            infoMap,
+                                            title,
+                                            sourceJsExtensions,
+                                            reUiCount,
+                                            triggerRefresh,
+                                            forceRefresh = true
+                                        )
+                                    } else {
+                                        withContext(Main) {
+                                            triggerRefresh()
+                                        }
                                     }
                                 }
                             }
@@ -707,15 +754,17 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         name: String,
         java: SourceLoginJsExtensions,
         reUiCount: AtomicInteger? = null,
-        onStateChanged: (() -> Unit)? = null
+        onStateChanged: (() -> Unit)? = null,
+        forceRefresh: Boolean = false
     ) {
         val source = source ?: return
         val sourceKey = source.getKey()
         val beforeVersion = getExploreKindsVersion(sourceKey)
         val beforeReUi = reUiCount?.get() ?: 0
+        val script = normalizeExploreActionScript(jsStr)
         try {
             runScriptWithContext {
-                source.evalJS(jsStr) {
+                source.evalJS(script) {
                     put("java", java)
                     put("infoMap", infoMap)
                 }
@@ -724,7 +773,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             AppLog.put("ExploreUI Button $name JavaScript error", e)
         }
         if (onStateChanged != null &&
-            getExploreKindsVersion(sourceKey) != beforeVersion &&
+            (forceRefresh || getExploreKindsVersion(sourceKey) != beforeVersion) &&
             (reUiCount == null || reUiCount.get() == beforeReUi)
         ) {
             withContext(Main) {

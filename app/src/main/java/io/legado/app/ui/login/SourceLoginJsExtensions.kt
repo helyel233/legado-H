@@ -54,6 +54,7 @@ open class SourceLoginJsExtensions(
 
     @JvmOverloads
     fun reLoginView(deltaUp: Boolean = false) {
+        (getSource() as? BookSource)?.bookSourceUrl?.let(::invalidateExploreKinds)
         callbackRef.get()?.reUiView(deltaUp)
     }
 

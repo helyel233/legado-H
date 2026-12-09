@@ -2570,21 +2570,22 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             refreshDiscoverKindsDialog(itemBinding, source, dialog, null, clearCache = true)
         }
         val scope = viewLifecycleOwner.lifecycleScope
-        val java = SourceLoginJsExtensions(
-            activity as? AppCompatActivity,
-            source,
-            callback = object : SourceLoginJsExtensions.Callback {
-                override fun upUiData(data: Map<String, Any?>?) = Unit
-                override fun reUiView(deltaUp: Boolean) {
-                    reUiCount.incrementAndGet()
-                    // 弹窗按钮脚本在 IO 线程执行，提前捕获 scope 并切回主线程，避免视图销毁时访问 viewLifecycleOwner 抛异常
-                    scope.launch(Main) {
-                        if (isAdded && dialog?.dialog?.isShowing == true) {
-                            triggerDialogRefresh()
-                        }
+        val jsCallback = object : SourceLoginJsExtensions.Callback {
+            override fun upUiData(data: Map<String, Any?>?) = Unit
+            override fun reUiView(deltaUp: Boolean) {
+                reUiCount.incrementAndGet()
+                // 弹窗按钮脚本在 IO 线程执行，提前捕获 scope 并切回主线程，避免视图销毁时访问 viewLifecycleOwner 抛异常
+                scope.launch(Main) {
+                    if (isAdded && dialog?.dialog?.isShowing == true) {
+                        triggerDialogRefresh()
                     }
                 }
             }
+        }
+        val java = SourceLoginJsExtensions(
+            activity as? AppCompatActivity,
+            source,
+            callback = jsCallback
         )
         flexbox.removeAllViews()
         kinds.forEach { kind ->
@@ -2752,19 +2753,37 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         val char = infoMap[kind.title] ?: (kind.default ?: chars.firstOrNull().orEmpty()).also {
             infoMap[kind.title] = it
         }
-        binding.spType.setSelectionSafely(chars.indexOf(char))
+        val initialIndex = if (chars.isEmpty()) -1 else chars.indexOf(char).coerceIn(0, chars.lastIndex)
+        // 旧值已不在选项里：先对齐到实际显示项，避免下拉显示与 infoMap 长期不一致
+        chars.getOrNull(initialIndex)?.let { shown ->
+            if (shown != char) infoMap[kind.title] = shown
+        }
+        binding.spType.setSelectionSafely(initialIndex)
         binding.spType.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            var initializing = true
+            var lastSelectedPosition = initialIndex
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (initializing) {
-                    initializing = false
-                    return
-                }
-                if (position !in chars.indices) return
+                if (position !in chars.indices || position == lastSelectedPosition) return
+                lastSelectedPosition = position
                 infoMap[kind.title] = chars[position]
-                val action = kind.action?.takeIf { it.isNotBlank() } ?: return
                 viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
+                    infoMap.saveNow()
+                    val action = kind.action?.takeIf { it.isNotBlank() }
+                    if (action != null) {
+                        evalDiscoverDialogButtonClick(
+                            action,
+                            source,
+                            infoMap,
+                            kind.title,
+                            java,
+                            reUiCount,
+                            onStateChanged,
+                            forceRefresh = true
+                        )
+                    } else {
+                        withContext(Main) {
+                            onStateChanged()
+                        }
+                    }
                 }
             }
 
@@ -2900,14 +2919,15 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         name: String,
         java: SourceLoginJsExtensions,
         reUiCount: AtomicInteger? = null,
-        onStateChanged: (() -> Unit)? = null
+        onStateChanged: (() -> Unit)? = null,
+        forceRefresh: Boolean = false
     ) {
         val sourceKey = source.bookSourceUrl
         val beforeVersion = getExploreKindsVersion(sourceKey)
         val beforeReUi = reUiCount?.get() ?: 0
         try {
             runScriptWithContext {
-                source.evalJS(normalizeDiscoverActionScript(jsStr)) {
+                source.evalJS(normalizeExploreActionScript(jsStr)) {
                     put("java", java)
                     put("infoMap", infoMap)
                 }
@@ -2916,7 +2936,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             AppLog.put("ExploreUI Button $name JavaScript error", e)
         }
         if (onStateChanged != null &&
-            getExploreKindsVersion(sourceKey) != beforeVersion &&
+            (forceRefresh || getExploreKindsVersion(sourceKey) != beforeVersion) &&
             (reUiCount == null || reUiCount.get() == beforeReUi)
         ) {
             withContext(Main) {
@@ -3465,9 +3485,10 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             discoverActionJob?.cancel()
             discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
                 withContext(IO) {
+                    infoMap.saveNow()
                     val action = item.kind.action?.takeIf { it.isNotBlank() }
                     if (!action.isNullOrBlank()) {
-                        val script = normalizeDiscoverActionScript(action)
+                        val script = normalizeExploreActionScript(action)
                         runCatching {
                             runScriptWithContext {
                                 source.evalJS(script) {
@@ -3516,7 +3537,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private fun handleDiscoverButtonTag(item: DiscoverTagItem) {
         val source = selectedDiscoverSource ?: return
         val action = item.kind.action?.takeIf { it.isNotBlank() } ?: return
-        val script = normalizeDiscoverActionScript(action)
+        val script = normalizeExploreActionScript(action)
         val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
         val actionLower = script.lowercase()
         val isNavigationAction = actionLower.contains("showbrowser(")
@@ -3528,46 +3549,47 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             binding.pbDiscoverLoading.visible()
             val result = withContext(IO) {
                 kotlin.runCatching {
-                    var handledByAction = false
-                    var refreshRequested = false
+                    val jsCallback = object : SourceLoginJsExtensions.Callback {
+                        var handledByAction = false
+                        var refreshRequested = false
+                        override fun upUiData(data: Map<String, Any?>?) = Unit
+                        override fun reUiView(deltaUp: Boolean) {
+                            refreshRequested = true
+                        }
+                        override fun showBrowser(
+                            url: String,
+                            html: String?,
+                            preloadJs: String?,
+                            config: String?
+                        ): Boolean {
+                            return false
+                        }
+
+                        override fun open(
+                            name: String,
+                            url: String?,
+                            title: String?,
+                            origin: String?
+                        ): Boolean {
+                            if (!isAdded) return false
+                            if (name != "explore") return false
+                            handledByAction = true
+                            val targetUrl = url?.takeIf { it.isNotBlank() } ?: return true
+                            val targetSourceUrl = origin
+                                ?.takeIf { it.isNotBlank() }
+                                ?: selectedDiscoverSource?.bookSourceUrl
+                                ?: source.bookSourceUrl
+                            val targetTitle = title ?: item.text
+                            binding.root.post {
+                                openExplore(targetSourceUrl, targetTitle, targetUrl)
+                            }
+                            return true
+                        }
+                    }
                     val java = SourceLoginJsExtensions(
                         activity as? AppCompatActivity,
                         source,
-                        callback = object : SourceLoginJsExtensions.Callback {
-                            override fun upUiData(data: Map<String, Any?>?) = Unit
-                            override fun reUiView(deltaUp: Boolean) {
-                                refreshRequested = true
-                            }
-                            override fun showBrowser(
-                                url: String,
-                                html: String?,
-                                preloadJs: String?,
-                                config: String?
-                            ): Boolean {
-                                return false
-                            }
-
-                            override fun open(
-                                name: String,
-                                url: String?,
-                                title: String?,
-                                origin: String?
-                            ): Boolean {
-                                if (!isAdded) return false
-                                if (name != "explore") return false
-                                handledByAction = true
-                                val targetUrl = url?.takeIf { it.isNotBlank() } ?: return true
-                                val targetSourceUrl = origin
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: selectedDiscoverSource?.bookSourceUrl
-                                    ?: source.bookSourceUrl
-                                val targetTitle = title ?: item.text
-                                binding.root.post {
-                                    openExplore(targetSourceUrl, targetTitle, targetUrl)
-                                }
-                                return true
-                            }
-                        }
+                        callback = jsCallback
                     )
                     runScriptWithContext {
                         source.evalJS(script) {
@@ -3576,7 +3598,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                         }
                     }
                     when {
-                        !refreshRequested && (handledByAction || isNavigationAction) -> null
+                        !jsCallback.refreshRequested && (jsCallback.handledByAction || isNavigationAction) -> null
                         else -> {
                             source.clearExploreKindsCache()
                             source.exploreKinds()
@@ -4182,30 +4204,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             value.isBlank() -> label
             else -> "$value$label"
         }
-    }
-
-    private fun normalizeDiscoverActionScript(action: String): String {
-        var value = action.trim()
-        if (value.startsWith("@js:", ignoreCase = true)) {
-            return value.substring(4).trim()
-        }
-        if (value.startsWith("<js>", ignoreCase = true) && value.endsWith("</js>", ignoreCase = true)) {
-            return value.substring(4, value.length - 5).trim()
-        }
-        value = when {
-            value.startsWith("{\\{") && value.endsWith("}}") -> value.substring(3, value.length - 2)
-            value.startsWith("{{") && value.endsWith("}}") -> value.substring(2, value.length - 2)
-            value.startsWith("{") && value.endsWith("}") && isDiscoverExecutableObjectScript(value) ->
-                value.substring(1, value.length - 1)
-            else -> value
-        }
-        return value.trim()
-    }
-
-    private fun isDiscoverExecutableObjectScript(value: String): Boolean {
-        return value.contains("java.", ignoreCase = true) ||
-            value.contains("source.", ignoreCase = true) ||
-            value.contains("infoMap", ignoreCase = true)
     }
 
     fun compressExplore() {

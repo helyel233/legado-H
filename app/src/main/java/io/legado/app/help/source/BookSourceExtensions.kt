@@ -57,13 +57,21 @@ fun invalidateExploreKinds(sourceUrl: String) {
     }
 }
 
-private fun BookSource.getExploreKindsKey(): String {
+internal fun BookSource.getExploreKindsKey(): String {
     val loginInfoHash = CacheManager.get("userInfo_$bookSourceUrl")
+        ?.let { MD5Utils.md5Encode16(it) }
+        .orEmpty()
+    val infoMapHash = exploreInfoMapList[bookSourceUrl]?.let { map ->
+        if (map.isEmpty()) "" else MD5Utils.md5Encode16(
+            map.entries.sortedBy { it.key }.joinToString("\u001F") { "${it.key}=${it.value}" }
+        )
+    } ?: CacheManager.get("infoMap_$bookSourceUrl")
         ?.let { MD5Utils.md5Encode16(it) }
         .orEmpty()
     val sourceState = listOf(
         MD5Utils.md5Encode16(getVariable()),
         loginInfoHash,
+        infoMapHash,
         get("type"),
         get("order"),
         get("hostIndex"),
