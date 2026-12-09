@@ -1,5 +1,24 @@
 # 更新日志
 
+## 3.10.2 版（2026-12-09）
+
+探索页修复批次：脚本刷新回调切回主线程、按源定位刷新行、脚本动作后强制重载书目，并补齐 `refreshExplore` 的分类缓存失效。**仅修复 → patch + 1。**
+
+### 修复
+
+- **线程违规**：`reUiView` 在 IO 线程执行，adapter 与发现弹窗回调统一切回主线程再刷新；弹窗前校验 `isAdded` / dialog 存活，避免 `CalledFromWrongThreadException` 与视图销毁崩溃
+- **刷新行错位**：分类刷新成功后按 `bookSourceUrl` 重新定位行再 `notifyItemChanged`，行复用后不再刷错位置
+- **书目缓存**：脚本动作与分类下拉切换后走 `forceReloadBooks`（跳过缓存重拉书目）；下拉切换取消在途任务并记录脚本异常，避免快速切换时旧结果覆盖
+- **刷新失效**：书源脚本调用 `java.refreshExplore()` 时补 `invalidateExploreKinds`，探索页不再继续用旧分类
+
+### 清理
+
+- 删除发现弹窗中不再使用的旧控件构造代码（约 140 行死代码）
+
+### 测试
+
+- `ExploreSourceCacheTest` 新增 `refreshExplore` 分类版本失效与回调触发用例
+
 ## 3.10.1 版（2026-12-09）
 
 XML 页面大规模迁移 Compose、lint 清零与安装包瘦身：缓存 / 书架管理 / 搜索内容 / RSS / 阅读设置等页面改 Compose 并删除 21 个布局与 10 个菜单；内置阅读背景图转 WebP 并兼容旧 jpg 配置；同时修复探索分类缓存不失效。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
