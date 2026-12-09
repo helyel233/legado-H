@@ -4,6 +4,11 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.10.4 · 2026/12/09**
+
+- 修复探索页 infoMap 读写失效：JS 类白名单漏了 InfoMap，导致书源脚本里的 infoMap.save()/infoMap['键'] 被拦截、下拉筛选与分类缓存自愈全部无效
+- 补充对应单测：脚本既能读取绑定进来的 infoMap，也能把它标记为需落盘
+
 **vH.3.10.3 · 2026/12/09**
 
 - 修复探索页下拉筛选切换后不生效：选择变化会正确失效探索分类缓存并重新拉取

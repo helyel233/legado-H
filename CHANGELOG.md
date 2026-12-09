@@ -1,5 +1,17 @@
 # 更新日志
 
+## 3.10.4 版（2026-12-09）
+
+修复 Rhino 类快门未放行 `InfoMap`，导致探索页 `infoMap` 读写全部失效。**仅修复 → patch + 1。**
+
+### 修复
+
+- **`InfoMap` 被类快门拦截**：`InfoMap` 是 Legado_Max 移植（`9a0864200`）新引入的类，但 `RhinoClassShutter` 的宿主类白名单没有同步，书源 JS 里的 `infoMap.save()` 与 `infoMap['键']` 一律被快门下、静默拿不到值——探索页下拉筛选、以及分类缓存命中后靠 `infoMap` 副作用自愈的路径全部失效。已把 `io.legado.app.utils.InfoMap` 补进白名单（按字母序）
+
+### 测试
+
+- `ExploreSourceCacheTest` 新增用例：`evalJS` 既能读到绑定进来的 `infoMap`，也能把它标记为需落盘（`needSave`）
+
 ## 3.10.3 版（2026-12-09）
 
 探索页下拉筛选修复：选择变化纳入分类缓存键、初始值不在选项时对齐显示、脚本未改分类版本时也刷新。**仅修复 → patch + 1。**
