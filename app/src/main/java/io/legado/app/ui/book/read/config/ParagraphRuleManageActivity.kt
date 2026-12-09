@@ -1,75 +1,104 @@
 package io.legado.app.ui.book.read.config
 
-import android.graphics.Color
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
 import com.google.gson.reflect.TypeToken
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
-import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookParagraphRule
 import io.legado.app.data.entities.ParagraphRule
 import io.legado.app.data.entities.ParagraphRuleVar
-import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.applyUiLabelStyle
-import io.legado.app.lib.theme.applyUiSectionTitleStyle
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
-import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.association.ParagraphRuleImportPolicy
 import io.legado.app.ui.association.ParagraphRulePackageParser
 import io.legado.app.ui.association.readLimitedImportText
+import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppPackageManageActionButton
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
-import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.GSON
 import io.legado.app.utils.readBytes
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.writeText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
-class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), ItemTouchCallback.Callback {
+class ParagraphRuleManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
-    private val adapter = RuleAdapter()
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
+
     private var bookUrl: String? = null
-    private var book: Book? = null
-    private var enabledIds: Set<Long> = emptySet()
+    private var rules by mutableStateOf<List<ParagraphRule>>(emptyList())
+    private var enabledIds by mutableStateOf<Set<Long>>(emptySet())
     private var refreshOnResume = false
+    private var loadJob: Job? = null
 
     private val importDoc = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let { uri ->
             // Activity 结果回调在主线程：读文件与解析放 IO，写库后回主线程刷新
             lifecycleScope.launch(Dispatchers.IO) {
-                val rules = kotlin.runCatching {
+                val imported = kotlin.runCatching {
                     val bytes = uri.readBytes(
                         this@ParagraphRuleManageActivity,
                         ParagraphRuleImportPolicy.MAX_PACKAGE_BYTES
@@ -79,11 +108,11 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
                     toastOnUi(error.localizedMessage ?: getString(R.string.wrong_format))
                     return@launch
                 }
-                if (rules.isEmpty()) {
+                if (imported.isEmpty()) {
                     toastOnUi(R.string.wrong_format)
                     return@launch
                 }
-                insertImportedRules(rules)
+                insertImportedRules(imported)
                 withContext(Dispatchers.Main) {
                     load()
                     toastOnUi(R.string.success)
@@ -114,9 +143,167 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         bookUrl = intent.getStringExtra("bookUrl") ?: ReadBook.book?.bookUrl
-        book = bookUrl?.let { appDb.bookDao.getBook(it) }
-        initView()
-        load()
+
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val currentRules = rules
+                val lazyListState = rememberLazyListState()
+                var orderedRules by remember {
+                    mutableStateOf(currentRules, referentialEqualityPolicy())
+                }
+                val rulesSignature = currentRules.joinToString("\u001F") { "${it.id}:${it.order}:${it.updateTime}" }
+                LaunchedEffect(rulesSignature) {
+                    orderedRules = currentRules
+                }
+                val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+                    orderedRules = orderedRules.toMutableList().apply {
+                        add(to.index, removeAt(from.index))
+                    }
+                }
+
+                AppManagementScaffold(
+                    title = getString(R.string.paragraph_rule_manage),
+                    selectedCount = 0,
+                    totalCount = 0,
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.import_str),
+                                        onClick = ::showImportActions
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.help),
+                                        onClick = { showHelp("paragraphRuleHelp") }
+                                    )
+                                )
+                            }
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                    ) {
+                        val summaryText = when {
+                            bookUrl == null -> getString(R.string.paragraph_rule_no_book_hint)
+                            currentRules.isEmpty() -> getString(R.string.paragraph_rule_empty)
+                            else -> getString(R.string.paragraph_rule_manage_summary)
+                        }
+                        Text(
+                            text = summaryText,
+                            color = palette.settings.secondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = palette.settings.bodyFontFamily,
+                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                        if (orderedRules.isEmpty()) {
+                            ListStatePlaceholder(
+                                text = getString(R.string.paragraph_rule_empty),
+                                textColor = palette.settings.secondaryText,
+                                accentColor = palette.settings.accent,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            AppManagementLazyColumn(
+                                palette = palette,
+                                state = lazyListState,
+                                modifier = Modifier.weight(1f),
+                                contentPadding = AppLayoutTokens.pageContentPadding(top = 4.dp, bottom = 8.dp)
+                            ) {
+                                items(
+                                    items = orderedRules,
+                                    key = { it.id },
+                                    contentType = { "paragraphRule" }
+                                ) { rule ->
+                                    val enabled = enabledIds.contains(rule.id)
+                                    ReorderableItem(reorderState, key = rule.id) {
+                                        AppManagementCard(
+                                            palette = palette,
+                                            onClick = { showActions(rule) }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_drag_handle),
+                                                    contentDescription = stringResource(R.string.sort),
+                                                    tint = palette.settings.secondaryText,
+                                                    modifier = Modifier
+                                                        .padding(end = 8.dp)
+                                                        .size(22.dp)
+                                                        .draggableHandle(onDragStopped = { persistReorder(orderedRules) })
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = rule.displayName(),
+                                                        color = palette.settings.primaryText,
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontFamily = palette.settings.bodyFontFamily,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = getString(
+                                                            if (enabled) R.string.paragraph_rule_enabled_for_book
+                                                            else R.string.paragraph_rule_disabled_for_book
+                                                        ),
+                                                        color = palette.settings.secondaryText,
+                                                        fontSize = 12.sp,
+                                                        fontFamily = palette.settings.bodyFontFamily,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(top = AppLayoutTokens.TextMetaSpacing)
+                                                    )
+                                                }
+                                                LegadoMiuixSwitch(
+                                                    checked = enabled,
+                                                    onCheckedChange = { toggle(rule, it) },
+                                                    palette = palette.miuix
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                AppPackageManageActionButton(
+                                                    text = getString(R.string.login),
+                                                    palette = palette.miuix,
+                                                    onClick = { login(rule) }
+                                                )
+                                                AppPackageManageActionButton(
+                                                    text = getString(R.string.more),
+                                                    palette = palette.miuix,
+                                                    onClick = { showActions(rule) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LegadoMiuixActionButton(
+                            text = getString(R.string.add),
+                            palette = palette.miuix,
+                            onClick = ::showAddActions,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -126,41 +313,6 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
             refreshReadBookIfNeeded()
         }
         load()
-    }
-
-    private fun initView() = binding.run {
-        titleBar.title = getString(R.string.paragraph_rule_manage)
-        tabBar.visibility = View.GONE
-        btnAdd.text = getString(R.string.add)
-        btnAdd.background = UiCorner.actionSelector(
-            themeCardColorOrDefault(),
-            themeMutedColorOrDefault(),
-            UiCorner.actionRadius(this@ParagraphRuleManageActivity)
-        )
-        btnAdd.setOnClickListener { showAddActions() }
-        tvSummary.applyUiLabelStyle(this@ParagraphRuleManageActivity)
-        tvSummary.setTextColor(secondaryTextColor)
-        recyclerView.layoutManager = LinearLayoutManager(this@ParagraphRuleManageActivity)
-        recyclerView.adapter = adapter
-        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        ItemTouchHelper(ItemTouchCallback(this@ParagraphRuleManageActivity).apply {
-            isCanDrag = true
-        }).attachToRecyclerView(recyclerView)
-        root.applyUiBodyTypefaceDeep(this@ParagraphRuleManageActivity.uiTypeface())
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_IMPORT, 0, R.string.import_str).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_HELP, 1, R.string.help).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            MENU_IMPORT -> showImportActions()
-            MENU_HELP -> showHelp("paragraphRuleHelp")
-        }
-        return true
     }
 
     private fun showAddActions() {
@@ -216,11 +368,11 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
                     }
                 }
                 parseImportedRules(text)
-            }.onSuccess { rules ->
-                if (rules.isEmpty()) {
+            }.onSuccess { imported ->
+                if (imported.isEmpty()) {
                     toastOnUi(R.string.wrong_format)
                 } else {
-                    withContext(Dispatchers.IO) { insertImportedRules(rules) }
+                    withContext(Dispatchers.IO) { insertImportedRules(imported) }
                     load()
                     toastOnUi(R.string.success)
                 }
@@ -231,17 +383,15 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
     }
 
     private fun load() {
-        lifecycleScope.launch {
-            val rules = withContext(Dispatchers.IO) {
-                bookUrl?.let { enabledIds = appDb.paragraphRuleDao.enabledRuleIdsForBook(it).toSet() }
-                appDb.paragraphRuleDao.all()
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val enabled = bookUrl?.let { appDb.paragraphRuleDao.enabledRuleIdsForBook(it).toSet() } ?: emptySet()
+                val loadedRules = appDb.paragraphRuleDao.all()
+                enabled to loadedRules
             }
-            adapter.items = rules
-            binding.tvSummary.text = when {
-                bookUrl == null -> getString(R.string.paragraph_rule_no_book_hint)
-                rules.isEmpty() -> getString(R.string.paragraph_rule_empty)
-                else -> getString(R.string.paragraph_rule_manage_summary)
-            }
+            enabledIds = result.first
+            rules = result.second
         }
     }
 
@@ -251,11 +401,12 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
             toastOnUi(R.string.paragraph_rule_no_book_hint)
             return
         }
+        val orderIndex = rules.indexOfFirst { it.id == rule.id }
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 if (enable) {
                     appDb.paragraphRuleDao.insertBookRule(
-                        BookParagraphRule(url, rule.id, true, adapter.items.indexOfFirst { it.id == rule.id })
+                        BookParagraphRule(url, rule.id, true, orderIndex)
                     )
                 } else {
                     appDb.paragraphRuleDao.deleteBookRule(url, rule.id)
@@ -346,10 +497,10 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
         return ParagraphRulePackageParser.parse(raw).entries.map { it.rule }
     }
 
-    private fun insertImportedRules(rules: List<ParagraphRule>) {
+    private fun insertImportedRules(imported: List<ParagraphRule>) {
         var order = (appDb.paragraphRuleDao.maxOrder() ?: 0) + 1
-        rules.forEach { imported ->
-            val rule = imported.copy(id = 0L, order = order++, updateTime = System.currentTimeMillis())
+        imported.forEach { item ->
+            val rule = item.copy(id = 0L, order = order++, updateTime = System.currentTimeMillis())
             appDb.paragraphRuleDao.insert(rule)
         }
     }
@@ -383,21 +534,15 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
         )
     }
 
-    override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-        if (srcPosition !in adapter.items.indices || targetPosition !in adapter.items.indices) return false
-        val mutable = adapter.items.toMutableList()
-        val item = mutable.removeAt(srcPosition)
-        mutable.add(targetPosition, item)
-        adapter.items = mutable
-        adapter.notifyItemMoved(srcPosition, targetPosition)
-        return true
-    }
-
-    override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+    private fun persistReorder(reordered: List<ParagraphRule>) {
+        if (reordered.map { it.id } == rules.map { it.id }) return
+        rules = reordered
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                adapter.items.forEachIndexed { index, rule ->
-                    if (rule.order != index) appDb.paragraphRuleDao.update(rule.copy(order = index, updateTime = System.currentTimeMillis()))
+                reordered.forEachIndexed { index, rule ->
+                    if (rule.order != index) {
+                        appDb.paragraphRuleDao.update(rule.copy(order = index, updateTime = System.currentTimeMillis()))
+                    }
                     bookUrl?.let { url ->
                         if (enabledIds.contains(rule.id)) {
                             appDb.paragraphRuleDao.insertBookRule(BookParagraphRule(url, rule.id, true, index))
@@ -417,77 +562,11 @@ class ParagraphRuleManageActivity : BaseActivity<ActivityThemeManageBinding>(), 
         ReadBook.loadContent(resetPageOffset = false)
     }
 
-    private inner class RuleAdapter : RecyclerView.Adapter<RuleAdapter.Holder>() {
-        var items: List<ParagraphRule> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
-
-        init { setHasStableIds(true) }
-
-        override fun getItemId(position: Int): Long = items[position].id
-        override fun getItemCount(): Int = items.size
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            return Holder(ItemThemePackageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-        }
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            holder.bind(items[position])
-        }
-
-        inner class Holder(private val itemBinding: ItemThemePackageBinding) : RecyclerView.ViewHolder(itemBinding.root) {
-            fun bind(rule: ParagraphRule) = itemBinding.run {
-                val enabled = enabledIds.contains(rule.id)
-                root.background = UiCorner.panelRounded(
-                    this@ParagraphRuleManageActivity,
-                    themeCardColorOrDefault(),
-                    UiCorner.panelRadius(this@ParagraphRuleManageActivity)
-                )
-                cardPreview.visibility = View.GONE
-                tvSource.visibility = View.GONE
-                (layInfo.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-                    it.marginStart = 0
-                    layInfo.layoutParams = it
-                }
-                tvName.text = rule.displayName()
-                tvInfo.text = getString(if (enabled) R.string.paragraph_rule_enabled_for_book else R.string.paragraph_rule_disabled_for_book)
-                tvName.applyUiSectionTitleStyle(this@ParagraphRuleManageActivity)
-                tvInfo.applyUiLabelStyle(this@ParagraphRuleManageActivity)
-                tvInfo.setTextColor(secondaryTextColor)
-                listOf(btnApply, btnEdit, btnMore).forEach {
-                    it.background = UiCorner.actionSelector(
-                        Color.TRANSPARENT,
-                        themeMutedColorOrDefault(),
-                        UiCorner.actionRadius(this@ParagraphRuleManageActivity)
-                    )
-                    it.typeface = this@ParagraphRuleManageActivity.uiTypeface()
-                }
-                btnApply.text = getString(if (enabled) R.string.disable else R.string.enable)
-                btnEdit.text = getString(R.string.login)
-                btnMore.text = getString(R.string.more)
-                btnApply.setTextColor(accentColor)
-                btnEdit.setTextColor(primaryTextColor)
-                btnMore.setTextColor(primaryTextColor)
-                btnApply.setOnClickListener { toggle(rule, !enabled) }
-                btnEdit.setOnClickListener { login(rule) }
-                btnMore.setOnClickListener { showActions(rule) }
-                root.setOnClickListener { showActions(rule) }
-            }
-        }
-    }
-
     private enum class Action(val titleRes: Int) {
         EDIT(R.string.edit),
         EXPORT(R.string.export_str),
         COPY(R.string.copy_rule),
         VARS(R.string.paragraph_rule_vars),
         DELETE(R.string.delete)
-    }
-
-    companion object {
-        private const val MENU_IMPORT = 1
-        private const val MENU_HELP = 2
     }
 }

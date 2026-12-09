@@ -38,6 +38,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.Keep
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -2156,6 +2157,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             rememberMainFrameError(description)
         }
 
+        @RequiresApi(Build.VERSION_CODES.M)
         override fun onReceivedError(
             view: WebView?,
             request: WebResourceRequest?,

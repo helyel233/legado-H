@@ -754,7 +754,6 @@ fun AppSettingSectionTitle(
         )
         return
     }
-    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -786,7 +785,7 @@ fun AppSettingSectionTitle(
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = context.getString(if (expanded) R.string.collapse else R.string.expand),
+            text = stringResource(if (expanded) R.string.collapse else R.string.expand),
             color = palette.accent,
             fontSize = 12.sp
         )

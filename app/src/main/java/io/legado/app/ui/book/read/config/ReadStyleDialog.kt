@@ -540,6 +540,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                         onLongClick = onLongClick
                     )
             ) {
+                val defaultText = stringResource(R.string.text)
                 AndroidView(
                     factory = { viewContext ->
                         CircleImageView(viewContext).apply {
@@ -549,7 +550,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                         }
                     },
                 update = { imageView ->
-                    imageView.setText(config.name.ifBlank { context.getString(R.string.text) })
+                    imageView.setText(config.name.ifBlank { defaultText })
                     imageView.setTypeface(context.uiTypeface())
                     imageView.setTextColor(config.curTextColor())
                     imageView.setImageDrawable(config.curBgDrawable(100, 150))

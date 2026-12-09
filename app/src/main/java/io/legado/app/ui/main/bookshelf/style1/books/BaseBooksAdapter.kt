@@ -1,5 +1,6 @@
 package io.legado.app.ui.main.bookshelf.style1.books
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
 import android.view.MotionEvent
@@ -45,6 +46,8 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context) :
                 }
             }
 
+            // List<String?> uses Kotlin structural equality
+            @SuppressLint("DiffUtilEquals")
             override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean {
                 return when {
                     oldItem is Book && newItem is Book -> {

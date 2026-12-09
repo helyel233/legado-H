@@ -39,6 +39,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -443,7 +445,8 @@ fun AppSearchField(
     palette: AppManagementPalette = rememberAppManagementPalette(),
     onSearch: (() -> Unit)? = null,
     containerColor: Color = Color(palette.settings.row),
-    outline: Boolean = true
+    outline: Boolean = true,
+    focusRequester: FocusRequester? = null
 ) {
     LegadoMiuixCard(
         modifier = modifier
@@ -482,6 +485,7 @@ fun AppSearchField(
                 cursorBrush = SolidColor(palette.settings.accent),
                 modifier = Modifier
                     .weight(1f)
+                    .let { m -> if (focusRequester != null) m.focusRequester(focusRequester) else m }
                     .semantics {
                         if (hint.isNotBlank()) {
                             contentDescription = hint

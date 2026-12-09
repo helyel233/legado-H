@@ -1,153 +1,314 @@
 package io.legado.app.ui.book.read.config
 
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.text.InputFilter
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
-import androidx.appcompat.widget.SearchView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityHighlightRuleManageBinding
-import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.book.highlight.HighlightImport
 import io.legado.app.help.book.highlight.HighlightMatcher
 import io.legado.app.help.book.highlight.HighlightRule
 import io.legado.app.help.book.highlight.HighlightRuleSearch
 import io.legado.app.help.book.highlight.HighlightRules
 import io.legado.app.help.source.SourceRecycleBinHelp
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.applyUiLabelStyle
-import io.legado.app.lib.theme.applyUiSectionTitleStyle
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.glass.GlassSamplingDomain
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppPackageManageActionButton
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Uses the same cards, action buttons and drag ordering as paragraph-rule management. */
-class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBinding>() {
-    override val binding by viewBinding(ActivityHighlightRuleManageBinding::inflate)
-    private val adapter = RuleAdapter()
-    private var allRules: List<HighlightRule> = emptyList()
-    private var query = ""
-    private var bookUrl: String? = null
-    private var busy = false
-    private var loaded = false
-    private var loading = true
-    private var dragging = false
-    private var orderChanged = false
-    private var loadVersion = 0
-    private var loadJob: Job? = null
-    private val canInteract get() = loaded && !loading && !busy && !dragging
-    private val dragCallback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
-        override fun isLongPressDragEnabled() = canInteract
-        override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) =
-            if (loaded && !loading && !busy) super.getMovementFlags(recyclerView, viewHolder) else 0
+class HighlightRuleManageActivity : BaseActivity<ViewBinding>() {
 
-        override fun onMove(recyclerView: RecyclerView, source: RecyclerView.ViewHolder,
-                            target: RecyclerView.ViewHolder) = swap(source.bindingAdapterPosition, target.bindingAdapterPosition)
-
-        override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
-
-        override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
-            super.onSelectedChanged(viewHolder, actionState)
-            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
-                dragging = true
-                orderChanged = false
-                cancelLoad()
-                binding.searchView.clearFocus()
-                updateControls()
-            }
-        }
-
-        override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-            super.clearView(recyclerView, viewHolder)
-            finishDrag()
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
         }
     }
+
+    private var allRules by mutableStateOf<List<HighlightRule>>(emptyList())
+    private var query by mutableStateOf("")
+    private var bookUrl: String? = null
+    private var busy by mutableStateOf(false)
+    private var loaded by mutableStateOf(false)
+    private var loading by mutableStateOf(true)
+    private var loadVersion = 0
+    private var loadJob: Job? = null
+    private val canInteract get() = loaded && !loading && !busy
+
     private val importFile = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let(::importUri)
     }
     private val exportFile = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let { uri ->
             if (uri.scheme == "http" || uri.scheme == "https") {
-                showComposeConfirmDialog(getString(R.string.upload_url), uri.toString(),
-                    positiveText = getString(R.string.copy_text), onPositive = { sendToClip(uri.toString()) })
-            } else toastOnUi(R.string.export_success)
+                showComposeConfirmDialog(
+                    getString(R.string.upload_url),
+                    uri.toString(),
+                    positiveText = getString(R.string.copy_text),
+                    onPositive = { sendToClip(uri.toString()) }
+                )
+            } else {
+                toastOnUi(R.string.export_success)
+            }
         }
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
         bookUrl = intent.getStringExtra("bookUrl") ?: ReadBook.book?.bookUrl
         query = savedInstanceState?.getString("query").orEmpty()
-        binding.run {
-            titleBar.title = getString(R.string.highlight_rule_manage)
-            // 搜索栏在 TitleBar 下方、根布局无底色，背后是主题壁纸
-            searchView.glassDomain = GlassSamplingDomain.WALLPAPER
-            searchView.maxWidth = Int.MAX_VALUE
-            searchView.findViewById<TextView>(androidx.appcompat.R.id.search_src_text).filters =
-                arrayOf(InputFilter.LengthFilter(512))
-            searchView.setQuery(query, false)
-            searchView.clearFocus()
-            searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-                override fun onQueryTextSubmit(value: String?): Boolean {
-                    searchView.clearFocus()
-                    return true
+
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val visibleRules = HighlightRuleSearch.filter(allRules, query)
+                val interact = canInteract
+                val lazyListState = rememberLazyListState()
+                var orderedRules by remember {
+                    mutableStateOf(visibleRules, referentialEqualityPolicy())
                 }
-                override fun onQueryTextChange(value: String?): Boolean {
-                    query = value.orEmpty()
-                    if (!dragging && !busy) {
-                        renderRules()
-                        recyclerView.scrollToPosition(0)
+                val visibleSignature = visibleRules.joinToString("\u001F") { "${it.id}:${it.hashCode()}" }
+                LaunchedEffect(visibleSignature) {
+                    orderedRules = visibleRules
+                }
+                val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+                    orderedRules = orderedRules.toMutableList().apply {
+                        add(to.index, removeAt(from.index))
                     }
-                    return true
                 }
-            })
-            btnAdd.text = getString(R.string.add)
-            btnAdd.background = UiCorner.actionSelector(themeCardColorOrDefault(), themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@HighlightRuleManageActivity))
-            btnAdd.setOnClickListener { addActions() }
-            tvSummary.applyUiLabelStyle(this@HighlightRuleManageActivity)
-            tvSummary.setTextColor(secondaryTextColor)
-            tvEmpty.applyUiLabelStyle(this@HighlightRuleManageActivity)
-            tvEmpty.setTextColor(secondaryTextColor)
-            recyclerView.layoutManager = LinearLayoutManager(this@HighlightRuleManageActivity)
-            recyclerView.adapter = adapter
-            (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-            ItemTouchHelper(dragCallback).attachToRecyclerView(recyclerView)
-            root.applyUiBodyTypefaceDeep(this@HighlightRuleManageActivity.uiTypeface())
+
+                AppManagementScaffold(
+                    title = getString(R.string.highlight_rule_manage),
+                    selectedCount = 0,
+                    totalCount = 0,
+                    searchQuery = query,
+                    searchHint = getString(R.string.highlight_rule_search_hint),
+                    onSearchChange = { query = it.take(512) },
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.import_str),
+                                        onClick = ::pickFile
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.export_str),
+                                        onClick = ::exportCurrentRules
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.help),
+                                        onClick = {
+                                            showComposeConfirmDialog(
+                                                getString(R.string.highlight_rule_manage),
+                                                getString(R.string.highlight_rule_help) + "\n\n" +
+                                                    getString(R.string.highlight_rule_render_hint),
+                                                positiveText = getString(R.string.ok),
+                                                showNegative = false,
+                                                onPositive = {}
+                                            )
+                                        }
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.reader_assets_title),
+                                        onClick = { startActivity<ReaderAssetManageActivity>() }
+                                    )
+                                )
+                            }
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                    ) {
+                        val summaryText = if (query.isBlank()) {
+                            getString(R.string.highlight_rule_summary, allRules.size, allRules.count { it.enabled })
+                        } else {
+                            getString(R.string.highlight_rule_search_summary, visibleRules.size, allRules.size)
+                        }
+                        Text(
+                            text = summaryText,
+                            color = palette.settings.secondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = palette.settings.bodyFontFamily,
+                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                        if (orderedRules.isEmpty()) {
+                            ListStatePlaceholder(
+                                text = getString(
+                                    when {
+                                        !loaded && loading -> R.string.highlight_rule_loading
+                                        !loaded -> R.string.highlight_rule_load_failed
+                                        query.isNotBlank() -> R.string.highlight_rule_search_empty
+                                        else -> R.string.highlight_rule_empty
+                                    }
+                                ),
+                                textColor = palette.settings.secondaryText,
+                                accentColor = palette.settings.accent,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            AppManagementLazyColumn(
+                                palette = palette,
+                                state = lazyListState,
+                                modifier = Modifier.weight(1f),
+                                contentPadding = AppLayoutTokens.pageContentPadding(top = 4.dp, bottom = 8.dp)
+                            ) {
+                                items(
+                                    items = orderedRules,
+                                    key = { it.id },
+                                    contentType = { "highlightRule" }
+                                ) { rule ->
+                                    ReorderableItem(reorderState, key = rule.id) {
+                                        AppManagementCard(
+                                            palette = palette,
+                                            enabled = interact,
+                                            onClick = { actions(rule) }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_drag_handle),
+                                                    contentDescription = stringResource(R.string.sort),
+                                                    tint = palette.settings.secondaryText,
+                                                    modifier = Modifier
+                                                        .padding(end = 8.dp)
+                                                        .size(22.dp)
+                                                        .draggableHandle(
+                                                            enabled = interact,
+                                                            onDragStopped = { commitReorder(orderedRules) }
+                                                        )
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = rule.displayName(),
+                                                        color = palette.settings.primaryText,
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontFamily = palette.settings.bodyFontFamily,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val info = buildRuleInfo(rule)
+                                                    if (info.isNotBlank()) {
+                                                        Text(
+                                                            text = info,
+                                                            color = palette.settings.secondaryText,
+                                                            fontSize = 12.sp,
+                                                            fontFamily = palette.settings.bodyFontFamily,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.padding(top = AppLayoutTokens.TextMetaSpacing)
+                                                        )
+                                                    }
+                                                }
+                                                LegadoMiuixSwitch(
+                                                    checked = rule.enabled,
+                                                    onCheckedChange = { toggle(rule) },
+                                                    palette = palette.miuix,
+                                                    enabled = interact
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                AppPackageManageActionButton(
+                                                    text = getString(R.string.edit),
+                                                    palette = palette.miuix,
+                                                    enabled = interact,
+                                                    onClick = { edit(rule) }
+                                                )
+                                                AppPackageManageActionButton(
+                                                    text = getString(R.string.more),
+                                                    palette = palette.miuix,
+                                                    enabled = interact,
+                                                    onClick = { actions(rule) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LegadoMiuixActionButton(
+                            text = getString(R.string.add),
+                            palette = palette.miuix,
+                            enabled = interact,
+                            onClick = ::addActions,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
         }
-        updateControls()
         if (savedInstanceState == null) intent.data?.let(::importUri)
     }
 
@@ -156,30 +317,29 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
         load()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, 1, 0, R.string.import_str)
-        menu.add(0, 2, 1, R.string.export_str)
-        menu.add(0, 3, 2, R.string.help)
-        menu.add(0, 4, 3, R.string.reader_assets_title)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            1 -> pickFile()
-            2 -> exportCurrentRules()
-            3 -> showComposeConfirmDialog(getString(R.string.highlight_rule_manage),
-                getString(R.string.highlight_rule_help) + "\n\n" + getString(R.string.highlight_rule_render_hint),
-                positiveText = getString(R.string.ok), showNegative = false, onPositive = {})
-            4 -> startActivity<ReaderAssetManageActivity>()
-            else -> return super.onCompatOptionsItemSelected(item)
+    private fun buildRuleInfo(rule: HighlightRule): String {
+        val scope = when {
+            rule.global -> getString(R.string.highlight_rule_global)
+            rule.bookUrl == bookUrl && bookUrl != null -> getString(R.string.highlight_rule_this_book)
+            rule.bookUrl == null -> getString(R.string.highlight_rule_unbound)
+            else -> getString(R.string.highlight_rule_other_book)
         }
-        return true
+        return listOf(
+            rule.groupName,
+            scope,
+            if (rule.titleOnly) getString(R.string.highlight_rule_title) else "",
+            if (rule.importWarning.isNotBlank()) getString(R.string.highlight_rule_has_notice) else ""
+        ).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
-    private fun addActions() = showComposeChoiceListDialog(getString(R.string.highlight_rule_manage),
-        listOf(getString(R.string.add), getString(R.string.import_str))) {
-        when (it) { 0 -> edit(null); 1 -> pickFile() }
+    private fun addActions() = showComposeChoiceListDialog(
+        getString(R.string.highlight_rule_manage),
+        listOf(getString(R.string.add), getString(R.string.import_str))
+    ) {
+        when (it) {
+            0 -> edit(null)
+            1 -> pickFile()
+        }
     }
 
     private fun pickFile() {
@@ -194,8 +354,13 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
     private fun importUri(uri: Uri) {
         work {
             val report = withContext(Dispatchers.IO) { HighlightImport.importUri(uri, bookUrl) }
-            showComposeConfirmDialog(getString(R.string.import_str), report.summary(),
-                positiveText = getString(R.string.ok), showNegative = false, onPositive = {})
+            showComposeConfirmDialog(
+                getString(R.string.import_str),
+                report.summary(),
+                positiveText = getString(R.string.ok),
+                showNegative = false,
+                onPositive = {}
+            )
         }
     }
 
@@ -210,40 +375,63 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
     private fun toggle(rule: HighlightRule) {
         if (!canInteract) return
         val bindHint = getString(R.string.highlight_rule_bind_hint)
-        work { withContext(Dispatchers.IO) {
-            HighlightRules.store.update(rule.id) { current ->
-                if (!current.enabled) {
-                    HighlightMatcher.validationError(current)?.let { error(it) }
-                    require(current.global || current.bookUrl != null) { bindHint }
+        work {
+            withContext(Dispatchers.IO) {
+                HighlightRules.store.update(rule.id) { current ->
+                    if (!current.enabled) {
+                        HighlightMatcher.validationError(current)?.let { error(it) }
+                        require(current.global || current.bookUrl != null) { bindHint }
+                    }
+                    current.copy(enabled = !current.enabled)
                 }
-                current.copy(enabled = !current.enabled)
             }
-        } }
+        }
     }
 
     private fun actions(rule: HighlightRule) {
         if (!canInteract) return
-        val labels = listOf(getString(R.string.edit), getString(R.string.highlight_rule_scope),
-            getString(R.string.export_str), getString(R.string.highlight_rule_notice), getString(R.string.delete))
+        val labels = listOf(
+            getString(R.string.edit),
+            getString(R.string.highlight_rule_scope),
+            getString(R.string.export_str),
+            getString(R.string.highlight_rule_notice),
+            getString(R.string.delete)
+        )
         showComposeChoiceListDialog(rule.displayName(), labels) { index ->
             when (index) {
                 0 -> edit(rule)
-                1 -> showComposeChoiceListDialog(getString(R.string.highlight_rule_scope),
-                    listOf(getString(R.string.highlight_rule_global), getString(R.string.highlight_rule_this_book))) {
-                    if (it == 1 && bookUrl == null) toastOnUi(R.string.highlight_rule_bind_hint)
-                    else work { withContext(Dispatchers.IO) {
-                        val global = it == 0
-                        HighlightRules.store.update(rule.id) { current ->
-                            current.copy(global = global, bookUrl = if (global) null else bookUrl)
+                1 -> showComposeChoiceListDialog(
+                    getString(R.string.highlight_rule_scope),
+                    listOf(getString(R.string.highlight_rule_global), getString(R.string.highlight_rule_this_book))
+                ) {
+                    if (it == 1 && bookUrl == null) {
+                        toastOnUi(R.string.highlight_rule_bind_hint)
+                    } else {
+                        work {
+                            withContext(Dispatchers.IO) {
+                                val global = it == 0
+                                HighlightRules.store.update(rule.id) { current ->
+                                    current.copy(global = global, bookUrl = if (global) null else bookUrl)
+                                }
+                            }
                         }
-                    } }
+                    }
                 }
                 2 -> exportRules(listOf(rule))
-                3 -> showComposeConfirmDialog(rule.displayName(),
-                    listOfNotNull(rule.importWarning.takeIf { it.isNotBlank() }, HighlightMatcher.validationError(rule),
-                        getString(R.string.highlight_rule_render_hint)).joinToString("\n\n"),
-                    positiveText = getString(R.string.ok), showNegative = false, onPositive = {})
-                4 -> showComposeConfirmDialog(getString(R.string.delete), getString(R.string.sure_del) + "\n" + rule.displayName(),
+                3 -> showComposeConfirmDialog(
+                    rule.displayName(),
+                    listOfNotNull(
+                        rule.importWarning.takeIf { it.isNotBlank() },
+                        HighlightMatcher.validationError(rule),
+                        getString(R.string.highlight_rule_render_hint)
+                    ).joinToString("\n\n"),
+                    positiveText = getString(R.string.ok),
+                    showNegative = false,
+                    onPositive = {}
+                )
+                4 -> showComposeConfirmDialog(
+                    getString(R.string.delete),
+                    getString(R.string.sure_del) + "\n" + rule.displayName(),
                     onPositive = {
                         work {
                             withContext(Dispatchers.IO) {
@@ -251,7 +439,8 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
                                 HighlightRules.store.delete(rule.id)
                             }
                         }
-                    })
+                    }
+                )
             }
         }
     }
@@ -262,7 +451,11 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
             val bytes = withContext(Dispatchers.IO) { HighlightRules.store.export(rules) }
             exportFile.launch {
                 mode = HandleFileContract.EXPORT
-                fileData = HandleFileContract.FileData(getString(R.string.i18n_final_highlight_rules_file), bytes, "application/octet-stream")
+                fileData = HandleFileContract.FileData(
+                    getString(R.string.i18n_final_highlight_rules_file),
+                    bytes,
+                    "application/octet-stream"
+                )
             }
         }
     }
@@ -274,22 +467,31 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
             return
         }
         val all = allRules
-        val results = adapter.items
-        showComposeChoiceListDialog(getString(R.string.export_str), listOf(
-            getString(R.string.highlight_rule_export_all, all.size),
-            getString(R.string.highlight_rule_export_results, results.size)
-        )) { index ->
+        val results = HighlightRuleSearch.filter(all, query)
+        showComposeChoiceListDialog(
+            getString(R.string.export_str),
+            listOf(
+                getString(R.string.highlight_rule_export_all, all.size),
+                getString(R.string.highlight_rule_export_results, results.size)
+            )
+        ) { index ->
             if (index == 0) exportRules(all)
             else if (results.isEmpty()) toastOnUi(R.string.highlight_rule_search_empty)
             else exportRules(results)
         }
     }
 
+    private fun commitReorder(reordered: List<HighlightRule>) {
+        val visibleIds = HighlightRuleSearch.filter(allRules, query).map { it.id }
+        val newIds = reordered.map { it.id }
+        if (newIds == visibleIds || newIds.isEmpty()) return
+        work { withContext(Dispatchers.IO) { HighlightRules.store.reorder(newIds) } }
+    }
+
     private fun work(changesRules: Boolean = true, block: suspend () -> Unit) {
-        if (busy || dragging) return
+        if (busy) return
         busy = true
         cancelLoad()
-        updateControls()
         lifecycleScope.launch {
             try {
                 block()
@@ -300,23 +502,21 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
             } finally {
                 try {
                     // Keep actions blocked until the list reflects the completed write.
-                    if (isActive) acceptRules(withContext(Dispatchers.IO) { HighlightRules.store.all() })
+                    acceptRules(withContext(Dispatchers.IO) { HighlightRules.store.all() })
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     toastOnUi(error.localizedMessage)
                 } finally {
                     busy = false
-                    updateControls()
                 }
             }
         }
     }
 
     private fun load() {
-        if (busy || dragging) return
+        if (busy) return
         cancelLoad()
         loading = true
-        updateControls()
         val version = loadVersion
         loadJob = lifecycleScope.launch {
             try {
@@ -326,11 +526,7 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
                 if (error is CancellationException) throw error
                 toastOnUi(error.localizedMessage)
             } finally {
-                if (version == loadVersion) {
-                    loading = false
-                    renderRules()
-                    updateControls()
-                }
+                if (version == loadVersion) loading = false
             }
         }
     }
@@ -345,113 +541,10 @@ class HighlightRuleManageActivity : BaseActivity<ActivityHighlightRuleManageBind
     private fun acceptRules(rules: List<HighlightRule>) {
         allRules = rules
         loaded = true
-        renderRules()
-    }
-
-    private fun renderRules() {
-        if (isDestroyed || dragging) return
-        val visible = HighlightRuleSearch.filter(allRules, query)
-        adapter.submit(visible)
-        binding.tvSummary.text = if (query.isBlank()) getString(R.string.highlight_rule_summary,
-            allRules.size, allRules.count { it.enabled }) else
-            getString(R.string.highlight_rule_search_summary, visible.size, allRules.size)
-        binding.tvEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-        binding.tvEmpty.setText(when {
-            !loaded && loading -> R.string.highlight_rule_loading
-            !loaded -> R.string.highlight_rule_load_failed
-            query.isNotBlank() -> R.string.highlight_rule_search_empty
-            else -> R.string.highlight_rule_empty
-        })
-    }
-
-    private fun updateControls() {
-        if (isDestroyed) return
-        binding.btnAdd.isEnabled = canInteract
-    }
-
-    private fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-        if (busy || loading || srcPosition !in adapter.items.indices || targetPosition !in adapter.items.indices) return false
-        if (srcPosition == targetPosition) return false
-        adapter.items = adapter.items.toMutableList().apply { add(targetPosition, removeAt(srcPosition)) }
-        orderChanged = true
-        adapter.notifyItemMoved(srcPosition, targetPosition)
-        return true
-    }
-
-    private fun finishDrag() {
-        dragging = false
-        if (!orderChanged) {
-            load()
-            return
-        }
-        orderChanged = false
-        val ids = adapter.items.map { it.id }
-        work { withContext(Dispatchers.IO) { HighlightRules.store.reorder(ids) } }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("query", query)
         super.onSaveInstanceState(outState)
-    }
-
-    private inner class RuleAdapter : RecyclerView.Adapter<RuleAdapter.Holder>() {
-        init { stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY }
-        var items: List<HighlightRule> = emptyList()
-        fun submit(next: List<HighlightRule>) {
-            val previous = items
-            val changes = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                override fun getOldListSize() = previous.size
-                override fun getNewListSize() = next.size
-                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
-                    previous[oldItemPosition].id == next[newItemPosition].id
-                override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
-                    previous[oldItemPosition] == next[newItemPosition]
-            })
-            items = next
-            changes.dispatchUpdatesTo(this)
-        }
-        override fun getItemCount() = items.size
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Holder(ItemThemePackageBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-        override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(items[position])
-
-        inner class Holder(private val row: ItemThemePackageBinding) : RecyclerView.ViewHolder(row.root) {
-            fun bind(rule: HighlightRule) = row.run {
-                root.background = UiCorner.panelRounded(this@HighlightRuleManageActivity,
-                    themeCardColorOrDefault(), UiCorner.panelRadius(this@HighlightRuleManageActivity))
-                cardPreview.visibility = View.GONE
-                tvSource.visibility = View.GONE
-                (layInfo.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.marginStart = 0; layInfo.layoutParams = it }
-                tvName.text = rule.displayName()
-                val scope = when {
-                    rule.global -> getString(R.string.highlight_rule_global)
-                    rule.bookUrl == bookUrl && bookUrl != null -> getString(R.string.highlight_rule_this_book)
-                    rule.bookUrl == null -> getString(R.string.highlight_rule_unbound)
-                    else -> getString(R.string.highlight_rule_other_book)
-                }
-                tvInfo.text = listOf(rule.groupName, scope,
-                    if (rule.titleOnly) getString(R.string.highlight_rule_title) else "",
-                    if (rule.importWarning.isNotBlank()) getString(R.string.highlight_rule_has_notice) else "")
-                    .filter { it.isNotBlank() }.joinToString(" · ")
-                tvName.applyUiSectionTitleStyle(this@HighlightRuleManageActivity)
-                tvInfo.applyUiLabelStyle(this@HighlightRuleManageActivity)
-                tvInfo.setTextColor(secondaryTextColor)
-                listOf(btnApply, btnEdit, btnMore).forEach {
-                    it.background = UiCorner.actionSelector(Color.TRANSPARENT, themeMutedColorOrDefault(),
-                        UiCorner.actionRadius(this@HighlightRuleManageActivity))
-                    it.typeface = this@HighlightRuleManageActivity.uiTypeface()
-                }
-                btnApply.text = getString(if (rule.enabled) R.string.disable else R.string.enable)
-                btnApply.setTextColor(accentColor)
-                btnEdit.text = getString(R.string.edit)
-                btnEdit.setTextColor(primaryTextColor)
-                btnMore.text = getString(R.string.more)
-                btnMore.setTextColor(primaryTextColor)
-                btnApply.setOnClickListener { toggle(rule) }
-                btnEdit.setOnClickListener { edit(rule) }
-                btnMore.setOnClickListener { actions(rule) }
-                root.setOnClickListener { actions(rule) }
-            }
-        }
     }
 }

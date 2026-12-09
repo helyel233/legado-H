@@ -3,6 +3,7 @@ package io.legado.app.ui.rss.read
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.SourceType
 import io.legado.app.data.appDb
@@ -44,14 +45,71 @@ object ReadRss {
         readNoHtml(activity, record, type)
     }
 
-    fun readRss(fragment: Fragment, rssArticle: RssArticle,rssSource: RssSource? = null) {
+    fun readRss(fragment: Fragment, rssArticle: RssArticle, rssSource: RssSource? = null) {
+        readRss(
+            context = fragment.requireContext(),
+            rssArticle = rssArticle,
+            startVideo = {
+                fragment.startActivity<VideoPlayerActivity> {
+                    putExtra("sourceKey", rssArticle.origin)
+                    putExtra("sourceType", SourceType.rss)
+                    putExtra("record", rssArticle.link)
+                }
+            },
+            readNoHtmlBlock = { type ->
+                readNoHtml(
+                    scope = fragment.viewLifecycleOwner.lifecycleScope,
+                    rssArticle = rssArticle,
+                    fallbackLink = rssArticle.link,
+                    rssSource = rssSource,
+                    type = type,
+                    requireNonBlankBody = true
+                ) { url ->
+                    fragment.showDialogFragment(PhotoDialog(url))
+                }
+            }
+        )
+    }
+
+    fun readRss(activity: AppCompatActivity, rssArticle: RssArticle, rssSource: RssSource? = null) {
+        readRss(
+            context = activity,
+            rssArticle = rssArticle,
+            startVideo = {
+                activity.startActivity<VideoPlayerActivity> {
+                    putExtra("sourceKey", rssArticle.origin)
+                    putExtra("sourceType", SourceType.rss)
+                    putExtra("record", rssArticle.link)
+                }
+            },
+            readNoHtmlBlock = { type ->
+                readNoHtml(
+                    scope = activity.lifecycleScope,
+                    rssArticle = rssArticle,
+                    fallbackLink = rssArticle.link,
+                    rssSource = rssSource,
+                    type = type,
+                    requireNonBlankBody = true
+                ) { url ->
+                    activity.showDialogFragment(PhotoDialog(url))
+                }
+            }
+        )
+    }
+
+    private inline fun readRss(
+        context: android.content.Context,
+        rssArticle: RssArticle,
+        startVideo: () -> Unit,
+        readNoHtmlBlock: (Int) -> Unit
+    ) {
         val rssReadRecord = rssArticle.toRecord()
         appDb.rssReadRecordDao.insertRecord(rssReadRecord)
         val type = rssArticle.type
         if (type == 0) {
             //web网页
             ReadRssActivity.start(
-                fragment.requireContext(),
+                context,
                 rssArticle.origin,
                 rssArticle.title,
                 link = rssArticle.link,
@@ -61,58 +119,52 @@ object ReadRss {
         }
         if (type == 2) {
             //视频播放
-            fragment.startActivity<VideoPlayerActivity> {
-                putExtra("sourceKey", rssArticle.origin)
-                putExtra("sourceType", SourceType.rss)
-                putExtra("record", rssArticle.link)
-            }
+            startVideo()
             return
         }
-        readNoHtml(fragment, rssArticle, rssSource, type)
-    }
-
-    private fun readNoHtml(fragment: Fragment, rssArticle: RssArticle, rssSource: RssSource? = null, type: Int) {
-        val rssSource = rssSource ?: appDb.rssSourceDao.getByKey(rssArticle.origin)
-        rssSource?.let { s ->
-            val ruleContent = s.ruleContent
-            if (ruleContent.isNullOrBlank()) {
-                when (type) {
-                    1 -> fragment.showDialogFragment(PhotoDialog(rssArticle.link))
-                }
-            } else {
-                Rss.getContent(fragment.viewLifecycleOwner.lifecycleScope, rssArticle, ruleContent, s)
-                    // 回调必须留在主线程：showDialogFragment 走 FragmentTransaction.commit，
-                    // 在 IO 线程执行会抛 IllegalStateException(Must be called from main thread)
-                    .onSuccess { body ->
-                        if (body.isBlank()) {
-                            throw ContentEmptyException("正文为空")
-                        }
-                        val url = NetworkUtils.getAbsoluteURL(rssArticle.link, body)
-                        when (type) {
-                            1 -> fragment.showDialogFragment(PhotoDialog(url))
-                        }
-                    }.onError {
-                        AppLog.put("加载为链接的正文失败", it, true)
-                    }
-            }
-        }
+        readNoHtmlBlock(type)
     }
 
     private fun readNoHtml(activity: AppCompatActivity, record: RssReadRecord, type: Int) {
-        val rssSource = appDb.rssSourceDao.getByKey(record.origin)
-        rssSource?.let { s ->
+        readNoHtml(
+            scope = activity.lifecycleScope,
+            rssArticle = record.toRssArticle(),
+            fallbackLink = record.record,
+            rssSource = null,
+            type = type,
+            requireNonBlankBody = false
+        ) { url ->
+            activity.showDialogFragment(PhotoDialog(url))
+        }
+    }
+
+    private fun readNoHtml(
+        scope: CoroutineScope,
+        rssArticle: RssArticle,
+        fallbackLink: String,
+        rssSource: RssSource?,
+        type: Int,
+        requireNonBlankBody: Boolean,
+        showPhoto: (String) -> Unit
+    ) {
+        val resolvedSource = rssSource ?: appDb.rssSourceDao.getByKey(rssArticle.origin)
+        resolvedSource?.let { s ->
             val ruleContent = s.ruleContent
             if (ruleContent.isNullOrBlank()) {
                 when (type) {
-                    1 -> activity.showDialogFragment(PhotoDialog(record.record))
+                    1 -> showPhoto(fallbackLink)
                 }
             } else {
-                Rss.getContent(activity.lifecycleScope, record.toRssArticle(), ruleContent, s)
-                    // 同上：onSuccess 需在主线程弹 DialogFragment
+                Rss.getContent(scope, rssArticle, ruleContent, s)
+                    // 回调必须留在主线程：showDialogFragment 走 FragmentTransaction.commit，
+                    // 在 IO 线程执行会抛 IllegalStateException(Must be called from main thread)
                     .onSuccess { body ->
-                        val url = NetworkUtils.getAbsoluteURL(record.record, body)
+                        if (requireNonBlankBody && body.isBlank()) {
+                            throw ContentEmptyException("正文为空")
+                        }
+                        val url = NetworkUtils.getAbsoluteURL(fallbackLink, body)
                         when (type) {
-                            1 -> activity.showDialogFragment(PhotoDialog(url))
+                            1 -> showPhoto(url)
                         }
                     }.onError {
                         AppLog.put("加载为链接的正文失败", it, true)

@@ -2,7 +2,7 @@ package io.legado.app.ui.widget.compose
 
 import android.content.Context
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -205,7 +207,6 @@ private fun SearchBookPreviewContent(
     onClose: () -> Unit,
     onOpen: () -> Unit
 ) {
-    val context = LocalContext.current
     val palette = renderConfig.palette
     Column(
         modifier = Modifier
@@ -264,10 +265,10 @@ private fun SearchBookPreviewContent(
             }
         }
         Spacer(modifier = Modifier.height(13.dp))
+        val fallbackIntro = stringResource(R.string.intro_show_null)
         val intro = remember(book.intro) {
             BookIntroUtils.listIntro(book.intro)
-                ?: context.getString(R.string.intro_show_null)
-        }
+        } ?: fallbackIntro
         Text(
             text = intro,
             modifier = Modifier
@@ -288,7 +289,7 @@ private fun SearchBookPreviewContent(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 SearchBookPreviewAction(
-                    text = context.getString(R.string.close),
+                    text = stringResource(R.string.close),
                     renderConfig = renderConfig,
                     emphatic = false,
                     modifier = Modifier.fillMaxWidth(),
@@ -297,7 +298,7 @@ private fun SearchBookPreviewContent(
             }
             Box(modifier = Modifier.weight(1f)) {
                 SearchBookPreviewAction(
-                    text = context.getString(R.string.read_record_open_book_info),
+                    text = stringResource(R.string.read_record_open_book_info),
                     renderConfig = renderConfig,
                     emphatic = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -345,15 +346,15 @@ private fun SearchBookPreviewBackHandler(
     enabled: Boolean,
     onBack: () -> Unit
 ) {
-    val activity = LocalContext.current as? AppCompatActivity ?: return
+    val backDispatcherOwner = LocalView.current.findViewTreeOnBackPressedDispatcherOwner() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
-    DisposableEffect(activity, enabled) {
+    DisposableEffect(backDispatcherOwner, enabled) {
         val callback = object : OnBackPressedCallback(enabled) {
             override fun handleOnBackPressed() {
                 currentOnBack()
             }
         }
-        activity.onBackPressedDispatcher.addCallback(callback)
+        backDispatcherOwner.onBackPressedDispatcher.addCallback(callback)
         onDispose {
             callback.remove()
         }

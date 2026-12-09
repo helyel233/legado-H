@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteBlobTooBigException
@@ -55,6 +56,7 @@ import com.bumptech.glide.Glide
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -90,6 +92,7 @@ import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
+import io.legado.app.help.source.getExploreKindsVersion
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -161,6 +164,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -259,6 +263,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private val blockedButtonActions = hashMapOf<String, MutableSet<String>>()
     private var selectedDiscoverSourcePart: BookSourcePart? = null
     private var selectedDiscoverSource: BookSource? = null
+    private var selectedDiscoverKindsVersion = -1L
     private var discoverCurrentUrl: String? = null
     private var discoverPage = 1
     private var discoverHasMore = true
@@ -429,6 +434,11 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         // 视图创建期间就注册，覆盖「设置页在前台、发现页仅 STARTED」的改动窗口
         appCtx.defaultSharedPreferences
             .registerOnSharedPreferenceChangeListener(exploreGlassPrefListener)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                onDiscoveryResumed()
+            }
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
@@ -809,64 +819,64 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                     return@withPermit
                 }
                 composeSuiteLoadingWidgets[widget.id] = true
-                if (widget.type == DiscoverySuiteWidgetType.RankedList.value) {
-                    val rankedBooks = try {
-                        withContext(IO) { loadSuiteRankedListWidgetBooks(widget) }
+                try {
+                    if (widget.type == DiscoverySuiteWidgetType.RankedList.value) {
+                        val rankedBooks = try {
+                            withContext(IO) { loadSuiteRankedListWidgetBooks(widget) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            AppLog.put("套件发现排行榜控件加载失败", e)
+                            suiteFailedReasonType[widget.id] = UiErrorMapper.classify(e)
+                            emptyMap()
+                        }
+                        if (!isCurrentSuiteWidget(widget)) {
+                            return@withPermit
+                        }
+                        if (rankedBooks.isEmpty()) {
+                            composeSuiteFailedWidgets[widget.id] = true
+                            suiteFailedReasonType.putIfAbsent(widget.id, UiErrorType.NO_DATA)
+                        } else {
+                            composeSuiteFailedWidgets.remove(widget.id)
+                            suiteFailedReasonType.remove(widget.id)
+                        }
+                        composeSuiteRankedWidgetBooks[widget.id] = rankedBooks
+                        composeSuiteWidgetBooks[widget.id] = rankedBooks.values.flatten()
+                        suiteWidgetSignatures[widget.id] = widget.cacheSignature()
+                        prefetchSuiteCovers(rankedBooks.values.flatten())
+                        return@withPermit
+                    }
+                    composeSuiteRankedWidgetBooks.remove(widget.id)
+                    val books = try {
+                        withContext(IO) { loadSuiteWidgetBooks(widget) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
-                        AppLog.put("套件发现排行榜控件加载失败", e)
+                        AppLog.put("套件发现控件加载失败", e)
                         suiteFailedReasonType[widget.id] = UiErrorMapper.classify(e)
-                        emptyMap()
+                        emptyList()
                     }
                     if (!isCurrentSuiteWidget(widget)) {
-                        composeSuiteLoadingWidgets[widget.id] = false
-                        return@async
+                        return@withPermit
                     }
-                    if (rankedBooks.isEmpty()) {
+                    if (books.isEmpty()) {
                         composeSuiteFailedWidgets[widget.id] = true
                         suiteFailedReasonType.putIfAbsent(widget.id, UiErrorType.NO_DATA)
                     } else {
                         composeSuiteFailedWidgets.remove(widget.id)
                         suiteFailedReasonType.remove(widget.id)
                     }
-                    composeSuiteRankedWidgetBooks[widget.id] = rankedBooks
-                    composeSuiteWidgetBooks[widget.id] = rankedBooks.values.flatten()
+                    composeSuiteWidgetBooks[widget.id] = books
                     suiteWidgetSignatures[widget.id] = widget.cacheSignature()
+                    prefetchSuiteCovers(books)
+                    if (widget.type == DiscoverySuiteWidgetType.HorizontalBooks.value) {
+                        prefetchSuiteCovers(books.drop(HORIZONTAL_SUITE_VISIBLE_COVER_COUNT))
+                        // 不主动预取下一页，交给横排触底 onHorizontalLoadMore 懒加载。
+                    } else {
+                        prepareSuiteNextRandomBatch(widget)
+                    }
+                } finally {
                     composeSuiteLoadingWidgets[widget.id] = false
-                    prefetchSuiteCovers(rankedBooks.values.flatten())
-                    return@withPermit
-                }
-                composeSuiteRankedWidgetBooks.remove(widget.id)
-                val books = try {
-                    withContext(IO) { loadSuiteWidgetBooks(widget) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    AppLog.put("套件发现控件加载失败", e)
-                    suiteFailedReasonType[widget.id] = UiErrorMapper.classify(e)
-                    emptyList()
-                }
-                if (!isCurrentSuiteWidget(widget)) {
-                    composeSuiteLoadingWidgets[widget.id] = false
-                    return@async
-                }
-                if (books.isEmpty()) {
-                    composeSuiteFailedWidgets[widget.id] = true
-                    suiteFailedReasonType.putIfAbsent(widget.id, UiErrorType.NO_DATA)
-                } else {
-                    composeSuiteFailedWidgets.remove(widget.id)
-                    suiteFailedReasonType.remove(widget.id)
-                }
-                composeSuiteWidgetBooks[widget.id] = books
-                suiteWidgetSignatures[widget.id] = widget.cacheSignature()
-                composeSuiteLoadingWidgets[widget.id] = false
-                prefetchSuiteCovers(books)
-                if (widget.type == DiscoverySuiteWidgetType.HorizontalBooks.value) {
-                    prefetchSuiteCovers(books.drop(HORIZONTAL_SUITE_VISIBLE_COVER_COUNT))
-                    // 不主动预取下一页，交给横排触底 onHorizontalLoadMore 懒加载。
-                } else {
-                    prepareSuiteNextRandomBatch(widget)
                 }
                         }
                     }
@@ -2492,6 +2502,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             onReady = {
                 refreshDiscoverKindsDialog(itemBinding, source, dialog, refreshLayout, clearCache = true)
             },
+            onDismiss = {
+                refreshModernDiscoverIfKindsStale()
+            },
             dialogHeightPx = dialogHeight
         )
         showDialogFragment(dialog)
@@ -2552,13 +2565,18 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     ) {
         val flexbox = itemBinding.flexbox
         val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
+        val reUiCount = AtomicInteger(0)
+        val triggerDialogRefresh = {
+            refreshDiscoverKindsDialog(itemBinding, source, dialog, null, clearCache = true)
+        }
         val java = SourceLoginJsExtensions(
             activity as? AppCompatActivity,
             source,
             callback = object : SourceLoginJsExtensions.Callback {
                 override fun upUiData(data: Map<String, Any?>?) = Unit
                 override fun reUiView(deltaUp: Boolean) {
-                    refreshDiscoverKindsDialog(itemBinding, source, dialog, null, clearCache = true)
+                    reUiCount.incrementAndGet()
+                    triggerDialogRefresh()
                 }
             }
         )
@@ -2566,10 +2584,10 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         kinds.forEach { kind ->
             when (kind.type) {
                 ExploreKind.Type.url -> renderDiscoverDialogUrl(flexbox, source, kind, dialog, infoMap)
-                ExploreKind.Type.button -> renderDiscoverDialogButton(flexbox, source, kind, infoMap, java)
-                ExploreKind.Type.toggle -> renderDiscoverDialogToggle(flexbox, source, kind, infoMap, java)
-                ExploreKind.Type.select -> renderDiscoverDialogSelect(flexbox, source, kind, infoMap, java)
-                ExploreKind.Type.text -> renderDiscoverDialogTextInput(flexbox, source, kind, infoMap, java)
+                ExploreKind.Type.button -> renderDiscoverDialogButton(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
+                ExploreKind.Type.toggle -> renderDiscoverDialogToggle(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
+                ExploreKind.Type.select -> renderDiscoverDialogSelect(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
+                ExploreKind.Type.text -> renderDiscoverDialogTextInput(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
             }
         }
     }
@@ -2629,7 +2647,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         source: BookSource,
         kind: ExploreKind,
         infoMap: InfoMap,
-        java: SourceLoginJsExtensions
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger,
+        onStateChanged: () -> Unit
     ) {
         val tv = createDiscoverDialogTextView(flexbox)
         flexbox.addView(tv)
@@ -2638,7 +2658,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         tv.setOnClickListener {
             val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
             viewLifecycleOwner.lifecycleScope.launch(IO) {
-                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java)
+                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
             }
         }
     }
@@ -2648,7 +2668,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         source: BookSource,
         kind: ExploreKind,
         infoMap: InfoMap,
-        java: SourceLoginJsExtensions
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger,
+        onStateChanged: () -> Unit
     ) {
         val tv = createDiscoverDialogTextView(flexbox)
         flexbox.addView(tv)
@@ -2690,7 +2712,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             updateText()
             val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
             viewLifecycleOwner.lifecycleScope.launch(IO) {
-                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java)
+                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
             }
         }
     }
@@ -2700,7 +2722,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         source: BookSource,
         kind: ExploreKind,
         infoMap: InfoMap,
-        java: SourceLoginJsExtensions
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger,
+        onStateChanged: () -> Unit
     ) {
         val binding = ItemFilletSelectorSingleBinding.inflate(layoutInflater, flexbox, false)
         val root = binding.root
@@ -2734,7 +2758,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 infoMap[kind.title] = chars[position]
                 val action = kind.action?.takeIf { it.isNotBlank() } ?: return
                 viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java)
+                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
                 }
             }
 
@@ -2747,7 +2771,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         source: BookSource,
         kind: ExploreKind,
         infoMap: InfoMap,
-        java: SourceLoginJsExtensions
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger,
+        onStateChanged: () -> Unit
     ) {
         val input = ItemFilletCompleteTextBinding.inflate(layoutInflater, flexbox, false).root
         input.background = requireContext().filletControlBackground()
@@ -2779,7 +2805,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 actionJob?.cancel()
                 actionJob = viewLifecycleOwner.lifecycleScope.launch(IO) {
                     delay(600)
-                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java)
+                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
                     content = value
                 }
             }
@@ -2866,8 +2892,13 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         source: BookSource,
         infoMap: InfoMap,
         name: String,
-        java: SourceLoginJsExtensions
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger? = null,
+        onStateChanged: (() -> Unit)? = null
     ) {
+        val sourceKey = source.bookSourceUrl
+        val beforeVersion = getExploreKindsVersion(sourceKey)
+        val beforeReUi = reUiCount?.get() ?: 0
         try {
             runScriptWithContext {
                 source.evalJS(normalizeDiscoverActionScript(jsStr)) {
@@ -2877,6 +2908,14 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             }
         } catch (e: Throwable) {
             AppLog.put("ExploreUI Button $name JavaScript error", e)
+        }
+        if (onStateChanged != null &&
+            getExploreKindsVersion(sourceKey) != beforeVersion &&
+            (reUiCount == null || reUiCount.get() == beforeReUi)
+        ) {
+            withContext(Main) {
+                onStateChanged()
+            }
         }
     }
 
@@ -2953,7 +2992,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
                 infoMap[key] = options[position]
                 viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    source.clearExploreKindsCache()
                     item.kind.action?.takeIf { it.isNotBlank() }?.let { action ->
                         val script = normalizeDiscoverActionScript(action)
                         runScriptWithContext {
@@ -2963,6 +3001,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                             }
                         }
                     }
+                    source.clearExploreKindsCache()
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
                         loadDiscoverKindsAndDefault()
                     }
@@ -3111,6 +3150,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         val kinds = withContext(IO) {
             source.exploreKinds()
         }
+        selectedDiscoverKindsVersion = getExploreKindsVersion(source.bookSourceUrl)
         val items = buildDiscoverTagItems(source, kinds)
         discoverAllTagItems.clear()
         discoverAllTagItems.addAll(items)
@@ -3557,7 +3597,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             val value = options[index]
             infoMap[key] = value
             viewLifecycleOwner.lifecycleScope.launch(IO) {
-                source.clearExploreKindsCache()
                 val action = item.kind.action?.takeIf { it.isNotBlank() }
                 if (!action.isNullOrBlank()) {
                     val script = normalizeDiscoverActionScript(action)
@@ -3568,6 +3607,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                         }
                     }
                 }
+                source.clearExploreKindsCache()
                 withContext(kotlinx.coroutines.Dispatchers.Main) {
                     loadDiscoverKindsAndDefault()
                 }
@@ -3685,6 +3725,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         action: String,
         kinds: List<ExploreKind>
     ) {
+        selectedDiscoverKindsVersion = getExploreKindsVersion(source.bookSourceUrl)
         val items = buildDiscoverTagItems(source, kinds)
         val firstUrlIndex = items.indexOfFirst { !it.isButton && !it.kind.url.isNullOrBlank() }
         if (firstUrlIndex >= 0) {
@@ -3998,8 +4039,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun onDiscoveryResumed() {
         if (discoveryPageMode != AppConfig.discoveryPageMode || !discoveryModeLoaded) {
             applyDiscoveryMode(loadData = true)
             discoveryModeLoaded = true
@@ -4012,8 +4052,23 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             ) {
                 syncDiscoverComposeState()
             }
+            if (!refreshModernDiscoverIfKindsStale() &&
+                discoverBooks.isEmpty() &&
+                !discoverCurrentUrl.isNullOrBlank() &&
+                discoverLoadJob?.isActive != true
+            ) {
+                loadDiscoverBooks(reset = true)
+            }
         } else if (usingSuiteDiscovery) {
             refreshSuiteConfig()
+            val hasPendingWidgets = selectedSuite()?.widgets?.any {
+                !it.isSuiteButtonOnlyWidget() &&
+                    it.targets.isNotEmpty() &&
+                    suiteWidgetSignatures[it.id] != it.cacheSignature()
+            } == true
+            if (suiteLoadJob?.isActive != true && hasPendingWidgets) {
+                loadSelectedSuiteWidgets()
+            }
         }
         if (!usingModernDiscovery && !usingSuiteDiscovery) {
             // 毛玻璃任一设置项（总开关/强度/四个倍率/渲染管线/动图降级）在
@@ -4032,7 +4087,19 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 refreshClassicRowTheme()
             }
             adapter.upResumed(true)
+            adapter.refreshExpandedIfStale()
         }
+    }
+
+    private fun refreshModernDiscoverIfKindsStale(): Boolean {
+        if (!usingModernDiscovery) return false
+        val source = selectedDiscoverSource ?: return false
+        if (selectedDiscoverKindsVersion == getExploreKindsVersion(source.bookSourceUrl)) return false
+        if (discoverActionJob?.isActive == true) return true
+        discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
+            loadDiscoverKindsAndDefault()
+        }
+        return true
     }
 
     override fun onPause() {
@@ -4055,6 +4122,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             saveCurrentSuiteSnapshot()
             suiteLoadJob?.cancel()
             suiteLoadJob = null
+            composeSuiteLoadingWidgets.clear()
             binding.swipeRefreshLayout.isRefreshing = false
         }
         WebViewPool.scheduleDestroyScope(WebViewPool.Scope.DISCOVERY)
@@ -4545,6 +4613,7 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
 
     private var contentViewProvider: (() -> View)? = null
     private var onReady: (() -> Unit)? = null
+    private var onDismiss: (() -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -4589,15 +4658,23 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
         onReady = null
     }
 
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        onDismiss?.invoke()
+        onDismiss = null
+    }
+
     companion object {
         fun create(
             contentViewProvider: () -> View,
             onReady: () -> Unit,
+            onDismiss: (() -> Unit)? = null,
             dialogHeightPx: Int
         ): DiscoverKindsDialogFragment {
             return DiscoverKindsDialogFragment().apply {
                 this.contentViewProvider = contentViewProvider
                 this.onReady = onReady
+                this.onDismiss = onDismiss
                 this.dialogHeightPx = dialogHeightPx
             }
         }

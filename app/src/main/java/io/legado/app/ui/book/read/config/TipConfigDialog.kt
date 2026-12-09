@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -162,6 +163,7 @@ private fun TipConfigContent(
     onColorChanged: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val miuixPalette = style.toMiuixPalette()
     val directEpub = ReadBook.book?.usesDirectReader == true
     var titleMode by rememberSaveable { mutableIntStateOf(ReadBookConfig.titleMode) }
@@ -344,7 +346,7 @@ private fun TipConfigContent(
             style = style,
             onShowClick = {
                 val keys = headerModes.keys.toList()
-                onShowSelector(context.getString(R.string.header), headerModes.values.toList()) { index ->
+                onShowSelector(resources.getString(R.string.header), headerModes.values.toList()) { index ->
                     headerMode = keys.getOrElse(index) { 0 }
                     ReadTipConfig.headerMode = headerMode
                     postEvent(EventBus.UP_CONFIG, arrayListOf(2))
@@ -353,9 +355,9 @@ private fun TipConfigContent(
                     }
                 }
             },
-            onLeftClick = { chooseTip(context.getString(R.string.left), "headerLeft") { headerLeft = it; ReadTipConfig.tipHeaderLeft = it } },
-            onMiddleClick = { chooseTip(context.getString(R.string.middle), "headerMiddle") { headerMiddle = it; ReadTipConfig.tipHeaderMiddle = it } },
-            onRightClick = { chooseTip(context.getString(R.string.right), "headerRight") { headerRight = it; ReadTipConfig.tipHeaderRight = it } },
+            onLeftClick = { chooseTip(resources.getString(R.string.left), "headerLeft") { headerLeft = it; ReadTipConfig.tipHeaderLeft = it } },
+            onMiddleClick = { chooseTip(resources.getString(R.string.middle), "headerMiddle") { headerMiddle = it; ReadTipConfig.tipHeaderMiddle = it } },
+            onRightClick = { chooseTip(resources.getString(R.string.right), "headerRight") { headerRight = it; ReadTipConfig.tipHeaderRight = it } },
             manageLabel = if (!directEpub && headerMode == ReadTipConfig.HEADER_MODE_ADVANCED) {
                 stringResource(R.string.advanced_header_manage)
             } else null,
@@ -382,7 +384,7 @@ private fun TipConfigContent(
             style = style,
             onShowClick = {
                 val keys = footerModes.keys.toList()
-                onShowSelector(context.getString(R.string.footer), footerModes.values.toList()) { index ->
+                onShowSelector(resources.getString(R.string.footer), footerModes.values.toList()) { index ->
                     footerMode = keys.getOrElse(index) { 0 }
                     ReadTipConfig.footerMode = footerMode
                     postEvent(EventBus.UP_CONFIG, arrayListOf(2))
@@ -391,9 +393,9 @@ private fun TipConfigContent(
                     }
                 }
             },
-            onLeftClick = { chooseTip(context.getString(R.string.left), "footerLeft") { footerLeft = it; ReadTipConfig.tipFooterLeft = it } },
-            onMiddleClick = { chooseTip(context.getString(R.string.middle), "footerMiddle") { footerMiddle = it; ReadTipConfig.tipFooterMiddle = it } },
-            onRightClick = { chooseTip(context.getString(R.string.right), "footerRight") { footerRight = it; ReadTipConfig.tipFooterRight = it } },
+            onLeftClick = { chooseTip(resources.getString(R.string.left), "footerLeft") { footerLeft = it; ReadTipConfig.tipFooterLeft = it } },
+            onMiddleClick = { chooseTip(resources.getString(R.string.middle), "footerMiddle") { footerMiddle = it; ReadTipConfig.tipFooterMiddle = it } },
+            onRightClick = { chooseTip(resources.getString(R.string.right), "footerRight") { footerRight = it; ReadTipConfig.tipFooterRight = it } },
             manageLabel = if (!directEpub && footerMode == ReadTipConfig.FOOTER_MODE_ADVANCED) {
                 stringResource(R.string.advanced_footer_manage)
             } else null,
@@ -406,7 +408,7 @@ private fun TipConfigContent(
             colorRefreshTick = colorRefreshTick,
             style = style,
             onTipColorClick = {
-                onShowSelector(context.getString(R.string.text_color), ReadTipConfig.tipColorNames) { index ->
+                onShowSelector(resources.getString(R.string.text_color), ReadTipConfig.tipColorNames) { index ->
                     when (index) {
                         0 -> { ReadTipConfig.tipColor = 0; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
                         1 -> onShowTipColorPicker()
@@ -414,7 +416,7 @@ private fun TipConfigContent(
                 }
             },
             onDividerColorClick = {
-                onShowSelector(context.getString(R.string.tip_divider_color), ReadTipConfig.tipDividerColorNames) { index ->
+                onShowSelector(resources.getString(R.string.tip_divider_color), ReadTipConfig.tipDividerColorNames) { index ->
                     when (index) {
                         0, 1 -> { ReadTipConfig.tipDividerColor = index - 1; onColorChanged(); postEvent(EventBus.UP_CONFIG, arrayListOf(2)) }
                         2 -> onShowTipDividerColorPicker()

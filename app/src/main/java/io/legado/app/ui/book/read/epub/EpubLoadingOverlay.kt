@@ -197,7 +197,7 @@ internal class EpubLoadingOverlay(private val resources: Resources) {
             var high = value.length
             while (low < high) {
                 val middle = (low + high + 1) / 2
-                val candidate = value.take(middle)
+                val candidate = value.take(middle).trimEnd() + "…"
                 @Suppress("DEPRECATION")
                 val candidateLayout = StaticLayout(
                     candidate,

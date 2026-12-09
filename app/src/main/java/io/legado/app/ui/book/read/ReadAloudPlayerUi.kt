@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -95,7 +95,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -984,15 +986,15 @@ internal fun PlayerBackHandler(
     enabled: Boolean,
     onBack: () -> Unit
 ) {
-    val activity = LocalContext.current as? AppCompatActivity ?: return
+    val backDispatcherOwner = LocalView.current.findViewTreeOnBackPressedDispatcherOwner() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
-    DisposableEffect(activity, enabled) {
+    DisposableEffect(backDispatcherOwner, enabled) {
         val callback = object : OnBackPressedCallback(enabled) {
             override fun handleOnBackPressed() {
                 currentOnBack()
             }
         }
-        activity.onBackPressedDispatcher.addCallback(callback)
+        backDispatcherOwner.onBackPressedDispatcher.addCallback(callback)
         onDispose {
             callback.remove()
         }
@@ -2166,7 +2168,6 @@ private fun PlayerControlDock(
     onNextChapter: () -> Unit,
     onOpenChapterList: () -> Unit
 ) {
-    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2207,7 +2208,7 @@ private fun PlayerControlDock(
                     } else {
                         Icon(
                             painter = painterResource(if (state.playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp),
-                            contentDescription = if (state.playing) context.getString(R.string.pause) else context.getString(R.string.audio_play),
+                            contentDescription = if (state.playing) stringResource(R.string.pause) else stringResource(R.string.audio_play),
                             tint = Color.Black.copy(alpha = 0.88f),
                             modifier = Modifier.size(32.dp)
                         )
@@ -2231,7 +2232,7 @@ private fun PlayerControlDock(
         ) {
             FeaturePill(
                 icon = R.drawable.ic_toc,
-                text = context.getString(R.string.chapter_list),
+                text = stringResource(R.string.chapter_list),
                 selected = activeSheet == PlayerSheet.Chapter,
                 colors = colors,
                 modifier = Modifier.weight(1f)
@@ -2240,8 +2241,8 @@ private fun PlayerControlDock(
             }
             FeaturePill(
                 icon = R.drawable.ic_time_add_24dp,
-                text = if (state.timerMinute > 0) context.getString(R.string.timer_m, state.timerMinute)
-                else context.getString(R.string.set_timer),
+                text = if (state.timerMinute > 0) stringResource(R.string.timer_m, state.timerMinute)
+                else stringResource(R.string.set_timer),
                 selected = activeSheet == PlayerSheet.Timer,
                 colors = colors,
                 modifier = Modifier.weight(1f)
@@ -2429,7 +2430,7 @@ private fun ChapterSheet(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = context.getString(R.string.chapter_list),
+                    text = stringResource(R.string.chapter_list),
                     color = colors.primaryText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
@@ -2475,21 +2476,21 @@ private fun ChapterSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SheetActionButton(
-                text = context.getString(R.string.previous_chapter),
+                text = stringResource(R.string.previous_chapter),
                 colors = colors,
                 shape = actionShape,
                 modifier = Modifier.weight(1f),
                 onClick = onPreviousChapter
             )
             SheetActionButton(
-                text = context.getString(R.string.chapter_list),
+                text = stringResource(R.string.chapter_list),
                 colors = colors,
                 shape = actionShape,
                 modifier = Modifier.weight(1f),
                 onClick = onOpenChapterList
             )
             SheetActionButton(
-                text = context.getString(R.string.next_chapter),
+                text = stringResource(R.string.next_chapter),
                 colors = colors,
                 shape = actionShape,
                 modifier = Modifier.weight(1f),
@@ -2588,7 +2589,7 @@ private fun TimerSheet(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = context.getString(R.string.set_timer),
+            text = stringResource(R.string.set_timer),
             color = colors.primaryText,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
@@ -2610,7 +2611,7 @@ private fun TimerSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = context.getString(R.string.timer_m, minute),
+                                text = stringResource(R.string.timer_m, minute),
                                 color = if (selected) colors.accentText else colors.primaryText,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,

@@ -747,7 +747,11 @@ class SourceLoginDialog : ComposeDialogFragment(),
                 AppDialogTextField(
                     value = value,
                     onValueChange = { next ->
+                        if (next != value) {
+                            hasChange = true
+                        }
                         fieldValues[name] = next
+                        viewModel.loginInfo[name] = next
                         rowUi.action?.let { jsStr ->
                             debounceJobs[name]?.cancel()
                             debounceJobs[name] = lifecycleScope.launch {
@@ -982,14 +986,18 @@ class SourceLoginDialog : ComposeDialogFragment(),
         isLongClick: Boolean
     ) {
         val loginData = getLoginData(rowUis)
+        val paragraphRuleSource = source as? ParagraphRuleJsExtensions
+        val shouldPersist = hasChange || paragraphRuleSource != null
+        if (hasChange) {
+            hasChange = false
+        }
         lifecycleScope.launch(IO) {
-            val paragraphRuleSource = source as? ParagraphRuleJsExtensions
-            if (paragraphRuleSource != null) {
-                saveParagraphRuleLoginData(source, loginData)
-                if (action == null) {
-                    paragraphRuleSource.refreshParagraph()
-                    return@launch
-                }
+            if (shouldPersist) {
+                persistLoginData(source, loginData)
+            }
+            if (paragraphRuleSource != null && action == null) {
+                paragraphRuleSource.refreshParagraph()
+                return@launch
             }
             if (action.isAbsUrl()) {
                 context?.openUrl(action!!)
@@ -1015,8 +1023,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
         }
     }
 
-    private fun saveParagraphRuleLoginData(source: BaseSource, loginData: Map<String, String>) {
-        if (source !is ParagraphRuleJsExtensions) return
+    private fun persistLoginData(source: BaseSource, loginData: Map<String, String>) {
         if (loginData.isEmpty()) {
             source.removeLoginInfo()
         } else {
@@ -1076,12 +1083,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
 
     override fun onDismiss(dialog: DialogInterface) {
         if (!oKToClose && hasChange) {
-            val loginInfo = viewModel.loginInfo
-            if (loginInfo.isEmpty()) {
-                viewModel.source?.removeLoginInfo()
-            } else {
-                viewModel.source?.putLoginInfo(GSON.toJson(loginInfo))
-            }
+            viewModel.source?.let { persistLoginData(it, viewModel.loginInfo) }
         }
         debounceJobs.values.forEach { it.cancel() }
         debounceJobs.clear()

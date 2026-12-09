@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -598,7 +599,7 @@ private fun EmptySettingsFrame(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             AppSettingSectionTitle(
-                title = context.getString(R.string.settings_search_results),
+                title = stringResource(R.string.settings_search_results),
                 palette = colors
             )
             Row(
@@ -609,7 +610,7 @@ private fun EmptySettingsFrame(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Text(
-                    text = context.getString(R.string.settings_search_empty),
+                    text = stringResource(R.string.settings_search_empty),
                     color = colors.secondaryText,
                     fontSize = 14.sp
                 )

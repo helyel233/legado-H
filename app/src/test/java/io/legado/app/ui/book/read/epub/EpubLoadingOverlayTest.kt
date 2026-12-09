@@ -60,7 +60,7 @@ class EpubLoadingOverlayTest {
     @Config(sdk = [21])
     fun legacyTextLayoutHonorsMaxLines() {
         val layout = invokeLegacyTextLayout(
-            "A long loading message that should never exceed two lines", 2
+            "A long loading message that should never exceed two lines ".repeat(20), 2
         )
         assertTrue(layout.lineCount <= 2)
     }

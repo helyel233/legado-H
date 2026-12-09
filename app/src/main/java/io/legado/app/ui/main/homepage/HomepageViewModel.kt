@@ -1,7 +1,7 @@
 package io.legado.app.ui.main.homepage
 
 import android.app.Application
-import android.text.Html
+import androidx.core.text.HtmlCompat
 import androidx.lifecycle.viewModelScope
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.BookType
@@ -801,7 +801,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             }
             val books = articles.map { article ->
                 val introText = article.description?.let {
-                    Html.fromHtml(it, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                    HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
                 }
                 SearchBook(
                     bookUrl = article.link,
@@ -1009,7 +1009,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                             name = article.title,
                             coverUrl = article.image,
                             intro = article.description?.let {
-                                Html.fromHtml(it, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                                HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
                             },
                             author = rssSource.sourceName,
                             latestChapterTitle = article.pubDate,

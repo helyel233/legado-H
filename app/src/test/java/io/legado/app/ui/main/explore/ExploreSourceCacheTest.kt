@@ -3,10 +3,17 @@ package io.legado.app.ui.main.explore
 import android.app.Application
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
+import io.legado.app.data.entities.rule.ExploreKind
+import io.legado.app.help.source.getExploreKindsVersion
+import io.legado.app.help.source.invalidateExploreKinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +23,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ExploreSourceCacheTest {
+
+    @Test
+    fun inFlightKindsIdentityChangesWhenSourceOrInvalidationChanges() {
+        val oldIdentity = exploreKindsInFlightKey("https://source.test", 100L, 4L)
+        assertEquals(oldIdentity, exploreKindsInFlightKey("https://source.test", 100L, 4L))
+        assertFalse(oldIdentity == exploreKindsInFlightKey("https://source.test", 101L, 4L))
+        assertFalse(oldIdentity == exploreKindsInFlightKey("https://source.test", 100L, 5L))
+    }
 
     @Test
     fun sourceCacheEvictsOldEntriesWhenMoreThanItsBoundAreInserted() {
@@ -32,6 +47,80 @@ class ExploreSourceCacheTest {
         }
 
         assertNull(get.invoke(cache, "source-0"))
+    }
+
+    @Test
+    fun invalidateExploreKindsBumpsVersionForSource() {
+        val url = "https://aggregate.example/site-switch-version"
+        val before = getExploreKindsVersion(url)
+
+        invalidateExploreKinds(url)
+
+        assertEquals(before + 1L, getExploreKindsVersion(url))
+    }
+
+    @Test
+    fun evictIfStaleEvictsKindsWhenExploreKindsVersionChangesEvenWithSameLastUpdateTime() {
+        val adapter = ExploreAdapter(RuntimeEnvironment.getApplication(), noOpCallBack())
+        val url = "https://aggregate.example/site-switch-evict"
+        val source = BookSource(bookSourceUrl = url, lastUpdateTime = 123456L)
+
+        val sourceCache = ExploreAdapter::class.java.getDeclaredField("sourceCache")
+            .apply { isAccessible = true }.get(adapter)
+        val sourceKinds = ExploreAdapter::class.java.getDeclaredField("sourceKinds")
+            .apply { isAccessible = true }.get(adapter)
+        @Suppress("UNCHECKED_CAST")
+        val sourceKindsVersions = ExploreAdapter::class.java.getDeclaredField("sourceKindsVersions")
+            .apply { isAccessible = true }.get(adapter) as MutableMap<String, Long>
+
+        sourceCache.javaClass.getMethod("put", Any::class.java, Any::class.java)
+            .invoke(sourceCache, url, source)
+        sourceKinds.javaClass.getMethod("put", Any::class.java, Any::class.java)
+            .invoke(sourceKinds, url, listOf(ExploreKind("旧站点标签", "https://old.example")))
+        sourceKindsVersions[url] = getExploreKindsVersion(url)
+
+        val evictIfStale = ExploreAdapter::class.java.getDeclaredMethod(
+            "evictIfStale",
+            String::class.java,
+            Long::class.javaPrimitiveType
+        ).apply { isAccessible = true }
+
+        // 版本未变化时不应淘汰
+        evictIfStale.invoke(adapter, url, 123456L)
+        assertNotNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+
+        // 源内切换站点触发失效后，即使 lastUpdateTime 未变也必须淘汰缓存
+        invalidateExploreKinds(url)
+        evictIfStale.invoke(adapter, url, 123456L)
+        assertNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+    }
+
+    @Test
+    fun refreshExpandedIfStaleDetectsStaleExpandedSourceOnlyWhenVersionChanged() {
+        val adapter = ExploreAdapter(RuntimeEnvironment.getApplication(), noOpCallBack())
+        val url = "https://aggregate.example/site-switch-resume"
+        val part = BookSourcePart(bookSourceUrl = url, bookSourceName = "聚合测试源", lastUpdateTime = 100L)
+        adapter.setItems(listOf(part))
+
+        ExploreAdapter::class.java.getDeclaredField("exIndex").apply {
+            isAccessible = true
+            setInt(adapter, 0)
+        }
+        val sourceKinds = ExploreAdapter::class.java.getDeclaredField("sourceKinds")
+            .apply { isAccessible = true }.get(adapter)
+        @Suppress("UNCHECKED_CAST")
+        val sourceKindsVersions = ExploreAdapter::class.java.getDeclaredField("sourceKindsVersions")
+            .apply { isAccessible = true }.get(adapter) as MutableMap<String, Long>
+
+        sourceKinds.javaClass.getMethod("put", Any::class.java, Any::class.java)
+            .invoke(sourceKinds, url, listOf(ExploreKind("旧标签", "https://old.example")))
+        sourceKindsVersions[url] = getExploreKindsVersion(url)
+
+        assertFalse(adapter.refreshExpandedIfStale())
+
+        invalidateExploreKinds(url)
+        assertTrue(adapter.refreshExpandedIfStale())
+        assertNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
     }
 
     private fun noOpCallBack() = object : ExploreAdapter.CallBack {

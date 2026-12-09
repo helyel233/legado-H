@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -287,7 +288,6 @@ fun ReadRecordRankDialogContent(
     onLongClick: (ReadRecordRankItem, () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val rankItems = remember(items) {
         mutableStateListOf<ReadRecordRankItem>().apply {
             addAll(items)
@@ -299,7 +299,7 @@ fun ReadRecordRankDialogContent(
             ReadRecordRankUi(
                 name = item.book?.name ?: item.snapshot?.name ?: item.displayName,
                 meta = if (author.isBlank()) {
-                    context.getString(R.string.read_record_rank_number, index + 1)
+                    stringResource(R.string.read_record_rank_number, index + 1)
                 } else {
                     "${index + 1}. $author"
                 },

@@ -1,121 +1,244 @@
 package io.legado.app.ui.book.read.config
 
 import android.os.Bundle
-import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.SqliteInQueryPolicy
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiReadAloudUsageRecord
-import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppManagementListRow
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.ComposeActionListDialog
 import io.legado.app.ui.widget.compose.ComposeConfirmDialog
-import io.legado.app.utils.dpToPx
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import splitties.init.appCtx
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import splitties.init.appCtx
 
-class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>() {
+class AiReadAloudUsageRecordActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
-    private val adapter = UsageAdapter()
-    private val selectedIds = linkedSetOf<Long>()
-    private var records: List<AiReadAloudUsageRecord> = emptyList()
-    private var typeFilter: String = ""
-    private var currentBookOnly = false
+    private var records by mutableStateOf<List<AiReadAloudUsageRecord>>(emptyList())
+    private var selectedIds by mutableStateOf<Set<Long>>(emptySet())
+    private var typeFilter by mutableStateOf("")
+    private var currentBookOnly by mutableStateOf(false)
+    private var loadJob: Job? = null
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        initView()
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                AppManagementScaffold(
+                    title = getString(R.string.ra_usage_records),
+                    selectedCount = selectedIds.size,
+                    totalCount = records.size,
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = ::topMenuActions
+                        )
+                    ),
+                    bottomActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.delete),
+                            danger = true,
+                            onClick = ::deleteSelected
+                        )
+                    ),
+                    onBack = ::finish,
+                    onSelectAll = ::toggleSelectAll,
+                    onInvertSelection = ::invertSelection
+                ) { palette ->
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Text(
+                            text = buildSummaryText(),
+                            color = palette.settings.secondaryText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontFamily = palette.settings.bodyFontFamily,
+                            style = LocalTextStyle.current.copy(
+                                shadow = imageBgTextShadow(palette.settings.secondaryText)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                        if (records.isEmpty()) {
+                            ListStatePlaceholder(
+                                text = getString(R.string.empty),
+                                textColor = palette.settings.secondaryText,
+                                accentColor = palette.settings.accent,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            AppManagementLazyColumn(
+                                palette = palette,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                items(records, key = { it.id }) { record ->
+                                    AppManagementListRow(
+                                        title = buildRecordTitle(record),
+                                        subtitle = buildRecordSubtitle(record),
+                                        palette = palette,
+                                        selected = record.id in selectedIds,
+                                        selectionVisible = selectedIds.isNotEmpty(),
+                                        subtitleMaxLines = 4,
+                                        onToggleSelection = { toggleSelection(record.id) },
+                                        onClick = {
+                                            if (selectedIds.isNotEmpty()) {
+                                                toggleSelection(record.id)
+                                            } else {
+                                                showRecordActions(record)
+                                            }
+                                        },
+                                        onLongClick = { toggleSelection(record.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         load()
     }
 
-    private fun initView() = binding.run {
-        titleBar.title = appCtx.getString(R.string.ra_usage_records)
-        tabBar.visibility = View.GONE
-        btnAdd.text = appCtx.getString(R.string.select_all)
-        btnAdd.background = UiCorner.actionSelector(
-            themeCardColorOrDefault(),
-            themeMutedColorOrDefault(),
-            UiCorner.actionRadius(this@AiReadAloudUsageRecordActivity)
+    private fun topMenuActions(): List<AppManagementMenuAction> {
+        return listOf(
+            AppManagementMenuAction(
+                text = appCtx.getString(R.string.ra_cfg_filter_by_type),
+                onClick = ::showTypeFilter
+            ),
+            AppManagementMenuAction(
+                text = appCtx.getString(R.string.ra_cfg_current_book_all),
+                checked = currentBookOnly,
+                onClick = {
+                    currentBookOnly = !currentBookOnly
+                    selectedIds = emptySet()
+                    load()
+                }
+            ),
+            AppManagementMenuAction(
+                text = appCtx.getString(R.string.select_all),
+                onClick = ::toggleSelectAll
+            ),
+            AppManagementMenuAction(
+                text = appCtx.getString(R.string.ra_cfg_delete_selected),
+                onClick = ::deleteSelected
+            ),
+            AppManagementMenuAction(
+                text = appCtx.getString(R.string.ra_cfg_clear_all),
+                danger = true,
+                onClick = ::confirmClearAll
+            )
         )
-        btnAdd.setOnClickListener { toggleSelectAll() }
-        tvSummary.setTextColor(secondaryTextColor)
-        recyclerView.layoutManager = LinearLayoutManager(this@AiReadAloudUsageRecordActivity)
-        recyclerView.adapter = adapter
-        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        root.applyUiBodyTypefaceDeep(uiTypeface())
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_FILTER_TYPE, 0, appCtx.getString(R.string.ra_cfg_filter_by_type)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_FILTER_BOOK, 1, appCtx.getString(R.string.ra_cfg_current_book_all)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_DELETE_SELECTED, 2, appCtx.getString(R.string.ra_cfg_delete_selected)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_CLEAR_ALL, 3, appCtx.getString(R.string.ra_cfg_clear_all)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            MENU_FILTER_TYPE -> showTypeFilter()
-            MENU_FILTER_BOOK -> {
-                currentBookOnly = !currentBookOnly
-                selectedIds.clear()
-                load()
-            }
-            MENU_DELETE_SELECTED -> deleteSelected()
-            MENU_CLEAR_ALL -> confirmClearAll()
-        }
-        return true
     }
 
     private fun load() {
-        lifecycleScope.launch {
-            val bookUrl = if (currentBookOnly) ReadBook.book?.bookUrl.orEmpty() else ""
+        loadJob?.cancel()
+        val filter = typeFilter
+        val bookUrl = if (currentBookOnly) ReadBook.book?.bookUrl.orEmpty() else ""
+        loadJob = lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
-                appDb.aiReadAloudUsageRecordDao.list(typeFilter, bookUrl)
+                appDb.aiReadAloudUsageRecordDao.list(filter, bookUrl)
             }
             records = loaded
-            selectedIds.retainAll(records.mapTo(hashSetOf()) { it.id })
-            adapter.submit(records)
-            updateSummary()
+            val validIds = loaded.mapTo(hashSetOf()) { it.id }
+            selectedIds = selectedIds.filterTo(linkedSetOf()) { it in validIds }
         }
     }
 
-    private fun updateSummary() {
+    private fun buildSummaryText(): String {
         val totalInput = records.sumOf { it.inputTokens }
         val totalCached = records.sumOf { it.cachedInputTokens }
         val totalOutput = records.sumOf { it.outputTokens }
-        val total = records.sumOf { it.totalTokens.takeIf { value -> value > 0 } ?: (it.inputTokens + it.outputTokens) }
-        val typeText = typeLabel(typeFilter).takeIf { typeFilter.isNotBlank() } ?: appCtx.getString(R.string.ra_cfg_all_types)
-        val bookText = if (currentBookOnly) appCtx.getString(R.string.ra_cfg_current_book) else appCtx.getString(R.string.ra_cfg_all_books)
-        binding.tvSummary.text = appCtx.getString(R.string.ui_book_records_cached_out_total_selected, typeText, bookText, records.size, totalInput, totalCached, totalOutput, total, selectedIds.size)
+        val total = records.sumOf {
+            it.totalTokens.takeIf { value -> value > 0 } ?: (it.inputTokens + it.outputTokens)
+        }
+        val typeText = typeLabel(typeFilter).takeIf { typeFilter.isNotBlank() }
+            ?: appCtx.getString(R.string.ra_cfg_all_types)
+        val bookText = if (currentBookOnly) {
+            appCtx.getString(R.string.ra_cfg_current_book)
+        } else {
+            appCtx.getString(R.string.ra_cfg_all_books)
+        }
+        return appCtx.getString(
+            R.string.ui_book_records_cached_out_total_selected,
+            typeText,
+            bookText,
+            records.size,
+            totalInput,
+            totalCached,
+            totalOutput,
+            total,
+            selectedIds.size
+        )
     }
+
+    private fun buildRecordTitle(record: AiReadAloudUsageRecord): String = buildString {
+        append(typeLabel(record.type))
+        append(" · ")
+        append(statusLabel(record.status))
+        if (record.batchName.isNotBlank()) {
+            append(" · ").append(record.batchName)
+        }
+    }
+
+    private fun buildRecordSubtitle(record: AiReadAloudUsageRecord): String = buildList {
+        add(record.chapterTitle.ifBlank { record.bookName.ifBlank { appCtx.getString(R.string.ra_cfg_unknown_chapter) } })
+        add(formatTime(record.createdAt))
+        if (record.modelId.isNotBlank()) add(record.modelId)
+        add(appCtx.getString(R.string.ra_cfg_input, record.inputTokens))
+        if (record.cachedInputTokens > 0) add(appCtx.getString(R.string.ra_cfg_cache, record.cachedInputTokens))
+        add(appCtx.getString(R.string.ra_cfg_output, record.outputTokens))
+        add(
+            appCtx.getString(
+                R.string.i18n_final_total_tokens,
+                record.totalTokens.takeIf { it > 0 } ?: (record.inputTokens + record.outputTokens)
+            )
+        )
+        if (record.error.isNotBlank()) add(record.error)
+    }.joinToString(" · ")
 
     private fun showTypeFilter() {
         val types = listOf(
@@ -133,7 +256,7 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
                 onSelected = { index ->
                     types.getOrNull(index)?.let { selected ->
                         typeFilter = selected.first
-                        selectedIds.clear()
+                        selectedIds = emptySet()
                         load()
                     }
                 }
@@ -141,16 +264,28 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
         )
     }
 
+    private fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) {
+            selectedIds - id
+        } else {
+            selectedIds + id
+        }
+    }
+
     private fun toggleSelectAll() {
         if (records.isEmpty()) return
-        if (selectedIds.size == records.size) {
-            selectedIds.clear()
+        selectedIds = if (selectedIds.size == records.size) {
+            emptySet()
         } else {
-            selectedIds.clear()
-            records.mapTo(selectedIds) { it.id }
+            records.mapTo(linkedSetOf()) { it.id }
         }
-        adapter.submit(records)
-        updateSummary()
+    }
+
+    private fun invertSelection() {
+        if (records.isEmpty()) return
+        selectedIds = records.mapNotNullTo(linkedSetOf()) { record ->
+            record.id.takeIf { it !in selectedIds }
+        }
     }
 
     private fun deleteSelected() {
@@ -167,17 +302,16 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
                 negativeText = getString(R.string.cancel),
                 dangerPositive = true,
                 onPositive = {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        // SQLite 绑定参数上限 999（Android 11 及以下）：一次传入上千个 id 会抛
-                        // SQLiteException，这里按 500 分片
-                        SqliteInQueryPolicy.chunk(ids).forEach { chunk ->
-                            appDb.aiReadAloudUsageRecordDao.deleteByIds(chunk)
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            // SQLite 绑定参数上限 999（Android 11 及以下）：一次传入上千个 id 会抛
+                            // SQLiteException，这里按 500 分片
+                            SqliteInQueryPolicy.chunk(ids).forEach { chunk ->
+                                appDb.aiReadAloudUsageRecordDao.deleteByIds(chunk)
+                            }
                         }
-                        launch(Dispatchers.Main) {
-                            // selectedIds 同时被主线程的 bind/toggle 读写，只能在主线程改
-                            selectedIds.clear()
-                            load()
-                        }
+                        selectedIds = emptySet()
+                        load()
                     }
                 }
             )
@@ -193,13 +327,12 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
                 negativeText = getString(R.string.cancel),
                 dangerPositive = true,
                 onPositive = {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        appDb.aiReadAloudUsageRecordDao.clear()
-                        launch(Dispatchers.Main) {
-                            // 同上：跨线程改 selectedIds 会与主线程读写竞争
-                            selectedIds.clear()
-                            load()
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            appDb.aiReadAloudUsageRecordDao.clear()
                         }
+                        selectedIds = emptySet()
+                        load()
                     }
                 }
             )
@@ -215,13 +348,12 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
                 negativeText = getString(R.string.cancel),
                 onSelected = { index ->
                     if (index == 0) {
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            appDb.aiReadAloudUsageRecordDao.delete(record.id)
-                            launch(Dispatchers.Main) {
-                                // 同上：跨线程改 selectedIds 会与主线程读写竞争
-                                selectedIds.remove(record.id)
-                                load()
+                        lifecycleScope.launch {
+                            withContext(Dispatchers.IO) {
+                                appDb.aiReadAloudUsageRecordDao.delete(record.id)
                             }
+                            selectedIds = selectedIds - record.id
+                            load()
                         }
                     }
                 }
@@ -229,106 +361,7 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ActivityThemeManageBinding>(
         )
     }
 
-    private inner class UsageAdapter : RecyclerView.Adapter<UsageHolder>() {
-        private var items: List<AiReadAloudUsageRecord> = emptyList()
-
-        fun submit(value: List<AiReadAloudUsageRecord>) {
-            items = value
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): UsageHolder {
-            val root = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(14.dpToPx(), 12.dpToPx(), 14.dpToPx(), 12.dpToPx())
-                background = UiCorner.actionSelector(
-                    parent.context.themeCardColorOrDefault(),
-                    parent.context.themeMutedColorOrDefault(),
-                    UiCorner.panelRadius(parent.context)
-                )
-            }
-            val title = TextView(parent.context).apply {
-                textSize = 15f
-                setTextColor(primaryTextColor)
-                typeface = uiTypeface()
-            }
-            val sub = TextView(parent.context).apply {
-                textSize = 12f
-                setTextColor(secondaryTextColor)
-                typeface = uiTypeface()
-                gravity = Gravity.START
-            }
-            root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            root.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = 4.dpToPx()
-            })
-            root.layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = 10.dpToPx()
-            }
-            return UsageHolder(root, title, sub)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: UsageHolder, position: Int) {
-            holder.bind(items[position])
-        }
-    }
-
-    private inner class UsageHolder(
-        itemView: View,
-        private val title: TextView,
-        private val sub: TextView
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun bind(record: AiReadAloudUsageRecord) {
-            val selected = record.id in selectedIds
-            title.text = buildString {
-                if (selected) append("✓ ")
-                append(typeLabel(record.type))
-                append(" · ")
-                append(statusLabel(record.status))
-                if (record.batchName.isNotBlank()) append(" · ").append(record.batchName)
-            }
-            sub.text = buildList {
-                add(record.chapterTitle.ifBlank { record.bookName.ifBlank { appCtx.getString(R.string.ra_cfg_unknown_chapter) } })
-                add(formatTime(record.createdAt))
-                if (record.modelId.isNotBlank()) add(record.modelId)
-                add(appCtx.getString(R.string.ra_cfg_input, record.inputTokens))
-                if (record.cachedInputTokens > 0) add(appCtx.getString(R.string.ra_cfg_cache, record.cachedInputTokens))
-                add(appCtx.getString(R.string.ra_cfg_output, record.outputTokens))
-                add(appCtx.getString(R.string.i18n_final_total_tokens, record.totalTokens.takeIf { it > 0 } ?: (record.inputTokens + record.outputTokens)))
-                if (record.error.isNotBlank()) add(record.error)
-            }.joinToString(" · ")
-            itemView.setOnClickListener {
-                if (selectedIds.isNotEmpty()) {
-                    toggle(record.id)
-                } else {
-                    showRecordActions(record)
-                }
-            }
-            itemView.setOnLongClickListener {
-                toggle(record.id)
-                true
-            }
-        }
-
-        private fun toggle(id: Long) {
-            if (!selectedIds.add(id)) selectedIds.remove(id)
-            adapter.submit(records)
-            updateSummary()
-        }
-    }
-
     companion object {
-        private const val MENU_FILTER_TYPE = 1
-        private const val MENU_FILTER_BOOK = 2
-        private const val MENU_DELETE_SELECTED = 3
-        private const val MENU_CLEAR_ALL = 4
-
         private val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
 
         private fun typeLabel(type: String): String = when (type) {

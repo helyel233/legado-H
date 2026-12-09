@@ -1,15 +1,16 @@
 package io.legado.app.ui.book.read.page
 
 import android.content.Context
+import android.util.LruCache
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
 import com.airbnb.lottie.LottieAnimationView
+import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.LottieDrawable
 import com.airbnb.lottie.RenderMode
-import com.airbnb.lottie.model.LottieCompositionCache
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.help.config.AdvancedTitleConfig
@@ -86,6 +87,10 @@ internal class AdvancedTitleLottieController(
     maxTitleKeysByPage: Int,
     maxCommittedTitles: Int
 ) {
+
+    private companion object {
+        private val compositionCache = LruCache<String, LottieComposition>(20)
+    }
 
     private data class ScrollAdvTitle(
         val id: String,
@@ -881,12 +886,17 @@ internal class AdvancedTitleLottieController(
         }
 
         if (resolvedJson != null) {
-            LottieCompositionCache.getInstance().get(nextKey)?.let { composition ->
+            compositionCache.get(nextKey)?.let { composition ->
                 applyLoaded(composition)
                 return nextKey
             }
             LottieCompositionFactory.fromJsonString(resolvedJson, nextKey)
-                .addListener { composition -> composition?.let(::applyLoaded) }
+                .addListener { composition ->
+                    composition?.let {
+                        compositionCache.put(nextKey, it)
+                        applyLoaded(it)
+                    }
+                }
                 .addFailureListener { showFailureFallback() }
         } else {
             LottieCompositionFactory.fromRawRes(host.androidContext(), R.raw.advanced_title_lottie)
@@ -1016,8 +1026,9 @@ internal class AdvancedTitleLottieController(
         val tw = block.width.toInt().coerceAtLeast(1)
         val th = block.height.toInt().coerceAtLeast(1)
         val key = AdvancedTitleLottieKeys.composition(styled.json, tw, th)
-        if (LottieCompositionCache.getInstance().get(key) != null) return
+        if (compositionCache.get(key) != null) return
         LottieCompositionFactory.fromJsonString(styled.json, key)
+            .addListener { composition -> composition?.let { compositionCache.put(key, it) } }
     }
 
     private fun textLayerScale(block: TextPage.EpubEmbeddedBlock, pageWidth: Float): Float {

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -84,6 +85,7 @@ fun RegexTestScreen(
     initialIsRegex: Boolean = true
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val style = rememberAppDialogStyle()
 
     var pattern by remember { mutableStateOf(TextFieldValue(initialPattern)) }
@@ -103,10 +105,10 @@ fun RegexTestScreen(
         val inputText = input.text
         val replacementText = replacement.text
         if (inputText.isEmpty()) {
-            return TestResult(false, context.getString(R.string.input_is_empty))
+            return TestResult(false, resources.getString(R.string.input_is_empty))
         }
         if (patternText.isEmpty()) {
-            return TestResult(false, context.getString(R.string.pattern_empty))
+            return TestResult(false, resources.getString(R.string.pattern_empty))
         }
         if (useRegex) {
             try {
@@ -114,14 +116,14 @@ fun RegexTestScreen(
             } catch (e: PatternSyntaxException) {
                 return TestResult(
                     false,
-                    context.getString(R.string.regex_syntax_error, e.localizedMessage ?: "")
+                    resources.getString(R.string.regex_syntax_error, e.localizedMessage ?: "")
                 )
             }
         }
         return try {
             val matches = findMatches(inputText, patternText, useRegex, ignoreCase, multiline, dotAll)
             if (matches.isEmpty()) {
-                return TestResult(false, context.getString(R.string.no_match_found))
+                return TestResult(false, resources.getString(R.string.no_match_found))
             }
             // 匹配位置高亮
             val highlightedText = buildAnnotatedString {
@@ -154,27 +156,27 @@ fun RegexTestScreen(
             } else null
             // 匹配详情：次数 + 最多 10 处的坐标
             val infoBuilder = StringBuilder()
-            infoBuilder.append(context.getString(R.string.match_count_format, matches.size))
+            infoBuilder.append(resources.getString(R.string.match_count_format, matches.size))
             matches.take(10).forEachIndexed { index, match ->
                 infoBuilder.append("\n").append(
-                    context.getString(R.string.match_position, index + 1, match.start, match.end)
+                    resources.getString(R.string.match_position, index + 1, match.start, match.end)
                 )
             }
             if (matches.size > 10) {
                 infoBuilder.append("\n...").append(
-                    context.getString(R.string.more_matches, matches.size - 10)
+                    resources.getString(R.string.more_matches, matches.size - 10)
                 )
             }
             TestResult(
                 success = true,
-                message = context.getString(R.string.regex_match_success),
+                message = resources.getString(R.string.regex_match_success),
                 matchCount = matches.size,
                 highlightedText = highlightedText,
                 replacedText = replacedText,
                 matchInfo = infoBuilder.toString()
             )
         } catch (e: Exception) {
-            TestResult(false, e.message ?: context.getString(R.string.no_match_found))
+            TestResult(false, e.message ?: resources.getString(R.string.no_match_found))
         }
     }
 

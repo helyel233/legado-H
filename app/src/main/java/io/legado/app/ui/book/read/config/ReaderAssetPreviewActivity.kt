@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -152,7 +153,10 @@ class ReaderAssetPreviewActivity : BaseActivity<ViewBinding>() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createPreviewWebView(context: Context): WebView {
         return WebView(context).apply {
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            ViewCompat.setImportantForAutofill(
+                this,
+                View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            )
             settings.apply {
                 javaScriptEnabled = false
                 allowFileAccess = false

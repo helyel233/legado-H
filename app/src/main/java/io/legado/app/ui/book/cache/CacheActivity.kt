@@ -1,12 +1,34 @@
 package io.legado.app.ui.book.cache
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.View
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst.charsets
@@ -18,39 +40,42 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.ActivityCacheBookBinding
 import io.legado.app.help.book.isAudio
-import io.legado.app.model.ReadBook
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.cache.CacheCoordinator
 import io.legado.app.help.cache.CacheRequestSource
 import io.legado.app.help.cache.CacheSubmission
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.SelectItem
+import io.legado.app.model.ReadBook
 import io.legado.app.service.ExportBookService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.widget.ModernActionPopup
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementIconAction
+import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppPackageManageActionButton
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeSuggestionTextInputDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.ACache
 import io.legado.app.utils.FileDoc
-import io.legado.app.utils.applyNavigationBarPadding
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.checkWrite
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.enableCustomExport
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
-import io.legado.app.utils.iconItemOnLongClick
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.observeEvent
-import io.legado.app.utils.setIconCompat
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startService
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
@@ -59,28 +84,32 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.init.appCtx
 import kotlin.math.max
 
 /**
  * cache/download 缓存界面
  */
-class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    CacheAdapter.CallBack {
+class CacheActivity : VMBaseActivity<ViewBinding, CacheViewModel>() {
 
-    override val binding by viewBinding(ActivityCacheBookBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
+
     override val viewModel by viewModels<CacheViewModel>()
 
     private val exportBookPathKey = "exportBookPath"
     private val exportTypes = arrayListOf("txt", "epub")
-    private val layoutManager by lazy { LinearLayoutManager(this) }
-    private val adapter by lazy { CacheAdapter(this, this) }
     private var booksFlowJob: Job? = null
-    private var menu: Menu? = null
-    private var modernMenuPopup: ModernActionPopup.Handle? = null
-    private val groupList: ArrayList<BookGroup> = arrayListOf()
     private var groupId: Long = -1
+    private var groupName by mutableStateOf("")
+    private var groupList by mutableStateOf<List<BookGroup>>(emptyList())
+    private var booksState by mutableStateOf<List<Book>>(emptyList())
+    private var hasActiveTasks by mutableStateOf(CacheCoordinator.snapshot.value.hasActiveTasks())
+    private var progressTick by mutableIntStateOf(0)
 
     private val exportDir = registerForActivityResult(HandleFileContract()) { result ->
         var isReadyPath = false
@@ -109,152 +138,295 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
         groupId = intent.getLongExtra("groupId", -1)
         lifecycleScope.launch {
-            binding.titleBar.subtitle = withContext(IO) {
+            groupName = withContext(IO) {
                 appDb.bookGroupDao.getByID(groupId)?.groupName
                     ?: getString(R.string.no_group)
             }
         }
-        initRecyclerView()
+
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val books = booksState
+                val tick = progressTick
+                val titleText = if (groupName.isNotBlank()) {
+                    "${getString(R.string.offline_cache)} · $groupName"
+                } else {
+                    getString(R.string.offline_cache)
+                }
+                val downloadAction = if (hasActiveTasks) {
+                    AppManagementAction(
+                        text = getString(R.string.stop),
+                        iconRes = R.drawable.ic_stop_black_24dp,
+                        onClick = { CacheCoordinator.cancelAll() }
+                    )
+                } else {
+                    AppManagementAction(
+                        text = getString(R.string.download_start),
+                        iconRes = R.drawable.ic_play_24dp,
+                        menuActions = {
+                            listOf(
+                                AppManagementMenuAction(
+                                    text = getString(R.string.menu_download_after),
+                                    onClick = ::startDownloadAfter
+                                ),
+                                AppManagementMenuAction(
+                                    text = getString(R.string.menu_download_all),
+                                    onClick = ::startDownloadAll
+                                )
+                            )
+                        }
+                    )
+                }
+
+                AppManagementScaffold(
+                    title = titleText,
+                    selectedCount = 0,
+                    totalCount = 0,
+                    topActions = listOf(
+                        downloadAction,
+                        AppManagementAction(
+                            text = getString(R.string.group),
+                            iconRes = R.drawable.ic_groups,
+                            menuActions = {
+                                groupList.map { bookGroup ->
+                                    AppManagementMenuAction(
+                                        text = bookGroup.groupName,
+                                        checked = bookGroup.groupId == groupId,
+                                        onClick = {
+                                            groupName = bookGroup.groupName
+                                            groupId = bookGroup.groupId
+                                            initBookData()
+                                        }
+                                    )
+                                }
+                            }
+                        ),
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = ::overflowMenuActions
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    // Touch progressTick so Compose re-reads chapter/export maps on updates.
+                    @Suppress("UNUSED_VARIABLE")
+                    val unusedTick = tick
+                    if (books.isEmpty()) {
+                        ListStatePlaceholder(
+                            text = getString(R.string.no_book),
+                            textColor = palette.settings.secondaryText,
+                            accentColor = palette.settings.accent,
+                            fontFamily = palette.settings.bodyFontFamily
+                        )
+                    } else {
+                        AppManagementLazyColumn(palette = palette) {
+                            itemsIndexed(
+                                items = books,
+                                key = { _, book -> book.bookUrl },
+                                contentType = { _, _ -> "cacheBook" }
+                            ) { index, book ->
+                                val progressText = if (book.isLocal) {
+                                    getString(R.string.local_book)
+                                } else {
+                                    val cs = viewModel.cacheChapters[book.bookUrl]
+                                    if (cs == null) {
+                                        getString(R.string.loading)
+                                    } else {
+                                        val reviewCount = viewModel.reviewChapters[book.bookUrl]?.size ?: 0
+                                        formatCacheProgressText(
+                                            this@CacheActivity,
+                                            cs.size,
+                                            book.totalChapterNum,
+                                            reviewCount
+                                        )
+                                    }
+                                }
+                                val downloading = isBookDownloading(book.bookUrl)
+                                val exportMessage = ExportBookService.exportMsg[book.bookUrl]
+                                val exportProgress = ExportBookService.exportProgress[book.bookUrl]
+
+                                AppManagementCard(palette = palette) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = book.name,
+                                                color = palette.settings.primaryText,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                fontFamily = palette.settings.bodyFontFamily,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${getString(R.string.author_show, book.getRealAuthor())} · $progressText",
+                                                color = palette.settings.secondaryText,
+                                                fontSize = 12.sp,
+                                                fontFamily = palette.settings.bodyFontFamily,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(top = AppLayoutTokens.TextMetaSpacing)
+                                            )
+                                        }
+                                        if (!book.isLocal) {
+                                            AppManagementIconAction(
+                                                iconRes = if (downloading) R.drawable.ic_stop_black_24dp else R.drawable.ic_play_24dp,
+                                                contentDescription = getString(if (downloading) R.string.stop else R.string.download_start),
+                                                tint = palette.settings.accent,
+                                                onClick = { toggleBookDownload(book) }
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                        }
+                                        AppPackageManageActionButton(
+                                            text = getString(R.string.export_str),
+                                            palette = palette.miuix,
+                                            onClick = { export(index) }
+                                        )
+                                    }
+                                    if (exportMessage != null) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = exportMessage,
+                                            color = palette.settings.secondaryText,
+                                            fontSize = 12.sp,
+                                            fontFamily = palette.settings.bodyFontFamily,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    } else if (exportProgress != null) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        val maxChapters = book.totalChapterNum.coerceAtLeast(1)
+                                        LinearProgressIndicator(
+                                            progress = { (exportProgress.toFloat() / maxChapters).coerceIn(0f, 1f) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp),
+                                            color = palette.settings.accent,
+                                            trackColor = palette.settings.divider
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         initGroupData()
         initBookData()
         observeCoordinatorState()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.book_cache, menu)
-        menu.iconItemOnLongClick(R.id.menu_download) {
-            modernMenuPopup = ModernActionPopup.showFromMenu(
-                it,
-                R.menu.book_cache_download,
-                modernMenuPopup,
-                onClick = ::onMenuItemClick
-            )
-        }
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        this.menu = menu
-        upMenu()
-        updateDownloadMenuState()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_enable_replace)?.isChecked = AppConfig.exportUseReplace
-        // 菜单打开时读取状态[enableCustomExport]
-        menu.findItem(R.id.menu_enable_custom_export)?.isChecked = AppConfig.enableCustomExport
-        menu.findItem(R.id.menu_export_no_chapter_name)?.isChecked = AppConfig.exportNoChapterName
-        menu.findItem(R.id.menu_export_web_dav)?.isChecked = AppConfig.exportToWebDav
-        menu.findItem(R.id.menu_export_pics_file)?.isChecked = AppConfig.exportPictureFile
-        menu.findItem(R.id.menu_parallel_export)?.isChecked = AppConfig.parallelExportBook
-        menu.findItem(R.id.menu_export_type)?.title =
-            "${getString(R.string.export_type)}(${getTypeName()})"
-        menu.findItem(R.id.menu_export_charset)?.title =
-            "${getString(R.string.export_charset)}(${AppConfig.exportCharset})"
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    private fun upMenu() {
-        menu?.findItem(R.id.menu_book_group)?.subMenu?.let { subMenu ->
-            subMenu.removeGroup(R.id.menu_group)
-            groupList.forEach { bookGroup ->
-                subMenu.add(R.id.menu_group, bookGroup.order, Menu.NONE, bookGroup.groupName)
-            }
-        }
-    }
-
-    /**
-     * 菜单按下回调
-     */
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_download,
-            R.id.menu_download_after -> {
-                if (!CacheCoordinator.snapshot.value.hasActiveTasks()) sureCacheBook {
-                    adapter.getItems().forEach { book ->
-                        // 起点用内存实时进度（仅当缓存对象就是当前在读的那本书）：
-                        // book.durChapterIndex 是落库进度，本次会话跳章后未必同步，
-                        // 可能退回第 1 章；评论增量缓存跟随正文缓存范围，会一起从第一章开始。
-                        // 末章 clamp 防目录变短后出现反向区间
-                        val start = (if (ReadBook.book?.bookUrl == book.bookUrl) {
-                            maxOf(ReadBook.durChapterIndex, book.durChapterIndex)
-                        } else {
-                            book.durChapterIndex
-                        }).coerceAtMost(book.lastChapterIndex.coerceAtLeast(0))
-                        submitBookDownload(book, start, book.lastChapterIndex)
-                    }
-                } else {
-                    CacheCoordinator.cancelAll()
-                }
-            }
-
-            R.id.menu_download_all -> {
-                if (!CacheCoordinator.snapshot.value.hasActiveTasks()) sureCacheBook {
-                    adapter.getItems().forEach { book ->
-                        submitBookDownload(book, 0, book.lastChapterIndex)
-                    }
-                } else {
-                    CacheCoordinator.cancelAll()
-                }
-            }
-
-            R.id.menu_export_all -> exportAll()
-            R.id.menu_enable_replace -> AppConfig.exportUseReplace = !item.isChecked
+    private fun overflowMenuActions(): List<AppManagementMenuAction> {
+        return listOf(
+            AppManagementMenuAction(
+                text = getString(R.string.export_all),
+                onClick = ::exportAll
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.replace_purify),
+                checked = AppConfig.exportUseReplace,
+                onClick = { AppConfig.exportUseReplace = !AppConfig.exportUseReplace }
+            ),
             // 更改菜单状态[enableCustomExport]
-            R.id.menu_enable_custom_export -> AppConfig.enableCustomExport = !item.isChecked
-            R.id.menu_export_no_chapter_name -> AppConfig.exportNoChapterName = !item.isChecked
-            R.id.menu_export_web_dav -> AppConfig.exportToWebDav = !item.isChecked
-            R.id.menu_export_pics_file -> AppConfig.exportPictureFile = !item.isChecked
-            R.id.menu_parallel_export -> AppConfig.parallelExportBook = !item.isChecked
-            R.id.menu_export_folder -> {
-                selectExportFolder(-1)
-            }
+            AppManagementMenuAction(
+                text = getString(R.string.custom_export_section),
+                checked = AppConfig.enableCustomExport,
+                onClick = { AppConfig.enableCustomExport = !AppConfig.enableCustomExport }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.export_to_web_dav),
+                checked = AppConfig.exportToWebDav,
+                onClick = { AppConfig.exportToWebDav = !AppConfig.exportToWebDav }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.export_no_chapter_name),
+                checked = AppConfig.exportNoChapterName,
+                onClick = { AppConfig.exportNoChapterName = !AppConfig.exportNoChapterName }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.export_pics_file),
+                checked = AppConfig.exportPictureFile,
+                onClick = { AppConfig.exportPictureFile = !AppConfig.exportPictureFile }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.parallel_export_book),
+                checked = AppConfig.parallelExportBook,
+                onClick = { AppConfig.parallelExportBook = !AppConfig.parallelExportBook }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.export_folder),
+                onClick = { selectExportFolder(-1) }
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.export_file_name),
+                onClick = ::alertExportFileName
+            ),
+            AppManagementMenuAction(
+                text = "${getString(R.string.export_type)}(${getTypeName()})",
+                onClick = ::showExportTypeConfig
+            ),
+            AppManagementMenuAction(
+                text = "${getString(R.string.export_charset)}(${AppConfig.exportCharset})",
+                onClick = ::showCharsetConfig
+            ),
+            AppManagementMenuAction(
+                text = getString(R.string.log),
+                onClick = { showDialogFragment<AppLogDialog>() }
+            )
+        )
+    }
 
-            R.id.menu_export_file_name -> alertExportFileName()
-            R.id.menu_export_type -> showExportTypeConfig()
-            R.id.menu_export_charset -> showCharsetConfig()
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            else -> if (item.groupId == R.id.menu_group) {
-                binding.titleBar.subtitle = item.title
-                groupId = appDb.bookGroupDao.getByName(item.title.toString())?.groupId ?: 0
-                initBookData()
+    private fun startDownloadAfter() {
+        if (!CacheCoordinator.snapshot.value.hasActiveTasks()) {
+            sureCacheBook {
+                booksState.forEach { book ->
+                    // 起点用内存实时进度（仅当缓存对象就是当前在读的那本书）：
+                    // book.durChapterIndex 是落库进度，本次会话跳章后未必同步，
+                    // 可能退回第 1 章；评论增量缓存跟随正文缓存范围，会一起从第一章开始。
+                    // 末章 clamp 防目录变短后出现反向区间
+                    val start = (if (ReadBook.book?.bookUrl == book.bookUrl) {
+                        maxOf(ReadBook.durChapterIndex, book.durChapterIndex)
+                    } else {
+                        book.durChapterIndex
+                    }).coerceAtMost(book.lastChapterIndex.coerceAtLeast(0))
+                    submitBookDownload(book, start, book.lastChapterIndex)
+                }
             }
+        } else {
+            CacheCoordinator.cancelAll()
         }
-        return super.onCompatOptionsItemSelected(item)
     }
 
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        return onCompatOptionsItemSelected(item)
-    }
-
-    private fun initRecyclerView() {
-        binding.recyclerView.layoutManager = layoutManager
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.applyNavigationBarPadding()
+    private fun startDownloadAll() {
+        if (!CacheCoordinator.snapshot.value.hasActiveTasks()) {
+            sureCacheBook {
+                booksState.forEach { book ->
+                    submitBookDownload(book, 0, book.lastChapterIndex)
+                }
+            }
+        } else {
+            CacheCoordinator.cancelAll()
+        }
     }
 
     private fun initBookData() {
         booksFlowJob?.cancel()
         booksFlowJob = lifecycleScope.launch {
             appDb.bookDao.flowByGroup(groupId).map { books ->
-                val booksDownload = books.filter {
-                    !it.isAudio
-                }
+                val booksDownload = books.filter { !it.isAudio }
                 when (AppConfig.getBookSortByGroupId(groupId)) {
                     1 -> booksDownload.sortedByDescending { it.latestChapterTime }
-                    2 -> booksDownload.sortedWith { o1, o2 ->
-                        o1.name.cnCompare(o2.name)
-                    }
-
+                    2 -> booksDownload.sortedWith { o1, o2 -> o1.name.cnCompare(o2.name) }
                     3 -> booksDownload.sortedBy { it.order }
-                    4 -> booksDownload.sortedByDescending {
-                        max(it.latestChapterTime, it.durChapterTime)
-                    }
-
+                    4 -> booksDownload.sortedByDescending { max(it.latestChapterTime, it.durChapterTime) }
                     else -> booksDownload.sortedByDescending { it.durChapterTime }
                 }
             }.flowWithLifecycleAndDatabaseChange(
@@ -262,33 +434,18 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             ).catch {
                 AppLog.put("缓存管理界面获取书籍列表失败\n${it.localizedMessage}", it)
             }.flowOn(IO).conflate().collect { books ->
-                adapter.setItems(books)
+                booksState = books
                 viewModel.loadCacheFiles(books)
             }
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     private fun initGroupData() {
         lifecycleScope.launch {
             appDb.bookGroupDao.flowAll().catch {
                 AppLog.put("缓存管理界面获取分组数据失败\n${it.localizedMessage}", it)
             }.flowOn(IO).conflate().collect {
-                groupList.clear()
-                groupList.addAll(it)
-                adapter.notifyDataSetChanged()
-                upMenu()
-            }
-        }
-    }
-
-    private fun notifyItemChanged(bookUrl: String) {
-        kotlin.runCatching {
-            adapter.getItems().forEachIndexed { index, book ->
-                if (bookUrl == book.bookUrl) {
-                    adapter.notifyItemChanged(index, true)
-                    return
-                }
+                groupList = it
             }
         }
     }
@@ -297,29 +454,10 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     private fun observeCoordinatorState() {
         lifecycleScope.launch {
             CacheCoordinator.snapshot.collect {
-                updateDownloadMenuState()
-                notifyAdapterStateChanged()
+                hasActiveTasks = it.hasActiveTasks()
+                progressTick++
             }
         }
-    }
-
-    private fun updateDownloadMenuState() {
-        val running = CacheCoordinator.snapshot.value.hasActiveTasks()
-        menu?.findItem(R.id.menu_download)?.let { item ->
-            if (running) {
-                item.setIconCompat(R.drawable.ic_stop_black_24dp)
-                item.setTitle(R.string.stop)
-            } else {
-                item.setIconCompat(R.drawable.ic_play_24dp)
-                item.setTitle(R.string.download_start)
-            }
-        }
-        menu?.applyTint(this)
-    }
-
-    @SuppressLint("NotifyDataSetChanged")
-    private fun notifyAdapterStateChanged() {
-        adapter.notifyDataSetChanged()
     }
 
     private fun submitBookDownload(book: Book, start: Int, end: Int) {
@@ -337,20 +475,21 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
 
     override fun observeLiveBus() {
         viewModel.upAdapterLiveData.observe(this) {
-            notifyItemChanged(it)
+            progressTick++
         }
         observeEvent<String>(EventBus.EXPORT_BOOK) {
-            notifyItemChanged(it)
+            progressTick++
         }
         observeEvent<String>(EventBus.UP_DOWNLOAD) {
-            notifyItemChanged(it)
+            progressTick++
         }
         observeEvent<String>(EventBus.UP_DOWNLOAD_STATE) {
-            updateDownloadMenuState()
+            hasActiveTasks = CacheCoordinator.snapshot.value.hasActiveTasks()
+            progressTick++
         }
         observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT) { (book, chapter) ->
             viewModel.cacheChapters[book.bookUrl]?.add(chapter.url)
-            notifyItemChanged(book.bookUrl)
+            progressTick++
         }
         observeEvent<Triple<String, String, Boolean>>(EventBus.REVIEW_CACHE_SAVED) { (bookUrl, chapterUrl, hasSnapshot) ->
             val set = viewModel.reviewChapters[bookUrl] ?: if (hasSnapshot) {
@@ -359,11 +498,11 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                 return@observeEvent
             }
             val changed = if (hasSnapshot) set.add(chapterUrl) else set.remove(chapterUrl)
-            if (changed) notifyItemChanged(bookUrl)
+            if (changed) progressTick++
         }
     }
 
-    override fun export(position: Int) {
+    private fun export(position: Int) {
         val path = ACache.get().getAsString(exportBookPathKey)
         lifecycleScope.launch {
             if (path.isNullOrEmpty() ||
@@ -398,11 +537,11 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     private fun configExportSection(path: String, position: Int) {
         showDialogFragment(
             ExportSectionDialog.create(
-                book = adapter.getItem(position),
+                book = booksState.getOrNull(position),
                 position = position,
                 onExportAll = { startExport(path, position) },
                 onExportCustom = { epubSize, epubScope ->
-                    adapter.getItem(position)?.let { book ->
+                    booksState.getOrNull(position)?.let { book ->
                         startService<ExportBookService> {
                             action = IntentAction.start
                             putExtra("bookUrl", book.bookUrl)
@@ -435,8 +574,8 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             else -> "txt"
         }
         if (exportPosition == -10) {
-            if (adapter.getItems().isNotEmpty()) {
-                adapter.getItems().forEach { book ->
+            if (booksState.isNotEmpty()) {
+                booksState.forEach { book ->
                     startService<ExportBookService> {
                         action = IntentAction.start
                         putExtra("bookUrl", book.bookUrl)
@@ -448,7 +587,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                 toastOnUi(R.string.no_book)
             }
         } else if (exportPosition >= 0) {
-            adapter.getItem(exportPosition)?.let { book ->
+            booksState.getOrNull(exportPosition)?.let { book ->
                 startService<ExportBookService> {
                     action = IntentAction.start
                     putExtra("bookUrl", book.bookUrl)
@@ -506,25 +645,11 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
         )
     }
 
-    override val cacheChapters: HashMap<String, HashSet<String>>
-        get() = viewModel.cacheChapters
-
-    override val reviewChapters: HashMap<String, HashSet<String>>
-        get() = viewModel.reviewChapters
-
-    override fun exportProgress(bookUrl: String): Int? {
-        return ExportBookService.exportProgress[bookUrl]
-    }
-
-    override fun exportMsg(bookUrl: String): String? {
-        return ExportBookService.exportMsg[bookUrl]
-    }
-
-    override fun isBookDownloading(bookUrl: String): Boolean {
+    private fun isBookDownloading(bookUrl: String): Boolean {
         return CacheCoordinator.snapshot.value.activeTasksFor(bookUrl).isNotEmpty()
     }
 
-    override fun toggleBookDownload(book: Book) {
+    private fun toggleBookDownload(book: Book) {
         val active = CacheCoordinator.snapshot.value.activeTasksFor(book.bookUrl)
         if (active.isNotEmpty()) {
             active.forEach { task ->
@@ -534,5 +659,24 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             submitBookDownload(book, 0, book.lastChapterIndex)
         }
     }
+}
 
+internal fun formatCacheProgressText(
+    context: Context,
+    bodyCount: Int,
+    totalCount: Int,
+    reviewCount: Int
+): String {
+    if (reviewCount <= 0) {
+        return context.getString(R.string.download_count, bodyCount, totalCount)
+    }
+    val reviewTotal = if (totalCount > 0) totalCount else reviewCount
+    val clampedReviewCount = reviewCount.coerceAtMost(reviewTotal)
+    return context.getString(
+        R.string.download_count_with_review,
+        bodyCount,
+        totalCount,
+        clampedReviewCount,
+        reviewTotal
+    )
 }

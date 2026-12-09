@@ -4,6 +4,7 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.view.View
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.activityViewModels
@@ -30,9 +31,8 @@ class GroupManageDialog : ComposeDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                val groups by appDb.bookSourceDao.flowGroups()
-                    .conflate()
-                    .collectAsState(initial = emptyList())
+                val groupsFlow = remember { appDb.bookSourceDao.flowGroups().conflate() }
+                val groups by groupsFlow.collectAsState(initial = emptyList())
                 ComposeGroupManageDialogContent(
                     groups = groups,
                     onAddGroup = viewModel::addGroup,

@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -877,7 +878,7 @@ class HomepageModuleManageSheet : BaseBottomSheetDialogFragment(R.layout.dialog_
                 picker.tvQuickAdd.isEnabled = selectedCount > 0
                 picker.tvQuickAdd.alpha = if (selectedCount > 0) 1f else 0.45f
                 picker.tvQuickAdd.setTextColor(
-                    if (selectedCount > 0) ctx.accentColor else ctx.getColor(R.color.secondaryText)
+                    if (selectedCount > 0) ctx.accentColor else ContextCompat.getColor(ctx, R.color.secondaryText)
                 )
             }
 
@@ -960,7 +961,7 @@ class HomepageModuleManageSheet : BaseBottomSheetDialogFragment(R.layout.dialog_
             val chip = TextView(context)
             chip.text = text
             chip.textSize = 13f
-            chip.setTextColor(context.getColor(R.color.primaryText))
+            chip.setTextColor(ContextCompat.getColor(context, R.color.primaryText))
             chip.setBackgroundResource(R.drawable.bg_homepage_chip)
             chip.setPadding(10.dpToPx(), 6.dpToPx(), 10.dpToPx(), 6.dpToPx())
             chip.setOnClickListener { onClick() }

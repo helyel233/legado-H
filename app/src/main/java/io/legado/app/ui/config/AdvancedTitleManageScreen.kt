@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,9 +99,9 @@ internal fun AdvancedTitleManageScreen(
             )
             Text(
                 text = if (loading) {
-                    LocalContext.current.getString(R.string.loading)
+                    stringResource(R.string.loading)
                 } else {
-                    LocalContext.current.getString(R.string.advanced_title_manage_summary)
+                    stringResource(R.string.advanced_title_manage_summary)
                 },
                 color = palette.settings.secondaryText,
                 fontSize = 13.sp,
@@ -135,7 +134,7 @@ internal fun AdvancedTitleManageScreen(
             }
 
             LegadoMiuixActionButton(
-                text = LocalContext.current.getString(R.string.advanced_title_add),
+                text = stringResource(R.string.advanced_title_add),
                 palette = palette.miuix,
                 onClick = onImport,
                 modifier = Modifier
@@ -195,7 +194,7 @@ private fun AdvancedTitleItem(
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppPackageManageActionButton(
-                        text = LocalContext.current.getString(
+                        text = stringResource(
                             if (active) R.string.advanced_title_applied else R.string.advanced_title_apply
                         ),
                         palette = palette.miuix,
@@ -205,7 +204,7 @@ private fun AdvancedTitleItem(
                     )
                     if (!entry.isBuiltin) {
                         AppPackageManageActionButton(
-                            text = LocalContext.current.getString(
+                            text = stringResource(
                                 if (editable) R.string.edit else R.string.read_only
                             ),
                             palette = palette.miuix,
@@ -217,7 +216,7 @@ private fun AdvancedTitleItem(
                     AppManagementMoreActionButton(
                         actionsProvider = { moreActions },
                         palette = palette,
-                        contentDescription = LocalContext.current.getString(R.string.more)
+                        contentDescription = stringResource(R.string.more)
                     )
                 }
             }
@@ -246,7 +245,7 @@ private fun AdvancedTitlePreview(
         ) {
             Text(
                 text = if (entry.isUsable) "Lottie" else {
-                    LocalContext.current.getString(R.string.advanced_title_invalid_json)
+                    stringResource(R.string.advanced_title_invalid_json)
                 },
                 color = if (entry.isUsable) {
                     palette.settings.secondaryText
@@ -265,24 +264,31 @@ private fun AdvancedTitlePreview(
 private fun buildEntryInfo(
     entry: AdvancedTitlePackageManager.Entry,
     active: Boolean
-): String = buildString {
-    if (active) {
-        append(LocalContext.current.getString(R.string.advanced_title_current))
-        append(" · ")
-    }
-    append(
-        LocalContext.current.getString(
-            if (entry.isBuiltin) R.string.advanced_title_source_builtin
-            else R.string.advanced_title_source_local
-        )
+): String {
+    val currentLabel = if (active) stringResource(R.string.advanced_title_current) else null
+    val sourceLabel = stringResource(
+        if (entry.isBuiltin) R.string.advanced_title_source_builtin
+        else R.string.advanced_title_source_local
     )
-    if (entry.updatedAt > 0L) {
-        append(" · ")
-        append(advancedTitleDateFormat.format(Date(entry.updatedAt)))
+    val invalidJsonLabel = if (!entry.isUsable) {
+        stringResource(R.string.advanced_title_invalid_json)
+    } else {
+        null
     }
-    if (!entry.isUsable) {
-        append(" [")
-        append(LocalContext.current.getString(R.string.advanced_title_invalid_json))
-        append("]")
+    return buildString {
+        if (currentLabel != null) {
+            append(currentLabel)
+            append(" · ")
+        }
+        append(sourceLabel)
+        if (entry.updatedAt > 0L) {
+            append(" · ")
+            append(advancedTitleDateFormat.format(Date(entry.updatedAt)))
+        }
+        if (invalidJsonLabel != null) {
+            append(" [")
+            append(invalidJsonLabel)
+            append("]")
+        }
     }
 }

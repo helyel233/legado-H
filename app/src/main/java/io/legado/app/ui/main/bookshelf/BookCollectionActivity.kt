@@ -1,19 +1,55 @@
 package io.legado.app.ui.main.bookshelf
 
 import android.content.Intent
-import android.graphics.Outline
 import android.os.Bundle
-import android.graphics.drawable.ColorDrawable
-import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import androidx.activity.addCallback
-import androidx.core.view.isGone
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
@@ -21,103 +57,366 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookCollectionWithItems
-import io.legado.app.databinding.ActivityBookCollectionBinding
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isNotShelf
 import io.legado.app.help.book.shelfKey
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.ui.widget.compose.showComposeConfirmDialog
-import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.manage.BookshelfManageViewModel
-import io.legado.app.ui.glass.GlassSamplingDomain
-import io.legado.app.ui.glass.GlassSurface
-import io.legado.app.ui.main.bookshelf.style1.books.BaseBooksAdapter
-import io.legado.app.ui.main.bookshelf.style1.books.BooksAdapterGrid
-import io.legado.app.utils.applyMainBottomBarPadding
+import io.legado.app.ui.main.bookshelf.compose.BookshelfCollectionItemUi
+import io.legado.app.ui.main.bookshelf.compose.BookshelfComposeCover
+import io.legado.app.ui.main.bookshelf.compose.LocalBookshelfAppearanceVersion
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.cnCompare
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.gone
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
-import kotlin.math.roundToInt
 
-class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
-    BaseBooksAdapter.CallBack {
+class BookCollectionActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityBookCollectionBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
+
     private val collectionId by lazy { intent.getLongExtra("collectionId", 0L) }
-    private val adapter by lazy { BooksAdapterGrid(this, this) }
     private val manageViewModel: BookshelfManageViewModel by viewModels()
-    private val selectedBooks = linkedMapOf<String, Book>()
-    private val selectedCollections = linkedMapOf<Long, BookCollectionShelfItem>()
-    private val draggingViewStates = mutableListOf<DraggingViewState>()
-    private var draggingBooks: List<Book> = emptyList()
-    private var draggingCollections: List<BookCollectionShelfItem> = emptyList()
-    private var draggingStartRawX = 0f
-    private var draggingStartRawY = 0f
-    private var selectionRefreshPosted = false
-    private var pendingConverge = false
 
-    private data class DraggingViewState(
-        val view: View,
-        val translationX: Float,
-        val translationY: Float,
-        val elevation: Float,
-        val stackOffsetX: Float,
-        val stackOffsetY: Float
-    )
+    private var collectionName by mutableStateOf("")
+    private var itemsState by mutableStateOf<List<Any>>(emptyList())
+    private var selectedBookKeys by mutableStateOf<Set<String>>(emptySet())
+    private var selectedCollectionIds by mutableStateOf<Set<Long>>(emptySet())
+    private var appearanceVersion by mutableIntStateOf(0)
+
+    // 拖拽状态：锚点卡片跟随手指平移，落点由 itemBounds 命中判定（空白=移回书架根）
+    private var dragAnchorKey by mutableStateOf<String?>(null)
+    private var dragOffset by mutableStateOf(Offset.Zero)
+    private var dropTargetKey by mutableStateOf<String?>(null)
+    private var dropTargetIsRoot by mutableStateOf(false)
+    private val itemBounds = mutableStateMapOf<String, Rect>()
 
     override fun onResume() {
         super.onResume()
-        adapter.updateBookshelfScope()
+        appearanceVersion++
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
-        applyBookActionBarBackground()
-        val spanCount = AppConfig.bookshelfLayout.takeIf { it >= 2 } ?: 3
-        binding.rvBooks.layoutManager = GridLayoutManager(this, spanCount)
-        binding.rvBooks.clipToPadding = false
-        binding.rvBooks.applyMainBottomBarPadding()
-        binding.rvBooks.adapter = adapter
-        initBookActionBar()
-        binding.titleBar.toolbar.setOnClickListener {
-            showRenameCollectionDialog()
-        }
-        binding.btnSelectCurrentPage.setOnClickListener {
-            selectAllCurrentPage()
-        }
-        binding.selectionTopBar.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            val toolbar = binding.titleBar.toolbar
-            view.y = toolbar.y + (toolbar.height - view.height) / 2f
-        }
+        collectionName = getString(R.string.book_collection)
         onBackPressedDispatcher.addCallback(this) {
-            if (hasSelection() || !binding.bookActionBar.isGone) {
-                resetDraggingView()
+            if (hasSelection()) {
                 clearSelection()
             } else {
                 finish()
             }
         }
+
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val items = itemsState
+                val selectedBooks = selectedBookList()
+                val selectedCollections = selectedCollectionList()
+                val totalSelected = selectedBooks.size + selectedCollections.size
+                val spanCount = AppConfig.bookshelfLayout.takeIf { it >= 2 } ?: 3
+
+                // 列表刷新后清理失效的命中区域，避免拖到已被删除的卡片
+                LaunchedEffect(items) {
+                    itemBounds.keys.retainAll(items.mapTo(hashSetOf()) { itemKey(it) })
+                }
+
+                val bottomActions = buildList {
+                    if (selectedBooks.size == 1 && selectedCollections.isEmpty()) {
+                        add(
+                            AppManagementAction(
+                                text = getString(R.string.book_info_action),
+                                onClick = {
+                                    selectedBooks.singleOrNull()?.let {
+                                        openBookInfo(it)
+                                        clearSelection()
+                                    }
+                                }
+                            )
+                        )
+                    }
+                    add(
+                        AppManagementAction(
+                            text = getString(R.string.add_to_collection),
+                            onClick = {
+                                val urls = selectedBooks.map { it.bookUrl }
+                                val collectionIds = selectedCollections.map { it.id }.toLongArray()
+                                if (urls.isNotEmpty() || collectionIds.isNotEmpty()) {
+                                    showDialogFragment(
+                                        BookCollectionSelectDialog(
+                                            ArrayList(urls),
+                                            collectionIds,
+                                            parentCollectionId = collectionId
+                                        )
+                                    )
+                                    clearSelection()
+                                }
+                            }
+                        )
+                    )
+                    if (selectedBooks.isNotEmpty() && selectedCollections.isEmpty()) {
+                        add(
+                            AppManagementAction(
+                                text = getString(R.string.add_to_group),
+                                onClick = {
+                                    val urls = selectedBooks.map { it.bookUrl }
+                                    if (urls.isNotEmpty()) {
+                                        showDialogFragment(BookGroupSelectDialog(ArrayList(urls)))
+                                        clearSelection()
+                                    }
+                                }
+                            )
+                        )
+                    }
+                    add(
+                        AppManagementAction(
+                            text = getString(R.string.book_drop_target_back_home),
+                            onClick = { moveItemsToRoot(selectedBooks, selectedCollections) }
+                        )
+                    )
+                    if (selectedCollections.isNotEmpty() && selectedBooks.isEmpty()) {
+                        add(
+                            AppManagementAction(
+                                text = getString(R.string.delete_book_collection),
+                                danger = true,
+                                onClick = ::deleteSelectedCollections
+                            )
+                        )
+                    } else if (selectedBooks.isNotEmpty() && selectedCollections.isEmpty()) {
+                        add(
+                            AppManagementAction(
+                                text = getString(R.string.remove_from_bookshelf),
+                                danger = true,
+                                onClick = ::alertDeleteSelectedBooks
+                            )
+                        )
+                    }
+                }
+
+                AppManagementScaffold(
+                    title = "$collectionName (${items.size})",
+                    selectedCount = totalSelected,
+                    totalCount = items.size,
+                    topActions = if (collectionId > 0L) {
+                        listOf(
+                            AppManagementAction(
+                                text = getString(R.string.rename),
+                                iconRes = R.drawable.ic_edit,
+                                onClick = ::showRenameCollectionDialog
+                            )
+                        )
+                    } else {
+                        emptyList()
+                    },
+                    bottomActions = bottomActions,
+                    onBack = { if (hasSelection()) clearSelection() else finish() },
+                    onSelectAll = ::selectAllCurrentPage,
+                    onInvertSelection = ::invertSelection
+                ) { palette ->
+                    val badgeCorner = palette.miuix.actionRadius ?: 10.dp
+                    val innerRadius = (with(LocalDensity.current) { palette.settings.panelRadiusPx.toDp() } - 4.dp)
+                        .coerceAtLeast(6.dp)
+                    if (items.isEmpty()) {
+                        ListStatePlaceholder(
+                            text = getString(R.string.book_collection_empty),
+                            textColor = palette.settings.secondaryText,
+                            accentColor = palette.settings.accent,
+                            fontFamily = palette.settings.bodyFontFamily
+                        )
+                    } else {
+                        CompositionLocalProvider(LocalBookshelfAppearanceVersion provides appearanceVersion) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(spanCount),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .navigationBarsPadding(),
+                                contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(
+                                    items = items,
+                                    key = { item -> itemKey(item) }
+                                ) { item ->
+                                    val itemKeyValue = itemKey(item)
+                                    when (item) {
+                                        is BookCollectionShelfItem -> {
+                                            val selected = item.id in selectedCollectionIds
+                                            AppManagementCard(
+                                                palette = palette,
+                                                modifier = Modifier.collectionDragHandle(
+                                                    item = item,
+                                                    key = itemKeyValue,
+                                                    accent = palette.settings.accent
+                                                ),
+                                                insidePadding = PaddingValues(6.dp),
+                                                onClick = {
+                                                    if (hasSelection()) toggleSelection(item)
+                                                    else openCollection(item)
+                                                },
+                                                // 长按只负责选中（与原行为一致），拖动由 collectionDragHandle 接管
+                                                onLongClick = { if (!selected) toggleSelection(item) }
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .aspectRatio(0.75f)
+                                                        .clip(RoundedCornerShape(innerRadius))
+                                                ) {
+                                                    BookshelfComposeCover(
+                                                        item = BookshelfCollectionItemUi(
+                                                            collection = item.collection,
+                                                            bookCount = item.books.size,
+                                                            previewBooks = item.previewBooks
+                                                        ),
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        lifecycle = lifecycle,
+                                                        fillBounds = true
+                                                    )
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(6.dp),
+                                                        shape = RoundedCornerShape(badgeCorner),
+                                                        color = Color(palette.settings.row).copy(alpha = 0.9f)
+                                                    ) {
+                                                        Text(
+                                                            text = item.count.toString(),
+                                                            color = palette.settings.primaryText,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    if (selected) {
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopStart)
+                                                                .padding(6.dp),
+                                                            shape = RoundedCornerShape(badgeCorner),
+                                                            color = Color(palette.settings.row).copy(alpha = 0.92f)
+                                                        ) {
+                                                            Text(
+                                                                text = "✓",
+                                                                color = palette.settings.accent,
+                                                                fontSize = 14.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = item.name,
+                                                    color = palette.settings.primaryText,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontFamily = palette.settings.bodyFontFamily,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        is Book -> {
+                                            val selected = item.shelfKey in selectedBookKeys
+                                            AppManagementCard(
+                                                palette = palette,
+                                                modifier = Modifier.collectionDragHandle(
+                                                    item = item,
+                                                    key = itemKeyValue,
+                                                    accent = palette.settings.accent
+                                                ),
+                                                insidePadding = PaddingValues(6.dp),
+                                                onClick = {
+                                                    if (hasSelection()) toggleSelection(item)
+                                                    else open(item)
+                                                },
+                                                // 长按只负责选中（与原行为一致），拖动由 collectionDragHandle 接管
+                                                onLongClick = { if (!selected) toggleSelection(item) }
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .aspectRatio(0.75f)
+                                                        .clip(RoundedCornerShape(innerRadius))
+                                                ) {
+                                                    BookCoverImage(
+                                                        book = item,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        style = CoverImageView.CoverStyle.GRID,
+                                                        lifecycle = lifecycle,
+                                                        fillBounds = true,
+                                                        appearanceVersion = appearanceVersion
+                                                    )
+                                                    if (selected) {
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopStart)
+                                                                .padding(6.dp),
+                                                            shape = RoundedCornerShape(badgeCorner),
+                                                            color = Color(palette.settings.row).copy(alpha = 0.92f)
+                                                        ) {
+                                                            Text(
+                                                                text = "✓",
+                                                                color = palette.settings.accent,
+                                                                fontSize = 14.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = item.name,
+                                                    color = palette.settings.primaryText,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    fontFamily = palette.settings.bodyFontFamily,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         lifecycleScope.launch(Dispatchers.IO) {
             val collection = appDb.bookCollectionDao.getCollection(collectionId)
             withContext(Dispatchers.Main) {
-                binding.titleBar.title = collection?.name ?: getString(R.string.book_collection)
+                collectionName = collection?.name ?: getString(R.string.book_collection)
             }
         }
         lifecycleScope.launch {
@@ -137,82 +436,19 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
                 childItems + sortedBooks
             }.catch {
                 AppLog.put("合集详情更新出错", it)
-            }.flowOn(Dispatchers.IO).conflate().collect {
-                adapter.setItems(it)
-                binding.tvEmptyMsg.isGone = it.isNotEmpty()
+            }.flowOn(Dispatchers.IO).conflate().collect { loadedItems ->
+                itemsState = loadedItems
+                val validBookKeys = loadedItems.filterIsInstance<Book>().mapTo(hashSetOf()) { it.shelfKey }
+                val validColIds = loadedItems.filterIsInstance<BookCollectionShelfItem>().mapTo(hashSetOf()) { it.id }
+                selectedBookKeys = selectedBookKeys.filterTo(linkedSetOf()) { it in validBookKeys }
+                selectedCollectionIds = selectedCollectionIds.filterTo(linkedSetOf()) { it in validColIds }
                 // collect 体在主线程执行，flowOn 只影响上游：这里查库必须自己切 IO
-                val title = withContext(Dispatchers.IO) {
+                val name = withContext(Dispatchers.IO) {
                     appDb.bookCollectionDao.getCollection(collectionId)?.name
                 } ?: getString(R.string.book_collection)
-                binding.titleBar.title = "$title (${it.size})"
+                collectionName = name
             }
         }
-    }
-
-    /**
-     * 收藏页多选操作栏与 `SelectActionBar` 同语义（`imageBg=true` 的壁纸域底栏，
-     * 直接遮在书籍列表上），因此接入同一条玻璃管线：档位 / 强度 / 四档降级全部
-     * 由 `GlassSurface.panelBackground` 判定。
-     *
-     * 只有墨水屏 / 低内存设备会返回 null（无玻璃档本身由底层返回实底壳，不经过这里），
-     * 此时保留原实底卡片色。
-     */
-    private fun applyBookActionBarBackground() {
-        val bar = binding.bookActionBar
-        val glass = GlassSurface.panelBackground(bar, GlassSamplingDomain.WALLPAPER)
-        if (glass == null) {
-            bar.background = ColorDrawable(
-                UiCorner.surfaceColor(UiCorner.themeSurfaceCardColor(this))
-            )
-            return
-        }
-        bar.background = glass
-        // 玻璃 drawable 不提供轮廓；显式补圆角矩形轮廓，保留 XML 里的 8dp 投影。
-        bar.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                val radius = resources.getDimension(R.dimen.ui_panel_radius)
-                outline.setRoundRect(0, 0, view.width, view.height, radius)
-            }
-        }
-    }
-
-    private fun initBookActionBar() = binding.run {
-        actionBookInfo.setOnClickListener {
-            selectedBookList().singleOrNull()?.let {
-                openBookInfo(it)
-                clearSelection()
-            }
-        }
-        actionAddCollection.setOnClickListener {
-            val selected = selectedBookList()
-            val urls = selected.map { it.bookUrl }
-            val collectionIds = selectedCollectionList().map { it.id }.toLongArray()
-            if (urls.isEmpty() && collectionIds.isEmpty()) return@setOnClickListener
-            showDialogFragment(
-                BookCollectionSelectDialog(
-                    ArrayList(urls),
-                    collectionIds,
-                    parentCollectionId = collectionId
-                )
-            )
-            clearSelection()
-        }
-        actionAddGroup.setOnClickListener {
-            val selected = selectedBookList()
-            val urls = selected.map { it.bookUrl }
-            if (urls.isEmpty() || selectedCollections.isNotEmpty()) {
-                return@setOnClickListener
-            }
-            showDialogFragment(BookGroupSelectDialog(ArrayList(urls)))
-            clearSelection()
-        }
-        actionDeleteBook.setOnClickListener {
-            when {
-                selectedCollections.isNotEmpty() && selectedBooks.isEmpty() -> deleteSelectedCollections()
-                selectedBooks.isNotEmpty() && selectedCollections.isEmpty() -> alertDeleteSelectedBooks()
-            }
-        }
-        bookActionBar.gone()
     }
 
     private fun showRenameCollectionDialog() {
@@ -231,6 +467,7 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
                     lifecycleScope.launch(Dispatchers.IO) {
                         appDb.bookCollectionDao.update(collection.copy(name = name))
                         withContext(Dispatchers.Main) {
+                            collectionName = name
                             postEvent(EventBus.BOOKSHELF_REFRESH, "")
                         }
                     }
@@ -244,10 +481,7 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
             1 -> books.sortedByDescending { it.latestChapterTime }
             2 -> books.sortedWith { o1, o2 -> o1.name.cnCompare(o2.name) }
             3 -> books.sortedBy { it.order }
-            4 -> books.sortedByDescending {
-                max(it.latestChapterTime, it.durChapterTime)
-            }
-
+            4 -> books.sortedByDescending { max(it.latestChapterTime, it.durChapterTime) }
             5 -> books.sortedWith { o1, o2 -> o1.author.cnCompare(o2.author) }
             else -> books
         }
@@ -282,151 +516,56 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
     }
 
     private fun selectedBookList(): List<Book> {
-        return selectedBooks.values.toList()
+        return itemsState.filterIsInstance<Book>().filter { it.shelfKey in selectedBookKeys }
     }
 
     private fun selectedCollectionList(): List<BookCollectionShelfItem> {
-        return selectedCollections.values.toList()
+        return itemsState.filterIsInstance<BookCollectionShelfItem>().filter { it.id in selectedCollectionIds }
     }
 
     private fun hasSelection(): Boolean {
-        return selectedBooks.isNotEmpty() || selectedCollections.isNotEmpty()
+        return selectedBookKeys.isNotEmpty() || selectedCollectionIds.isNotEmpty()
     }
 
     private fun clearSelection() {
-        selectedBooks.clear()
-        selectedCollections.clear()
-        binding.bookActionBar.gone()
-        binding.btnSelectCurrentPage.gone()
-        notifySelectionChanged()
+        selectedBookKeys = emptySet()
+        selectedCollectionIds = emptySet()
     }
 
     private fun toggleSelection(book: Book) {
-        if (selectedBooks.remove(book.shelfKey) == null) {
-            selectedBooks[book.shelfKey] = book
+        selectedBookKeys = if (book.shelfKey in selectedBookKeys) {
+            selectedBookKeys - book.shelfKey
+        } else {
+            selectedBookKeys + book.shelfKey
         }
-        updateSelectionBar()
     }
 
     private fun toggleSelection(collection: BookCollectionShelfItem) {
-        if (selectedCollections.remove(collection.id) == null) {
-            selectedCollections[collection.id] = collection
-        }
-        updateSelectionBar()
-    }
-
-    private fun selectBook(
-        book: Book,
-        showActionBar: Boolean = true,
-        refreshItems: Boolean = true
-    ) {
-        selectedBooks[book.shelfKey] = book
-        updateSelectionBar(showActionBar, refreshItems)
-    }
-
-    private fun selectCollection(
-        collection: BookCollectionShelfItem,
-        showActionBar: Boolean = true,
-        refreshItems: Boolean = true
-    ) {
-        selectedCollections[collection.id] = collection
-        updateSelectionBar(showActionBar, refreshItems)
-    }
-
-    private fun updateSelectionBar(
-        showActionBar: Boolean = true,
-        refreshItems: Boolean = true
-    ) {
-        val hasSelection = hasSelection()
-        binding.bookActionBar.isGone = !hasSelection || !showActionBar
-        binding.btnSelectCurrentPage.isGone = !hasSelection
-        if (hasSelection && showActionBar) {
-            binding.bookActionBar.bringToFront()
-            binding.btnSelectCurrentPage.bringToFront()
-        }
-        setActionEnabled(
-            binding.actionBookInfo,
-            selectedBooks.size == 1 && selectedCollections.isEmpty()
-        )
-        setActionEnabled(binding.actionAddCollection, hasSelection)
-        setActionEnabled(
-            binding.actionAddGroup,
-            selectedBooks.isNotEmpty() && selectedCollections.isEmpty()
-        )
-        val canDeleteBooks = selectedBooks.isNotEmpty() && selectedCollections.isEmpty()
-        val canDeleteCollections = selectedCollections.isNotEmpty() && selectedBooks.isEmpty()
-        setActionEnabled(binding.actionDeleteBook, canDeleteBooks || canDeleteCollections)
-        val collectionOnly = selectedCollections.isNotEmpty() && selectedBooks.isEmpty()
-        binding.actionBookInfo.isGone = collectionOnly
-        binding.actionAddGroup.isGone = collectionOnly
-        binding.tvDeleteAction.setText(
-            if (canDeleteCollections) {
-                R.string.delete_book_collection
-            } else {
-                R.string.remove_from_bookshelf
-            }
-        )
-        if (refreshItems) {
-            notifySelectionChanged()
-        }
-        updateSelectAllButtonText()
-    }
-
-    private fun updateSelectAllButtonText() {
-        val items = adapter.getItems()
-        val allSelected = items.isNotEmpty() && items.all { isSelected(it) }
-        binding.btnSelectCurrentPage.text = if (allSelected) {
-            getString(
-                R.string.select_all_books_collections,
-                selectedBooks.size,
-                selectedCollections.size
-            )
+        selectedCollectionIds = if (collection.id in selectedCollectionIds) {
+            selectedCollectionIds - collection.id
         } else {
-            getString(R.string.select_all)
-        }
-    }
-
-    private fun notifySelectionChanged() {
-        if (selectionRefreshPosted) return
-        selectionRefreshPosted = true
-        binding.rvBooks.post {
-            selectionRefreshPosted = false
-            adapter.notifySelectionChanged()
+            selectedCollectionIds + collection.id
         }
     }
 
     private fun selectAllCurrentPage() {
-        val items = adapter.getItems()
-        if (items.isEmpty()) return
-        if (items.all { isSelected(it) }) {
+        if (itemsState.isEmpty()) return
+        val allBookKeys = itemsState.filterIsInstance<Book>().mapTo(linkedSetOf()) { it.shelfKey }
+        val allColIds = itemsState.filterIsInstance<BookCollectionShelfItem>().mapTo(linkedSetOf()) { it.id }
+        if (selectedBookKeys.containsAll(allBookKeys) && selectedCollectionIds.containsAll(allColIds)) {
             clearSelection()
-            return
+        } else {
+            selectedBookKeys = allBookKeys
+            selectedCollectionIds = allColIds
         }
-        selectedBooks.clear()
-        selectedCollections.clear()
-        items.forEach { item ->
-            when (item) {
-                is Book -> selectedBooks[item.shelfKey] = item
-                is BookCollectionShelfItem -> selectedCollections[item.id] = item
-            }
-        }
-        updateSelectionBar()
     }
 
-    private fun setActionEnabled(view: View, enabled: Boolean) {
-        view.isEnabled = enabled
-        view.alpha = if (enabled) 1f else 0.38f
-        setChildrenEnabled(view, enabled)
-    }
-
-    private fun setChildrenEnabled(view: View, enabled: Boolean) {
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                val child = view.getChildAt(index)
-                child.isEnabled = enabled
-                setChildrenEnabled(child, enabled)
-            }
-        }
+    private fun invertSelection() {
+        if (itemsState.isEmpty()) return
+        val allBookKeys = itemsState.filterIsInstance<Book>().mapTo(linkedSetOf()) { it.shelfKey }
+        val allColIds = itemsState.filterIsInstance<BookCollectionShelfItem>().mapTo(linkedSetOf()) { it.id }
+        selectedBookKeys = allBookKeys.filterTo(linkedSetOf()) { it !in selectedBookKeys }
+        selectedCollectionIds = allColIds.filterTo(linkedSetOf()) { it !in selectedCollectionIds }
     }
 
     private fun alertDeleteSelectedBooks() {
@@ -462,290 +601,121 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
         }
     }
 
-    override fun open(book: Book) {
-        startActivityForBook(book)
-    }
-
-    override fun openCollection(collection: BookCollectionShelfItem) {
-        startActivity(
-            Intent(this, BookCollectionActivity::class.java).putExtra(
-                "collectionId",
-                collection.id
-            )
-        )
-    }
-
-    override fun openBookInfo(book: Book) {
-        startActivity<BookInfoActivity> {
-            putExtra("name", book.name)
-            putExtra("author", book.author)
-            putExtra("bookUrl", book.bookUrl)
-        }
-    }
-
-    override fun onBookLongPressed(book: Book, view: View) {
-        val wasSelecting = hasSelection()
-        selectBook(book, showActionBar = true, refreshItems = false)
-        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (wasSelecting) {
-            prepareStackConverge(view)
-        }
-        adapter.renderVisibleSelectionMarks(binding.rvBooks, this)
-    }
-
-    override fun onBookLongPressFinished() {
-        if (pendingConverge) {
-            pendingConverge = false
-            resetStackViews()
-        }
-        updateSelectionBar(showActionBar = true, refreshItems = true)
-    }
-
-    override fun onBookTouchedForDrag(book: Book, view: View, rawX: Float, rawY: Float) {
-        draggingBooks = if (selectedBooks.containsKey(book.shelfKey)) {
-            selectedBookList()
-        } else {
-            listOf(book)
-        }
-        draggingCollections = if (selectedBooks.containsKey(book.shelfKey)) {
-            selectedCollectionList()
-        } else {
-            emptyList()
-        }
-        startDragging(view, rawX, rawY)
-    }
-
-    override fun onBookDragMove(rawX: Float, rawY: Float) {
-        val dx = rawX - draggingStartRawX
-        val dy = rawY - draggingStartRawY
-        val anchor = draggingViewStates.firstOrNull() ?: return
-        val anchorBaseX = anchor.view.left + anchor.translationX
-        val anchorBaseY = anchor.view.top + anchor.translationY
-        anchor.view.animate().cancel()
-        anchor.view.translationX = anchorBaseX + dx - anchor.view.left
-        anchor.view.translationY = anchorBaseY + dy - anchor.view.top
-        draggingViewStates.drop(1).forEach { state ->
-            state.view.animate().cancel()
-            state.view.translationX = anchorBaseX + dx + state.stackOffsetX - state.view.left
-            state.view.translationY = anchorBaseY + dy + state.stackOffsetY - state.view.top
-        }
-    }
-
-    override fun onBookDragEnd(book: Book, rawX: Float, rawY: Float) {
-        finishDragging(rawX, rawY)
-    }
-
-    override fun onBookDragCancel() {
-        resetDraggingView()
-        clearSelection()
-    }
-
-    override fun onBookClickInSelection(book: Book) {
-        if (!hasSelection()) {
-            open(book)
-        } else {
-            toggleSelection(book)
-        }
-    }
-
-    override fun onCollectionLongPressed(
-        collection: BookCollectionShelfItem,
-        view: View
-    ) {
-        val wasSelecting = hasSelection()
-        selectCollection(collection, showActionBar = true, refreshItems = false)
-        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (wasSelecting) {
-            prepareStackConverge(view)
-        }
-        adapter.renderVisibleSelectionMarks(binding.rvBooks, this)
-    }
-
-    override fun onCollectionTouchedForDrag(
-        collection: BookCollectionShelfItem,
-        view: View,
-        rawX: Float,
-        rawY: Float
-    ) {
-        draggingBooks = if (selectedCollections.containsKey(collection.id)) {
-            selectedBookList()
-        } else {
-            emptyList()
-        }
-        draggingCollections = if (selectedCollections.containsKey(collection.id)) {
-            selectedCollectionList()
-        } else {
-            listOf(collection)
-        }
-        startDragging(view, rawX, rawY)
-    }
-
-    override fun onCollectionDragEnd(
-        collection: BookCollectionShelfItem,
-        rawX: Float,
-        rawY: Float
-    ) {
-        finishDragging(rawX, rawY)
-    }
-
-    override fun onCollectionClickInSelection(collection: BookCollectionShelfItem) {
-        if (!hasSelection()) {
-            openCollection(collection)
-        } else {
-            toggleSelection(collection)
-        }
-    }
-
-    override fun isInSelectionMode(): Boolean {
-        return hasSelection()
-    }
-
-    override fun isSelected(item: Any): Boolean {
-        return when (item) {
-            is Book -> selectedBooks.containsKey(item.shelfKey)
-            is BookCollectionShelfItem -> selectedCollections.containsKey(item.id)
-            else -> false
-        }
-    }
-
-    override fun isUpdate(bookUrl: String): Boolean = false
-
-    private fun startDragging(view: View, rawX: Float, rawY: Float) {
-        draggingStartRawX = rawX
-        draggingStartRawY = rawY
-        binding.bookActionBar.gone()
-        showRootDropTarget()
-        if (!pendingConverge || draggingViewStates.firstOrNull()?.view != view) {
-            draggingViewStates.forEach { it.view.animate().cancel() }
-            buildStack(view)
-        }
-        pendingConverge = false
-        val anchorState = draggingViewStates.first()
-        val anchorBaseX = anchorState.view.left + anchorState.translationX
-        val anchorBaseY = anchorState.view.top + anchorState.translationY
-        draggingViewStates.drop(1).forEach { state ->
-            state.view.animate().cancel()
-            state.view.translationX = anchorBaseX + state.stackOffsetX - state.view.left
-            state.view.translationY = anchorBaseY + state.stackOffsetY - state.view.top
-        }
+    private fun itemKey(item: Any): String = when (item) {
+        is BookCollectionShelfItem -> "collection:${item.id}"
+        is Book -> "book:${item.shelfKey}"
+        else -> item.hashCode().toString()
     }
 
     /**
-     * 第2次长按（已有选择时）与震动同时触发：自然收束到被按住的卡片后面
+     * 合集详情页的拖拽入口：长按后移动即开始拖拽，落点由 [findCollectionDropTarget] 判定。
+     * shortcut: 多选时只平移锚点卡片、不画原实现的堆叠卡片，也没有拖到边缘自动滚屏；
+     * 需要堆叠视觉或跨屏拖拽时再补
      */
-    private fun prepareStackConverge(view: View) {
-        buildStack(view)
-        val anchorState = draggingViewStates.first()
-        val anchorBaseX = anchorState.view.left + anchorState.translationX
-        val anchorBaseY = anchorState.view.top + anchorState.translationY
-        draggingViewStates.drop(1).forEach { state ->
-            state.view.elevation = 20.dpToPx().toFloat()
-            state.view.animate()
-                .translationX(anchorBaseX + state.stackOffsetX - state.view.left)
-                .translationY(anchorBaseY + state.stackOffsetY - state.view.top)
-                .setDuration(220)
-                .start()
-        }
-        pendingConverge = true
-    }
-
-    private fun buildStack(view: View) {
-        val draggingBookKeys = selectedBooks.keys
-        val draggingCollectionIds = selectedCollections.keys
-        draggingViewStates.clear()
-        val anchorState = view.toDraggingViewState()
-        draggingViewStates.add(anchorState)
-        val stackStep = 12.dpToPx().toFloat()
-        var stackIndex = 1
-        for (index in 0 until binding.rvBooks.childCount) {
-            val child = binding.rvBooks.getChildAt(index)
-            if (child == view) continue
-            val position = binding.rvBooks.getChildAdapterPosition(child)
-            if (position == RecyclerView.NO_POSITION) continue
-            val item = adapter.getItem(position)
-            val shouldDrag = when (item) {
-                is Book -> item.shelfKey in draggingBookKeys
-                is BookCollectionShelfItem -> item.id in draggingCollectionIds
-                else -> false
+    private fun Modifier.collectionDragHandle(
+        item: Any,
+        key: String,
+        accent: Color
+    ): Modifier = this
+        .onGloballyPositioned { itemBounds[key] = it.boundsInRoot() }
+        .graphicsLayer {
+            if (key == dragAnchorKey) {
+                translationX = dragOffset.x
+                translationY = dragOffset.y
+                scaleX = 1.04f
+                scaleY = 1.04f
             }
-            if (!shouldDrag) continue
-            val state = child.toDraggingViewState().copy(
-                stackOffsetX = stackIndex * stackStep,
-                stackOffsetY = stackIndex * stackStep
-            )
-            draggingViewStates.add(state)
-            stackIndex++
         }
-        anchorState.view.elevation = 24.dpToPx().toFloat()
-    }
-
-    private fun resetStackViews() {
-        draggingViewStates.forEach { state ->
-            state.view.animate().cancel()
-            state.view.translationX = state.translationX
-            state.view.translationY = state.translationY
-            state.view.elevation = state.elevation
-        }
-        draggingViewStates.clear()
-    }
-
-    private fun View.toDraggingViewState(): DraggingViewState {
-        return DraggingViewState(
-            view = this,
-            translationX = translationX,
-            translationY = translationY,
-            elevation = elevation,
-            stackOffsetX = 0f,
-            stackOffsetY = 0f
-        )
-    }
-
-    private fun finishDragging(rawX: Float, rawY: Float) {
-        val books = draggingBooks
-        val collections = draggingCollections
-        if (isRootDropTargetAt(rawX, rawY)) {
-            moveItemsToRoot(books, collections)
-            resetDraggingView()
-            return
-        }
-        val collection = findCollectionAt(rawX, rawY)
-        if (collection != null) {
-            addItemsToCollection(books, collections, collection.id)
-            resetDraggingView()
-            return
-        }
-        val targetBook = findBookAt(rawX, rawY, books.mapTo(hashSetOf()) { it.shelfKey })
-        if (targetBook != null) {
-            val selected = (books + targetBook).distinctBy { it.shelfKey }
-            val urls = selected.map { it.bookUrl }
-            val collectionIds = collections.map { it.id }.toLongArray()
-            showDialogFragment(
-                BookCollectionSelectDialog(
-                    ArrayList(urls),
-                    collectionIds,
-                    openCreate = true,
-                    parentCollectionId = collectionId
+        .drawBehind {
+            if (key == dropTargetKey) {
+                drawRoundRect(
+                    color = accent,
+                    style = Stroke(width = 3.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
                 )
-            )
-            resetDraggingView()
-            clearSelection()
-            return
+            }
         }
-        resetDraggingView()
-        clearSelection()
+        .pointerInput(key) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { dragStart(item, key) },
+                onDrag = { change, amount ->
+                    dragOffset += amount
+                    change.consume()
+                    updateDropTarget(key, change.position)
+                },
+                onDragEnd = { finishDrag() },
+                onDragCancel = { resetDrag() }
+            )
+        }
+
+    private fun dragStart(item: Any, key: String) {
+        // 拖拽集合 = 当前选中集；长按只选不取消，这里再做一次兜底补齐
+        when (item) {
+            is Book -> if (item.shelfKey !in selectedBookKeys) toggleSelection(item)
+            is BookCollectionShelfItem -> if (item.id !in selectedCollectionIds) toggleSelection(item)
+        }
+        dragAnchorKey = key
+        dragOffset = Offset.Zero
+        dropTargetKey = null
+        dropTargetIsRoot = false
+    }
+
+    private fun updateDropTarget(anchorKey: String, position: Offset) {
+        val origin = itemBounds[anchorKey]?.topLeft ?: return
+        val excluded = buildSet {
+            selectedBookKeys.forEach { add("book:$it") }
+            selectedCollectionIds.forEach { add("collection:$it") }
+        }
+        val hit = findCollectionDropTarget(origin + position, itemBounds, excluded)
+        dropTargetIsRoot = hit == COLLECTION_DROP_ROOT
+        dropTargetKey = hit.takeUnless { it == COLLECTION_DROP_ROOT }
+    }
+
+    private fun finishDrag() {
+        val target = dropTargetKey
+        val isRoot = dropTargetIsRoot
+        resetDrag()
+        val books = selectedBookList()
+        val collections = selectedCollectionList()
+        if (books.isEmpty() && collections.isEmpty()) return
+        when {
+            target != null && target.startsWith("collection:") -> {
+                val targetId = target.removePrefix("collection:").toLongOrNull() ?: return
+                // 拖回自己所在的合集没有意义
+                if (targetId == collectionId) return
+                addItemsToCollection(books, collections, targetId)
+            }
+            target != null && target.startsWith("book:") -> {
+                // 拖到书上：打开合集选择器，顺手可新建合集（与原拖拽语义一致）
+                showDialogFragment(
+                    BookCollectionSelectDialog(
+                        ArrayList(books.map { it.bookUrl }),
+                        collections.map { it.id }.toLongArray(),
+                        openCreate = true,
+                        parentCollectionId = collectionId
+                    )
+                )
+                clearSelection()
+            }
+            isRoot -> moveItemsToRoot(books, collections)
+        }
+    }
+
+    private fun resetDrag() {
+        dragAnchorKey = null
+        dragOffset = Offset.Zero
+        dropTargetKey = null
+        dropTargetIsRoot = false
     }
 
     private fun addItemsToCollection(
         books: List<Book>,
         collections: List<BookCollectionShelfItem>,
-        collectionId: Long
+        targetId: Long
     ) {
         lifecycleScope.launch(Dispatchers.IO) {
-            appDb.bookCollectionDao.addBookUrls(
-                collectionId,
-                books.map { it.bookUrl }
-            )
-            appDb.bookCollectionDao.addChildCollectionIds(collectionId, collections.map { it.id })
+            appDb.bookCollectionDao.addBookUrls(targetId, books.map { it.bookUrl })
+            appDb.bookCollectionDao.addChildCollectionIds(targetId, collections.map { it.id })
             withContext(Dispatchers.Main) {
                 toastOnUi(R.string.book_collection_added)
                 clearSelection()
@@ -770,78 +740,43 @@ class BookCollectionActivity : BaseActivity<ActivityBookCollectionBinding>(),
         }
     }
 
-    private fun showRootDropTarget() {
-        binding.rootDropTarget.isGone = false
-        binding.rootDropTarget.bringToFront()
+    private fun open(book: Book) {
+        startActivityForBook(book)
     }
 
-    private fun isRootDropTargetAt(rawX: Float, rawY: Float): Boolean {
-        val target = binding.rootDropTarget
-        if (target.isGone || target.width <= 0 || target.height <= 0) return false
-        val location = IntArray(2)
-        target.getLocationOnScreen(location)
-        return rawX >= location[0] &&
-                rawX <= location[0] + target.width &&
-                rawY >= location[1] &&
-                rawY <= location[1] + target.height
-    }
-
-    private fun findCollectionAt(rawX: Float, rawY: Float): BookCollectionShelfItem? {
-        val location = IntArray(2)
-        binding.rvBooks.getLocationOnScreen(location)
-        val x = rawX - location[0]
-        val y = rawY - location[1]
-        val hitRect = android.graphics.Rect()
-        for (index in binding.rvBooks.childCount - 1 downTo 0) {
-            val child = binding.rvBooks.getChildAt(index)
-            if (draggingViewStates.any { it.view == child }) continue
-            hitRect.set(
-                (child.left + child.translationX).roundToInt(),
-                (child.top + child.translationY).roundToInt(),
-                (child.right + child.translationX).roundToInt(),
-                (child.bottom + child.translationY).roundToInt()
+    private fun openCollection(collection: BookCollectionShelfItem) {
+        startActivity(
+            Intent(this, BookCollectionActivity::class.java).putExtra(
+                "collectionId",
+                collection.id
             )
-            if (!hitRect.contains(x.roundToInt(), y.roundToInt())) continue
-            val position = binding.rvBooks.getChildAdapterPosition(child)
-            if (position == RecyclerView.NO_POSITION) continue
-            val item = adapter.getItem(position)
-            if (item is BookCollectionShelfItem && draggingCollections.none { it.id == item.id }) {
-                return item
-            }
-        }
-        return null
+        )
     }
 
-    private fun findBookAt(rawX: Float, rawY: Float, excludedBookKeys: Set<String>): Book? {
-        val location = IntArray(2)
-        binding.rvBooks.getLocationOnScreen(location)
-        val x = rawX - location[0]
-        val y = rawY - location[1]
-        val hitRect = android.graphics.Rect()
-        for (index in binding.rvBooks.childCount - 1 downTo 0) {
-            val child = binding.rvBooks.getChildAt(index)
-            if (draggingViewStates.any { it.view == child }) continue
-            hitRect.set(
-                (child.left + child.translationX).roundToInt(),
-                (child.top + child.translationY).roundToInt(),
-                (child.right + child.translationX).roundToInt(),
-                (child.bottom + child.translationY).roundToInt()
-            )
-            if (!hitRect.contains(x.roundToInt(), y.roundToInt())) continue
-            val position = binding.rvBooks.getChildAdapterPosition(child)
-            if (position == RecyclerView.NO_POSITION) continue
-            val item = adapter.getItem(position)
-            if (item is Book && item.shelfKey !in excludedBookKeys) {
-                return item
-            }
+    private fun openBookInfo(book: Book) {
+        startActivity<BookInfoActivity> {
+            putExtra("name", book.name)
+            putExtra("author", book.author)
+            putExtra("bookUrl", book.bookUrl)
         }
-        return null
     }
+}
 
-    private fun resetDraggingView() {
-        binding.rootDropTarget.gone()
-        resetStackViews()
-        draggingBooks = emptyList()
-        draggingCollections = emptyList()
+/** 拖到空白处 = 移回书架根 */
+internal const val COLLECTION_DROP_ROOT = "root"
+
+/**
+ * 命中判定：返回落点条目 key（"collection:<id>" / "book:<shelfKey>"），
+ * 点在空白处返回 [COLLECTION_DROP_ROOT]，[excludeKeys] 用于排除被拖动项自身。
+ */
+internal fun findCollectionDropTarget(
+    point: Offset,
+    bounds: Map<String, Rect>,
+    excludeKeys: Set<String>
+): String {
+    for ((key, rect) in bounds) {
+        if (key in excludeKeys) continue
+        if (rect.contains(point)) return key
     }
+    return COLLECTION_DROP_ROOT
 }

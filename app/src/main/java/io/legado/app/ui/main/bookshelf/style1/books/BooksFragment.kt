@@ -189,6 +189,14 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
         binding.refreshLayout.isEnabled = enableRefresh
         initRecyclerView()
         upRecyclerData()
+        // 数据流可能已死亡或被门控挂起且永不投递：每次回到 RESUMED 且书架仍为空时重启数据流
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (composeItems.isEmpty() && booksFlowJob?.isActive != true) {
+                    upRecyclerData()
+                }
+            }
+        }
         initEmptyShelfGuide()
     }
 
@@ -220,11 +228,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books) {
             binding.root.post {
                 scrollBookshelfToTop(immediate = true)
             }
-        }
-        // 数据流可能已死亡或被门控挂起且永不投递：只要书架仍为空就重启数据流。
-        // 仅检查 booksFlowJob.isActive 不够（门控挂起的 job 永远 active）
-        if (composeItems.isEmpty()) {
-            upRecyclerData()
         }
     }
 

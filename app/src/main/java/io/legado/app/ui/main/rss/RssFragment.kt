@@ -20,6 +20,7 @@ import androidx.fragment.app.commit
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
@@ -135,10 +136,14 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         initSearchView()
         initGroupData()
         applyRssMode()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                onRssResumed()
+            }
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun onRssResumed() {
         if (usingModernRss != AppConfig.modernRssPage) {
             applyRssMode()
         }

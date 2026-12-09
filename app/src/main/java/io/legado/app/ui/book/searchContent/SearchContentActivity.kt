@@ -1,16 +1,57 @@
 package io.legado.app.ui.book.searchContent
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.widget.EditText
+import android.view.View
 import androidx.activity.viewModels
-import androidx.appcompat.widget.SearchView
-import androidx.core.content.ContextCompat
-import androidx.core.view.allViews
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
@@ -18,73 +59,293 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.ActivitySearchContentBinding
 import io.legado.app.help.IntentData
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.ui.glass.GlassSamplingDomain
-import io.legado.app.ui.glass.GlassSurface
-import io.legado.app.ui.widget.applyGlassDomain
-import io.legado.app.ui.widget.recycler.UpLinearLayoutManager
-import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.applyNavigationBarMargin
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
-import io.legado.app.utils.invisible
+import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementIconAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
-import io.legado.app.utils.showSoftInput
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
-import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel>() {
 
-class SearchContentActivity :
-    VMBaseActivity<ActivitySearchContentBinding, SearchContentViewModel>(),
-    SearchContentAdapter.Callback {
-
-    override val binding by viewBinding(ActivitySearchContentBinding::inflate)
-    override val viewModel by viewModels<SearchContentViewModel>()
-    private val adapter by lazy { SearchContentAdapter(this, this) }
-    private val mLayoutManager by lazy { UpLinearLayoutManager(this) }
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
     }
-    private var durChapterIndex = 0
+    override val viewModel by viewModels<SearchContentViewModel>()
+
+    private var durChapterIndex by mutableIntStateOf(0)
     private var searchJob: Job? = null
+    @Volatile
+    private var searchToken = 0
     private var initJob: Job? = null
 
+    private var queryText by mutableStateOf("")
+    private var isSearching by mutableStateOf(false)
+    private var resultCount by mutableIntStateOf(0)
+    private var replaceEnabled by mutableStateOf(SearchContentViewModel.replaceEnabled)
+    private var regexReplace by mutableStateOf(SearchContentViewModel.regexReplace)
+    private var autoFocusSearch by mutableStateOf(false)
+    private var pendingScrollIndex by mutableStateOf<Int?>(null)
+    private val results = mutableStateListOf<SearchResult>()
+
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        // 顶栏在页面根（背景被 BaseActivity 置空）上方，背后就是壁纸：透明档下有玻璃就补一层。
-        binding.titleBar.applyWallpaperGlass()
-        // 悬浮条位于搜索列表下方（recycler 底边约束在条顶），背后是页面壁纸而非列表，
-        // 属壁纸域：与底栏 / 选择栏同一条 drawable 管线，无需每帧整树录制。
-        // 管线只查域与设备档位、不查壁纸可见性，必须先用 pageGlassAllowed 把
-        // 「无背景图（根背景还是主题实底）」挡在门外，否则会采样用户看不见的壁纸。
-        binding.llSearchBaseInfo.background = if (GlassSurface.pageGlassAllowed(this)) {
-            GlassSurface.panelBackground(
-                binding.llSearchBaseInfo,
-                GlassSamplingDomain.WALLPAPER,
-                18f.dpToPx()
-            )
-        } else {
-            null
-        } ?: ContextCompat.getDrawable(this, R.drawable.bg_search_glass_panel)
-        binding.llSearchBaseInfo.applyNavigationBarMargin()
-        binding.tvCurrentSearchInfo.setTextColor(primaryTextColor)
-        binding.ivSearchContentTop.setColorFilter(primaryTextColor)
-        binding.ivSearchContentBottom.setColorFilter(primaryTextColor)
         val searchResultList = IntentData.get<List<SearchResult>>("searchResultList")
         val position = intent.getIntExtra("searchResultIndex", 0)
         val noSearchResult = searchResultList == null
-        initSearchView(noSearchResult)
-        initRecyclerView()
-        initView()
+
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                val listState = rememberLazyListState()
+                val scope = rememberCoroutineScope()
+                val focusManager = LocalFocusManager.current
+                val keyboardController = LocalSoftwareKeyboardController.current
+                val searchFocusRequester = remember { FocusRequester() }
+
+                LaunchedEffect(autoFocusSearch) {
+                    if (autoFocusSearch) {
+                        autoFocusSearch = false
+                        searchFocusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                }
+
+                LaunchedEffect(pendingScrollIndex, results.size) {
+                    val target = pendingScrollIndex
+                    if (target != null && results.isNotEmpty()) {
+                        pendingScrollIndex = null
+                        listState.scrollToItem(target.coerceIn(0, results.lastIndex))
+                    }
+                }
+
+                AppManagementScaffold(
+                    title = getString(R.string.search),
+                    selectedCount = 0,
+                    totalCount = 0,
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.replace),
+                                        checked = replaceEnabled,
+                                        onClick = {
+                                            replaceEnabled = !replaceEnabled
+                                            SearchContentViewModel.replaceEnabled = replaceEnabled
+                                        }
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.regex),
+                                        checked = regexReplace,
+                                        onClick = {
+                                            regexReplace = !regexReplace
+                                            SearchContentViewModel.regexReplace = regexReplace
+                                        }
+                                    )
+                                )
+                            }
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    val isEInk = AppConfig.isEInkMode
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppSearchField(
+                                query = queryText,
+                                onQueryChange = { queryText = it },
+                                modifier = Modifier.weight(1f),
+                                hint = getString(R.string.search),
+                                palette = palette,
+                                onSearch = {
+                                    val query = queryText.trim()
+                                    if (query.isNotBlank()) {
+                                        focusManager.clearFocus()
+                                        startContentSearch(query)
+                                    }
+                                },
+                                focusRequester = searchFocusRequester
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AppManagementIconAction(
+                                iconRes = R.drawable.ic_search,
+                                contentDescription = getString(R.string.search),
+                                tint = palette.settings.accent,
+                                onClick = {
+                                    val query = queryText.trim()
+                                    if (query.isNotBlank()) {
+                                        focusManager.clearFocus()
+                                        startContentSearch(query)
+                                    }
+                                }
+                            )
+                        }
+
+                        if (isSearching) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp),
+                                color = palette.settings.accent,
+                                trackColor = Color.Transparent
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                itemsIndexed(results) { index, item ->
+                                    val isCurrentChapter = durChapterIndex == item.chapterIndex &&
+                                        item.query.isNotBlank()
+                                    val annotatedText = remember(
+                                        item,
+                                        palette.settings.primaryText,
+                                        palette.settings.accent,
+                                        isEInk
+                                    ) {
+                                        buildSearchResultAnnotatedString(
+                                            item = item,
+                                            textColor = palette.settings.primaryText,
+                                            accentColor = palette.settings.accent,
+                                            isEInk = isEInk
+                                        )
+                                    }
+                                    AppManagementCard(
+                                        palette = palette,
+                                        onClick = if (item.query.isNotBlank()) {
+                                            { openSearchResult(item, index) }
+                                        } else {
+                                            null
+                                        }
+                                    ) {
+                                        Text(
+                                            text = annotatedText,
+                                            color = palette.settings.primaryText,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
+                                            fontWeight = if (isCurrentChapter) FontWeight.Bold else FontWeight.Normal,
+                                            fontFamily = palette.settings.bodyFontFamily
+                                        )
+                                    }
+                                }
+                            }
+
+                            ComposeLazyListFastScroller(
+                                state = listState,
+                                modifier = Modifier.align(Alignment.CenterEnd)
+                            )
+
+                            if (isSearching) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.stop),
+                                    palette = palette.miuix,
+                                    danger = true,
+                                    onClick = { searchJob?.cancel() },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(16.dp)
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            AppManagementCard(
+                                palette = palette,
+                                insidePadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${getString(R.string.search_content_size)}: $resultCount",
+                                        color = palette.settings.primaryText,
+                                        fontSize = 13.sp,
+                                        fontFamily = palette.settings.bodyFontFamily,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                searchFocusRequester.requestFocus()
+                                                keyboardController?.show()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 8.dp)
+                                    )
+                                    AppManagementIconAction(
+                                        iconRes = R.drawable.ic_arrow_drop_up,
+                                        contentDescription = getString(R.string.go_to_top),
+                                        tint = palette.settings.primaryText,
+                                        onClick = {
+                                            scope.launch {
+                                                if (results.isNotEmpty()) {
+                                                    listState.scrollToItem(0)
+                                                }
+                                            }
+                                        }
+                                    )
+                                    AppManagementIconAction(
+                                        iconRes = R.drawable.ic_arrow_drop_down,
+                                        contentDescription = getString(R.string.go_to_bottom),
+                                        tint = palette.settings.primaryText,
+                                        onClick = {
+                                            scope.launch {
+                                                if (results.isNotEmpty()) {
+                                                    listState.scrollToItem(results.lastIndex)
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         val bookUrl = intent.getStringExtra("bookUrl") ?: return
         viewModel.initBook(bookUrl) {
             initSearchResultList(searchResultList, position)
@@ -92,106 +353,44 @@ class SearchContentActivity :
         }
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.content_search, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_enable_replace)?.isChecked = SearchContentViewModel.replaceEnabled
-        menu.findItem(R.id.menu_enable_regex)?.isChecked = SearchContentViewModel.regexReplace
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_enable_replace -> {
-                SearchContentViewModel.replaceEnabled = !SearchContentViewModel.replaceEnabled
-                item.isChecked = SearchContentViewModel.replaceEnabled
-            }
-            R.id.menu_enable_regex -> {
-                SearchContentViewModel.regexReplace = !SearchContentViewModel.regexReplace
-                item.isChecked = SearchContentViewModel.regexReplace
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
+    override fun onDestroy() {
+        searchJob?.cancel()
+        initJob?.cancel()
+        super.onDestroy()
     }
 
     private fun initSearchResultList(list: List<SearchResult>?, position: Int) {
         list ?: return
         viewModel.searchResultList.addAll(list)
         viewModel.searchResultCounts = list.size
-        adapter.setItems(list)
-        binding.recyclerView.scrollToPosition(position)
+        resultCount = list.size
+        results.clear()
+        results.addAll(list)
+        pendingScrollIndex = position
     }
 
-    private fun initSearchView(requestFocus: Boolean) {
-        // 搜索栏在透明 TitleBar 内容区里，背后是主题壁纸
-        searchView.applyGlassDomain(GlassSamplingDomain.WALLPAPER)
-        searchView.applyTint(primaryTextColor)
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.search)
-        if (requestFocus) searchView.isIconified = false
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
-                startContentSearch(query.trim())
-                searchView.clearFocus()
-                return false
-            }
-
-            override fun onQueryTextChange(newText: String): Boolean {
-                return false
-            }
-        })
-    }
-
-    private fun initRecyclerView() {
-        binding.recyclerView.layoutManager = mLayoutManager
-        binding.recyclerView.addItemDecoration(VerticalDivider(this))
-        binding.recyclerView.adapter = adapter
-    }
-
-    private fun initView() {
-        binding.ivSearchContentTop.setOnClickListener {
-            mLayoutManager.scrollToPositionWithOffset(0, 0)
-        }
-        binding.ivSearchContentBottom.setOnClickListener {
-            if (adapter.itemCount > 0) {
-                mLayoutManager.scrollToPositionWithOffset(adapter.itemCount - 1, 0)
-            }
-        }
-        binding.tvCurrentSearchInfo.setOnClickListener {
-            searchView.allViews.forEach { view ->
-                if (view is EditText) {
-                    view.showSoftInput()
-                    return@setOnClickListener
-                }
-            }
-        }
-        binding.fbStop.setOnClickListener {
-            searchJob?.cancel()
-        }
-    }
-
-    @SuppressLint("SetTextI18n")
     private fun initBook(submit: Boolean = true) {
-        binding.tvCurrentSearchInfo.text =
-            this.getString(R.string.search_content_size) + ": ${viewModel.searchResultCounts}"
-        viewModel.book?.let {
-            initCacheFileNames(it)
-            durChapterIndex = it.durChapterIndex
-            intent.getStringExtra("searchWord")?.let { searchWord ->
-                searchView.setQuery(searchWord, submit)
+        resultCount = viewModel.searchResultCounts
+        viewModel.book?.let { book ->
+            initCacheFileNames(book)
+            durChapterIndex = book.durChapterIndex
+            val searchWord = intent.getStringExtra("searchWord")
+            if (!searchWord.isNullOrBlank()) {
+                queryText = searchWord
+                if (submit) {
+                    startContentSearch(searchWord.trim())
+                }
+            } else if (submit) {
+                autoFocusSearch = true
             }
         }
     }
 
     private fun initCacheFileNames(book: Book) {
         initJob = lifecycleScope.launch {
-            withContext(IO) {
+            withContext(Dispatchers.IO) {
                 viewModel.cacheChapterNames.addAll(BookHelp.getChapterFiles(book))
             }
-            adapter.notifyItemRangeChanged(0, adapter.itemCount, true)
         }
     }
 
@@ -199,62 +398,72 @@ class SearchContentActivity :
         observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT) { (book, chapter) ->
             viewModel.book?.bookUrl?.let { bookUrl ->
                 if (book.bookUrl == bookUrl) {
-                    viewModel.cacheChapterNames.addAll(BookHelp.getChapterCacheFileNames(book, chapter))
-                    adapter.notifyItemChanged(chapter.index, true)
+                    viewModel.cacheChapterNames.addAll(
+                        BookHelp.getChapterCacheFileNames(book, chapter)
+                    )
                 }
             }
         }
     }
 
-    @SuppressLint("SetTextI18n")
     fun startContentSearch(query: String) {
-        // 按章节搜索内容
         if (query.isBlank()) return
         searchJob?.cancel()
-        adapter.clearItems()
+        val token = ++searchToken
+        results.clear()
         viewModel.searchResultList.clear()
         viewModel.searchResultCounts = 0
+        resultCount = 0
         viewModel.lastQuery = query
-        binding.refreshProgressBar.isAutoLoading = true
-        binding.fbStop.visible()
-        searchJob = lifecycleScope.launch(IO) {
-            initJob?.join()
-            kotlin.runCatching {
+        isSearching = true
+        searchJob = lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                initJob?.join()
                 appDb.bookChapterDao.getChapterList(viewModel.bookUrl).forEach { bookChapter ->
                     ensureActive()
-                    val searchResults = if (isLocalBook
-                        || BookHelp.getChapterCacheFileNames(
-                            viewModel.book ?: return@forEach,
-                            bookChapter
-                        ).any(viewModel.cacheChapterNames::contains)
+                    if (token != searchToken) return@launch
+                    val currentBook = viewModel.book ?: return@forEach
+                    val searchResults = if (isLocalBook ||
+                        BookHelp.getChapterCacheFileNames(currentBook, bookChapter)
+                            .any(viewModel.cacheChapterNames::contains)
                     ) {
                         viewModel.searchChapter(query, bookChapter)
                     } else {
                         return@forEach
                     }
                     ensureActive()
+                    if (token != searchToken) return@launch
                     if (searchResults.isNotEmpty()) {
                         viewModel.searchResultList.addAll(searchResults)
-                        binding.tvCurrentSearchInfo.post {
-                            binding.tvCurrentSearchInfo.text =
-                                this@SearchContentActivity.getString(R.string.search_content_size) + ": ${viewModel.searchResultCounts}"
-                            adapter.addItems(searchResults)
+                        val countSnapshot = viewModel.searchResultCounts
+                        withContext(Dispatchers.Main) {
+                            if (token == searchToken) {
+                                resultCount = countSnapshot
+                                results.addAll(searchResults)
+                            }
                         }
                     }
                 }
-                if (viewModel.searchResultCounts == 0) {
-                    val noSearchResult =
-                        SearchResult(resultText = getString(R.string.search_content_empty))
-                    binding.tvCurrentSearchInfo.post {
-                        adapter.addItem(noSearchResult)
+                if (token == searchToken && viewModel.searchResultCounts == 0) {
+                    val noSearchResult = SearchResult(
+                        resultText = getString(R.string.search_content_empty)
+                    )
+                    withContext(Dispatchers.Main) {
+                        if (token == searchToken) {
+                            results.add(noSearchResult)
+                        }
                     }
                 }
-            }.onFailure {
-                AppLog.put("全文搜索出错\n${it.localizedMessage}", it)
-            }
-            binding.tvCurrentSearchInfo.post {
-                binding.fbStop.invisible()
-                binding.refreshProgressBar.isAutoLoading = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.put("全文搜索出错\n${e.localizedMessage}", e)
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main) {
+                    if (token == searchToken) {
+                        isSearching = false
+                    }
+                }
             }
         }
     }
@@ -262,21 +471,71 @@ class SearchContentActivity :
     private val isLocalBook: Boolean
         get() = viewModel.book?.isLocal == true
 
-    override fun openSearchResult(searchResult: SearchResult, index: Int) {
+    private fun openSearchResult(searchResult: SearchResult, index: Int) {
         searchJob?.cancel()
-        postEvent(EventBus.SEARCH_RESULT, viewModel.searchResultList as List<SearchResult>)
+        val snapshot = results.toList()
+        postEvent(EventBus.SEARCH_RESULT, snapshot)
         val searchData = Intent()
         val key = System.currentTimeMillis()
         IntentData.put("searchResult$key", searchResult)
-        IntentData.put("searchResultList$key", viewModel.searchResultList)
+        IntentData.put("searchResultList$key", snapshot)
         searchData.putExtra("key", key)
         searchData.putExtra("index", index)
         setResult(RESULT_OK, searchData)
         finish()
     }
+}
 
-    override fun durChapterIndex(): Int {
-        return durChapterIndex
+private fun buildSearchResultAnnotatedString(
+    item: SearchResult,
+    textColor: Color,
+    accentColor: Color,
+    isEInk: Boolean
+): AnnotatedString = buildAnnotatedString {
+    val highlightStyle = if (isEInk) {
+        SpanStyle(color = textColor, textDecoration = TextDecoration.Underline)
+    } else {
+        SpanStyle(color = accentColor)
     }
-
+    val normalStyle = SpanStyle(color = textColor)
+    if (item.query.isBlank()) {
+        withStyle(normalStyle) {
+            append(item.resultText)
+        }
+        return@buildAnnotatedString
+    }
+    val text = item.resultText
+    val searchStart = 20.coerceAtMost(text.length)
+    val matchRange: IntRange? = if (item.isRegex) {
+        runCatching {
+            val regex = Regex(item.query)
+            (regex.find(text, searchStart) ?: regex.find(text))?.range
+        }.getOrNull()
+    } else {
+        val idx = text.indexOf(item.query, searchStart).let {
+            if (it >= 0) it else text.indexOf(item.query)
+        }
+        if (idx >= 0) idx until (idx + item.query.length) else null
+    }
+    if (matchRange != null && !matchRange.isEmpty()) {
+        withStyle(highlightStyle) {
+            append(item.chapterTitle)
+        }
+        append('\n')
+        val start = matchRange.first
+        val end = matchRange.last + 1
+        withStyle(normalStyle) {
+            append(text.substring(0, start))
+        }
+        withStyle(highlightStyle) {
+            append(text.substring(start, end))
+        }
+        withStyle(normalStyle) {
+            append(text.substring(end))
+        }
+    } else {
+        withStyle(normalStyle) {
+            append(text)
+        }
+    }
 }

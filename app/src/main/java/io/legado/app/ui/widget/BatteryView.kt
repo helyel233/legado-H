@@ -93,6 +93,8 @@ class BatteryView @JvmOverloads constructor(
         }
     }
 
+    // 仅由 onDraw 委托调用，绘制父类文本
+    @SuppressLint("WrongCall")
     private fun drawText(canvas: Canvas) {
         if (PaperInkHelper.strength <= 0) {
             super.onDraw(canvas)

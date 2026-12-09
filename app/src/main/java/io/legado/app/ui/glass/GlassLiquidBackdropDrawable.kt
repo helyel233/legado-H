@@ -107,7 +107,7 @@ internal class GlassLiquidBackdropDrawable(
         backdrop = next
         if (next != null && liquid == null && Build.VERSION.SDK_INT >= ROW_LIQUID_MIN_SDK) {
             liquid = runCatching { RowGlassLiquidRenderer(appContext, material, density) }.getOrNull()
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             liquid?.reset()
         }
         invalidateSelf()
@@ -186,10 +186,14 @@ internal class GlassLiquidBackdropDrawable(
             }
             // 1. 真 AGSL 玻璃：折射 + 色散 + GPU 模糊。
             //    与底栏 / 发现页行共用同一颗 shader 与同一组材质参数。
-            drewLiquid = liquid?.draw(
-                canvas, usableBackdrop, blurSigmaPx, boundsF, cornerRadiusPx, matrix, drawableAlpha,
-                colorFilter
-            ) ?: false
+            drewLiquid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                liquid?.draw(
+                    canvas, usableBackdrop, blurSigmaPx, boundsF, cornerRadiusPx, matrix, drawableAlpha,
+                    colorFilter
+                ) ?: false
+            } else {
+                false
+            }
             if (!drewLiquid) {
                 // 软件回退：直接铺模糊底图 + 弱白着色（材质自带 tintAlpha），仍是磨砂面。
                 backdropPaint.alpha = drawableAlpha

@@ -164,8 +164,12 @@ internal class FrostedGlassDrawable(
         shader = null
         shaderBitmap = null
         glassPaint.shader = null
-        hardwareLayer?.reset()
-        liquidLayer?.reset()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            hardwareLayer?.reset()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            liquidLayer?.reset()
+        }
         invalidateSelf()
     }
 
@@ -265,10 +269,14 @@ internal class FrostedGlassDrawable(
         // 完全同一条链路，也不再受主题背景模糊偏好的二次叠加影响。
         // raw 不可用时退回已预模糊的 blurred，并关闭额外模糊（否则双重模糊）。
         val liquidSource = raw ?: software
-        val liquid = liquidLayer?.takeIf {
-            rowLiquidDrawableNow(
-                canvas.isHardwareAccelerated, liquidSource != null, it.liquidFailed
-            )
+        val liquid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            liquidLayer?.takeIf {
+                rowLiquidDrawableNow(
+                    canvas.isHardwareAccelerated, liquidSource != null, it.liquidFailed
+                )
+            }
+        } else {
+            null
         }
         // 硬件管线需同时满足 API 31+、层创建成功、此前无持久故障、raw 底图可用。
         // raw 缺失时直接让位给软件管线：拿 blurred 去做 GPU 模糊会变成双重模糊。
@@ -310,7 +318,7 @@ internal class FrostedGlassDrawable(
                 shaderMatrix.setScale(transform.scaleX, transform.scaleY)
                 shaderMatrix.postTranslate(transform.translateX, transform.translateY)
                 var drewGlass = false
-                if (liquid != null) {
+                if (liquid != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     // 液态管线：AGSL 真折射 + 色散 + GPU 高斯，tint 由着色器负责。
                     // 失败时渲染器自己置**进程级**故障位并返回 false，本帧立即走静态分支。
                     drewLiquidGlass = liquid.draw(
@@ -322,7 +330,7 @@ internal class FrostedGlassDrawable(
                     )
                     drewGlass = drewLiquidGlass
                 }
-                if (!drewGlass && activeLayer != null) {
+                if (!drewGlass && activeLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     // 硬件管线：把这一层录进独立 RenderNode，GPU 做真高斯。
                     drewGlass = activeLayer.draw(
                         canvas, glassBitmap, rect, radiusPx, shaderMatrix,

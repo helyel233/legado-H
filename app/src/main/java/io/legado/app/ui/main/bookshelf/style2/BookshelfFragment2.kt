@@ -37,6 +37,7 @@ import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -166,6 +167,14 @@ class BookshelfFragment2 : BaseBookshelfFragment(R.layout.fragment_bookshelf2),
         initComposeBookshelf()
         initBookGroupData()
         initBooksData()
+        // 数据流可能已死亡或被门控挂起且永不投递：每次回到 RESUMED 且书架仍为空时重启数据流
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (composeItems.isEmpty() && booksFlowJob?.isActive != true) {
+                    initBooksData()
+                }
+            }
+        }
     }
 
     override fun onDestroyView() {
@@ -587,15 +596,6 @@ class BookshelfFragment2 : BaseBookshelfFragment(R.layout.fragment_bookshelf2),
 
     override fun gotoTop() {
         composeScrollToTopTick++
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // 数据流可能已死亡或被门控挂起且永不投递：只要书架仍为空就重启数据流。
-        // 仅检查 booksFlowJob.isActive 不够（门控挂起的 job 永远 active）
-        if (composeItems.isEmpty()) {
-            initBooksData()
-        }
     }
 
     private fun isUpdate(bookUrl: String): Boolean {

@@ -39,6 +39,7 @@ import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
+import io.legado.app.help.source.getExploreKindsVersion
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.glass.GLASS_SIGNATURE_TAG
 import io.legado.app.ui.glass.GlassSamplingDomain
@@ -60,6 +61,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.views.onLongClick
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.collections.set
 import kotlin.text.isNullOrEmpty
 
@@ -87,6 +90,12 @@ internal fun shouldRebindGlassBackground(
     currentSignature: String,
     hasBackground: Boolean
 ): Boolean = !hasBackground || lastSignature != currentSignature
+
+internal fun exploreKindsInFlightKey(
+    sourceUrl: String,
+    lastUpdateTime: Long,
+    version: Long
+): String = "$sourceUrl|$lastUpdateTime|$version"
 
 class ExploreAdapter(context: Context, val callBack: CallBack) :
     RecyclerAdapter<BookSourcePart, ItemFindBookBinding>(context) {
@@ -131,6 +140,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     private var lastClickTime: Long = 0
     private val sourceCache = LruCache<String, BookSource>(32)
     private val sourceKinds = LruCache<String, List<ExploreKind>>(32)
+    private val sourceKindsVersions = ConcurrentHashMap<String, Long>()
     private val inFlightKinds = ConcurrentHashMap<String, CompletableDeferred<Pair<BookSource?, List<ExploreKind>>>>()
     private val inFlightViewNames = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     private var saveInfoMapJob: Job? = null
@@ -270,6 +280,8 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                     exploreInfoMapList.put(sourceUrl, it)
                 }
             }
+            val reUiCount = AtomicInteger(0)
+            val triggerRefresh = { refreshExplore(item, exIndex, binding) }
             val sourceJsExtensions by lazy {
                 SourceLoginJsExtensions(context as? AppCompatActivity, source,
                     callback = object : SourceLoginJsExtensions.Callback {
@@ -277,7 +289,8 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                         }
 
                         override fun reUiView(deltaUp: Boolean) {
-                            refreshExplore(item, exIndex, binding)
+                            reUiCount.incrementAndGet()
+                            triggerRefresh()
                         }
                     })
             }
@@ -384,7 +397,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                         tv.setOnClickListener {
                             val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
                             callBack.scope.launch(IO) {
-                                evalButtonClick(action, source, infoMap, title, sourceJsExtensions)
+                                evalButtonClick(action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                             }
                         }
                         tv.setOnTouchListener { view, event ->
@@ -401,7 +414,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                                     lastClickTime = upTime
                                     val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnTouchListener true
                                     callBack.scope.launch(IO) {
-                                        evalButtonClick(action, source, infoMap, title, sourceJsExtensions)
+                                        evalButtonClick(action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                                     }
                                 }
                                 MotionEvent.ACTION_CANCEL -> {
@@ -463,7 +476,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                                     actionJob?.cancel()
                                     actionJob = callBack.scope.launch(IO) {
                                         delay(600) //防抖
-                                        evalButtonClick(kind.action, source, infoMap, title, sourceJsExtensions)
+                                        evalButtonClick(kind.action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                                         content = reContent
                                     }
                                 }
@@ -525,7 +538,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                             tv.text = if (left) char + newName else newName + char
                             val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
                             callBack.scope.launch(IO) {
-                                evalButtonClick(action, source, infoMap, title, sourceJsExtensions)
+                                evalButtonClick(action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                             }
                         }
                         tv.setOnTouchListener { view, event ->
@@ -547,7 +560,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                                     tv.text = if (left) char + newName else newName + char
                                     val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnTouchListener true
                                     callBack.scope.launch(IO) {
-                                        evalButtonClick(action, source, infoMap, title, sourceJsExtensions)
+                                        evalButtonClick(action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                                     }
                                 }
                                 MotionEvent.ACTION_CANCEL -> {
@@ -618,7 +631,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                                 infoMap[title] = chars[position]
                                 if (kind.action != null) {
                                     callBack.scope.launch(IO) {
-                                        evalButtonClick(kind.action, source, infoMap, title, sourceJsExtensions)
+                                        evalButtonClick(kind.action, source, infoMap, title, sourceJsExtensions, reUiCount, triggerRefresh)
                                     }
                                 }
                             }
@@ -684,8 +697,19 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         }
     }
 
-    private suspend fun evalButtonClick(jsStr: String, source: BaseSource?, infoMap: InfoMap, name: String, java: SourceLoginJsExtensions) {
+    private suspend fun evalButtonClick(
+        jsStr: String,
+        source: BaseSource?,
+        infoMap: InfoMap,
+        name: String,
+        java: SourceLoginJsExtensions,
+        reUiCount: AtomicInteger? = null,
+        onStateChanged: (() -> Unit)? = null
+    ) {
         val source = source ?: return
+        val sourceKey = source.getKey()
+        val beforeVersion = getExploreKindsVersion(sourceKey)
+        val beforeReUi = reUiCount?.get() ?: 0
         try {
             runScriptWithContext {
                 source.evalJS(jsStr) {
@@ -695,6 +719,14 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             }
         } catch (e: Exception) {
             AppLog.put("ExploreUI Button $name JavaScript error", e)
+        }
+        if (onStateChanged != null &&
+            getExploreKindsVersion(sourceKey) != beforeVersion &&
+            (reUiCount == null || reUiCount.get() == beforeReUi)
+        ) {
+            withContext(Main) {
+                onStateChanged()
+            }
         }
     }
 
@@ -928,6 +960,18 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
         return true
     }
 
+    fun refreshExpandedIfStale(): Boolean {
+        val position = exIndex
+        if (position < 0) return false
+        val source = getItem(position) ?: return false
+        val url = source.bookSourceUrl
+        if (sourceKinds.get(url) == null) return false
+        if (sourceKindsVersions[url] == getExploreKindsVersion(url)) return false
+        clearSourceCache(url)
+        notifyItemChanged(position, false)
+        return true
+    }
+
     fun onPause() {
         saveInfoMapJob?.cancel()
         saveInfoMapJob = callBack.scope.launch {
@@ -942,10 +986,13 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     private fun clearSourceCache(url: String) {
         sourceKinds.remove(url)
         sourceCache.remove(url)
+        sourceKindsVersions.remove(url)
     }
 
     private fun evictIfStale(url: String, lastUpdateTime: Long) {
-        if (sourceCache.get(url)?.let { it.lastUpdateTime != lastUpdateTime } == true) {
+        val updateTimeChanged = sourceCache.get(url)?.let { it.lastUpdateTime != lastUpdateTime } == true
+        val versionChanged = sourceKinds.get(url) != null && sourceKindsVersions[url] != getExploreKindsVersion(url)
+        if (updateTimeChanged || versionChanged) {
             clearSourceCache(url)
         }
     }
@@ -953,13 +1000,18 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
     private suspend fun loadExploreKinds(source: BookSourcePart): Pair<BookSource?, List<ExploreKind>> {
         val url = source.bookSourceUrl
         evictIfStale(url, source.lastUpdateTime)
+        val inFlightKey = exploreKindsInFlightKey(
+            sourceUrl = url,
+            lastUpdateTime = source.lastUpdateTime,
+            version = getExploreKindsVersion(url)
+        )
         val cachedSource = sourceCache.get(url)
         val cachedKinds = sourceKinds.get(url)?.takeIf { it.isNotEmpty() }
         if (cachedSource != null && cachedKinds != null) {
             return cachedSource to cachedKinds
         }
         // 同源已有在途求值：等待它完成，避免行复用导致的重复 JS 求值
-        val existing = inFlightKinds[url]
+        val existing = inFlightKinds[inFlightKey]
         if (existing != null) {
             return try {
                 existing.await()
@@ -972,7 +1024,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             }
         }
         val deferred = CompletableDeferred<Pair<BookSource?, List<ExploreKind>>>()
-        val prev = inFlightKinds.putIfAbsent(url, deferred)
+        val prev = inFlightKinds.putIfAbsent(inFlightKey, deferred)
         if (prev != null) {
             return try {
                 prev.await()
@@ -998,6 +1050,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 kinds = bookSource.exploreKinds()
             }
             sourceKinds.put(url, kinds)
+            sourceKindsVersions[url] = getExploreKindsVersion(url)
             val result = bookSource to kinds
             deferred.complete(result)
             return result
@@ -1005,7 +1058,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             deferred.completeExceptionally(t)
             throw t
         } finally {
-            inFlightKinds.remove(url)
+            inFlightKinds.remove(inFlightKey)
         }
     }
 
@@ -1027,6 +1080,7 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 source.clearExploreKindsCache()
                 sourceKinds.put(url, emptyList())
             }
+            sourceKindsVersions[url] = getExploreKindsVersion(url)
         }.onSuccess {
             notifyItemChanged(position, false)
         }.onFinally {

@@ -22,7 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,7 +108,6 @@ private fun SearchBookListText(
     showOriginCount: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -142,7 +141,7 @@ private fun SearchBookListText(
         }
         Spacer(modifier = Modifier.size(if (rounded) 4.dp else 1.dp))
         Text(
-            text = context.getString(R.string.author_show, book.author),
+            text = stringResource(R.string.author_show, book.author),
             color = palette.secondaryText,
             fontSize = if (rounded) 13.sp else 12.sp,
             fontFamily = palette.bodyFontFamily,
@@ -176,7 +175,7 @@ private fun SearchBookListText(
         if (!lasted.isNullOrBlank()) {
             Spacer(modifier = Modifier.size(if (rounded) 5.dp else 2.dp))
             Text(
-                text = context.getString(R.string.lasted_show, lasted),
+                text = stringResource(R.string.lasted_show, lasted),
                 color = palette.secondaryText,
                 fontSize = if (rounded) 13.sp else 12.sp,
                 fontFamily = palette.bodyFontFamily,

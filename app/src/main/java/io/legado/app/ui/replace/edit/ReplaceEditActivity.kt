@@ -2,37 +2,57 @@ package io.legado.app.ui.replace.edit
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.widget.EditText
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.ReplaceRule
-import io.legado.app.databinding.ActivityReplaceEditBinding
-import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.debug.RegexTestActivity
-import io.legado.app.ui.widget.keyboard.KeyboardToolPop
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementIconAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppRuleSwitchRow
+import io.legado.app.ui.widget.compose.AppRuleTextField
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.utils.GSON
-import io.legado.app.utils.imeHeight
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 编辑替换规则
  */
 class ReplaceEditActivity :
-    VMBaseActivity<ActivityReplaceEditBinding, ReplaceEditViewModel>(),
-    KeyboardToolPop.CallBack {
+    VMBaseActivity<ViewBinding, ReplaceEditViewModel>() {
 
     companion object {
 
@@ -53,174 +73,293 @@ class ReplaceEditActivity :
 
     }
 
-    override val binding by viewBinding(ActivityReplaceEditBinding::inflate)
+    private enum class ReplaceField {
+        NAME, GROUP, PATTERN, REPLACEMENT, SCOPE, EXCLUDE_SCOPE, TIMEOUT
+    }
+
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<ReplaceEditViewModel>()
 
-    private val softKeyboardTool by lazy {
-        KeyboardToolPop(this, lifecycleScope, binding.root, this)
+    private var nameState by mutableStateOf(TextFieldValue())
+    private var groupState by mutableStateOf(TextFieldValue())
+    private var patternState by mutableStateOf(TextFieldValue())
+    private var isRegex by mutableStateOf(false)
+    private var replacementState by mutableStateOf(TextFieldValue())
+    private var scopeTitle by mutableStateOf(false)
+    private var scopeContent by mutableStateOf(true)
+    private var scopeState by mutableStateOf(TextFieldValue())
+    private var excludeScopeState by mutableStateOf(TextFieldValue())
+    private var timeoutState by mutableStateOf(TextFieldValue("3000"))
+    private var focusedField: ReplaceField? = null
+
+    private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val field = focusedField ?: return@registerForActivityResult
+            val current = getFieldValue(field)
+            val newText = result.data?.getStringExtra("text") ?: current.text
+            val cursor = result.data?.getIntExtra("cursorPosition", -1)
+                ?.takeIf { it in 0..newText.length }
+                ?: newText.length
+            setFieldValue(field, TextFieldValue(text = newText, selection = TextRange(cursor)))
+        }
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        softKeyboardTool.attachToWindow(window)
-        initView()
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val style = rememberAppDialogStyle()
+                AppManagementScaffold(
+                    title = getString(R.string.replace_rule_edit),
+                    selectedCount = 0,
+                    totalCount = 0,
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.edit_content),
+                            iconRes = R.drawable.ic_code,
+                            onClick = ::onFullEditClicked
+                        ),
+                        AppManagementAction(
+                            text = getString(R.string.action_save),
+                            iconRes = R.drawable.ic_save,
+                            onClick = {
+                                viewModel.save(getReplaceRule()) {
+                                    setResult(RESULT_OK)
+                                    finish()
+                                }
+                            }
+                        ),
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.copy_rule),
+                                        onClick = { sendToClip(GSON.toJson(getReplaceRule())) }
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.paste_rule),
+                                        onClick = {
+                                            viewModel.pasteRule { upReplaceView(it) }
+                                        }
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.regex_test),
+                                        onClick = {
+                                            startActivity(
+                                                RegexTestActivity.startIntent(
+                                                    this@ReplaceEditActivity,
+                                                    pattern = patternState.text,
+                                                    replacement = replacementState.text,
+                                                    isRegex = isRegex
+                                                )
+                                            )
+                                        }
+                                    ),
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.i18n_final_regex_tutorial),
+                                        onClick = { showHelp("regexHelp") }
+                                    )
+                                )
+                            }
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppRuleTextField(
+                            value = nameState,
+                            onValueChange = { nameState = it },
+                            label = getString(R.string.replace_rule_summary),
+                            singleLine = true,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.NAME }
+                        )
+                        AppRuleTextField(
+                            value = groupState,
+                            onValueChange = { groupState = it },
+                            label = getString(R.string.group),
+                            singleLine = true,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.GROUP }
+                        )
+                        AppRuleTextField(
+                            value = patternState,
+                            onValueChange = { patternState = it },
+                            label = getString(R.string.replace_rule),
+                            maxLines = 6,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.PATTERN },
+                            onOpenEditor = { openCodeEditor(ReplaceField.PATTERN) }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppRuleSwitchRow(
+                                text = getString(R.string.use_regex),
+                                checked = isRegex,
+                                onCheckedChange = { isRegex = it },
+                                style = style,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AppManagementIconAction(
+                                iconRes = R.drawable.ic_help,
+                                contentDescription = getString(R.string.help),
+                                tint = palette.settings.primaryText,
+                                onClick = { showHelp("regexHelp") }
+                            )
+                        }
+                        AppRuleTextField(
+                            value = replacementState,
+                            onValueChange = { replacementState = it },
+                            label = getString(R.string.replace_to),
+                            maxLines = 6,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.REPLACEMENT },
+                            onOpenEditor = { openCodeEditor(ReplaceField.REPLACEMENT) }
+                        )
+                        AppRuleSwitchRow(
+                            text = getString(R.string.scope_title),
+                            checked = scopeTitle,
+                            onCheckedChange = { scopeTitle = it },
+                            style = style
+                        )
+                        AppRuleSwitchRow(
+                            text = getString(R.string.scope_content),
+                            checked = scopeContent,
+                            onCheckedChange = { scopeContent = it },
+                            style = style
+                        )
+                        AppRuleTextField(
+                            value = scopeState,
+                            onValueChange = { scopeState = it },
+                            label = getString(R.string.replace_scope),
+                            maxLines = 4,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.SCOPE },
+                            onOpenEditor = { openCodeEditor(ReplaceField.SCOPE) }
+                        )
+                        AppRuleTextField(
+                            value = excludeScopeState,
+                            onValueChange = { excludeScopeState = it },
+                            label = getString(R.string.replace_exclude_scope),
+                            maxLines = 4,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.EXCLUDE_SCOPE },
+                            onOpenEditor = { openCodeEditor(ReplaceField.EXCLUDE_SCOPE) }
+                        )
+                        AppRuleTextField(
+                            value = timeoutState,
+                            onValueChange = { timeoutState = it },
+                            label = getString(R.string.timeout_millisecond),
+                            singleLine = true,
+                            keyboardType = KeyboardType.Number,
+                            style = style,
+                            onFocused = { focusedField = ReplaceField.TIMEOUT }
+                        )
+                    }
+                }
+            }
+        }
+
         viewModel.initData(intent) {
             upReplaceView(it)
         }
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.replace_edit, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val view = window.decorView.findFocus()
-            if (view is EditText) {
-                result.data?.getStringExtra("text")?.let {
-                    view.setText(it)
-                }
-                result.data?.getIntExtra("cursorPosition", -1)?.takeIf { it in 0 ..< view.text.length }?.let {
-                    view.setSelection(it)
-                }
-            } else {
-                toastOnUi(R.string.focus_lost_on_textbox)
-            }
-        }
-    }
     private fun onFullEditClicked() {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            val hint = findParentTextInputLayout(view)?.hint?.toString()
-            val currentText = view.text.toString()
-            val intent = Intent(this, CodeEditActivity::class.java).apply {
-                putExtra("text", currentText)
-                putExtra("title", hint)
-                putExtra("cursorPosition", view.selectionStart)
-            }
-            textEditLauncher.launch(intent)
-        }
-        else {
+        val field = focusedField
+        if (field == null) {
             toastOnUi(R.string.please_focus_cursor_on_textbox)
+            return
+        }
+        openCodeEditor(field)
+    }
+
+    private fun openCodeEditor(field: ReplaceField) {
+        focusedField = field
+        val value = getFieldValue(field)
+        textEditLauncher.launch(Intent(this, CodeEditActivity::class.java).apply {
+            putExtra("text", value.text)
+            putExtra("title", titleFor(field))
+            putExtra("cursorPosition", value.selection.start)
+        })
+    }
+
+    private fun getFieldValue(field: ReplaceField): TextFieldValue = when (field) {
+        ReplaceField.NAME -> nameState
+        ReplaceField.GROUP -> groupState
+        ReplaceField.PATTERN -> patternState
+        ReplaceField.REPLACEMENT -> replacementState
+        ReplaceField.SCOPE -> scopeState
+        ReplaceField.EXCLUDE_SCOPE -> excludeScopeState
+        ReplaceField.TIMEOUT -> timeoutState
+    }
+
+    private fun setFieldValue(field: ReplaceField, value: TextFieldValue) {
+        when (field) {
+            ReplaceField.NAME -> nameState = value
+            ReplaceField.GROUP -> groupState = value
+            ReplaceField.PATTERN -> patternState = value
+            ReplaceField.REPLACEMENT -> replacementState = value
+            ReplaceField.SCOPE -> scopeState = value
+            ReplaceField.EXCLUDE_SCOPE -> excludeScopeState = value
+            ReplaceField.TIMEOUT -> timeoutState = value
         }
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_fullscreen_edit -> onFullEditClicked()
-            R.id.menu_save -> viewModel.save(getReplaceRule()) {
-                setResult(RESULT_OK)
-                finish()
-            }
-
-            R.id.menu_copy_rule -> sendToClip(GSON.toJson(getReplaceRule()))
-            R.id.menu_paste_rule -> viewModel.pasteRule {
-                upReplaceView(it)
-            }
-
-            R.id.menu_regex_test -> startActivity(
-                RegexTestActivity.startIntent(
-                    this,
-                    pattern = binding.etReplaceRule.text.toString(),
-                    replacement = binding.etReplaceTo.text.toString(),
-                    isRegex = binding.cbUseRegex.isChecked
-                )
-            )
-        }
-        return true
+    private fun titleFor(field: ReplaceField): String = when (field) {
+        ReplaceField.NAME -> getString(R.string.replace_rule_summary)
+        ReplaceField.GROUP -> getString(R.string.group)
+        ReplaceField.PATTERN -> getString(R.string.replace_rule)
+        ReplaceField.REPLACEMENT -> getString(R.string.replace_to)
+        ReplaceField.SCOPE -> getString(R.string.replace_scope)
+        ReplaceField.EXCLUDE_SCOPE -> getString(R.string.replace_exclude_scope)
+        ReplaceField.TIMEOUT -> getString(R.string.timeout_millisecond)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        softKeyboardTool.dismiss()
+    private fun upReplaceView(replaceRule: ReplaceRule) {
+        nameState = TextFieldValue(replaceRule.name)
+        groupState = TextFieldValue(replaceRule.group.orEmpty())
+        patternState = TextFieldValue(replaceRule.pattern)
+        isRegex = replaceRule.isRegex
+        replacementState = TextFieldValue(replaceRule.replacement)
+        scopeTitle = replaceRule.scopeTitle
+        scopeContent = replaceRule.scopeContent
+        scopeState = TextFieldValue(replaceRule.scope.orEmpty())
+        excludeScopeState = TextFieldValue(replaceRule.excludeScope.orEmpty())
+        timeoutState = TextFieldValue(replaceRule.timeoutMillisecond.toString())
     }
 
-    private fun initView() {
-        binding.ivHelp.setOnClickListener {
-            showHelp("regexHelp")
-        }
-        binding.root.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-            softKeyboardTool.initialPadding = windowInsets.imeHeight
-            windowInsets
-        }
-    }
-
-    private fun upReplaceView(replaceRule: ReplaceRule) = binding.run {
-        etName.setText(replaceRule.name)
-        etGroup.setText(replaceRule.group)
-        etReplaceRule.setText(replaceRule.pattern)
-        cbUseRegex.isChecked = replaceRule.isRegex
-        etReplaceTo.setText(replaceRule.replacement)
-        cbScopeTitle.isChecked = replaceRule.scopeTitle
-        cbScopeContent.isChecked = replaceRule.scopeContent
-        etScope.setText(replaceRule.scope)
-        etExcludeScope.setText(replaceRule.excludeScope)
-        etTimeout.setText(replaceRule.timeoutMillisecond.toString())
-    }
-
-    private fun getReplaceRule(): ReplaceRule = binding.run {
+    private fun getReplaceRule(): ReplaceRule {
         val replaceRule: ReplaceRule = viewModel.replaceRule ?: ReplaceRule()
-        replaceRule.name = etName.text.toString()
-        replaceRule.group = etGroup.text.toString()
-        replaceRule.pattern = etReplaceRule.text.toString()
-        replaceRule.isRegex = cbUseRegex.isChecked
-        replaceRule.replacement = etReplaceTo.text.toString()
-        replaceRule.scopeTitle = cbScopeTitle.isChecked
-        replaceRule.scopeContent = cbScopeContent.isChecked
-        replaceRule.scope = etScope.text.toString()
-        replaceRule.excludeScope = etExcludeScope.text.toString()
-        replaceRule.timeoutMillisecond = etTimeout.text.toString().ifEmpty { "3000" }.toLong()
+        replaceRule.name = nameState.text
+        replaceRule.group = groupState.text
+        replaceRule.pattern = patternState.text
+        replaceRule.isRegex = isRegex
+        replaceRule.replacement = replacementState.text
+        replaceRule.scopeTitle = scopeTitle
+        replaceRule.scopeContent = scopeContent
+        replaceRule.scope = scopeState.text
+        replaceRule.excludeScope = excludeScopeState.text
+        replaceRule.timeoutMillisecond = timeoutState.text.toLongOrNull() ?: 3000L
         return replaceRule
     }
-
-    override fun helpActions(): List<SelectItem<String>> {
-        return arrayListOf(
-            SelectItem(getString(R.string.i18n_final_regex_tutorial), "regexHelp")
-        )
-    }
-
-    override fun onHelpActionSelect(action: String) {
-        when (action) {
-            "regexHelp" -> showHelp("regexHelp")
-        }
-    }
-
-    override fun sendText(text: String) {
-        if (text.isEmpty()) return
-        val view = window?.decorView?.findFocus()
-        if (view is EditText) {
-            var start = view.selectionStart
-            var end = view.selectionEnd
-            if (start > end) {
-                val temp = start
-                start = end
-                end = temp
-            }
-            //获取EditText的文字
-            val edit = view.editableText
-            if (start < 0 || start >= edit.length) {
-                edit.append(text)
-            } else {
-                //光标所在位置插入文字
-                edit.replace(start, end, text)
-            }
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onUndoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.undo)
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onRedoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.redo)
-        }
-    }
-
 }

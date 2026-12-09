@@ -24,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -344,7 +344,7 @@ private fun ThemeEditInterfaceGroup(
     style: AppDialogStyle,
     callbacks: ThemeEditDialogCallbacks
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppDialogSliderRow(
             title = stringResource(R.string.ui_corner_scale),
@@ -368,7 +368,7 @@ private fun ThemeEditInterfaceGroup(
             value = draft.uiLayoutAlpha.coerceIn(0, 100),
             range = 0..100,
             showStepper = true,
-            valueFormatter = { context.getString(R.string.ui_layout_alpha_value, it) },
+            valueFormatter = { resources.getString(R.string.ui_layout_alpha_value, it) },
             onValueChange = { alpha ->
                 callbacks.onDraftChange(draft.copy(uiLayoutAlpha = alpha.coerceIn(0, 100)))
             }
@@ -378,7 +378,7 @@ private fun ThemeEditInterfaceGroup(
             value = draft.dialogAlpha.coerceIn(0, 100),
             range = 0..100,
             showStepper = true,
-            valueFormatter = { context.getString(R.string.ui_layout_alpha_value, it) },
+            valueFormatter = { resources.getString(R.string.ui_layout_alpha_value, it) },
             onValueChange = { alpha ->
                 callbacks.onDraftChange(draft.copy(dialogAlpha = alpha.coerceIn(0, 100)))
             }
@@ -395,7 +395,7 @@ private fun ThemeEditInterfaceGroup(
             value = draft.panelBorderAlpha.coerceIn(0, 100),
             range = 0..100,
             showStepper = true,
-            valueFormatter = { context.getString(R.string.ui_layout_alpha_value, it) },
+            valueFormatter = { resources.getString(R.string.ui_layout_alpha_value, it) },
             onValueChange = { alpha ->
                 callbacks.onDraftChange(draft.copy(panelBorderAlpha = alpha.coerceIn(0, 100)))
             }

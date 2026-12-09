@@ -2,7 +2,7 @@ package io.legado.app.ui.book.character.compose
 
 import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -65,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -2017,15 +2018,15 @@ private fun RelationEditSheet(
 
 @Composable
 private fun CharacterBackHandler(onBack: () -> Unit) {
-    val activity = LocalContext.current as? AppCompatActivity ?: return
+    val backDispatcherOwner = LocalView.current.findViewTreeOnBackPressedDispatcherOwner() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
-    DisposableEffect(activity) {
+    DisposableEffect(backDispatcherOwner) {
         val callback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 currentOnBack()
             }
         }
-        activity.onBackPressedDispatcher.addCallback(callback)
+        backDispatcherOwner.onBackPressedDispatcher.addCallback(callback)
         onDispose {
             callback.remove()
         }

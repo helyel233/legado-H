@@ -4,68 +4,61 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadAloudBgmGroup
 import io.legado.app.data.entities.ReadAloudBgmTrack
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.readaloud.ReadAloudConfigChangeNotifier
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.MD5Utils
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import splitties.init.appCtx
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import splitties.init.appCtx
 
-class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class ReadAloudBgmManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
-    private val adapter = BgmAdapter()
-    private var groups: List<ReadAloudBgmGroup> = emptyList()
-    private var tracks: List<ReadAloudBgmTrack> = emptyList()
-    private val selectedIds = linkedSetOf<Long>()
-    private val expandedGroupIds = linkedSetOf<Long>()
+    private var groups by mutableStateOf<List<ReadAloudBgmGroup>>(emptyList())
+    private var tracks by mutableStateOf<List<ReadAloudBgmTrack>>(emptyList())
+    private var selectedIds by mutableStateOf<Set<Long>>(emptySet())
+    private var expandedGroupIds by mutableStateOf<Set<Long>>(emptySet())
     private var expandedGroupsInitialized = false
-    private var currentAssetType: String = ReadAloudBgmTrack.TYPE_BGM
+    private var currentAssetType by mutableStateOf(ReadAloudBgmTrack.TYPE_BGM)
     private var pendingPackageAssetType: String = ReadAloudBgmTrack.TYPE_SFX
     private var pendingExportPackageFile: File? = null
-    private var importing = false
-    private var importingText = ""
-    private lateinit var batchActionBar: LinearLayout
+    private var loadJob: Job? = null
+    private var importing by mutableStateOf(false)
+    private var importingText by mutableStateOf("")
 
     private val currentAssetLabel: String
         get() = assetLabel(currentAssetType)
@@ -73,12 +66,14 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     private val importAudio = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let { uri ->
             if (importing) return@registerForActivityResult
+            val targetType = currentAssetType
+            val targetLabel = assetLabel(targetType)
             lifecycleScope.launch {
-                setImporting(true, appCtx.getString(R.string.ra_cfg_importing, currentAssetLabel))
+                setImporting(true, appCtx.getString(R.string.ra_cfg_importing, targetLabel))
                 kotlin.runCatching {
-                    withContext(Dispatchers.IO) { importTrack(uri) }
+                    withContext(Dispatchers.IO) { importTrack(uri, targetType) }
                 }.onSuccess {
-                    selectedIds.clear()
+                    selectedIds = emptySet()
                     notifyAudioChanged()
                     finishImportingAndLoad()
                     toastOnUi(appCtx.getString(R.string.ra_cfg_import_complete))
@@ -93,23 +88,25 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     private val importAudios = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
         if (importing) return@registerForActivityResult
+        val targetType = currentAssetType
+        val targetLabel = assetLabel(targetType)
         lifecycleScope.launch {
-            setImporting(true, appCtx.getString(R.string.ra_cfg_batch_importing, currentAssetLabel))
+            setImporting(true, appCtx.getString(R.string.ra_cfg_batch_importing, targetLabel))
             var success = 0
             kotlin.runCatching {
                 withContext(Dispatchers.IO) {
                     uris.forEach { uri ->
                         runCatching {
-                            importTrack(uri)
+                            importTrack(uri, targetType)
                             success += 1
                         }
                     }
                 }
             }.onSuccess {
-                selectedIds.clear()
+                selectedIds = emptySet()
                 if (success > 0) notifyAudioChanged()
                 finishImportingAndLoad()
-                toastOnUi(appCtx.getString(R.string.ra_cfg_imported, success, currentAssetLabel))
+                toastOnUi(appCtx.getString(R.string.ra_cfg_imported, success, targetLabel))
             }.onFailure {
                 finishImportingAndLoad()
                 toastOnUi(it.localizedMessage ?: appCtx.getString(R.string.ra_cfg_batch_import_failed))
@@ -133,7 +130,36 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        initView()
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                ReadAloudBgmManageScreen(
+                currentAssetType = currentAssetType,
+                currentAssetLabel = currentAssetLabel,
+                rows = buildRows(),
+                totalTracks = tracks.size,
+                selectedIds = selectedIds,
+                importing = importing,
+                summaryText = buildSummaryText(),
+                trackSubtitle = ::buildTrackSubtitle,
+                onSwitchAssetType = ::switchAssetType,
+                onShowImportActions = ::showImportActions,
+                onExportPackage = ::exportCurrentAudioPackage,
+                onAddGroup = { showGroupEditor() },
+                onManageGroups = ::showGroupManage,
+                onToggleGroup = ::toggleGroup,
+                onToggleGroupSelection = ::toggleGroupSelection,
+                onToggleTrackSelection = ::toggleTrackSelection,
+                onTrackClick = ::showTrackActions,
+                onToggleSelectAll = ::toggleSelectAll,
+                onInvertSelection = ::invertSelection,
+                onMoveSelected = ::moveSelected,
+                onDeleteSelected = ::deleteSelected,
+                onClearSelection = { selectedIds = emptySet() },
+                onBack = ::finish
+            )
+            }
+        }
         load()
     }
 
@@ -143,90 +169,27 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
         super.onDestroy()
     }
 
-    private fun initView() = binding.run {
-        titleBar.title = appCtx.getString(R.string.ra_panel_smart_audio)
-        tabBar.visibility = View.VISIBLE
-        tabBar.background = UiCorner.opaqueRounded(
-            themeCardColorOrDefault(),
-            UiCorner.actionRadius(this@ReadAloudBgmManageActivity)
-        )
-        btnDay.text = appCtx.getString(R.string.ra_cfg_background_score)
-        btnNight.text = appCtx.getString(R.string.ra_cfg_sound_effect)
-        btnDay.setOnClickListener { switchAssetType(ReadAloudBgmTrack.TYPE_BGM) }
-        btnNight.setOnClickListener { switchAssetType(ReadAloudBgmTrack.TYPE_SFX) }
-        btnAdd.visibility = View.GONE
-        initBatchActionBar(root)
-        tvSummary.setTextColor(secondaryTextColor)
-        recyclerView.layoutManager = LinearLayoutManager(this@ReadAloudBgmManageActivity)
-        recyclerView.adapter = adapter
-        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        root.applyUiBodyTypefaceDeep(uiTypeface())
-        updateAssetTabs()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_IMPORT, 0, appCtx.getString(R.string.import_str)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_EXPORT_PACKAGE, 1, appCtx.getString(R.string.theme_export_zip)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_ADD_GROUP, 2, appCtx.getString(R.string.ra_cfg_new_group)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, MENU_MANAGE_GROUPS, 3, appCtx.getString(R.string.ra_cfg_manage_groups)).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            MENU_IMPORT -> showImportActions()
-            MENU_EXPORT_PACKAGE -> exportCurrentAudioPackage()
-            MENU_ADD_GROUP -> showGroupEditor()
-            MENU_MANAGE_GROUPS -> showGroupManage()
-        }
-        return true
-    }
-
-    private fun initBatchActionBar(root: View) {
-        val parent = root as? LinearLayout ?: return
-        batchActionBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            addView(batchActionButton(appCtx.getString(R.string.ra_cfg_batch_grouping)) { moveSelected() })
-            addView(batchActionButton(appCtx.getString(R.string.delete)) { deleteSelected() })
-            addView(batchActionButton(appCtx.getString(R.string.ra_cfg_clear_selection)) {
-                selectedIds.clear()
-                load()
-            })
-        }
-        parent.addView(
-            batchActionBar,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                56.dpToPx()
-            ).apply {
-                leftMargin = 16.dpToPx()
-                rightMargin = 16.dpToPx()
-                bottomMargin = 16.dpToPx()
+    private fun buildSummaryText(): String {
+        return if (importing) {
+            importingText.ifBlank { appCtx.getString(R.string.ra_cfg_importing_2) }
+        } else if (tracks.isEmpty()) {
+            if (currentAssetType == ReadAloudBgmTrack.TYPE_SFX) {
+                appCtx.getString(R.string.ra_cfg_no_sound_effects_yet_import)
+            } else {
+                appCtx.getString(R.string.ra_cfg_no_background_score_yet_import)
             }
-        )
-    }
-
-    private fun batchActionButton(text: String, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            textSize = 14f
-            typeface = uiTypeface()
-            setTextColor(primaryTextColor)
-            background = UiCorner.actionSelector(
-                themeCardColorOrDefault(),
-                themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@ReadAloudBgmManageActivity)
-            )
-            setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                leftMargin = 4.dpToPx()
-                rightMargin = 4.dpToPx()
-            }
+        } else {
+            "${tracks.size} 个${currentAssetLabel} · ${groups.size.coerceAtLeast(1)} 个分组 · 已选 ${selectedIds.size}"
         }
     }
+
+    private fun buildTrackSubtitle(track: ReadAloudBgmTrack): String = buildList {
+        add(groupName(track.groupId))
+        add(track.assetTypeLabel())
+        if (track.tags.isNotBlank()) add(track.tags)
+        add(appCtx.getString(R.string.ra_cfg_volume, (track.defaultVolume * 100).toInt().coerceIn(0, 100)))
+        if (track.durationMs > 0) add("${track.durationMs / 1000}s")
+    }.joinToString(" · ")
 
     private fun showImportActions() {
         if (importing) {
@@ -288,10 +251,9 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     }
                 }.onSuccess { count ->
                     currentAssetType = normalized
-                    selectedIds.clear()
-                    expandedGroupIds.clear()
+                    selectedIds = emptySet()
+                    expandedGroupIds = emptySet()
                     expandedGroupsInitialized = false
-                    updateAssetTabs()
                     notifyAudioChanged()
                     finishImportingAndLoad()
                     toastOnUi(appCtx.getString(R.string.ra_cfg_imported_2, count, label))
@@ -335,60 +297,38 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun load() {
-        lifecycleScope.launch {
+        loadJob?.cancel()
+        val targetType = currentAssetType
+        loadJob = lifecycleScope.launch {
             val data = withContext(Dispatchers.IO) {
-                appDb.readAloudBgmDao.groupsByType(currentAssetType) to appDb.readAloudBgmDao.enabledTracksByType(currentAssetType)
+                appDb.readAloudBgmDao.groupsByType(targetType) to appDb.readAloudBgmDao.enabledTracksByType(targetType)
             }
+            if (targetType != currentAssetType) return@launch
             groups = data.first
             tracks = data.second
-            selectedIds.retainAll(tracks.map { it.id }.toSet())
-            adapter.submit(buildRows())
-            updateBatchActionBar()
-            binding.tvSummary.text = if (importing) {
-                importingText.ifBlank { appCtx.getString(R.string.ra_cfg_importing_2) }
-            } else if (tracks.isEmpty()) {
-                if (currentAssetType == ReadAloudBgmTrack.TYPE_SFX) {
-                    appCtx.getString(R.string.ra_cfg_no_sound_effects_yet_import)
-                } else {
-                    appCtx.getString(R.string.ra_cfg_no_background_score_yet_import)
-                }
-            } else {
-                "${tracks.size} 个${currentAssetLabel} · ${groups.size.coerceAtLeast(1)} 个分组 · 已选 ${selectedIds.size}"
-            }
+            val validIds = data.second.mapTo(hashSetOf()) { it.id }
+            selectedIds = selectedIds.filterTo(linkedSetOf()) { it in validIds }
+            syncExpandedGroups()
         }
     }
 
     private fun switchAssetType(assetType: String) {
+        if (importing) {
+            toastOnUi(importingText.ifBlank { appCtx.getString(R.string.ra_cfg_importing_please_wait) })
+            return
+        }
         val normalized = ReadAloudBgmTrack.normalizeAssetType(assetType)
         if (currentAssetType == normalized) return
         currentAssetType = normalized
-        selectedIds.clear()
-        expandedGroupIds.clear()
+        selectedIds = emptySet()
+        expandedGroupIds = emptySet()
         expandedGroupsInitialized = false
-        updateAssetTabs()
         load()
-    }
-
-    private fun updateAssetTabs() = binding.run {
-        val bgmSelected = currentAssetType == ReadAloudBgmTrack.TYPE_BGM
-        btnDay.isSelected = bgmSelected
-        btnNight.isSelected = !bgmSelected
-        btnDay.setTextColor(if (bgmSelected) accentColor else secondaryTextColor)
-        btnNight.setTextColor(if (!bgmSelected) accentColor else secondaryTextColor)
-    }
-
-    private fun updateBatchActionBar() {
-        if (::batchActionBar.isInitialized) {
-            batchActionBar.visibility = if (selectedIds.isEmpty() || importing) View.GONE else View.VISIBLE
-        }
     }
 
     private fun setImporting(value: Boolean, text: String = "") {
         importing = value
         importingText = if (value) text else ""
-        binding.recyclerView.alpha = if (value) 0.45f else 1f
-        binding.tvSummary.text = if (value) text.ifBlank { appCtx.getString(R.string.ra_cfg_importing_2) } else binding.tvSummary.text
-        updateBatchActionBar()
     }
 
     private fun finishImportingAndLoad() {
@@ -427,23 +367,25 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             },
             onPositive = { raw ->
                 val name = raw.trim()
-                lifecycleScope.launch(Dispatchers.IO) {
-                    val now = System.currentTimeMillis()
-                    if (group == null) {
-                        appDb.readAloudBgmDao.insertGroup(
-                            ReadAloudBgmGroup(
-                                name = name,
-                                assetType = currentAssetType,
-                                sortOrder = (appDb.readAloudBgmDao.maxGroupOrderByType(currentAssetType) ?: 0) + 1,
-                                createdAt = now,
-                                updatedAt = now
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        val now = System.currentTimeMillis()
+                        if (group == null) {
+                            appDb.readAloudBgmDao.insertGroup(
+                                ReadAloudBgmGroup(
+                                    name = name,
+                                    assetType = currentAssetType,
+                                    sortOrder = (appDb.readAloudBgmDao.maxGroupOrderByType(currentAssetType) ?: 0) + 1,
+                                    createdAt = now,
+                                    updatedAt = now
+                                )
                             )
-                        )
-                    } else {
-                        appDb.readAloudBgmDao.updateGroup(group.copy(name = name, updatedAt = now))
+                        } else {
+                            appDb.readAloudBgmDao.updateGroup(group.copy(name = name, updatedAt = now))
+                        }
                     }
                     notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    load()
                 }
             }
         )
@@ -482,23 +424,26 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             message = appCtx.getString(R.string.ra_cfg_delete_this_group_will_move, group.displayName(), currentAssetLabel),
             dangerPositive = true,
             onPositive = {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    appDb.readAloudBgmDao.resetTrackGroup(group.id, currentAssetType)
-                    appDb.readAloudBgmDao.deleteGroup(group.id, currentAssetType)
-                    selectedIds.clear()
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        appDb.readAloudBgmDao.resetTrackGroup(group.id, currentAssetType)
+                        appDb.readAloudBgmDao.deleteGroup(group.id, currentAssetType)
+                    }
+                    selectedIds = emptySet()
                     notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    load()
                 }
             }
         )
     }
 
-    private suspend fun importTrack(uri: Uri) {
-        val groupId = ensureDefaultGroup(currentAssetType)
-        val displayName = displayName(uri).ifBlank { "${currentAssetType}-${System.currentTimeMillis()}" }
+    private suspend fun importTrack(uri: Uri, assetType: String) {
+        val normalizedType = ReadAloudBgmTrack.normalizeAssetType(assetType)
+        val groupId = ensureDefaultGroup(normalizedType)
+        val displayName = displayName(uri).ifBlank { "${normalizedType}-${System.currentTimeMillis()}" }
         val extension = displayName.substringAfterLast('.', "mp3").lowercase()
-        val folder = File(filesDir, "readAloudAudio/$currentAssetType").apply { mkdirs() }
-        val target = File(folder, "${System.currentTimeMillis()}_${displayName.toSafeFileName(extension)}")
+        val folder = File(filesDir, "readAloudAudio/$normalizedType").apply { mkdirs() }
+        val target = File(folder, "${System.currentTimeMillis()}_${displayName.toSafeFileName(extension, normalizedType)}")
         contentResolver.openInputStream(uri)?.use { input ->
             target.outputStream().use { output -> input.copyTo(output) }
         } ?: error(appCtx.getString(R.string.ra_cfg_cannot_read_audio_file))
@@ -508,13 +453,13 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
         appDb.readAloudBgmDao.insertTrack(
             ReadAloudBgmTrack(
                 groupId = groupId,
-                assetType = currentAssetType,
+                assetType = normalizedType,
                 name = displayName.substringBeforeLast('.'),
                 fileName = displayName,
                 filePath = target.absolutePath,
                 checksum = checksum,
                 durationMs = duration,
-                sortOrder = (appDb.readAloudBgmDao.maxTrackOrder(groupId, currentAssetType) ?: 0) + 1,
+                sortOrder = (appDb.readAloudBgmDao.maxTrackOrder(groupId, normalizedType) ?: 0) + 1,
                 createdAt = now,
                 updatedAt = now
             )
@@ -649,16 +594,16 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
         if (entries.isEmpty()) error(appCtx.getString(R.string.ra_cfg_no_local_audio_files_export))
         val output = File.createTempFile("read_aloud_${normalizedType}_", ".zip", cacheDir)
         runCatching {
-        ZipOutputStream(output.outputStream().buffered()).use { zip ->
-            zip.putNextEntry(ZipEntry("config.yaml"))
-            zip.write(buildPackageConfigYaml(entries).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
-            entries.forEach { entry ->
-                zip.putNextEntry(ZipEntry(entry.entryName))
-                entry.file.inputStream().use { input -> input.copyTo(zip) }
+            ZipOutputStream(output.outputStream().buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("config.yaml"))
+                zip.write(buildPackageConfigYaml(entries).toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
+                entries.forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry.entryName))
+                    entry.file.inputStream().use { input -> input.copyTo(zip) }
+                    zip.closeEntry()
+                }
             }
-        }
         }.onFailure {
             output.delete()
             throw it
@@ -885,10 +830,12 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     .filter { it.isNotBlank() }
                     .distinct()
                     .joinToString(",")
-                lifecycleScope.launch(Dispatchers.IO) {
-                    appDb.readAloudBgmDao.updateTrack(track.copy(tags = tags, updatedAt = System.currentTimeMillis()))
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        appDb.readAloudBgmDao.updateTrack(track.copy(tags = tags, updatedAt = System.currentTimeMillis()))
+                    }
                     notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    load()
                 }
             }
         )
@@ -902,15 +849,17 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             .setMaxValue(100)
             .setValue(current)
             .show { value ->
-                lifecycleScope.launch(Dispatchers.IO) {
-                    appDb.readAloudBgmDao.updateTrack(
-                        track.copy(
-                            defaultVolume = (value / 100f).coerceIn(0f, 1f),
-                            updatedAt = System.currentTimeMillis()
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        appDb.readAloudBgmDao.updateTrack(
+                            track.copy(
+                                defaultVolume = (value / 100f).coerceIn(0f, 1f),
+                                updatedAt = System.currentTimeMillis()
+                            )
                         )
-                    )
+                    }
                     notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    load()
                 }
             }
     }
@@ -932,11 +881,13 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             labels = options.map { it.displayName() }
         ) { index ->
             val groupId = options[index].id
-            lifecycleScope.launch(Dispatchers.IO) {
-                appDb.readAloudBgmDao.moveTracks(ids, groupId)
-                selectedIds.clear()
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    appDb.readAloudBgmDao.moveTracks(ids, groupId)
+                }
+                selectedIds = emptySet()
                 notifyAudioChanged()
-                launch(Dispatchers.Main) { load() }
+                load()
             }
         }
     }
@@ -956,21 +907,23 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
             message = appCtx.getString(R.string.ra_cfg_delete_selected_local_files_will, ids.size, currentAssetLabel),
             dangerPositive = true,
             onPositive = {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    ids.mapNotNull { appDb.readAloudBgmDao.track(it) }.forEach { track ->
-                        runCatching { File(track.filePath).delete() }
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        ids.mapNotNull { appDb.readAloudBgmDao.track(it) }.forEach { track ->
+                            runCatching { File(track.filePath).delete() }
+                        }
+                        appDb.readAloudBgmDao.deleteTracks(ids)
                     }
-                    appDb.readAloudBgmDao.deleteTracks(ids)
-                    selectedIds.clear()
+                    selectedIds = emptySet()
                     notifyAudioChanged()
-                    launch(Dispatchers.Main) { load() }
+                    load()
                 }
             }
         )
     }
 
-    private fun String.toSafeFileName(extension: String): String {
-        val safe = replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "$currentAssetType.$extension" }
+    private fun String.toSafeFileName(extension: String, fallbackPrefix: String = currentAssetType): String {
+        val safe = replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "$fallbackPrefix.$extension" }
         return if (safe.contains('.')) safe else "$safe.$extension"
     }
 
@@ -1033,25 +986,43 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
         return id == 0L || name == "默认分组"
     }
 
-    private fun buildRows(): List<AudioRow> {
+    private fun sortedRowGroups(): List<ReadAloudBgmGroup> {
         val tracksByGroup = tracks.groupBy { it.groupId }
-        val rowGroups = (listOf(ReadAloudBgmGroup(id = 0L, name = appCtx.getString(R.string.ra_cfg_default_group), assetType = currentAssetType, sortOrder = Int.MIN_VALUE)) + groups)
+        return (
+            listOf(
+                ReadAloudBgmGroup(
+                    id = 0L,
+                    name = appCtx.getString(R.string.ra_cfg_default_group),
+                    assetType = currentAssetType,
+                    sortOrder = Int.MIN_VALUE
+                )
+            ) + groups
+            )
             .distinctBy { it.id }
-            .filter { group -> group.id != 0L || tracksByGroup.containsKey(0L) || tracks.isEmpty() }
+            .filter { group -> group.id != 0L || tracksByGroup.containsKey(0L) }
             .sortedWith(compareBy<ReadAloudBgmGroup> { it.sortOrder }.thenBy { it.id })
+    }
+
+    private fun syncExpandedGroups() {
+        val rowGroups = sortedRowGroups()
         if (!expandedGroupsInitialized) {
-            expandedGroupIds.clear()
-            expandedGroupIds.addAll(rowGroups.filterNot { it.isDefaultGroup() }.map { it.id })
+            expandedGroupIds = rowGroups.filterNot { it.isDefaultGroup() }.mapTo(linkedSetOf()) { it.id }
             expandedGroupsInitialized = true
         } else {
-            expandedGroupIds.retainAll(rowGroups.map { it.id }.toSet())
+            val validGroupIds = rowGroups.mapTo(hashSetOf()) { it.id }
+            expandedGroupIds = expandedGroupIds.filterTo(linkedSetOf()) { it in validGroupIds }
         }
+    }
+
+    private fun buildRows(): List<ReadAloudAudioRow> {
+        val tracksByGroup = tracks.groupBy { it.groupId }
+        val rowGroups = sortedRowGroups()
         return buildList {
             rowGroups.forEach { group ->
                 val groupTracks = tracksByGroup[group.id].orEmpty()
                 val expanded = group.id in expandedGroupIds
                 add(
-                    AudioRow.GroupHeader(
+                    ReadAloudAudioRow.GroupHeader(
                         group = group,
                         count = groupTracks.size,
                         selectedCount = groupTracks.count { it.id in selectedIds },
@@ -1060,7 +1031,7 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                 )
                 if (expanded) {
                     groupTracks.forEach { track ->
-                        add(AudioRow.TrackItem(track))
+                        add(ReadAloudAudioRow.TrackItem(track))
                     }
                 }
             }
@@ -1068,189 +1039,48 @@ class ReadAloudBgmManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun toggleGroup(groupId: Long) {
-        if (!expandedGroupIds.add(groupId)) {
-            expandedGroupIds.remove(groupId)
+        expandedGroupIds = if (groupId in expandedGroupIds) {
+            expandedGroupIds - groupId
+        } else {
+            expandedGroupIds + groupId
         }
-        adapter.submit(buildRows())
+    }
+
+    private fun toggleTrackSelection(id: Long) {
+        selectedIds = if (id in selectedIds) {
+            selectedIds - id
+        } else {
+            selectedIds + id
+        }
+    }
+
+    private fun toggleSelectAll() {
+        if (tracks.isEmpty()) return
+        selectedIds = if (selectedIds.size == tracks.size) {
+            emptySet()
+        } else {
+            tracks.mapTo(linkedSetOf()) { it.id }
+        }
+    }
+
+    private fun invertSelection() {
+        if (tracks.isEmpty()) return
+        selectedIds = tracks.mapNotNullTo(linkedSetOf()) { track ->
+            track.id.takeIf { it !in selectedIds }
+        }
     }
 
     private fun toggleGroupSelection(groupId: Long) {
         val ids = tracks.filter { it.groupId == groupId }.map { it.id }
         if (ids.isEmpty()) return
-        if (ids.all { it in selectedIds }) {
-            selectedIds.removeAll(ids.toSet())
+        selectedIds = if (ids.all { it in selectedIds }) {
+            selectedIds - ids.toSet()
         } else {
-            selectedIds.addAll(ids)
-        }
-        load()
-    }
-
-    private sealed class AudioRow {
-        data class GroupHeader(
-            val group: ReadAloudBgmGroup,
-            val count: Int,
-            val selectedCount: Int,
-            val expanded: Boolean
-        ) : AudioRow()
-
-        data class TrackItem(val track: ReadAloudBgmTrack) : AudioRow()
-    }
-
-    private inner class BgmAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        private var items: List<AudioRow> = emptyList()
-
-        fun submit(value: List<AudioRow>) {
-            items = value
-            notifyDataSetChanged()
-        }
-
-        override fun getItemViewType(position: Int): Int {
-            return when (items[position]) {
-                is AudioRow.GroupHeader -> VIEW_TYPE_GROUP
-                is AudioRow.TrackItem -> VIEW_TYPE_TRACK
-            }
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            if (viewType == VIEW_TYPE_GROUP) {
-                val root = LinearLayout(parent.context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(10.dpToPx(), 10.dpToPx(), 10.dpToPx(), 10.dpToPx())
-                    background = UiCorner.actionSelector(
-                        parent.context.themeMutedColorOrDefault(),
-                        parent.context.themeCardColorOrDefault(),
-                        UiCorner.actionRadius(parent.context)
-                    )
-                }
-                val title = TextView(parent.context).apply {
-                    textSize = 14f
-                    setTextColor(primaryTextColor)
-                    typeface = uiTypeface()
-                }
-                val sub = TextView(parent.context).apply {
-                    textSize = 12f
-                    setTextColor(secondaryTextColor)
-                    typeface = uiTypeface()
-                }
-                root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                root.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = 3.dpToPx()
-                })
-                root.layoutParams = RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    bottomMargin = 8.dpToPx()
-                }
-                return GroupHolder(root, title, sub)
-            }
-            val root = LinearLayout(parent.context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(18.dpToPx(), 12.dpToPx(), 14.dpToPx(), 12.dpToPx())
-                background = UiCorner.actionSelector(
-                    parent.context.themeCardColorOrDefault(),
-                    parent.context.themeMutedColorOrDefault(),
-                    UiCorner.panelRadius(parent.context)
-                )
-            }
-            val title = TextView(parent.context).apply {
-                textSize = 15f
-                setTextColor(primaryTextColor)
-                typeface = uiTypeface()
-            }
-            val sub = TextView(parent.context).apply {
-                textSize = 12f
-                setTextColor(secondaryTextColor)
-                typeface = uiTypeface()
-                gravity = Gravity.START
-            }
-            root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            root.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = 4.dpToPx()
-            })
-            root.layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                leftMargin = 16.dpToPx()
-                bottomMargin = 10.dpToPx()
-            }
-            return TrackHolder(root, title, sub)
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            when (val row = items[position]) {
-                is AudioRow.GroupHeader -> (holder as GroupHolder).bind(row)
-                is AudioRow.TrackItem -> (holder as TrackHolder).bind(row.track)
-            }
-        }
-    }
-
-    private inner class GroupHolder(
-        itemView: View,
-        private val title: TextView,
-        private val sub: TextView
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun bind(row: AudioRow.GroupHeader) {
-            val arrow = if (row.expanded) "▼" else "▶"
-            title.text = "$arrow ${row.group.displayName()}"
-            sub.text = buildList {
-                add(appCtx.getString(R.string.ra_cfg_text, row.count, currentAssetLabel))
-                if (row.selectedCount > 0) add(appCtx.getString(R.string.ra_cfg_selected, row.selectedCount))
-            }.joinToString(" · ")
-            itemView.setOnClickListener { toggleGroup(row.group.id) }
-            itemView.setOnLongClickListener {
-                toggleGroupSelection(row.group.id)
-                true
-            }
-        }
-    }
-
-    private inner class TrackHolder(
-        itemView: View,
-        private val title: TextView,
-        private val sub: TextView
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun bind(track: ReadAloudBgmTrack) {
-            val selected = track.id in selectedIds
-            title.text = if (selected) "✓ ${track.displayName()}" else track.displayName()
-            sub.text = buildList {
-                add(groupName(track.groupId))
-                add(track.assetTypeLabel())
-                if (track.tags.isNotBlank()) add(track.tags)
-                add(appCtx.getString(R.string.ra_cfg_volume, (track.defaultVolume * 100).toInt().coerceIn(0, 100)))
-                if (track.durationMs > 0) add("${track.durationMs / 1000}s")
-            }.joinToString(" · ")
-            itemView.setOnClickListener {
-                if (selectedIds.isNotEmpty()) {
-                    toggle(track.id)
-                } else {
-                    showTrackActions(track)
-                }
-            }
-            itemView.setOnLongClickListener {
-                toggle(track.id)
-                true
-            }
-        }
-
-        private fun toggle(id: Long) {
-            if (!selectedIds.add(id)) selectedIds.remove(id)
-            load()
+            selectedIds + ids
         }
     }
 
     companion object {
-        private const val MENU_IMPORT = 1
-        private const val MENU_EXPORT_PACKAGE = 2
-        private const val MENU_ADD_GROUP = 3
-        private const val MENU_MANAGE_GROUPS = 4
-        private const val VIEW_TYPE_GROUP = 1
-        private const val VIEW_TYPE_TRACK = 2
         private const val MAX_AUDIO_PACKAGE_CONFIG_BYTES = 1024 * 1024
         private val supportedAudioExtensions = setOf("mp3", "wav", "m4a", "aac", "ogg", "flac")
     }

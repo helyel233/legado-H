@@ -1,91 +1,311 @@
 package io.legado.app.ui.main.ai
 
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
+import android.view.View
+import android.widget.ImageView
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
+import com.bumptech.glide.Glide
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.base.adapter.ItemViewHolder
-import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.AiGeneratedImage
 import io.legado.app.data.entities.AiImageGroup
-import io.legado.app.databinding.ActivityAiImageGalleryBinding
-import io.legado.app.databinding.ItemAiGeneratedImageBinding
 import io.legado.app.help.ai.AiImageGalleryManager
 import io.legado.app.help.ai.AiImageGalleryManager.GalleryFilter
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppPackageManageActionButton
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyUiLabelStyle
-import io.legado.app.lib.theme.applyUiSectionTitleStyle
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
-class AiImageGalleryActivity : BaseActivity<ActivityAiImageGalleryBinding>() {
+class AiImageGalleryActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityAiImageGalleryBinding::inflate)
-    private val adapter by lazy { Adapter() }
-    private val selectedIds = linkedSetOf<String>()
-    private var currentFilter: GalleryFilter = GalleryFilter.ALL
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
+
+    private var searchQuery by mutableStateOf("")
+    private var groups by mutableStateOf<List<AiImageGroup>>(emptyList())
+    private var images by mutableStateOf<List<AiGeneratedImage>>(emptyList())
+    private var selectedIds by mutableStateOf<Set<String>>(emptySet())
+    private var currentFilter by mutableStateOf<GalleryFilter>(GalleryFilter.ALL)
     private var fixedBookKey: String = ""
     private var fixedTitle: String = ""
+    private var reloadJob: Job? = null
+    @Volatile
+    private var cleanedExpiredOnce = false
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
         fixedBookKey = intent.getStringExtra(EXTRA_BOOK_KEY).orEmpty()
         fixedTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         if (fixedBookKey.isNotBlank()) {
             currentFilter = GalleryFilter.BOOK(fixedBookKey)
         }
-        binding.titleBar.title = fixedTitle.ifBlank { getString(R.string.ai_image_gallery) }
-        binding.etSearch.background = UiCorner.panelRounded(
-            this,
-            themeCardColorOrDefault(),
-            UiCorner.actionRadius(this)
-        )
-        binding.etSearch.doAfterTextChanged { reload() }
-        binding.recyclerView.layoutManager = GridLayoutManager(this, 2)
-        binding.recyclerView.adapter = adapter
-        (binding.recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        binding.recyclerView.setPadding(10.dpToPx(), 0, 10.dpToPx(), 16.dpToPx())
-        val actionBackground = UiCorner.actionSelector(
-            themeCardColorOrDefault(),
-            themeMutedColorOrDefault(),
-            UiCorner.actionRadius(this)
-        )
-        listOf(
-            binding.btnBatchSelectAll,
-            binding.btnBatchGroup,
-            binding.btnBatchDelete,
-            binding.btnBatchCancel
-        ).forEach {
-            it.background = actionBackground
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                AppManagementScaffold(
+                    title = fixedTitle.ifBlank { getString(R.string.ai_image_gallery) },
+                    selectedCount = selectedIds.size,
+                    totalCount = images.size,
+                    searchQuery = searchQuery,
+                    searchHint = getString(R.string.search),
+                    onSearchChange = {
+                        searchQuery = it
+                        reload(debounceMs = 150L)
+                    },
+                    bottomActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.ai_image_group),
+                            onClick = ::showBatchGroupDialog
+                        ),
+                        AppManagementAction(
+                            text = getString(R.string.cancel),
+                            onClick = ::clearSelection
+                        ),
+                        AppManagementAction(
+                            text = getString(R.string.delete),
+                            danger = true,
+                            onClick = ::confirmBatchDelete
+                        )
+                    ),
+                    onBack = ::finish,
+                    onSelectAll = ::selectAllVisibleImages,
+                    onInvertSelection = ::invertSelection
+                ) { palette ->
+                    val badgeCorner = palette.miuix.actionRadius ?: 10.dp
+                    val innerRadius = (with(LocalDensity.current) { palette.settings.panelRadiusPx.toDp() } - 4.dp)
+                        .coerceAtLeast(6.dp)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppPackageManageActionButton(
+                                text = getString(R.string.ai_image_gallery_all),
+                                palette = palette.miuix,
+                                selected = currentFilter == GalleryFilter.ALL,
+                                onClick = { selectFilter(GalleryFilter.ALL) }
+                            )
+                            AppPackageManageActionButton(
+                                text = getString(R.string.ai_image_gallery_temporary),
+                                palette = palette.miuix,
+                                selected = currentFilter == GalleryFilter.TEMPORARY,
+                                onClick = { selectFilter(GalleryFilter.TEMPORARY) }
+                            )
+                            AppPackageManageActionButton(
+                                text = getString(R.string.favorites),
+                                palette = palette.miuix,
+                                selected = currentFilter == GalleryFilter.FAVORITE,
+                                onClick = { selectFilter(GalleryFilter.FAVORITE) }
+                            )
+                            if (fixedBookKey.isNotBlank()) {
+                                val bookFilter = GalleryFilter.BOOK(fixedBookKey)
+                                AppPackageManageActionButton(
+                                    text = appCtx.getString(R.string.ai_ui_this_book),
+                                    palette = palette.miuix,
+                                    selected = currentFilter == bookFilter,
+                                    onClick = { selectFilter(bookFilter) }
+                                )
+                            }
+                            val charFilter = GalleryFilter.SOURCE_TYPE(AiImageGalleryManager.SOURCE_TYPE_CHARACTER_AVATAR)
+                            AppPackageManageActionButton(
+                                text = appCtx.getString(R.string.ai_ui_character_images),
+                                palette = palette.miuix,
+                                selected = currentFilter == charFilter,
+                                onClick = { selectFilter(charFilter) }
+                            )
+                            groups.forEach { group ->
+                                val groupFilter = GalleryFilter.GROUP(group.id)
+                                AppPackageManageActionButton(
+                                    text = group.name,
+                                    palette = palette.miuix,
+                                    selected = currentFilter == groupFilter,
+                                    onClick = { selectFilter(groupFilter) }
+                                )
+                            }
+                        }
+                        if (images.isEmpty()) {
+                            ListStatePlaceholder(
+                                text = getString(R.string.ai_image_gallery_empty),
+                                textColor = palette.settings.secondaryText,
+                                accentColor = palette.settings.accent,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding(),
+                                contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(images, key = { it.id }) { item ->
+                                    val selected = item.id in selectedIds
+                                    AppManagementCard(
+                                        palette = palette,
+                                        insidePadding = PaddingValues(8.dp),
+                                        onClick = {
+                                            if (selectedIds.isNotEmpty()) {
+                                                toggleSelection(item)
+                                            } else {
+                                                val dialog = AiImagePreviewDialog(item.id).apply {
+                                                    setOnDismissListener { reload() }
+                                                }
+                                                showDialogFragment(dialog)
+                                            }
+                                        },
+                                        onLongClick = { toggleSelection(item) }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(174.dp)
+                                                .clip(RoundedCornerShape(innerRadius))
+                                        ) {
+                                            AndroidView(
+                                                factory = { ctx ->
+                                                    ImageView(ctx).apply {
+                                                        scaleType = ImageView.ScaleType.CENTER_CROP
+                                                        contentDescription = item.name
+                                                    }
+                                                },
+                                                update = { iv ->
+                                                    if (iv.tag != item.localPath) {
+                                                        iv.tag = item.localPath
+                                                        ImageLoader.load(iv.context, item.localPath)
+                                                            .error(R.drawable.image_loading_error)
+                                                            .into(iv)
+                                                    }
+                                                },
+                                                onRelease = { iv ->
+                                                    runCatching { Glide.with(iv).clear(iv) }
+                                                },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            Surface(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(8.dp),
+                                                shape = RoundedCornerShape(badgeCorner),
+                                                color = Color(palette.settings.row).copy(alpha = 0.9f)
+                                            ) {
+                                                Text(
+                                                    text = if (item.favorite) {
+                                                        getString(R.string.in_favorites)
+                                                    } else {
+                                                        getString(R.string.ai_image_gallery_temporary)
+                                                    },
+                                                    color = if (item.favorite) palette.settings.accent else palette.settings.primaryText,
+                                                    fontSize = 11.sp,
+                                                    fontFamily = palette.settings.bodyFontFamily,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                            if (selected) {
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopStart)
+                                                        .padding(8.dp),
+                                                    shape = RoundedCornerShape(badgeCorner),
+                                                    color = Color(palette.settings.row).copy(alpha = 0.92f)
+                                                ) {
+                                                    Text(
+                                                        text = "✓",
+                                                        color = palette.settings.accent,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = item.name,
+                                            color = palette.settings.primaryText,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = palette.settings.bodyFontFamily,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = buildImageSubtitle(item),
+                                            color = palette.settings.secondaryText,
+                                            fontSize = 12.sp,
+                                            fontFamily = palette.settings.bodyFontFamily,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        binding.btnBatchSelectAll.setOnClickListener { selectAllVisibleImages() }
-        binding.btnBatchGroup.setOnClickListener { showBatchGroupDialog() }
-        binding.btnBatchDelete.setOnClickListener { confirmBatchDelete() }
-        binding.btnBatchCancel.setOnClickListener { clearSelection() }
-        reload()
     }
 
     override fun onResume() {
@@ -93,126 +313,73 @@ class AiImageGalleryActivity : BaseActivity<ActivityAiImageGalleryBinding>() {
         reload()
     }
 
-    private fun reload() {
-        lifecycleScope.launch {
-            val query = binding.etSearch.text?.toString().orEmpty().trim()
+    private fun selectFilter(filter: GalleryFilter) {
+        currentFilter = filter
+        reload()
+    }
+
+    private fun reload(debounceMs: Long = 0L) {
+        reloadJob?.cancel()
+        val query = searchQuery.trim()
+        val filter = currentFilter
+        val shouldCleanup = !cleanedExpiredOnce
+        reloadJob = lifecycleScope.launch {
+            if (debounceMs > 0L) delay(debounceMs)
             val data = withContext(Dispatchers.IO) {
-                AiImageGalleryManager.cleanupExpiredTemporary()
-                val groups = AiImageGalleryManager.listGroups()
-                val images = when {
+                if (shouldCleanup) {
+                    AiImageGalleryManager.cleanupExpiredTemporary()
+                    cleanedExpiredOnce = true
+                }
+                val loadedGroups = AiImageGalleryManager.listGroups()
+                val loadedImages = when {
                     query.isNotBlank() -> AiImageGalleryManager.listImages(GalleryFilter.SEARCH(query))
                         .let { list -> if (fixedBookKey.isBlank()) list else list.filter { it.bookKey == fixedBookKey } }
-                    else -> AiImageGalleryManager.listImages(currentFilter)
+                    else -> AiImageGalleryManager.listImages(filter)
                 }
-                groups to images
+                loadedGroups to loadedImages
             }
-            selectedIds.retainAll(data.second.map { it.id }.toSet())
-            renderFilters(data.first)
-            adapter.setItems(data.second)
-            binding.recyclerView.isVisible = data.second.isNotEmpty()
-            binding.tvEmpty.isVisible = data.second.isEmpty()
-            updateBatchBar()
+            groups = data.first
+            images = data.second
+            val validIds = data.second.mapTo(hashSetOf()) { it.id }
+            selectedIds = selectedIds.filterTo(linkedSetOf()) { it in validIds }
         }
-    }
-
-    private fun renderFilters(groups: List<AiImageGroup>) {
-        binding.filterContainer.removeAllViews()
-        addFilterChip(getString(R.string.ai_image_gallery_all), currentFilter == GalleryFilter.ALL) {
-            currentFilter = GalleryFilter.ALL
-            reload()
-        }
-        addFilterChip(getString(R.string.ai_image_gallery_temporary), currentFilter == GalleryFilter.TEMPORARY) {
-            currentFilter = GalleryFilter.TEMPORARY
-            reload()
-        }
-        addFilterChip(getString(R.string.favorites), currentFilter == GalleryFilter.FAVORITE) {
-            currentFilter = GalleryFilter.FAVORITE
-            reload()
-        }
-        if (fixedBookKey.isNotBlank()) {
-            addFilterChip(appCtx.getString(R.string.ai_ui_this_book), currentFilter == GalleryFilter.BOOK(fixedBookKey)) {
-                currentFilter = GalleryFilter.BOOK(fixedBookKey)
-                reload()
-            }
-        }
-        addFilterChip(appCtx.getString(R.string.ai_ui_character_images), currentFilter == GalleryFilter.SOURCE_TYPE(AiImageGalleryManager.SOURCE_TYPE_CHARACTER_AVATAR)) {
-            currentFilter = GalleryFilter.SOURCE_TYPE(AiImageGalleryManager.SOURCE_TYPE_CHARACTER_AVATAR)
-            reload()
-        }
-        groups.forEach { group ->
-            addFilterChip(group.name, currentFilter == GalleryFilter.GROUP(group.id)) {
-                currentFilter = GalleryFilter.GROUP(group.id)
-                reload()
-            }
-        }
-    }
-
-    private fun addFilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
-        val chip = TextView(this).apply {
-            this.text = text
-            minHeight = 34.dpToPx()
-            minWidth = 64.dpToPx()
-            gravity = android.view.Gravity.CENTER
-            setPadding(14.dpToPx(), 0, 14.dpToPx(), 0)
-            typeface = uiTypeface()
-            setTextColor(if (selected) accentColor else secondaryTextColor)
-            background = UiCorner.actionSelector(
-                if (selected) {
-                    this@AiImageGalleryActivity.themeCardColorOrDefault()
-                } else {
-                    this@AiImageGalleryActivity.themeMutedColorOrDefault()
-                },
-                this@AiImageGalleryActivity.themeCardColorOrDefault(),
-                UiCorner.actionRadius(this@AiImageGalleryActivity)
-            )
-            setOnClickListener { onClick() }
-        }
-        binding.filterContainer.addView(chip, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            marginEnd = 8.dpToPx()
-        })
     }
 
     private fun toggleSelection(image: AiGeneratedImage) {
-        if (!selectedIds.add(image.id)) {
-            selectedIds.remove(image.id)
+        selectedIds = if (image.id in selectedIds) {
+            selectedIds - image.id
+        } else {
+            selectedIds + image.id
         }
-        adapter.notifyDataSetChanged()
-        updateBatchBar()
     }
 
     private fun clearSelection() {
-        selectedIds.clear()
-        adapter.notifyDataSetChanged()
-        updateBatchBar()
+        selectedIds = emptySet()
     }
 
     private fun selectAllVisibleImages() {
-        val ids = adapter.getItems().map { it.id }
-        if (ids.isEmpty()) return
-        selectedIds.addAll(ids)
-        adapter.notifyDataSetChanged()
-        updateBatchBar()
+        if (images.isEmpty()) return
+        selectedIds = images.mapTo(linkedSetOf()) { it.id }
     }
 
-    private fun updateBatchBar() {
-        binding.batchBar.isVisible = selectedIds.isNotEmpty()
-        binding.tvBatchCount.text = appCtx.getString(R.string.ai_ui_selected, selectedIds.size)
+    private fun invertSelection() {
+        if (images.isEmpty()) return
+        selectedIds = images.mapNotNullTo(linkedSetOf()) { item ->
+            item.id.takeIf { it !in selectedIds }
+        }
     }
 
     private fun showBatchGroupDialog() {
         val ids = selectedIds.toList()
         if (ids.isEmpty()) return
         lifecycleScope.launch {
-            val groups = withContext(Dispatchers.IO) { AiImageGalleryManager.listGroups() }
-            val labels: List<CharSequence> = groups.map { it.name } + getString(R.string.ai_image_new_group)
+            val currentGroups = withContext(Dispatchers.IO) { AiImageGalleryManager.listGroups() }
+            val labels: List<CharSequence> = currentGroups.map { it.name } + getString(R.string.ai_image_new_group)
             showComposeChoiceListDialog(
                 title = getString(R.string.ai_image_favorite_to),
                 labels = labels
             ) { index ->
-                val group = groups.getOrNull(index)
+                val group = currentGroups.getOrNull(index)
                 if (group != null) {
                     moveSelectedToGroup(ids, group.id)
                 } else {
@@ -229,8 +396,12 @@ class AiImageGalleryActivity : BaseActivity<ActivityAiImageGalleryBinding>() {
             onPositive = { raw ->
                 val name = raw.trim()
                 if (name.isNotBlank()) {
-                    val groupId = AiImageGalleryManager.createGroup(name).id
-                    moveSelectedToGroup(ids, groupId)
+                    lifecycleScope.launch {
+                        val groupId = withContext(Dispatchers.IO) {
+                            AiImageGalleryManager.createGroup(name).id
+                        }
+                        moveSelectedToGroup(ids, groupId)
+                    }
                 }
             }
         )
@@ -264,73 +435,6 @@ class AiImageGalleryActivity : BaseActivity<ActivityAiImageGalleryBinding>() {
                 }
             }
         )
-    }
-
-    private inner class Adapter :
-        RecyclerAdapter<AiGeneratedImage, ItemAiGeneratedImageBinding>(this@AiImageGalleryActivity) {
-
-        override fun getViewBinding(parent: ViewGroup): ItemAiGeneratedImageBinding {
-            return ItemAiGeneratedImageBinding.inflate(inflater, parent, false).apply {
-                root.radius = UiCorner.scaledDp(14f)
-                root.cardElevation = 0f
-            }
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemAiGeneratedImageBinding,
-            item: AiGeneratedImage,
-            payloads: MutableList<Any>
-        ) = binding.run {
-            val selected = item.id in selectedIds
-            root.setCardBackgroundColor(
-                if (selected) root.context.themeMutedColorOrDefault() else root.context.themeCardColorOrDefault()
-            )
-            ImageLoader.load(this@AiImageGalleryActivity, item.localPath)
-                .error(R.drawable.image_loading_error)
-                .into(ivImage)
-            tvName.text = item.name
-            tvPrompt.text = buildImageSubtitle(item)
-            tvState.text = if (item.favorite) getString(R.string.in_favorites) else getString(R.string.ai_image_gallery_temporary)
-            tvSelected.isVisible = selected
-            tvSelected.setTextColor(accentColor)
-            tvSelected.background = UiCorner.actionSelector(
-                this@AiImageGalleryActivity.themeCardColorOrDefault(),
-                this@AiImageGalleryActivity.themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@AiImageGalleryActivity)
-            )
-            tvName.applyUiSectionTitleStyle(this@AiImageGalleryActivity)
-            tvPrompt.applyUiLabelStyle(this@AiImageGalleryActivity)
-            tvState.applyUiLabelStyle(this@AiImageGalleryActivity)
-            tvPrompt.setTextColor(secondaryTextColor)
-            tvState.setTextColor(if (item.favorite) accentColor else primaryTextColor)
-            tvState.background = UiCorner.actionSelector(
-                this@AiImageGalleryActivity.themeCardColorOrDefault(),
-                this@AiImageGalleryActivity.themeMutedColorOrDefault(),
-                UiCorner.actionRadius(this@AiImageGalleryActivity)
-            )
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemAiGeneratedImageBinding) {
-            holder.itemView.setOnClickListener {
-                getItem(holder.bindingAdapterPosition - getHeaderCount())?.let { image ->
-                    if (selectedIds.isNotEmpty()) {
-                        toggleSelection(image)
-                    } else {
-                        val dialog = AiImagePreviewDialog(image.id).apply {
-                            setOnDismissListener { reload() }
-                        }
-                        showDialogFragment(dialog)
-                    }
-                }
-            }
-            holder.itemView.setOnLongClickListener {
-                getItem(holder.bindingAdapterPosition - getHeaderCount())?.let { image ->
-                    toggleSelection(image)
-                }
-                true
-            }
-        }
     }
 
     private fun buildImageSubtitle(item: AiGeneratedImage): String {

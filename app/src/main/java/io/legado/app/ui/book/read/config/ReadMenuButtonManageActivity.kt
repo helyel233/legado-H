@@ -1,46 +1,77 @@
 package io.legado.app.ui.book.read.config
 
-import android.graphics.Color
-import android.content.Intent
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadMenuCustomButton
-import io.legado.app.databinding.ActivityThemeManageBinding
-import io.legado.app.databinding.ItemThemePackageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.applyUiLabelStyle
-import io.legado.app.lib.theme.applyUiSectionTitleStyle
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
-import io.legado.app.ui.book.read.ReadMenuButtonIconHelper
 import io.legado.app.ui.book.read.ReadMenuButtonConfig
+import io.legado.app.ui.book.read.ReadMenuButtonIconHelper
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementCard
+import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppManagementScaffold
+import io.legado.app.ui.widget.compose.AppPackageManageActionButton
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoSegmentedControl
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.LocalAppManagementGlassSignature
+import io.legado.app.ui.widget.compose.SegmentedControlTone
+import io.legado.app.ui.widget.compose.SegmentedOption
+import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
-import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
@@ -48,22 +79,29 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.readText
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import splitties.init.appCtx
 
-class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
-    ItemTouchCallback.Callback {
+class ReadMenuButtonManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
-    private val adapter = ButtonAdapter()
-    private var layout = ReadMenuButtonConfig.defaultLayout()
-    private var rowIndex = 0
-    private var customButtons: Map<Long, ReadMenuCustomButton> = emptyMap()
-    private var rowOrderDirty = false
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
+
+    private var layout by mutableStateOf(ReadMenuButtonConfig.defaultLayout())
+    private var rowIndex by mutableIntStateOf(0)
+    private var customButtons by mutableStateOf<Map<Long, ReadMenuCustomButton>>(emptyMap())
     private var pendingIconRequest: IconRequest? = null
+    private var loadJob: Job? = null
 
     private val editCustomButton = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -128,8 +166,217 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        initView()
-        load()
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        composeView.setContent {
+            LegadoComposeTheme {
+                val activeRow = currentRow()
+                val lazyListState = rememberLazyListState()
+                var orderedRow by remember {
+                    mutableStateOf(activeRow, referentialEqualityPolicy())
+                }
+                LaunchedEffect(rowIndex, layout) {
+                    orderedRow = currentRow()
+                }
+                val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+                    orderedRow = orderedRow.toMutableList().apply {
+                        add(to.index, removeAt(from.index))
+                    }
+                }
+
+                AppManagementScaffold(
+                    title = getString(R.string.read_menu_button_manage),
+                    selectedCount = 0,
+                    totalCount = 0,
+                    topActions = listOf(
+                        AppManagementAction(
+                            text = getString(R.string.more_menu),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(
+                                        text = getString(R.string.reset),
+                                        danger = true,
+                                        onClick = ::resetLayout
+                                    )
+                                )
+                            }
+                        )
+                    ),
+                    onBack = ::finish
+                ) { palette ->
+                    val tintColor = palette.settings.primaryText.toArgb()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                    ) {
+                        LegadoSegmentedControl(
+                            options = listOf(
+                                SegmentedOption(value = 0, label = getString(R.string.read_menu_first_row)),
+                                SegmentedOption(value = 1, label = getString(R.string.read_menu_second_row))
+                            ),
+                            selectedValue = rowIndex,
+                            palette = palette.miuix,
+                            onSelected = { next ->
+                                if (rowIndex != next) {
+                                    rowIndex = next
+                                }
+                            },
+                            tone = SegmentedControlTone.SurfaceThumb,
+                            fontSize = 14.sp,
+                            glassSignature = LocalAppManagementGlassSignature.current,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            text = getString(R.string.read_menu_button_summary),
+                            color = palette.settings.secondaryText,
+                            fontSize = 13.sp,
+                            fontFamily = palette.settings.bodyFontFamily,
+                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                        if (orderedRow.isEmpty()) {
+                            ListStatePlaceholder(
+                                text = getString(R.string.empty),
+                                textColor = palette.settings.secondaryText,
+                                accentColor = palette.settings.accent,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            AppManagementLazyColumn(
+                                palette = palette,
+                                state = lazyListState,
+                                modifier = Modifier.weight(1f),
+                                contentPadding = AppLayoutTokens.pageContentPadding(top = 4.dp, bottom = 8.dp)
+                            ) {
+                                items(
+                                    items = orderedRow,
+                                    key = { "${it.type}:${it.id}" },
+                                    contentType = { "readMenuButton" }
+                                ) { ref ->
+                                    val customIconPath = ref.id.toLongOrNull()?.let { customButtons[it]?.iconPath }
+                                    ReorderableItem(reorderState, key = "${ref.type}:${ref.id}") {
+                                        AppManagementCard(palette = palette) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_drag_handle),
+                                                    contentDescription = stringResource(R.string.sort),
+                                                    tint = palette.settings.secondaryText,
+                                                    modifier = Modifier
+                                                        .padding(end = 8.dp)
+                                                        .size(22.dp)
+                                                        .draggableHandle(onDragStopped = {
+                                                            if (orderedRow != currentRow()) {
+                                                                saveCurrentRow(orderedRow)
+                                                            }
+                                                        })
+                                                )
+                                                AndroidView(
+                                                    factory = { ctx ->
+                                                        ImageView(ctx).apply {
+                                                            scaleType = ImageView.ScaleType.FIT_CENTER
+                                                        }
+                                                    },
+                                                    update = { iv ->
+                                                        val tagKey = Triple(ref, customIconPath, tintColor)
+                                                        if (iv.tag != tagKey) {
+                                                            iv.tag = tagKey
+                                                            iv.setImageDrawable(
+                                                                ReadMenuButtonIconHelper.drawable(
+                                                                    iv.context,
+                                                                    ref,
+                                                                    buttonIconRes(ref),
+                                                                    customIconPath
+                                                                )
+                                                            )
+                                                            iv.setColorFilter(tintColor)
+                                                        }
+                                                    },
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clickable { showIconOptions(ref) }
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = buttonTitle(ref),
+                                                        color = palette.settings.primaryText,
+                                                        fontSize = 15.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontFamily = palette.settings.bodyFontFamily,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val sourceText = if (ref.type == ReadMenuButtonConfig.TYPE_CUSTOM) {
+                                                        getString(R.string.read_menu_custom_button)
+                                                    } else {
+                                                        getString(R.string.read_menu_builtin_button)
+                                                    }
+                                                    val rowText = getString(
+                                                        if (rowIndex == 0) R.string.read_menu_first_row
+                                                        else R.string.read_menu_second_row
+                                                    )
+                                                    Text(
+                                                        text = "$sourceText · $rowText",
+                                                        color = palette.settings.secondaryText,
+                                                        fontSize = 12.sp,
+                                                        fontFamily = palette.settings.bodyFontFamily,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(top = AppLayoutTokens.TextMetaSpacing)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                AppPackageManageActionButton(
+                                                    text = getString(
+                                                        if (rowIndex == 0) R.string.read_menu_move_to_second
+                                                        else R.string.read_menu_move_to_first
+                                                    ),
+                                                    palette = palette.miuix,
+                                                    onClick = { moveToOtherRow(ref) }
+                                                )
+                                                if (ref.type == ReadMenuButtonConfig.TYPE_CUSTOM) {
+                                                    AppPackageManageActionButton(
+                                                        text = getString(R.string.edit),
+                                                        palette = palette.miuix,
+                                                        onClick = {
+                                                            ref.id.toLongOrNull()?.let { openCustomButtonEdit(it) }
+                                                        }
+                                                    )
+                                                }
+                                                AppPackageManageActionButton(
+                                                    text = getString(R.string.delete),
+                                                    palette = palette.miuix,
+                                                    onClick = { deleteButton(ref) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LegadoMiuixActionButton(
+                            text = getString(R.string.read_menu_add_button),
+                            palette = palette.miuix,
+                            onClick = ::showAddButtonDialog,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -137,80 +384,16 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         load()
     }
 
-    private fun initView() = binding.run {
-        titleBar.title = getString(R.string.read_menu_button_manage)
-        tabBar.background = UiCorner.opaqueRounded(
-            themeMutedColorOrDefault(),
-            UiCorner.panelRadius(this@ReadMenuButtonManageActivity)
-        )
-        listOf(btnDay, btnNight).forEach {
-            it.background = UiCorner.actionSelector(
-                Color.TRANSPARENT,
-                themeCardColorOrDefault(),
-                UiCorner.actionRadius(this@ReadMenuButtonManageActivity)
-            )
-        }
-        btnDay.text = getString(R.string.read_menu_first_row)
-        btnNight.text = getString(R.string.read_menu_second_row)
-        btnAdd.text = getString(R.string.read_menu_add_button)
-        btnAdd.background = UiCorner.actionSelector(
-            themeCardColorOrDefault(),
-            themeMutedColorOrDefault(),
-            UiCorner.actionRadius(this@ReadMenuButtonManageActivity)
-        )
-        btnAdd.setOnClickListener { showAddButtonDialog() }
-        tvSummary.applyUiLabelStyle(this@ReadMenuButtonManageActivity)
-        tvSummary.setTextColor(secondaryTextColor)
-        recyclerView.layoutManager = LinearLayoutManager(this@ReadMenuButtonManageActivity)
-        recyclerView.adapter = adapter
-        (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        ItemTouchHelper(ItemTouchCallback(this@ReadMenuButtonManageActivity).apply {
-            isCanDrag = true
-        }).attachToRecyclerView(recyclerView)
-        btnDay.setOnClickListener {
-            if (rowIndex != 0) {
-                rowIndex = 0
-                load()
-            }
-        }
-        btnNight.setOnClickListener {
-            if (rowIndex != 1) {
-                rowIndex = 1
-                load()
-            }
-        }
-        root.applyUiBodyTypefaceDeep(this@ReadMenuButtonManageActivity.uiTypeface())
-        updateTabs()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_RESET, 0, R.string.reset).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return true
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            MENU_RESET -> {
-                resetLayout()
-                true
-            }
-            else -> super.onCompatOptionsItemSelected(item)
-        }
-    }
-
     private fun load() {
-        layout = ReadMenuButtonConfig.load(this)
-        customButtons = appDb.readMenuCustomButtonDao.all().associateBy { it.id }
-        adapter.items = currentRow()
-        binding.tvSummary.text = getString(R.string.read_menu_button_summary)
-        updateTabs()
-    }
-
-    private fun updateTabs() = binding.run {
-        btnDay.isSelected = rowIndex == 0
-        btnNight.isSelected = rowIndex == 1
-        btnDay.setTextColor(if (rowIndex == 0) accentColor else primaryTextColor)
-        btnNight.setTextColor(if (rowIndex == 1) accentColor else primaryTextColor)
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            val (loadedLayout, loadedCustomButtons) = withContext(Dispatchers.IO) {
+                ReadMenuButtonConfig.load(this@ReadMenuButtonManageActivity) to
+                    appDb.readMenuCustomButtonDao.all().associateBy { it.id }
+            }
+            layout = loadedLayout
+            customButtons = loadedCustomButtons
+        }
     }
 
     private fun currentRow(): List<ReadMenuButtonConfig.ButtonRef> {
@@ -225,14 +408,12 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }
         ReadMenuButtonConfig.save(this, layout)
         notifyReadMenuChanged()
-        adapter.items = currentRow()
     }
 
     private fun saveLayout(newLayout: ReadMenuButtonConfig.ButtonLayout) {
         layout = newLayout
         ReadMenuButtonConfig.save(this, layout)
         notifyReadMenuChanged()
-        adapter.items = currentRow()
     }
 
     private fun notifyReadMenuChanged() {
@@ -290,11 +471,20 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun addButton(ref: ReadMenuButtonConfig.ButtonRef) {
-        load()
-        val row = currentRow().toMutableList()
-        if (row.any { it.type == ref.type && it.id == ref.id }) return
-        row.add(ref)
-        saveCurrentRow(row)
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            val (loadedLayout, loadedCustomButtons) = withContext(Dispatchers.IO) {
+                ReadMenuButtonConfig.load(this@ReadMenuButtonManageActivity) to
+                    appDb.readMenuCustomButtonDao.all().associateBy { it.id }
+            }
+            layout = loadedLayout
+            customButtons = loadedCustomButtons
+            val row = currentRow().toMutableList()
+            if (row.none { it.type == ref.type && it.id == ref.id }) {
+                row.add(ref)
+                saveCurrentRow(row)
+            }
+        }
     }
 
     private fun builtinCandidates(): List<ReadMenuButtonConfig.ButtonRef> {
@@ -393,10 +583,11 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
             toastOnUi(R.string.wrong_format)
             return
         }
-        lifecycleScope.launch {
-            val importedIds = withContext(Dispatchers.IO) {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            val (importedIds, loadedLayout, loadedCustomButtons) = withContext(Dispatchers.IO) {
                 var order = (appDb.readMenuCustomButtonDao.maxOrder() ?: 0) + 1
-                buttons.mapNotNull { imported ->
+                val ids = buttons.mapNotNull { imported ->
                     val normalized = imported.copy(
                         id = 0L,
                         name = imported.name.trim(),
@@ -409,12 +600,18 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                         appDb.readMenuCustomButtonDao.insert(normalized)
                     }
                 }
+                Triple(
+                    ids,
+                    ReadMenuButtonConfig.load(this@ReadMenuButtonManageActivity),
+                    appDb.readMenuCustomButtonDao.all().associateBy { it.id }
+                )
             }
             if (importedIds.isEmpty()) {
                 toastOnUi(R.string.wrong_format)
                 return@launch
             }
-            load()
+            layout = loadedLayout
+            customButtons = loadedCustomButtons
             val row = currentRow().toMutableList()
             importedIds.forEach { id ->
                 val ref = ReadMenuButtonConfig.ButtonRef(ReadMenuButtonConfig.TYPE_CUSTOM, id.toString())
@@ -471,6 +668,7 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     withContext(Dispatchers.IO) {
                         appDb.readMenuCustomButtonDao.delete(button)
                     }
+                    customButtons = customButtons - button.id
                     val first = layout.firstRow.filterNot { it.type == ref.type && it.id == ref.id }
                     val second = layout.secondRow.filterNot { it.type == ref.type && it.id == ref.id }
                     saveLayout(ReadMenuButtonConfig.ButtonLayout(first, second))
@@ -514,21 +712,9 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         )
     }
 
-    override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-        val moved = adapter.moveItem(srcPosition, targetPosition)
-        if (moved) rowOrderDirty = true
-        return moved
-    }
-
-    override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-        if (!rowOrderDirty) return
-        rowOrderDirty = false
-        saveCurrentRow(adapter.items)
-    }
-
     private fun showIconOptions(ref: ReadMenuButtonConfig.ButtonRef) {
         val isNightButton = ref.type == ReadMenuButtonConfig.TYPE_BUILTIN &&
-                ref.id == ReadMenuButtonConfig.Builtin.NIGHT_THEME
+            ref.id == ReadMenuButtonConfig.Builtin.NIGHT_THEME
         if (isNightButton) {
             showComposeChoiceListDialog(
                 title = getString(R.string.change_icon),
@@ -626,100 +812,6 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }
     }
 
-    private inner class ButtonAdapter : RecyclerView.Adapter<ButtonViewHolder>() {
-        private var itemList: List<ReadMenuButtonConfig.ButtonRef> = emptyList()
-
-        var items: List<ReadMenuButtonConfig.ButtonRef>
-            get() = itemList
-            set(value) {
-                itemList = value
-                notifyDataSetChanged()
-            }
-
-        fun moveItem(srcPosition: Int, targetPosition: Int): Boolean {
-            if (srcPosition !in itemList.indices || targetPosition !in itemList.indices) return false
-            if (srcPosition == targetPosition) return true
-            val mutable = itemList.toMutableList()
-            val item = mutable.removeAt(srcPosition)
-            mutable.add(targetPosition, item)
-            itemList = mutable
-            notifyItemMoved(srcPosition, targetPosition)
-            return true
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ButtonViewHolder {
-            return ButtonViewHolder(
-                ItemThemePackageBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-            )
-        }
-
-        override fun getItemCount(): Int = itemList.size
-
-        override fun onBindViewHolder(holder: ButtonViewHolder, position: Int) {
-            holder.bind(itemList[position])
-        }
-    }
-
-    private inner class ButtonViewHolder(
-        private val itemBinding: ItemThemePackageBinding
-    ) : RecyclerView.ViewHolder(itemBinding.root) {
-
-        fun bind(ref: ReadMenuButtonConfig.ButtonRef) = itemBinding.run {
-            root.background = UiCorner.opaqueRounded(
-                themeCardColorOrDefault(),
-                UiCorner.panelRadius(this@ReadMenuButtonManageActivity)
-            )
-            ivPreview.setImageDrawable(
-                ReadMenuButtonIconHelper.drawable(
-                    this@ReadMenuButtonManageActivity,
-                    ref,
-                    buttonIconRes(ref),
-                    ref.id.toLongOrNull()?.let { customButtons[it]?.iconPath }
-                )
-            )
-            ivPreview.setColorFilter(primaryTextColor)
-            ivPreview.setBackgroundColor(Color.TRANSPARENT)
-            ivPreview.setOnClickListener { showIconOptions(ref) }
-            tvName.text = buttonTitle(ref)
-            tvSource.text = if (ref.type == ReadMenuButtonConfig.TYPE_CUSTOM) {
-                getString(R.string.read_menu_custom_button)
-            } else {
-                getString(R.string.read_menu_builtin_button)
-            }
-            tvInfo.text = getString(
-                if (rowIndex == 0) R.string.read_menu_first_row else R.string.read_menu_second_row
-            )
-            tvName.applyUiSectionTitleStyle(this@ReadMenuButtonManageActivity)
-            tvInfo.applyUiLabelStyle(this@ReadMenuButtonManageActivity)
-            tvSource.setTextColor(secondaryTextColor)
-            btnApply.text = getString(
-                if (rowIndex == 0) R.string.read_menu_move_to_second
-                else R.string.read_menu_move_to_first
-            )
-            btnEdit.visibility = if (ref.type == ReadMenuButtonConfig.TYPE_CUSTOM) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
-            btnEdit.text = getString(R.string.edit)
-            btnMore.text = getString(R.string.delete)
-            btnMore.contentDescription = getString(R.string.delete)
-            listOf(btnApply, btnEdit, btnMore).forEach {
-                it.background = UiCorner.actionSelector(
-                    themeMutedColorOrDefault(),
-                    themeCardColorOrDefault(),
-                    UiCorner.actionRadius(this@ReadMenuButtonManageActivity)
-                )
-                it.typeface = this@ReadMenuButtonManageActivity.uiTypeface()
-            }
-            btnApply.setOnClickListener { moveToOtherRow(ref) }
-            btnEdit.setOnClickListener {
-                ref.id.toLongOrNull()?.let { openCustomButtonEdit(it) }
-            }
-            btnMore.setOnClickListener { deleteButton(ref) }
-        }
-    }
-
     private data class AddCandidate(
         val title: String,
         val action: AddAction
@@ -741,7 +833,6 @@ class ReadMenuButtonManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     companion object {
-        private const val MENU_RESET = 1
         private const val ICON_REQUEST = 1001
     }
 }

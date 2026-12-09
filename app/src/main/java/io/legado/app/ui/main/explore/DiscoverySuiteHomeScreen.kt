@@ -11,7 +11,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +52,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,7 +179,7 @@ fun DiscoverySuiteHomeScreen(
         previewState = SearchBookPreviewState(book, bounds)
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
     ) {
@@ -204,9 +205,9 @@ fun DiscoverySuiteHomeScreen(
                     if (selectedSuite == null) {
                         item(key = "suite_empty") {
                             DiscoverySuiteEmptyState(
-                                title = context.getString(R.string.discovery_suite_empty_title),
-                                summary = context.getString(R.string.discovery_suite_empty_summary),
-                                action = context.getString(R.string.discovery_suite_manage),
+                                title = stringResource(R.string.discovery_suite_empty_title),
+                                summary = stringResource(R.string.discovery_suite_empty_summary),
+                                action = stringResource(R.string.discovery_suite_manage),
                                 renderConfig = renderConfig,
                                 onActionClick = onSuiteClick
                             )
@@ -214,9 +215,9 @@ fun DiscoverySuiteHomeScreen(
                     } else if (selectedSuite.widgets.isEmpty()) {
                         item(key = "suite_no_widgets") {
                             DiscoverySuiteEmptyState(
-                                title = context.getString(R.string.discovery_suite_no_widgets_title),
-                                summary = context.getString(R.string.discovery_suite_no_widgets_summary),
-                                action = context.getString(R.string.discovery_suite_manage),
+                                title = stringResource(R.string.discovery_suite_no_widgets_title),
+                                summary = stringResource(R.string.discovery_suite_no_widgets_summary),
+                                action = stringResource(R.string.discovery_suite_manage),
                                 renderConfig = renderConfig,
                                 onActionClick = onSuiteClick
                             )
@@ -299,7 +300,7 @@ private fun DiscoverySuiteSearchBar(
     onSuiteClick: () -> Unit,
     onSuiteSelect: (DiscoverySuite) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val palette = renderConfig.palette
     val managementPalette = rememberAppManagementPalette()
     val radiusPx = with(LocalDensity.current) { 22.dp.toPx() }
@@ -327,7 +328,7 @@ private fun DiscoverySuiteSearchBar(
             SearchGlyph(color = palette.secondaryText)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = context.getString(R.string.search),
+                text = stringResource(R.string.search),
                 color = palette.secondaryText,
                 fontSize = 16.sp,
                 fontFamily = palette.bodyFontFamily,
@@ -355,7 +356,7 @@ private fun DiscoverySuiteSearchBar(
                     buildList {
                         add(
                             AppManagementMenuAction(
-                                text = context.getString(R.string.discovery_suite_manage),
+                                text = resources.getString(R.string.discovery_suite_manage),
                                 onClick = onSuiteClick
                             )
                         )
@@ -374,7 +375,7 @@ private fun DiscoverySuiteSearchBar(
                     }
                 },
                 palette = managementPalette,
-                contentDescription = context.getString(R.string.more_menu),
+                contentDescription = stringResource(R.string.more_menu),
                 tint = palette.primaryText,
                 modifier = Modifier
                     .fillMaxSize()
@@ -501,7 +502,7 @@ private fun DiscoverySuiteWidgetSection(
             widget.type == DiscoverySuiteWidgetType.TagBar.value -> {
                 if (widget.targets.isEmpty()) {
                     Text(
-                        text = LocalContext.current.getString(R.string.discovery_suite_widget_pending),
+                        text = stringResource(R.string.discovery_suite_widget_pending),
                         fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
@@ -518,7 +519,7 @@ private fun DiscoverySuiteWidgetSection(
             widget.type == DiscoverySuiteWidgetType.RankButtons.value -> {
                 if (widget.targets.isEmpty()) {
                     Text(
-                        text = LocalContext.current.getString(R.string.discovery_suite_widget_pending),
+                        text = stringResource(R.string.discovery_suite_widget_pending),
                         fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
@@ -537,7 +538,7 @@ private fun DiscoverySuiteWidgetSection(
                     DiscoverySuiteWidgetRetryCard(errorType = errorType, renderConfig = renderConfig, onRetry = { onRefreshWidget(widget) })
                 } else if (widget.targets.isEmpty()) {
                     Text(
-                        text = LocalContext.current.getString(R.string.discovery_suite_widget_pending),
+                        text = stringResource(R.string.discovery_suite_widget_pending),
                         fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
@@ -545,7 +546,7 @@ private fun DiscoverySuiteWidgetSection(
                     )
                 } else if (isLoading && rankedBooks.isEmpty()) {
                     Text(
-                        text = LocalContext.current.getString(R.string.discovery_suite_widget_loading),
+                        text = stringResource(R.string.discovery_suite_widget_loading),
                         fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText
@@ -564,7 +565,7 @@ private fun DiscoverySuiteWidgetSection(
                 }
             }
             isLoading && books.isEmpty() -> Text(
-                text = LocalContext.current.getString(R.string.discovery_suite_widget_loading),
+                text = stringResource(R.string.discovery_suite_widget_loading),
                 fontSize = 14.sp,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.secondaryText,
@@ -576,7 +577,7 @@ private fun DiscoverySuiteWidgetSection(
                 onRetry = { onRefreshWidget(widget) }
             )
             books.isEmpty() -> Text(
-                text = LocalContext.current.getString(R.string.discovery_suite_widget_pending),
+                text = stringResource(R.string.discovery_suite_widget_pending),
                 fontSize = 14.sp,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.secondaryText,
@@ -1029,7 +1030,7 @@ private fun DiscoverySuiteRankedListWidget(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
-                            text = LocalContext.current.getString(R.string.discovery_suite_widget_pending),
+                            text = stringResource(R.string.discovery_suite_widget_pending),
                             fontSize = 14.sp,
                             fontFamily = palette.bodyFontFamily,
                             color = palette.secondaryText
@@ -1236,14 +1237,10 @@ private fun DiscoverySuiteWidgetRetryCard(
     onRetry: () -> Unit
 ) {
     val palette = renderConfig.palette
-    val context = LocalContext.current
+    val fallbackText = stringResource(R.string.discovery_error_widget_failed)
     val text = remember(errorType) {
-        if (errorType != null) {
-            UiErrorMapper.message(errorType).text
-        } else {
-            context.getString(R.string.discovery_error_widget_failed)
-        }
-    }
+        errorType?.let { UiErrorMapper.message(it).text }
+    } ?: fallbackText
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1288,7 +1285,7 @@ private fun DiscoverySuiteRefreshButton(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = LocalContext.current.getString(R.string.discovery_suite_refresh_batch),
+            text = stringResource(R.string.discovery_suite_refresh_batch),
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.bodyFontFamily,

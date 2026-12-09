@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read.page
 
+import android.util.LruCache
 import android.view.View.GONE
 import android.view.View.INVISIBLE
 import android.view.View.VISIBLE
@@ -11,7 +12,6 @@ import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.LottieDrawable
 import com.airbnb.lottie.RenderMode
 import com.airbnb.lottie.TextDelegate
-import com.airbnb.lottie.model.LottieCompositionCache
 import io.legado.app.constant.AppLog
 import io.legado.app.help.config.AdvancedTipConfig
 import io.legado.app.help.config.AdvancedTipSlot
@@ -84,6 +84,10 @@ internal interface AdvancedTipHost {
  * request overtaken by a newer one — has to drop the result instead of showing it.
  */
 internal class AdvancedTipLottieController(private val host: AdvancedTipHost) {
+
+    private companion object {
+        private val compositionCache = LruCache<String, LottieComposition>(16)
+    }
 
     private data class PendingAdvancedTipComposition(
         val token: AdvancedTipRequestToken,
@@ -248,7 +252,7 @@ internal class AdvancedTipLottieController(private val host: AdvancedTipHost) {
         AdvancedTipSlot.entries.forEach { slot ->
             if (!enabled(slot)) return@forEach
             val key = AdvancedTipConfig.compositionCacheKey(slot)
-            if (LottieCompositionCache.getInstance().get(key) != null) return@forEach
+            if (compositionCache.get(key) != null) return@forEach
             if (prewarmKeys[slot.ordinal] == key) return@forEach
             prewarmKeys[slot.ordinal] = key
             val lottieView = tipView(slot)
@@ -257,8 +261,9 @@ internal class AdvancedTipLottieController(private val host: AdvancedTipHost) {
             val requestedHeight = lottieView.height.takeIf { it > 0 }
             Coroutine.async(Coroutine.defaultScope) {
                 val document = AdvancedTipConfig.rawDocument(slot) ?: return@async
-                val composition = LottieCompositionCache.getInstance().get(key)
+                val composition = compositionCache.get(key)
                     ?: LottieCompositionFactory.fromJsonStringSync(document.json, key).value
+                        ?.also { compositionCache.put(key, it) }
                     ?: return@async
                 val compositionWidth = composition.bounds.width().coerceAtLeast(1)
                 val compositionHeight = composition.bounds.height().coerceAtLeast(1)
@@ -377,8 +382,9 @@ internal class AdvancedTipLottieController(private val host: AdvancedTipHost) {
         lateinit var prepareJob: Coroutine<PreparedAdvancedTipComposition?>
         prepareJob = Coroutine.async(Coroutine.defaultScope, start = CoroutineStart.LAZY) {
             val document = AdvancedTipConfig.rawDocument(slot) ?: return@async null
-            val composition = LottieCompositionCache.getInstance().get(nextKey)
+            val composition = compositionCache.get(nextKey)
                 ?: LottieCompositionFactory.fromJsonStringSync(document.json, nextKey).value
+                    ?.also { compositionCache.put(nextKey, it) }
                 ?: return@async null
             val compositionWidth = composition.bounds.width().coerceAtLeast(1)
             val compositionHeight = composition.bounds.height().coerceAtLeast(1)
