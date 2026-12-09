@@ -73,8 +73,6 @@ android {
         versionName version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         project.ext.set("archivesBaseName", name + "_" + version)
-        // 只保留应用真正提供的语言，剔除 AndroidX/Material/Media3 自带的其余语种资源
-        resourceConfigurations += ["en", "zh", "zh-rCN", "zh-rTW", "zh-rHK", "ja-rJP", "es-rES", "pt-rBR", "vi"]
 
         buildConfigField "String", "Cronet_Version", "\"$CronetVersion\""
         buildConfigField "String", "Cronet_Main_Version", "\"$CronetMainVersion\""
@@ -161,6 +159,13 @@ android {
         // Sets Java compatibility
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources {
+        // 只保留应用真正提供的语言，剔除 AndroidX/Material/Media3 自带的其余语种资源。
+        // 值用 aapt2 `-c` 配置语法（zh-rTW 而非 BCP-47 的 zh-TW，后者会直接链接失败）。
+        // 用 localeFilters 而非已废弃的 defaultConfig.resourceConfigurations
+        // （AGP 8.13 起 @Deprecated："Support for resource configurations will be removed"）。
+        localeFilters.addAll(["en", "zh", "zh-rCN", "zh-rTW", "zh-rHK", "ja-rJP", "es-rES", "pt-rBR", "vi"])
     }
     packaging {
         resources.excludes.add('META-INF/*')
