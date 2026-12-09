@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.10.3 版（2026-12-09）
+
+探索页下拉筛选修复：选择变化纳入分类缓存键、初始值不在选项时对齐显示、脚本未改分类版本时也刷新。**仅修复 → patch + 1。**
+
+### 修复
+
+- **下拉选择不生效**：`getExploreKindsKey` 纳入 `infoMap` 哈希，下拉筛选变化后探索分类缓存随之失效；选择后先 `infoMap.saveNow()` 再执行脚本
+- **初始项对齐**：下拉当前值不在选项列表时，自动对齐到实际显示项并回写 `infoMap`，避免下拉显示与内部状态长期不一致
+- **重复触发**：用 `lastSelectedPosition` 替代 `isInitializing`，同一位置不再误触发脚本
+- **强制刷新**：脚本未改变分类版本时也按 `forceRefresh` 刷新，避免「选了却不刷新」
+- **回调复用**：`jsCallback` 提前定义复用，避免 `SourceLoginJsExtensions` 重建导致 `reUiCount` 丢失
+- `reLoginView` 与 `refreshExplore` 一致地失效探索分类缓存；`normalizeExploreActionScript` 提为 `ExploreAdapter` 顶层函数供两处共用
+
+### 测试
+
+- `ExploreSourceCacheTest` 补 3 例：`reLoginView` 分类失效、脚本包裹剥离、`infoMap` 变化影响缓存键；测试注入 appCtx
+
 ## 3.10.2 版（2026-12-09）
 
 探索页修复批次：脚本刷新回调切回主线程、按源定位刷新行、脚本动作后强制重载书目，并补齐 `refreshExplore` 的分类缓存失效。**仅修复 → patch + 1。**
