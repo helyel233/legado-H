@@ -73,6 +73,8 @@ android {
         versionName version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         project.ext.set("archivesBaseName", name + "_" + version)
+        // 只保留应用真正提供的语言，剔除 AndroidX/Material/Media3 自带的其余语种资源
+        resourceConfigurations += ["en", "zh", "zh-rCN", "zh-rTW", "zh-rHK", "ja-rJP", "es-rES", "pt-rBR", "vi"]
 
         buildConfigField "String", "Cronet_Version", "\"$CronetVersion\""
         buildConfigField "String", "Cronet_Main_Version", "\"$CronetMainVersion\""
@@ -163,6 +165,10 @@ android {
     packaging {
         resources.excludes.add('META-INF/*')
         resources.excludes.add('kotlin-tooling-metadata.json')
+        // jcodings 的 600+ 张冷门字符转码表，仅 EConv 转码会用到；UTF-8 正则所需的 tables/CR_*.bin 必须保留
+        resources.excludes.add('tables/Transcoder_*.bin')
+        // kotlinx-coroutines 调试探针
+        resources.excludes.add('DebugProbesKt.bin')
         // so 压缩存储（配合 AndroidManifest 的 extractNativeLibs）
         jniLibs.useLegacyPackaging = true
     }
