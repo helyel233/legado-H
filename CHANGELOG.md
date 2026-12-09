@@ -1,5 +1,32 @@
 # 更新日志
 
+## 3.10.1 版（2026-12-09）
+
+XML 页面大规模迁移 Compose、lint 清零与安装包瘦身：缓存 / 书架管理 / 搜索内容 / RSS / 阅读设置等页面改 Compose 并删除 21 个布局与 10 个菜单；内置阅读背景图转 WebP 并兼容旧 jpg 配置；同时修复探索分类缓存不失效。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
+
+### 新特性
+
+- **内置背景图 WebP 化**：内置阅读背景大图转为高质量 WebP，安装包更小；旧版以 jpg 路径保存的配置自动回退到 webp，升级后背景不丢
+- **语言与资源裁剪**：只用 `localeFilters`（替换已废弃的 `resourceConfigurations`）保留支持语言，排除无用转码表与调试元数据
+
+### 重构
+
+- **页面迁移 Compose**：缓存管理、书架管理、搜索内容、RSS 列表 / 排序 / 收藏、阅读设置（高亮规则、段落规则、阅读菜单、资源管理、听书 BGM）等页面迁移 Compose；删除 `CacheAdapter` / `BookAdapter` / `SearchContentAdapter` 与 21 个 layout、10 个 menu
+- 新增 `ReadAloudBgmManageScreen`、`RssSortScreen`；`ui_component_baseline` 收敛 19 条
+
+### 修复
+
+- **探索分类缓存**：书源登录信息 / 变量变更后调用 `invalidateExploreKinds`，不再继续显示旧分类
+- **lint 清零**：修复 482 条 error（strings `%s` → `%d` 的 `StringFormatMatches` 中英同步、多处 `@RequiresApi` / API 版本守卫），`app/build.gradle` 移除 lint baseline 配置
+
+### 测试
+
+- 新增 `BookCollectionDropTargetTest`；更新 `ExploreSourceCacheTest`、`EpubLoadingOverlayTest`
+
+### 文档
+
+- 删除 3 份已落地计划文档；新增 XML→Compose 收敛计划与 APK 瘦身计划 / 设计
+
 ## 3.9.1 版（2026-12-07）
 
 引擎与体验升级：JS 引擎切换 HtmlUnit Rhino 离线版、移植 Legado_Max 的预取与稳定性修复，同时加固外部 Intent 入口与中继唤醒锁。**新特性 + 修复 → minor + 0.1，patch 定为 1，主版本不变。**
