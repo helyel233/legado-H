@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ai_state_analyzing_segment">Analyzing segment %1$s/%2$s</string>
+    <string name="ai_state_analyzing_segment">Analyzing segment %1$d/%2$d</string>
     <string name="ai_state_ai_task_progress">AI task in progress</string>
     <string name="ai_state_ask_ai_reading_page">Ask AI on reading page</string>
     <string name="ai_state_assigning_roles">Assigning roles</string>
@@ -26,8 +26,8 @@
     <string name="ai_state_assigning_roles_2">Assigning roles</string>
     <string name="ai_state_ai_role_assignment_failed_repeatedly">AI role assignment failed repeatedly; please reassign this chapter</string>
     <string name="ai_state_ai_role_assignment_failed_repeatedly_2">AI role assignment failed repeatedly</string>
-    <string name="ai_state_preprocessed_segments_locally">Preprocessed %1$s segments locally</string>
-    <string name="ai_state_assigned_segments_confirmed">%1$s assigned segments confirmed</string>
+    <string name="ai_state_preprocessed_segments_locally">Preprocessed %1$d segments locally</string>
+    <string name="ai_state_assigned_segments_confirmed">%1$d assigned segments confirmed</string>
     <string name="ai_state_ai_returned_no_valid_role">AI returned no valid role segments; default assignment used</string>
     <string name="ai_state_ai_did_not_confirm_every">AI did not confirm every uncertain role segment; please reassign this chapter</string>
     <string name="ai_state_ai_returned_no_valid_role_2">AI returned no valid role segments; please reassign this chapter</string>
@@ -35,9 +35,9 @@
     <string name="ai_state_ai_role_assignment_failed_please">AI role assignment failed; please reassign this chapter</string>
     <string name="ai_state_timed_out_waiting_multi_role">Timed out waiting for multi-role assignment</string>
     <string name="ai_state_role_assignment_failed">Role assignment failed</string>
-    <string name="ai_state_segments_confirmed">%1$s segments confirmed</string>
-    <string name="ai_state_requests">%1$s requests</string>
+    <string name="ai_state_segments_confirmed">%1$d segments confirmed</string>
+    <string name="ai_state_requests">%1$d requests</string>
     <string name="ai_state_ai_configuration_or_this_input">The AI configuration or this input exceeds the context limit even after compression. Reduce the system prompt, Skills, tools or the input.</string>
     <string name="ai_state_ai_request_timed_out_switching">AI request timed out; switching to a fallback model</string>
-    <string name="ai_state_ai_request_failed_retrying">AI request failed; retrying %1$s/%2$s</string>
+    <string name="ai_state_ai_request_failed_retrying">AI request failed; retrying %1$d/%2$d</string>
 </resources>

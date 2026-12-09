@@ -599,6 +599,7 @@ object ReviewSnapshotCapture {
                 WebViewSslHelper.handleBackgroundSslError(handler)
             }
 
+            @RequiresApi(android.os.Build.VERSION_CODES.M)
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,

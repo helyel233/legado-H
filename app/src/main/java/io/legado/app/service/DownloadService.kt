@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -255,6 +256,7 @@ class DownloadService : BaseService() {
         return Uri.fromFile(dest)
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun insertViaMediaStore(tempFile: File, fileName: String): Uri? {
         val mimeType = IntentType.from(fileName)
         val values = ContentValues().apply {

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
@@ -168,7 +169,7 @@ class ContentEditDialog : ComposeDialogFragment() {
                                             background = null
                                             gravity = Gravity.TOP or Gravity.START
                                             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                                            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                                            ViewCompat.setImportantForAutofill(this, View.IMPORTANT_FOR_AUTOFILL_NO)
                                             setTextColor(style.primaryText.toArgb())
                                             typeface = ctx.uiTypeface()
                                             contentEditRef = this

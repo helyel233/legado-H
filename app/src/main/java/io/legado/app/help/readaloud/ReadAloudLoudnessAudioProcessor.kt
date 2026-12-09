@@ -1,12 +1,15 @@
 package io.legado.app.help.readaloud
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.tanh
 
+@OptIn(UnstableApi::class)
 class ReadAloudLoudnessAudioProcessor : BaseAudioProcessor() {
 
     @Volatile
@@ -27,8 +30,6 @@ class ReadAloudLoudnessAudioProcessor : BaseAudioProcessor() {
         }
         return inputAudioFormat
     }
-
-    override fun isActive(): Boolean = true
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val output = replaceOutputBuffer(inputBuffer.remaining())

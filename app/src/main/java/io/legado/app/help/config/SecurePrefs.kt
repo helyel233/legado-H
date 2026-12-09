@@ -6,6 +6,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.annotation.RequiresApi
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.utils.getPrefString
@@ -44,9 +45,6 @@ object SecurePrefs {
         appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    private val supported: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-
     /**
      * 读取凭据：优先读专用 SP；若仍在旧默认 SP 中则懒迁移过来。
      * 解密失败返回 null 且不进缓存。
@@ -55,17 +53,21 @@ object SecurePrefs {
         valueCache[key]?.let { return it }
         val dedicated = prefs.getString(key, null)
         val stored = dedicated ?: appCtx.getPrefString(key) ?: return null
-        val value = when {
-            !stored.startsWith(PREFIX) -> stored
-            !supported -> return null
-            else -> runCatching { decrypt(stored) }.getOrNull() ?: return null
+        val value = if (!stored.startsWith(PREFIX)) {
+            stored
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching { decrypt(stored) }.getOrNull() ?: return null
+        } else {
+            return null
         }
         if (dedicated == null) {
             // 懒迁移：将旧默认 SP 中的凭据搬入专用 SP 并清理旧键
-            val toStore = when {
-                stored.startsWith(PREFIX) -> stored
-                supported -> runCatching { encrypt(value) }.getOrDefault(value)
-                else -> value
+            val toStore = if (stored.startsWith(PREFIX)) {
+                stored
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                runCatching { encrypt(value) }.getOrDefault(value)
+            } else {
+                value
             }
             prefs.edit().putString(key, toStore).apply()
             appCtx.removePref(key)
@@ -88,7 +90,7 @@ object SecurePrefs {
             remove(key)
             return
         }
-        if (!supported) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             prefs.edit().putString(key, value).apply()
             appCtx.removePref(key)
             synchronized(lock) { valueCache[key] = value }
@@ -133,7 +135,7 @@ object SecurePrefs {
                         } else {
                             appCtx.removePref(key)
                         }
-                    } else if (supported) {
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val existing = prefs.getString(key, null)
                         if (!existing.isNullOrBlank() && !existing.startsWith(PREFIX)) {
                             write(key, existing)
@@ -144,6 +146,7 @@ object SecurePrefs {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
@@ -157,6 +160,7 @@ object SecurePrefs {
         return PREFIX + Base64.encodeToString(blob, Base64.NO_WRAP)
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     @Throws(Exception::class)
     private fun decrypt(encoded: String): String {
         val blob = Base64.decode(encoded.removePrefix(PREFIX), Base64.NO_WRAP)
@@ -172,6 +176,7 @@ object SecurePrefs {
     }
 
     /** 仅在 [lock] 内调用（KeyStore 实例与 [cachedKey] 都不保证线程安全）。 */
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun getOrCreateKey(): SecretKey {
         cachedKey?.let { return it }
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }

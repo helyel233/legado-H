@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import io.legado.app.R
 
@@ -153,7 +154,7 @@ internal class ReadBookContentLoader(private val host: ReadBookContentHost) :
     private val contentRetryCounts = ConcurrentHashMap<Int, Int>()
 
     /** 正在等待自动重试的章节，防止同一章堆出多个重试任务。 */
-    private val contentRetryPending = ConcurrentHashMap.newKeySet<Int>()
+    private val contentRetryPending: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
 
     /** Start timestamps (nanos) keyed by load generation for end-to-end chapter load metrics. */
     private val loadStartNanos = ConcurrentHashMap<Long, Long>()

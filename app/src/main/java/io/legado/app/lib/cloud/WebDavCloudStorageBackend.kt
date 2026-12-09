@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import splitties.init.appCtx
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.system.measureTimeMillis
 
@@ -36,7 +37,7 @@ class WebDavCloudStorageBackend : CloudStorageBackend {
 
     private val defaultWebDavUrl = "https://dav.jianguoyun.com/dav/"
     private val configMutex = Mutex()
-    private val ensuredDirs = ConcurrentHashMap.newKeySet<String>()
+    private val ensuredDirs: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     @Volatile
     private var configuredWebDav: ConfiguredWebDav? = null
     var defaultBookWebDav: RemoteBookWebDav? = null

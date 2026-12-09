@@ -111,7 +111,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
                         if (mCurrentState == CURRENT_STATE_PLAYING) {
                             val speed = VideoPlay.longPressSpeed / 10.0f
                             setVideoSpeed(speed)
-                            showOverlayTip(appCtx.getString(R.string.misc_playing_at_x_speed, speed))
+                            showOverlayTip(appCtx.getString(R.string.misc_playing_at_x_speed, speed.toString()))
                             isLongPressSpeed = true
                         }
                         super.onLongPress(e)
@@ -443,7 +443,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
                 setSpeed(playSpeed, true)
                 if (playSpeed != 1.0f) {
                     playbackSpeed?.text = "${playSpeed}X"
-                    showOverlayTip(appCtx.getString(R.string.misc_playing_at_x_speed_2, playSpeed), 2000)
+                    showOverlayTip(appCtx.getString(R.string.misc_playing_at_x_speed_2, playSpeed.toString()), 2000)
                 } else {
                     playbackSpeed?.text = appCtx.getString(R.string.ui_main_speed)
                 }

@@ -41,6 +41,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -91,7 +92,7 @@ object AppWebDav {
             return url
         }
 
-    private val ensuredDirs = ConcurrentHashMap.newKeySet<String>()
+    private val ensuredDirs: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     private suspend fun ensureDir(authorization: Authorization, vararg dirUrls: String) {
         dirUrls.forEach { dirUrl ->

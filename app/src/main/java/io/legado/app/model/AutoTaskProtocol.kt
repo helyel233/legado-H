@@ -1,8 +1,13 @@
 package io.legado.app.model
 
+import android.Manifest
+import android.app.Notification
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.legado.app.R
 import io.legado.app.api.controller.BookController
 import io.legado.app.constant.AppConst
@@ -179,7 +184,8 @@ object AutoTaskProtocol {
             NotificationId.AutoTaskNotifyBase +
                 ("${taskName.orEmpty()}|$title|$content".hashCode() and 0x7fff)
         }
-        NotificationManagerCompat.from(context).notify(
+        safeNotify(
+            context,
             id,
             NotificationCompat.Builder(context, AppConst.channelIdWeb)
                 .setSmallIcon(R.drawable.ic_web_service_noti)
@@ -225,7 +231,8 @@ object AutoTaskProtocol {
         )
         val id = NotificationId.AutoTaskBookUpdateBase +
             (book.bookUrl.hashCode() and Int.MAX_VALUE) % 10_000
-        NotificationManagerCompat.from(context).notify(
+        safeNotify(
+            context,
             id,
             NotificationCompat.Builder(context, AppConst.channelIdWeb)
                 .setSmallIcon(R.drawable.ic_web_service_noti)
@@ -236,6 +243,17 @@ object AutoTaskProtocol {
                 .setOnlyAlertOnce(true)
                 .build()
         )
+    }
+
+    private fun safeNotify(context: Context, id: Int, notification: Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        }
     }
 
     private fun buildRefreshSummary(
