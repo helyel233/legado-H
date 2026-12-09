@@ -17,6 +17,7 @@ import io.legado.app.help.crypto.SymmetricCryptoAndroid
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.getShareScope
+import io.legado.app.help.source.invalidateExploreKinds
 import io.legado.app.model.SharedJsScope.remove
 import io.legado.app.utils.GSON
 import io.legado.app.utils.GSONStrict
@@ -249,6 +250,7 @@ interface BaseSource : JsExtensions {
                     .encryptBase64(info)
             }
             CacheManager.put("userInfo_${getKey()}", encodeStr)
+            if (this is BookSource) invalidateExploreKinds(getKey())
             true
         } catch (e: Exception) {
             AppLog.put("保存登陆信息出错", e)
@@ -259,6 +261,7 @@ interface BaseSource : JsExtensions {
     @JavascriptInterface
     fun removeLoginInfo() {
         CacheManager.delete("userInfo_${getKey()}")
+        if (this is BookSource) invalidateExploreKinds(getKey())
     }
 
     /**
@@ -271,6 +274,7 @@ interface BaseSource : JsExtensions {
         } else {
             CacheManager.delete("sourceVariable_${getKey()}")
         }
+        if (this is BookSource) invalidateExploreKinds(getKey())
     }
 
     /**
@@ -284,6 +288,7 @@ interface BaseSource : JsExtensions {
         } else {
             CacheManager.delete("sourceVariable_${getKey()}")
         }
+        if (this is BookSource) invalidateExploreKinds(getKey())
     }
 
     /**
@@ -300,6 +305,7 @@ interface BaseSource : JsExtensions {
     @JavascriptInterface
     fun put(key: String, value: String): String {
         CacheManager.put("v_${getKey()}_${key}", value)
+        if (this is BookSource) invalidateExploreKinds(getKey())
         return value
     }
 

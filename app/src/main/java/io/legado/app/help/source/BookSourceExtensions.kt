@@ -6,6 +6,7 @@ import io.legado.app.constant.BookType
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.rule.ExploreKind
+import io.legado.app.help.CacheManager
 import io.legado.app.ui.main.explore.ExploreAdapter.Companion.exploreInfoMapList
 import io.legado.app.utils.ACache
 import io.legado.app.utils.GSON
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 采用md5作为key可以在分类修改后自动重新计算,不需要手动刷新
@@ -26,11 +28,42 @@ import java.util.concurrent.ConcurrentHashMap
 
 private val mutexMap by lazy { hashMapOf<String, Mutex>() }
 private val exploreKindsMap by lazy { ConcurrentHashMap<String, List<ExploreKind>>() }
+private val exploreKindsVersions by lazy { ConcurrentHashMap<String, AtomicLong>() }
+private val exploreKindsKeysBySource by lazy { ConcurrentHashMap<String, MutableSet<String>>() }
 private val aCache by lazy { ACache.get("explore") }
 
+fun getExploreKindsVersion(sourceUrl: String): Long {
+    return exploreKindsVersions[sourceUrl]?.get() ?: 0L
+}
+
+private fun trackExploreKindsKey(sourceUrl: String, key: String) {
+    exploreKindsKeysBySource
+        .computeIfAbsent(sourceUrl) { ConcurrentHashMap.newKeySet() }
+        .add(key)
+}
+
+/**
+ * 统一失效单个书源的发现分类缓存：
+ * 1. 递增该源版本号，通知经典/现代/弹窗等所有 UI 层缓存立即感知过期
+ * 2. 清理该源已记录的全部内存与磁盘分类缓存键，避免切换源内站点后残留旧键
+ */
+fun invalidateExploreKinds(sourceUrl: String) {
+    if (sourceUrl.isBlank()) return
+    exploreKindsVersions.computeIfAbsent(sourceUrl) { AtomicLong(0L) }.incrementAndGet()
+    val trackedKeys = exploreKindsKeysBySource.remove(sourceUrl) ?: return
+    trackedKeys.forEach { key ->
+        exploreKindsMap.remove(key)
+        runCatching { aCache.remove(key) }
+    }
+}
+
 private fun BookSource.getExploreKindsKey(): String {
+    val loginInfoHash = CacheManager.get("userInfo_$bookSourceUrl")
+        ?.let { MD5Utils.md5Encode16(it) }
+        .orEmpty()
     val sourceState = listOf(
         MD5Utils.md5Encode16(getVariable()),
+        loginInfoHash,
         get("type"),
         get("order"),
         get("hostIndex"),
@@ -61,7 +94,9 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
     }
     val mutex = mutexMap[bookSourceUrl] ?: Mutex().apply { mutexMap[bookSourceUrl] = this }
     mutex.withLock {
-        exploreKindsMap[exploreKindsKey]?.let { return it }
+        val lockedKey = getExploreKindsKey()
+        exploreKindsMap[lockedKey]?.let { return it }
+        trackExploreKindsKey(bookSourceUrl, lockedKey)
         val kinds = arrayListOf<ExploreKind>()
         withContext(Dispatchers.IO) {
             kotlin.runCatching {
@@ -70,7 +105,7 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                         val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
                             exploreInfoMapList.put(bookSourceUrl, it)
                         }
-                        aCache.getAsString(exploreKindsKey)
+                        aCache.getAsString(lockedKey)
                             ?.takeIf { it.isNotBlank() && exploreInfoMap.hasPersisted() }
                             ?: run {
                                 runScriptWithContext {
@@ -79,7 +114,9 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                                     }?.toString()?.trim().orEmpty()
                                 }.also { rule ->
                                     if (rule.isValidExploreKindsRule()) {
-                                        aCache.put(exploreKindsKey, rule)
+                                        val postEvalKey = getExploreKindsKey()
+                                        trackExploreKindsKey(bookSourceUrl, postEvalKey)
+                                        aCache.put(postEvalKey, rule)
                                     }
                                     // 分类 JS 的 infoMap 副作用必须立即持久化，避免重启后缓存命中却读到空 map
                                     exploreInfoMap.saveNow()
@@ -90,7 +127,7 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                         val exploreInfoMap = exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
                             exploreInfoMapList.put(bookSourceUrl, it)
                         }
-                        aCache.getAsString(exploreKindsKey)
+                        aCache.getAsString(lockedKey)
                             ?.takeIf { it.isNotBlank() && exploreInfoMap.hasPersisted() }
                             ?: run {
                                 runScriptWithContext {
@@ -99,7 +136,9 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                                     }?.toString()?.trim().orEmpty()
                                 }.also { rule ->
                                     if (rule.isValidExploreKindsRule()) {
-                                        aCache.put(exploreKindsKey, rule)
+                                        val postEvalKey = getExploreKindsKey()
+                                        trackExploreKindsKey(bookSourceUrl, postEvalKey)
+                                        aCache.put(postEvalKey, rule)
                                     }
                                     exploreInfoMap.saveNow()
                                 }
@@ -125,7 +164,9 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                 it.printOnDebug()
             }
         }
-        exploreKindsMap[exploreKindsKey] = kinds
+        val finalKey = getExploreKindsKey()
+        trackExploreKindsKey(bookSourceUrl, finalKey)
+        exploreKindsMap[finalKey] = kinds
         return kinds
     }
 }
@@ -147,8 +188,9 @@ suspend fun BookSourcePart.clearExploreKindsCache() {
 
 suspend fun BookSource.clearExploreKindsCache() {
     withContext(Dispatchers.IO) {
+        invalidateExploreKinds(bookSourceUrl)
         val exploreKindsKey = getExploreKindsKey()
-        aCache.remove(exploreKindsKey)
+        runCatching { aCache.remove(exploreKindsKey) }
         exploreKindsMap.remove(exploreKindsKey)
     }
 }
