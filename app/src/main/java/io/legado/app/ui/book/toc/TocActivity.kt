@@ -3,15 +3,17 @@ package io.legado.app.ui.book.toc
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.viewbinding.ViewBinding
 import io.legado.app.constant.EventBus
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.Bookmark
-import io.legado.app.databinding.ActivityChapterListBinding
 import io.legado.app.help.book.isVideo
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.about.AppLogDialog
@@ -21,15 +23,20 @@ import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 目录
  */
-class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
+class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
     TxtTocRuleDialog.CallBack {
 
-    override val binding by viewBinding(ActivityChapterListBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<TocViewModel>()
 
     private val waitDialog by lazy { WaitDialog(this) }
@@ -49,10 +56,10 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
         if (bookUrl.isNotBlank()) {
             viewModel.initBook(bookUrl)
         }
-        binding.composeView.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeView.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
             TocComposeScreen(
                 bookUrl = bookUrl,

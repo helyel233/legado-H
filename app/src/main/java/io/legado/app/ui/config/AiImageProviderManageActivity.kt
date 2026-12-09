@@ -5,13 +5,15 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityAiProviderManageBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
@@ -26,7 +28,6 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.readText
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,9 +36,15 @@ import org.json.JSONObject
 import java.util.UUID
 import splitties.init.appCtx
 
-class AiImageProviderManageActivity : BaseActivity<ActivityAiProviderManageBinding>() {
+class AiImageProviderManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityAiProviderManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private val providersState = mutableStateOf<List<AiImageProviderConfig>>(emptyList())
     private val currentProviderIdState = mutableStateOf("")
     private val importRule = registerForActivityResult(HandleFileContract()) { result ->
@@ -75,10 +82,10 @@ class AiImageProviderManageActivity : BaseActivity<ActivityAiProviderManageBindi
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeRoot.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
             AiImageProviderManageScreen(
                 providers = providersState.value,

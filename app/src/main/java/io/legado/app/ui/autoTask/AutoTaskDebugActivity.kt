@@ -3,35 +3,42 @@ package io.legado.app.ui.autoTask
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityAutoTaskDebugBinding
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.launch
 
-class AutoTaskDebugActivity : VMBaseActivity<ActivityAutoTaskDebugBinding, AutoTaskDebugViewModel>() {
+class AutoTaskDebugActivity : VMBaseActivity<ViewBinding, AutoTaskDebugViewModel>() {
 
-    override val binding by viewBinding(ActivityAutoTaskDebugBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<AutoTaskDebugViewModel>()
 
     private var debugState by mutableStateOf<AutoTaskDebugState>(AutoTaskDebugState.Idle)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeRoot.setContent {
+        composeView.setContent {
             val running = debugState is AutoTaskDebugState.Running
             val title = when (val state = debugState) {
                 is AutoTaskDebugState.Running -> state.task.name

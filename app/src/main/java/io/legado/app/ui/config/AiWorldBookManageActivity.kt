@@ -2,13 +2,15 @@ package io.legado.app.ui.config
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
+import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityAiWorldBookManageBinding
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
 import io.legado.app.ui.file.HandleFileContract
@@ -17,19 +19,24 @@ import io.legado.app.ui.main.ai.compose.AiWorldBookManageRoute
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.readText
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.legado.app.R
 import splitties.init.appCtx
 
-class AiWorldBookManageActivity : BaseActivity<ActivityAiWorldBookManageBinding>(
+class AiWorldBookManageActivity : BaseActivity<ViewBinding>(
     fullScreen = false,
     imageBg = false
 ) {
 
-    override val binding by viewBinding(ActivityAiWorldBookManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private var importPayload by mutableStateOf<AiWorldBookImportPayload?>(null)
     private var importRequestId = 0L
     private val importWorldBook = registerForActivityResult(HandleFileContract()) { result ->
@@ -48,10 +55,10 @@ class AiWorldBookManageActivity : BaseActivity<ActivityAiWorldBookManageBinding>
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeRoot.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
             AiWorldBookManageRoute(
                 initialTargetType = intent.getStringExtra(EXTRA_TARGET_TYPE).orEmpty(),

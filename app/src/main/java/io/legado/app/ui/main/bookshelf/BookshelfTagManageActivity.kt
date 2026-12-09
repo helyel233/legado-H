@@ -1,12 +1,15 @@
 package io.legado.app.ui.main.bookshelf
 
 import android.os.Bundle
+import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.BookType
@@ -14,7 +17,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.ActivityBookshelfTagManageBinding
 import io.legado.app.help.book.BookTagManagement
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
@@ -24,24 +26,29 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBinding>() {
+class BookshelfTagManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityBookshelfTagManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private val focusGroupId by lazy { intent.getLongExtra("groupId", BookGroup.IdAll) }
     private var groupsState by mutableStateOf<List<BookshelfTagGroupUi>>(emptyList())
     private var loadingState by mutableStateOf(true)
     private var assignmentState by mutableStateOf<BookTagAssignmentUi?>(null)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeRoot.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeRoot.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
                 BookshelfTagManageScreen(
                     groups = groupsState,
