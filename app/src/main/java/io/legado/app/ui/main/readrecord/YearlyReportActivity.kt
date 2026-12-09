@@ -1,6 +1,7 @@
 package io.legado.app.ui.main.readrecord
 
 import android.os.Bundle
+import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,12 +13,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,35 +30,53 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivityYearlyReportBinding
 import io.legado.app.help.report.YearlyReportData
 import io.legado.app.help.report.YearlyReportImageRenderer
 import io.legado.app.help.report.YearlyTopBook
+import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 阅读年度报告页。
  */
 class YearlyReportActivity :
-    VMBaseActivity<ActivityYearlyReportBinding, YearlyReportViewModel>() {
+    VMBaseActivity<ViewBinding, YearlyReportViewModel>() {
 
-    override val binding by viewBinding(ActivityYearlyReportBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<YearlyReportViewModel>()
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
-        binding.titleBar.setNavigationOnClickListener {
-            finish()
-        }
-        binding.composeView.setContent {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
             LegadoComposeTheme {
-                YearlyReportScreen(viewModel)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AppComposeTopBar(
+                        title = stringResource(R.string.yearly_report),
+                        onBack = ::finish
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        YearlyReportScreen(viewModel)
+                    }
+                }
             }
         }
     }

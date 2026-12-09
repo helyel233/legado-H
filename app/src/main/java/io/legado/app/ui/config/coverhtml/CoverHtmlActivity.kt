@@ -4,16 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,10 +45,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityCoverHtmlBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.CoverHtmlTemplateConfig
 import io.legado.app.help.glide.HtmlCoverRenderer
@@ -54,6 +57,7 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
@@ -62,7 +66,6 @@ import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.launch
 
 /**
@@ -71,9 +74,15 @@ import kotlinx.coroutines.launch
  * 支持模板列表、选用、新建、编辑（复用 CodeEditActivity）、重命名、预览与删除；
  * 模板变更后清空渲染缓存并刷新书架。
  */
-class CoverHtmlActivity : BaseActivity<ActivityCoverHtmlBinding>() {
+class CoverHtmlActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityCoverHtmlBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private var versionState = mutableIntStateOf(0)
     private var editingTemplateId: String? = null
@@ -97,15 +106,28 @@ class CoverHtmlActivity : BaseActivity<ActivityCoverHtmlBinding>() {
         }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.composeView.setViewCompositionStrategy(
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeView.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
-                CoverHtmlTemplateScreen(
-                    version = versionState.intValue,
-                    onEdit = ::editTemplate
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AppComposeTopBar(
+                        title = stringResource(R.string.cover_html_template),
+                        onBack = ::finish
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        CoverHtmlTemplateScreen(
+                            version = versionState.intValue,
+                            onEdit = ::editTemplate
+                        )
+                    }
+                }
             }
         }
     }
