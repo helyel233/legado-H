@@ -209,6 +209,22 @@ class ExploreSourceCacheTest {
         }
     }
 
+    @Test
+    fun evalJsCanReadAndSaveBoundInfoMap() {
+        val url = "https://aggregate.example/infomap-rhino"
+        val source = BookSource(bookSourceUrl = url)
+        val infoMap = InfoMap(url).apply {
+            put("平台", "起点")
+        }
+
+        val value = source.evalJS("infoMap.save(); infoMap['平台']") {
+            put("infoMap", infoMap)
+        }
+
+        assertEquals("起点", value)
+        assertTrue(infoMap.needSave)
+    }
+
     private fun noOpCallBack() = object : ExploreAdapter.CallBack {
         override val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         override fun scrollTo(pos: Int) = Unit

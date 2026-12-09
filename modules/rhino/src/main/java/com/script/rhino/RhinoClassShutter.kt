@@ -196,6 +196,7 @@ object RhinoClassShutter : ClassShutter {
         "io.legado.app.utils.ChineseUtils",
         "io.legado.app.utils.EncoderUtils",
         "io.legado.app.utils.HtmlFormatter",
+        "io.legado.app.utils.InfoMap",
         "io.legado.app.utils.JsURL",
         "io.legado.app.utils.MD5Utils",
         "io.legado.app.utils.NetworkUtils",
