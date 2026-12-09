@@ -1,26 +1,29 @@
 package io.legado.app.ui.book.cache
 
-import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
-import androidx.appcompat.R as AppCompatR
-import androidx.appcompat.widget.SearchView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.databinding.ActivityCacheManageBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.cache.CacheCoordinator
-import io.legado.app.model.ReadBookChapterIndexPolicy
 import io.legado.app.help.cache.CacheLifecycle
 import io.legado.app.help.cache.CachePhase
 import io.legado.app.help.cache.CacheSubmission
@@ -28,18 +31,19 @@ import io.legado.app.help.review.ReviewSnapshotStore
 import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.lib.cloud.CloudStorageType
 import io.legado.app.lib.cloud.S3ContainerScope
-import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.model.ReadBookChapterIndexPolicy
+import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.ConvertUtils
-import io.legado.app.utils.gone
 import io.legado.app.utils.cnCompare
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -48,26 +52,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class CacheManageActivity :
-    VMBaseActivity<ActivityCacheManageBinding, CacheManageViewModel>(),
+    VMBaseActivity<ViewBinding, CacheManageViewModel>(),
     CacheChapterDialog.Callback {
 
     companion object {
         const val EXTRA_INITIAL_SEARCH_KEY = "initialSearchKey"
     }
 
-    override val binding by viewBinding(ActivityCacheManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<CacheManageViewModel>()
 
     private var audioTaskReloadJob: Job? = null
     private var lastMissingTaskReloadAt = 0L
     private val handledTerminalTaskReloads = hashSetOf<String>()
     private var cloudContainerId: String? = null
-    private var containerMenuItem: MenuItem? = null
-    private var sortMenuItem: MenuItem? = null
-    private var searchMenuItem: MenuItem? = null
     private var rawItems: List<CacheBookItem> = emptyList()
-    private var searchKey: String = ""
-    private var sortMode: CacheManageSortMode = CacheManageSortMode.RECENT
+    // 顶栏搜索框保留用户原始输入（含尾部空格），过滤时再 trim，避免输入被强行吃掉
+    private var searchQueryState by mutableStateOf("")
+    private var sortModeState by mutableStateOf(CacheManageSortMode.RECENT)
+    private var s3ContainerVisible by mutableStateOf(false)
+    private var s3ContainerLabel by mutableStateOf("")
 
     private var screenMode by mutableStateOf(CacheManageMode.BOOK)
     private var screenItems by mutableStateOf<List<CacheBookItem>>(emptyList())
@@ -77,134 +87,125 @@ class CacheManageActivity :
     private var webDavTaskStateMap by mutableStateOf<Map<String, WebDavTaskState>>(emptyMap())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
+        refreshCloudContainerState()
         initView()
         observeData()
         observeTasks()
         val initialSearchKey = intent.getStringExtra(EXTRA_INITIAL_SEARCH_KEY).orEmpty().trim()
         if (initialSearchKey.isNotBlank()) {
-            searchKey = initialSearchKey
+            searchQueryState = initialSearchKey
         }
         viewModel.load(CacheManageMode.BOOK)
     }
 
     override fun onResume() {
         super.onResume()
-        invalidateOptionsMenu()
+        refreshCloudContainerState()
     }
 
-    private fun initView() = binding.run {
+    private fun initView() {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
         composeView.setContent {
             LegadoComposeTheme {
-            CacheManageScreen(
-                mode = screenMode,
-                items = screenItems,
-                summary = screenSummary,
-                loading = screenLoading,
-                audioTaskStates = audioTaskStateMap,
-                webDavTaskStates = webDavTaskStateMap,
-                onModeChange = ::switchMode,
-                onOpenChapters = ::openChapters,
-                onUpload = ::upload,
-                onRestore = ::restoreToBookshelf,
-                onDelete = ::deleteBookCache,
-                onStopAudio = ::stopAudioCache,
-                onOpenReviews = ::openReviewSnapshots,
-                onSelectSource = ::selectSource,
-                onDownload = ::download,
-                onSelectSyncAction = ::selectSyncAction,
-                onUploadAll = ::uploadAll,
-                onDeleteAll = ::deleteAll
-            )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // menuActions 不是 @Composable 上下文，导出项文案需在此提前解析
+                    val exportLabel = stringResource(R.string.book_cache_export_title)
+                    AppComposeTopBar(
+                        title = stringResource(R.string.cache_manage_title),
+                        onBack = ::finish,
+                        searchQuery = searchQueryState,
+                        searchHint = stringResource(R.string.cache_manage_search_book),
+                        onSearchChange = ::updateSearchKey,
+                        actions = buildList {
+                            add(
+                                AppManagementAction(
+                                    text = stringResource(
+                                        R.string.cache_manage_sort_current,
+                                        stringResource(sortModeState.titleRes)
+                                    ),
+                                    iconRes = R.drawable.ic_baseline_sort_24,
+                                    onClick = ::showSortSelector
+                                )
+                            )
+                            if (s3ContainerVisible) {
+                                add(
+                                    AppManagementAction(
+                                        text = s3ContainerLabel.ifBlank {
+                                            stringResource(R.string.s3_bucket)
+                                        },
+                                        iconRes = R.drawable.ic_outline_cloud_24,
+                                        onClick = ::showContainerSelector
+                                    )
+                                )
+                            }
+                            add(
+                                AppManagementAction(
+                                    text = stringResource(R.string.more_menu),
+                                    iconRes = R.drawable.ic_more_vert,
+                                    menuActions = {
+                                        listOf(
+                                            AppManagementMenuAction(
+                                                text = exportLabel,
+                                                onClick = {
+                                                    startActivity<BookCacheExportActivity>()
+                                                }
+                                            )
+                                        )
+                                    }
+                                )
+                            )
+                        }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        CacheManageScreen(
+                            mode = screenMode,
+                            items = screenItems,
+                            summary = screenSummary,
+                            loading = screenLoading,
+                            audioTaskStates = audioTaskStateMap,
+                            webDavTaskStates = webDavTaskStateMap,
+                            onModeChange = ::switchMode,
+                            onOpenChapters = ::openChapters,
+                            onUpload = ::upload,
+                            onRestore = ::restoreToBookshelf,
+                            onDelete = ::deleteBookCache,
+                            onStopAudio = ::stopAudioCache,
+                            onOpenReviews = ::openReviewSnapshots,
+                            onSelectSource = ::selectSource,
+                            onDownload = ::download,
+                            onSelectSyncAction = ::selectSyncAction,
+                            onUploadAll = ::uploadAll,
+                            onDeleteAll = ::deleteAll
+                        )
                     }
-        }
-        updateSortButton()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        searchMenuItem = menu.add(0, MENU_SEARCH, 0, R.string.cache_manage_search_book).apply {
-            setIcon(R.drawable.ic_search)
-            actionView = SearchView(this@CacheManageActivity).also(::setupSearchView)
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW)
-            setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-                override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
-
-                override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-                    updateSearchKey("")
-                    return true
                 }
-            })
-        }
-        sortMenuItem = menu.add(0, MENU_SORT, 1, R.string.cache_manage_sort_title).apply {
-            setIcon(R.drawable.ic_baseline_sort_24)
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        }
-        containerMenuItem = menu.add(0, MENU_CONTAINER, 2, R.string.s3_bucket).apply {
-            setIcon(R.drawable.ic_outline_cloud_24)
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        }
-        menu.add(0, MENU_BOOK_CACHE_EXPORT, 3, R.string.book_cache_export_title)
-        updateSortButton()
-        updateContainerMenu()
-        return true
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == MENU_BOOK_CACHE_EXPORT) {
-            startActivity<BookCacheExportActivity>()
-            return true
-        }
-        if (item.itemId == MENU_SORT) {
-            showSortSelector()
-            return true
-        }
-        if (item.itemId == MENU_CONTAINER) {
-            showContainerSelector()
-            return true
-        }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
-    private fun setupSearchView(view: SearchView) {
-        view.applyTint(primaryTextColor)
-        view.queryHint = getString(R.string.cache_manage_search_book)
-        view.isSubmitButtonEnabled = false
-        view.maxWidth = Int.MAX_VALUE
-        hideSearchActionButtons(view)
-        view.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                updateSearchKey(query.orEmpty())
-                view.clearFocus()
-                view.post { hideSearchActionButtons(view) }
-                return true
             }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                updateSearchKey(newText.orEmpty())
-                view.post { hideSearchActionButtons(view) }
-                return true
-            }
-        })
+        }
     }
 
-    private fun hideSearchActionButtons(view: SearchView) {
-        view.findViewById<View?>(AppCompatR.id.search_close_btn)?.gone()
-        view.findViewById<View?>(AppCompatR.id.search_go_btn)?.gone()
-        view.findViewById<View?>(AppCompatR.id.search_voice_btn)?.gone()
-    }
-
-    private fun updateContainerMenu() {
+    /**
+     * S3 容器按钮的可见性与标题由当前云存储配置决定：
+     * 非 S3 时隐藏（但仍记下首个容器 id 供上传复用），S3 时显示当前 CACHE scope 选中的桶。
+     */
+    private fun refreshCloudContainerState() {
         val containers = AppCloudStorage.listContainers().filter { it.enabled }
-        val item = containerMenuItem ?: return
         if (AppCloudStorage.type != CloudStorageType.S3) {
             cloudContainerId = containers.firstOrNull()?.id
-            item.isVisible = false
+            s3ContainerVisible = false
+            s3ContainerLabel = ""
             return
         }
         cloudContainerId = AppCloudStorage.selectedContainer(S3ContainerScope.CACHE)?.id
             ?: containers.firstOrNull()?.id
-        item.isVisible = true
-        item.title = containers.firstOrNull { it.id == cloudContainerId }
+        s3ContainerVisible = true
+        s3ContainerLabel = containers.firstOrNull { it.id == cloudContainerId }
             ?.let(AppCloudStorage::containerDisplayLabel)
             ?: getString(R.string.s3_bucket)
     }
@@ -228,7 +229,7 @@ class CacheManageActivity :
                 if (container.id == selected) return@showComposeChoiceListDialog
                 AppCloudStorage.selectContainer(S3ContainerScope.CACHE, container.id)
                 cloudContainerId = container.id
-                updateContainerMenu()
+                refreshCloudContainerState()
                 viewModel.clearDisplay()
                 viewModel.load()
             }
@@ -249,9 +250,7 @@ class CacheManageActivity :
     }
 
     private fun updateSearchKey(key: String) {
-        val value = key.trim()
-        if (searchKey == value) return
-        searchKey = value
+        searchQueryState = key
         applyFilters()
     }
 
@@ -260,26 +259,17 @@ class CacheManageActivity :
         showComposeChoiceListDialog(
             title = getString(R.string.cache_manage_sort_title),
             labels = modes.map { getString(it.titleRes) },
-            selectedIndex = modes.indexOf(sortMode)
+            selectedIndex = modes.indexOf(sortModeState)
         ) { index ->
             val mode = modes.getOrNull(index) ?: return@showComposeChoiceListDialog
-            if (sortMode == mode) return@showComposeChoiceListDialog
-            sortMode = mode
-            updateSortButton()
+            if (sortModeState == mode) return@showComposeChoiceListDialog
+            sortModeState = mode
             applyFilters()
         }
     }
 
-    private fun updateSortButton() {
-        sortMenuItem?.title = getString(R.string.cache_manage_sort_current, getString(sortMode.titleRes))
-    }
-
     private fun applyFilters() {
-        screenItems = rawItems
-            .asSequence()
-            .filter { it.matchesSearch(searchKey) }
-            .sortedWith(sortMode.comparator())
-            .toList()
+        screenItems = filterAndSortCacheItems(rawItems, searchQueryState, sortModeState)
     }
 
     private fun observeTasks() {
@@ -665,10 +655,6 @@ private fun WebDavTaskStatus.isTerminalForListRefresh(): Boolean {
 private const val MISSING_TASK_RELOAD_INTERVAL_MS = 2500L
 private const val MISSING_TASK_RELOAD_DELAY_MS = 250L
 private const val TERMINAL_TASK_RELOAD_DELAY_MS = 600L
-private const val MENU_SEARCH = 0x53ff
-private const val MENU_SORT = 0x5400
-private const val MENU_CONTAINER = 0x5401
-private const val MENU_BOOK_CACHE_EXPORT = 0x5402
 
 enum class CacheManageSortMode(val titleRes: Int) {
     RECENT(R.string.cache_manage_sort_time),
@@ -695,6 +681,20 @@ enum class CacheManageSortMode(val titleRes: Int) {
             }
         }
     }
+}
+
+/** 缓存管理页的检索 + 排序策略（纯函数，便于单测；Activity 与测试共用）。 */
+internal fun filterAndSortCacheItems(
+    items: List<CacheBookItem>,
+    searchKey: String,
+    sortMode: CacheManageSortMode
+): List<CacheBookItem> {
+    val key = searchKey.trim()
+    return items
+        .asSequence()
+        .filter { it.matchesSearch(key) }
+        .sortedWith(sortMode.comparator())
+        .toList()
 }
 
 private fun CacheBookItem.matchesSearch(key: String): Boolean {
