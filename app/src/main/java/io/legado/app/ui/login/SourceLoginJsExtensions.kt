@@ -6,7 +6,9 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.data.entities.BaseSource
+import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.HttpTTS
+import io.legado.app.help.source.invalidateExploreKinds
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.rss.read.RssJsExtensions
@@ -56,6 +58,7 @@ open class SourceLoginJsExtensions(
     }
 
     fun refreshExplore() {
+        (getSource() as? BookSource)?.bookSourceUrl?.let(::invalidateExploreKinds)
         callbackRef.get()?.reUiView()
     }
 

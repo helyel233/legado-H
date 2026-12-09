@@ -6,6 +6,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.help.source.getExploreKindsVersion
 import io.legado.app.help.source.invalidateExploreKinds
+import io.legado.app.ui.login.SourceLoginJsExtensions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,6 +122,29 @@ class ExploreSourceCacheTest {
         invalidateExploreKinds(url)
         assertTrue(adapter.refreshExpandedIfStale())
         assertNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+    }
+
+    @Test
+    fun jsRefreshExploreInvalidatesKindsVersionAndTriggersCallback() {
+        val url = "https://aggregate.example/js-refresh-explore"
+        val source = BookSource(bookSourceUrl = url)
+        val before = getExploreKindsVersion(url)
+        var reUiCalled = 0
+        val extensions = SourceLoginJsExtensions(
+            activity = null,
+            source = source,
+            callback = object : SourceLoginJsExtensions.Callback {
+                override fun upUiData(data: Map<String, Any?>?) = Unit
+                override fun reUiView(deltaUp: Boolean) {
+                    reUiCalled += 1
+                }
+            }
+        )
+
+        extensions.refreshExplore()
+
+        assertEquals(before + 1L, getExploreKindsVersion(url))
+        assertEquals(1, reUiCalled)
     }
 
     private fun noOpCallBack() = object : ExploreAdapter.CallBack {
