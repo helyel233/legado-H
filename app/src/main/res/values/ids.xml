@@ -26,6 +26,9 @@
     <item name="book_info_useweb_source_binding" type="id" />
     <item name="book_info_rich_intro_image_getter" type="id" />
 
+    <!-- 设置页 FragmentLookup 容器 id：原 activity_config.xml 已删除，仅保留该 id 供 ConfigActivity 使用 -->
+    <item name="configFrameLayout" type="id" />
+
     <item name="status_bar_backdrop_view" type="id" />
     <item name="status_bar_inset_base_top_padding" type="id" />
     <item name="status_bar_inset_attach_listener" type="id" />
