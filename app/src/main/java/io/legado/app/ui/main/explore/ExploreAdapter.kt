@@ -290,7 +290,10 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
 
                         override fun reUiView(deltaUp: Boolean) {
                             reUiCount.incrementAndGet()
-                            triggerRefresh()
+                            // evalButtonClick 在 IO 线程运行，切回主线程再操作 View 避免 CalledFromWrongThreadException
+                            callBack.scope.launch(Main) {
+                                triggerRefresh()
+                            }
                         }
                     })
             }
@@ -1082,7 +1085,10 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             }
             sourceKindsVersions[url] = getExploreKindsVersion(url)
         }.onSuccess {
-            notifyItemChanged(position, false)
+            val targetPos = getItems().indexOfFirst { it.bookSourceUrl == url }
+            if (targetPos >= 0) {
+                notifyItemChanged(targetPos, false)
+            }
         }.onFinally {
             binding?.rotateLoading?.gone()
         }

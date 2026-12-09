@@ -2569,6 +2569,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         val triggerDialogRefresh = {
             refreshDiscoverKindsDialog(itemBinding, source, dialog, null, clearCache = true)
         }
+        val scope = viewLifecycleOwner.lifecycleScope
         val java = SourceLoginJsExtensions(
             activity as? AppCompatActivity,
             source,
@@ -2576,7 +2577,12 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 override fun upUiData(data: Map<String, Any?>?) = Unit
                 override fun reUiView(deltaUp: Boolean) {
                     reUiCount.incrementAndGet()
-                    triggerDialogRefresh()
+                    // 弹窗按钮脚本在 IO 线程执行，提前捕获 scope 并切回主线程，避免视图销毁时访问 viewLifecycleOwner 抛异常
+                    scope.launch(Main) {
+                        if (isAdded && dialog?.dialog?.isShowing == true) {
+                            triggerDialogRefresh()
+                        }
+                    }
                 }
             }
         )
@@ -2919,148 +2925,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    private fun createDiscoverDialogControl(
-        item: DiscoverTagItem,
-        dialog: DialogFragment?,
-        refresh: () -> Unit
-    ): View {
-        return when (item.role) {
-            DiscoverTagItem.Role.GlobalSelect -> createDiscoverDialogSelect(item)
-            else -> createDiscoverDialogText(item, dialog, refresh)
-        }
-    }
-
-    private fun createDiscoverDialogText(
-        item: DiscoverTagItem,
-        dialog: DialogFragment?,
-        refresh: () -> Unit
-    ): View {
-        val binding = ItemFilletTextBinding.inflate(layoutInflater, null, false)
-        binding.textView.text = discoverDialogLabel(item)
-        binding.textView.maxLines = 1
-        binding.textView.ellipsize = TextUtils.TruncateAt.END
-        binding.textView.setPadding(16.dpToPx(), 4.dpToPx(), 16.dpToPx(), 4.dpToPx())
-        binding.textView.background = requireContext().filletControlBackground()
-        applyDiscoverDialogFlexStyle(binding.root, item)
-        binding.root.setOnClickListener {
-            when (item.role) {
-                DiscoverTagItem.Role.UrlTag -> {
-                    dialog?.dismiss()
-                    if (!item.group.isNullOrBlank()) {
-                        selectedDiscoverMajorGroup = item.group
-                        applyDiscoverTagFilterAndSelect(preferredUrl = item.kind.url)
-                    } else {
-                        val index = discoverTagItems.indexOfFirst {
-                            it.role == DiscoverTagItem.Role.UrlTag && it.kind.url == item.kind.url
-                        }
-                        if (index >= 0) {
-                            selectDiscoverTag(index, item, selectTab = true)
-                        } else {
-                            selectDiscoverTag(0, item, selectTab = false)
-                        }
-                    }
-                }
-                DiscoverTagItem.Role.Toggle -> handleDiscoverToggleFromDialog(item, refresh)
-                DiscoverTagItem.Role.ActionButton,
-                DiscoverTagItem.Role.ScriptUrl -> handleDiscoverButtonTag(item)
-                DiscoverTagItem.Role.GlobalSelect -> Unit
-            }
-        }
-        return binding.root
-    }
-
-    private fun createDiscoverDialogSelect(item: DiscoverTagItem): View {
-        val binding = ItemFilletSelectorSingleBinding.inflate(layoutInflater, null, false)
-        binding.root.background = requireContext().filletControlBackground()
-        binding.spName.text = item.text
-        val source = selectedDiscoverSource ?: return binding.root
-        val key = item.kind.title
-        val options = item.kind.chars?.filterNotNull() ?: emptyList()
-        val adapter = ArrayAdapter(requireContext(), R.layout.item_text_common, options)
-        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-        binding.spType.adapter = adapter
-        val current = currentDiscoverSelectValue(item)
-        binding.spType.setSelection(options.indexOf(current).coerceAtLeast(0), false)
-        binding.spType.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            var initializing = true
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (initializing) {
-                    initializing = false
-                    return
-                }
-                if (position !in options.indices || key.isBlank()) return
-                val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
-                infoMap[key] = options[position]
-                viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    item.kind.action?.takeIf { it.isNotBlank() }?.let { action ->
-                        val script = normalizeDiscoverActionScript(action)
-                        runScriptWithContext {
-                            source.evalJS(script) {
-                                put("java", SourceLoginJsExtensions(activity as? AppCompatActivity, source))
-                                put("infoMap", infoMap)
-                            }
-                        }
-                    }
-                    source.clearExploreKindsCache()
-                    withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        loadDiscoverKindsAndDefault()
-                    }
-                }
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-        applyDiscoverDialogFlexStyle(binding.root, item)
-        return binding.root
-    }
-
-    private fun applyDiscoverDialogFlexStyle(view: View, item: DiscoverTagItem) {
-        val style = item.kind.style()
-        val params = FlexboxLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            setMargins(3.dpToPx(), 3.dpToPx(), 3.dpToPx(), 3.dpToPx())
-            flexGrow = style.layout_flexGrow
-            flexShrink = style.layout_flexShrink
-            alignSelf = style.alignSelf()
-            flexBasisPercent = style.layout_flexBasisPercent
-            isWrapBefore = style.layout_wrapBefore
-        }
-        view.layoutParams = params
-    }
-
-    private fun discoverDialogLabel(item: DiscoverTagItem): CharSequence {
-        val prefix = when (item.role) {
-            DiscoverTagItem.Role.UrlTag -> ""
-            DiscoverTagItem.Role.GlobalSelect -> appCtx.getString(R.string.misc_select)
-            DiscoverTagItem.Role.Toggle -> appCtx.getString(R.string.misc_toggle)
-            DiscoverTagItem.Role.ActionButton,
-            DiscoverTagItem.Role.ScriptUrl -> appCtx.getString(R.string.misc_action)
-        }
-        val group = item.group?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-        val value = if (item.role == DiscoverTagItem.Role.GlobalSelect) {
-            ": ${currentDiscoverSelectValue(item)}"
-        } else {
-            ""
-        }
-        return "$prefix${item.text}$value$group"
-    }
-
-    private fun handleDiscoverToggleFromDialog(item: DiscoverTagItem, refresh: () -> Unit) {
-        val source = selectedDiscoverSource ?: return
-        val key = item.kind.title
-        if (key.isBlank()) return
-        val chars = item.kind.chars?.filterNotNull() ?: return
-        if (chars.isEmpty()) return
-        val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
-        val current = infoMap[key] ?: item.kind.default ?: chars.first()
-        val currentIndex = chars.indexOf(current).takeIf { it >= 0 } ?: 0
-        val next = chars.getOrNull(currentIndex + 1) ?: chars.first()
-        infoMap[key] = next
-        refresh()
-        handleDiscoverButtonTag(item.copy(text = resolveDiscoverToggleText(item.kind, next).limitDiscoverText(8)))
-    }
 
     private fun selectDiscoverSource(source: BookSourcePart) {
         selectedDiscoverSourcePart = source
@@ -3136,7 +3000,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 withContext(IO) {
                     source.clearExploreKindsCache()
                 }
-                loadDiscoverKindsAndDefault()
+                loadDiscoverKindsAndDefault(forceReloadBooks = true)
             }.onFailure {
                 AppLog.put("刷新发现分类失败", it)
                 context?.toastOnUi(UiErrorMapper.messageFor(it).text)
@@ -3145,7 +3009,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    private suspend fun loadDiscoverKindsAndDefault() {
+    private suspend fun loadDiscoverKindsAndDefault(forceReloadBooks: Boolean = false) {
         val source = selectedDiscoverSource ?: return
         val kinds = withContext(IO) {
             source.exploreKinds()
@@ -3165,7 +3029,8 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
         applyDiscoverTagFilterAndSelect(
             preferredUrl = discoverCurrentUrl,
-            restoreGroupForPreferredUrl = true
+            restoreGroupForPreferredUrl = true,
+            forceReload = forceReloadBooks
         )
     }
 
@@ -3385,7 +3250,8 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     private fun applyDiscoverTagFilterAndSelect(
         preferredUrl: String?,
-        restoreGroupForPreferredUrl: Boolean = false
+        restoreGroupForPreferredUrl: Boolean = false,
+        forceReload: Boolean = false
     ) {
         val hasGroupedItems = discoverAllTagItems.any { !it.group.isNullOrBlank() }
         val groupList = discoverAllTagItems
@@ -3455,7 +3321,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         renderDiscoverTags(tagItems, targetIndex)
         applyDiscoverDefaultFilterExpansionOnce()
         if (targetIndex >= 0) {
-            selectDiscoverTag(targetIndex, tagItems[targetIndex], selectTab = true)
+            selectDiscoverTag(targetIndex, tagItems[targetIndex], selectTab = true, forceReload = forceReload)
         } else {
             clearDiscoverBooksToEmpty(getString(R.string.explore_empty))
         }
@@ -3596,21 +3462,27 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         ) { index ->
             val value = options[index]
             infoMap[key] = value
-            viewLifecycleOwner.lifecycleScope.launch(IO) {
-                val action = item.kind.action?.takeIf { it.isNotBlank() }
-                if (!action.isNullOrBlank()) {
-                    val script = normalizeDiscoverActionScript(action)
-                    runScriptWithContext {
-                        source.evalJS(script) {
-                            put("java", SourceLoginJsExtensions(activity as? AppCompatActivity, source))
-                            put("infoMap", infoMap)
+            discoverActionJob?.cancel()
+            discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
+                withContext(IO) {
+                    val action = item.kind.action?.takeIf { it.isNotBlank() }
+                    if (!action.isNullOrBlank()) {
+                        val script = normalizeDiscoverActionScript(action)
+                        runCatching {
+                            runScriptWithContext {
+                                source.evalJS(script) {
+                                    put("java", SourceLoginJsExtensions(activity as? AppCompatActivity, source))
+                                    put("infoMap", infoMap)
+                                }
+                            }
+                        }.onFailure {
+                            AppLog.put("ExploreUI Select $key JavaScript error", it)
                         }
                     }
+                    source.clearExploreKindsCache()
                 }
-                source.clearExploreKindsCache()
-                withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    loadDiscoverKindsAndDefault()
-                }
+                if (!isAdded || selectedDiscoverSource?.bookSourceUrl != source.bookSourceUrl) return@launch
+                loadDiscoverKindsAndDefault(forceReloadBooks = true)
             }
         }
     }
@@ -3620,20 +3492,25 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         binding.topBar.tagsBar.setSelectedIndex(index, smooth)
     }
 
-    private fun selectDiscoverTag(index: Int, item: DiscoverTagItem, selectTab: Boolean) {
+    private fun selectDiscoverTag(
+        index: Int,
+        item: DiscoverTagItem,
+        selectTab: Boolean,
+        forceReload: Boolean = false
+    ) {
         val url = item.kind.url?.takeIf { it.isNotBlank() } ?: return
         selectedDiscoverTagIndex = index
         selectedDiscoverUrlIndex = index
         if (selectTab) {
             selectDiscoverTabByCode(index, smooth = true)
         }
-        if (discoverCurrentUrl == url && discoverBooks.isNotEmpty()) {
+        if (!forceReload && discoverCurrentUrl == url && discoverBooks.isNotEmpty()) {
             AppConfig.rememberModernDiscoveryTagUrl(selectedDiscoverSource?.bookSourceUrl, url)
             return
         }
         discoverCurrentUrl = url
         AppConfig.rememberModernDiscoveryTagUrl(selectedDiscoverSource?.bookSourceUrl, url)
-        loadDiscoverBooks(reset = true)
+        loadDiscoverBooks(reset = true, useCache = !forceReload)
     }
 
     private fun handleDiscoverButtonTag(item: DiscoverTagItem) {
@@ -3652,12 +3529,15 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             val result = withContext(IO) {
                 kotlin.runCatching {
                     var handledByAction = false
+                    var refreshRequested = false
                     val java = SourceLoginJsExtensions(
                         activity as? AppCompatActivity,
                         source,
                         callback = object : SourceLoginJsExtensions.Callback {
                             override fun upUiData(data: Map<String, Any?>?) = Unit
-                            override fun reUiView(deltaUp: Boolean) = Unit
+                            override fun reUiView(deltaUp: Boolean) {
+                                refreshRequested = true
+                            }
                             override fun showBrowser(
                                 url: String,
                                 html: String?,
@@ -3696,7 +3576,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                         }
                     }
                     when {
-                        handledByAction || isNavigationAction -> null
+                        !refreshRequested && (handledByAction || isNavigationAction) -> null
                         else -> {
                             source.clearExploreKindsCache()
                             source.exploreKinds()
@@ -3731,13 +3611,13 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         if (firstUrlIndex >= 0) {
             discoverAllTagItems.clear()
             discoverAllTagItems.addAll(items)
-            applyDiscoverTagFilterAndSelect(preferredUrl = discoverCurrentUrl)
+            applyDiscoverTagFilterAndSelect(preferredUrl = discoverCurrentUrl, forceReload = true)
             return
         }
         if (items.isNotEmpty()) {
             discoverAllTagItems.clear()
             discoverAllTagItems.addAll(items)
-            applyDiscoverTagFilterAndSelect(preferredUrl = discoverCurrentUrl)
+            applyDiscoverTagFilterAndSelect(preferredUrl = discoverCurrentUrl, forceReload = true)
         }
         context?.toastOnUi(R.string.find_empty)
     }
@@ -3765,7 +3645,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         binding.tvDiscoverEmpty.visible()
     }
 
-    private fun loadDiscoverBooks(reset: Boolean) {
+    private fun loadDiscoverBooks(reset: Boolean, useCache: Boolean = true) {
         if (!usingModernDiscovery) return
         val source = selectedDiscoverSource ?: return
         val sourceUrl = source.bookSourceUrl
@@ -3788,8 +3668,12 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             if (reset) {
                 discoverPage = 1
                 discoverHasMore = true
-                val cache = withContext(IO) {
-                    readModernDiscoverCache(sourceUrl, url)
+                val cache = if (useCache) {
+                    withContext(IO) {
+                        readModernDiscoverCache(sourceUrl, url)
+                    }
+                } else {
+                    null
                 }
                 if (!isAdded || requestVersion != discoverRequestVersion || url != discoverCurrentUrl) {
                     return@launch
@@ -4097,7 +3981,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         if (selectedDiscoverKindsVersion == getExploreKindsVersion(source.bookSourceUrl)) return false
         if (discoverActionJob?.isActive == true) return true
         discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
-            loadDiscoverKindsAndDefault()
+            loadDiscoverKindsAndDefault(forceReloadBooks = true)
         }
         return true
     }
