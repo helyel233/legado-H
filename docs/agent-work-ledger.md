@@ -1,0 +1,109 @@
+# Agent 工作台账（跨 harness 唯一协作状态源）
+
+> **这是全项目所有 agent 共享的唯一「谁在做什么」状态源。**
+> 适用范围：DSH / Antigravity / WorkBuddy / Codex / Claude Code / Gemini CLI / GitHub Copilot / Cursor，以及人。
+>
+> 各 harness 的**私有记忆**（DSH `memory` 工具、`.workbuddy/memory/`）只对产生它的那个 harness 可见，
+> 别的 harness 读不到——所以私有记忆**不能**替代本台账。你不写在这里，等于你没说。
+>
+> 机器校验：`python3 tools/check_work_ledger.py`（结构不合法 Exit 1，CI 也会跑）
+
+---
+
+## 0. 你必须做的最小动作
+
+1. **开工前**：读本文档 → 在 §1 找到你的工作项 → 若 `认领者` 是 `未认领`，先改成
+   `<harness>:<会话或人>`，`状态` 推进为 `进行中`，`最后更新` 写今天。
+2. **收尾前**：`状态` 推进到 `待评审`（或 `完成`），在 `产物 / 证据` 填 commit hash / 分支 / 报告路径，
+   `最后更新` 写今天。
+3. **提交时**：台账改动与你的改动**放在同一个提交**（最多紧随一个 docs 提交），不要攒着。
+4. **发现别人在改同一块代码**：见 §4 冲突规则，不要抢。
+
+> 只读不改等于没参与。`状态` / `认领者` / `最后更新` 三列是你必须维护的契约。
+
+---
+
+## 1. 工作项
+
+<!-- ledger:workitems:begin -->
+
+| ID | 工作项 | 状态 | 认领者 | 最后更新 | 产物 / 证据 | 来源 |
+|---|---|---|---|---|---|---|
+| TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 进行中 | dsh:lead | 2026-12-10 | 本次提交中 | docs/agent-work-ledger.md |
+| XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 待评审 | dsh:lead | 2026-12-10 | 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de（未 push）；layout 163→145；全量单测 2693 例 0 失败 | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
+| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-5 主布局 + 7 item XML） | 待开始 | 未认领 | 2026-12-10 | 需先产出第 2 波实施计划，尚未开工 | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W3A | 路线 A 第 3 波 3A：常规弹窗收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W3B | 路线 A 第 3 波 3B：剩余业务页收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W3C1 | 路线 A 3C-1：书源全套迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W3C2 | 路线 A 3C-2：搜索 + 发现展示迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W3C3 | 路线 A 3C-3：书籍详情迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| UI-CONV | 全面 UI 组件化收口方案 v4（Wave 1–3） | 搁置 | 未认领 | 2026-12-10 | 方案基线为 3.5.1，仓库已到 3.10.4，需重估后才能开工 | docs/ui-component-convergence-plan.md |
+| RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 待确认 | 未认领 | 2026-12-10 | `git status` 可见；意图与归属未知，任何 harness 不得直接提交或回滚 | — |
+
+<!-- ledger:workitems:end -->
+
+---
+
+## 2. 状态定义
+
+| 状态 | 含义 | 硬约束（校验器会查） |
+|---|---|---|
+| 待开始 | 已排期未动工 | 认领者通常为 `未认领` |
+| 进行中 | 有 harness 正在改 | **必须有认领者** |
+| 待评审 | 产物已出，等人/另一个 harness 评审 | **必须有认领者** + 产物 |
+| 变更中 | 评审后返工 | **必须有认领者** |
+| 阻塞 | 在等人/等外部条件 | **必须有认领者**，且工作项文字里要写清阻塞条件 |
+| 待确认 | 口径或归属需要人先拍板 | 认领者必须是 `未认领`；**任何人不得据此开工** |
+| 完成 | 已合入 | 产物必须有 commit / PR |
+| 搁置 | 明确不做或延期 | 建议在产物列写原因 |
+
+不要自造状态值——校验器只认这 8 个。
+
+## 3. 认领者命名
+
+`<harness>:<标识>`，例如：
+
+- `dsh:lead`、`dsh:session-fa2a67a5`
+- `antigravity:abc123`
+- `workbuddy:2026-12-10`
+- `codex:pr-1234`、`claude:review`、`gemini:main`
+- `human:zego`
+
+合法前缀：`dsh` / `antigravity` / `workbuddy` / `codex` / `claude` / `gemini` / `copilot` / `cursor` / `human`。
+
+## 4. 冲突规则
+
+- **同一文件/模块被两条 `进行中` 覆盖**：后来者停手，先在交付对话里协商；不要并行改同一批文件。
+- **以 `最后更新` 更早者为占位者**。需要抢占时，把对方的行改成 `阻塞` 并在工作项文字里写明原因，
+  **不要直接覆盖别人的认领**。
+- **`待评审` 期间不得改对方产物**。评审意见写进交付对话或对方工作项的备注，等认领者自己返工。
+- **`待确认` 项一律不许开工**，先让人拍板。
+
+## 5. 状态变更日志
+
+只追加「状态跃迁」，不记录每次小改。
+
+| 时间 | 谁 | 工作项 | 变化 |
+|---|---|---|---|
+| 2026-12-10 | dsh:lead | XML-W1 | 待开始 → 待评审（4 提交落库，等 Antigravity 代码评审） |
+| 2026-12-10 | dsh:lead | XML-W2..W3C3 | 建账时登记为待开始 |
+| 2026-12-10 | dsh:lead | RHINO-WIP | 建账时登记为待确认（工作区既有改动，归属未知） |
+
+## 6. 机器校验
+
+```bash
+python3 tools/check_work_ledger.py          # 结构与接线自检，Exit 1 = 台账不合法
+python3 tools/check_work_ledger.py --quiet  # 只输出结论行
+```
+
+校验内容：表格标记与列头、ID 唯一性、状态取值、日期格式、活跃项必须有认领者、完成项必须有产物，
+以及「各 harness 的指针文件是否仍指向本文件」（防止接线被静默删掉）。
+
+## 7. 与本仓库其它文档的关系
+
+| 文档 | 作用 | 与本台账的关系 |
+|---|---|---|
+| `AGENTS.md` | 跨 harness 的工作区规则（构建、门禁、不变量） | 它要求读写本台账；本台账不重复规则 |
+| `docs/development-playbook.md`、`docs/change-safety.md` | 详细开发约定与变更安全 | 不涉及排期，不替代台账 |
+| `docs/superpowers/specs/*`、`plans/*` | 某一波的规格与实施计划 | 台账的 `来源` 列指向它们 |
+| `.workbuddy/memory/`、DSH `memory` | harness 私有记忆 | **跨 harness 不可见**，不能替代台账 |

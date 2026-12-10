@@ -90,6 +90,13 @@ jobs:
           python3 tools/check_settings_mapping.py
           python3 tools/check_r58_resources.py
 
+      # 跨 harness 工作台账门禁：校验 docs/agent-work-ledger.md 的结构（状态取值、认领者、
+      # 日期、产物完整性），以及 AGENTS.md / CLAUDE.md / GEMINI.md / .agents/rules/ /
+      # .github/copilot-instructions.md 是否仍指向台账。结构坏了会拦住合并，
+      # 这样「谁在做什么」不会退化成没人维护的散文。
+      - name: Work ledger check
+        run: python3 tools/check_work_ledger.py
+
       # 玻璃/位运算治理门禁、日夜双键唯一注册表、UI 空间契约与 UI 组件收口棘轮门禁
       - name: Glass, night-key, and UI governance checks
         run: |
