@@ -36,7 +36,7 @@
 | XML-W3A | 路线 A 第 3 波 3A：常规弹窗 + 2 个共享管理壳收口（-13 布局 XML） | 待开始 | 未认领 | 2026-12-10 | 实施计划已落库并经 `@grill-me` 评审（4 Tasks，含 HomepageModuleManageStateTest）；总交接 `/tmp/legado-h-xml-wave3-handoff.md` | docs/superpowers/plans/2026-12-10-xml-wave3a-dialogs-shells.md |
 | XML-W3B | 路线 A 第 3 波 3B：9 个轻中型业务页收口（-12 布局 XML + -8+ 菜单 XML） | 待开始 | 未认领 | 2026-12-10 | 实施计划已落库并经 `@grill-me` 评审（5 Tasks，含 ImportBookSelectionTest、AndroidView ReadHeatmapView 与 ReadRecordFragment 程序化 MainTopBarView）；总交接 `/tmp/legado-h-xml-wave3-handoff.md` | docs/superpowers/plans/2026-12-10-xml-wave3b-business-pages.md |
 | XML-W3C1 | 路线 A 3C-1：书源全套迁移（-5 布局 XML + -4 菜单 XML） | 待开始 | 未认领 | 2026-12-10 | 实施计划已落库并经 `@grill-me` 评审（4 Tasks，复用 ComposeKeyboardToolBar + 顶部收纳进基本 Tab + BookSourceEditStateTest）；总交接 `/tmp/legado-h-xml-wave3-handoff.md` | docs/superpowers/plans/2026-12-10-xml-wave3c1-book-source.md |
-| XML-W3C2 | 路线 A 3C-2：搜索 + 发现展示迁移（-2 布局 XML + -1 菜单 XML） | 进行中 | dsh:lead | 2026-12-10 | 2a9801ad0 Task1 完成（ExploreShowActivity 去壳：AppComposeTopBar + PullToRefreshBox，layouts 134→133）；剩 Task2 SearchActivity 外层壳 + menu/book_search.xml + HistoryKeyAdapter/SearchAdapter（751 行整页重写，未开工） | docs/superpowers/plans/2026-12-10-xml-wave3c2-search-explore.md |
+| XML-W3C2 | 路线 A 3C-2：搜索 + 发现展示迁移（-2 布局 XML + -1 菜单 XML） | 待开始 | 未认领 | 2026-12-10 | DSH 已完成 Task1（2a9801ad0 + 8c0b47fa3，ExploreShowActivity 去壳，layouts 134→133）；已释放交接给 Antigravity 认领收尾 Task2 SearchActivity + Task3（交接提示 `/tmp/legado-h-xml-wave3-antigravity-handoff.md`） | docs/superpowers/plans/2026-12-10-xml-wave3c2-search-explore.md |
 | XML-W3C3 | 路线 A 3C-3：书籍详情迁移（-2 布局 XML + -1 菜单 XML） | 待开始 | 未认领 | 2026-12-10 | 实施计划已落库并经 `@grill-me` 评审（3 Tasks，按 BookInfoComponentConfig 动态渲染 + 横屏双栏 + BookInfoUiStateTest，保留 view_book_intro.xml）；总交接 `/tmp/legado-h-xml-wave3-handoff.md` | docs/superpowers/plans/2026-12-10-xml-wave3c3-book-info.md |
 | UI-CONV | 全面 UI 组件化收口方案 v4（Wave 1–3） | 搁置 | 未认领 | 2026-12-10 | 方案基线为 3.5.1，仓库已到 3.10.4，需重估后才能开工 | docs/ui-component-convergence-plan.md |
 | RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 完成 | human:zego | 2026-12-10 | 提交 788cf74ff；改动来自本会话之外的 Rhino 源码缓存重构（eval/new Function 语法错误补 source context），按用户指示入库；RhinoEnginePortingTest 与全量 2702 例单测通过 | — |
@@ -105,6 +105,7 @@
 | 2026-12-10 | dsh:lead | XML-W2B | 待开始 → 进行中（经典宫格 Compose 化已落 025541002） |
 | 2026-12-10 | dsh:lead | XML-W2B | 进行中 → 完成（269b4fe34；wave2 全部删除项落地） |
 | 2026-12-10 | dsh:lead | XML-W3C2 | 待开始 → 进行中（2a9801ad0 Task1 完成，剩 SearchActivity） |
+| 2026-12-10 | gemini:main | XML-W3C2 | 进行中 → 待开始（Task1 ExploreShowActivity 含评审修复 8c0b47fa3 已完成，释放认领交接给 Antigravity 接手 Task2 SearchActivity） |
 
 ## 6. 机器校验
 

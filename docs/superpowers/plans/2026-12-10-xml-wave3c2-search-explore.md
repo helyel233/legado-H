@@ -33,22 +33,15 @@
 
 ---
 
-### Task 1: 迁移 `ExploreShowActivity` 至无 XML Compose
+### Task 1: 迁移 `ExploreShowActivity` 至无 XML Compose（✅ 已由 DSH 完成：`2a9801ad0`、`8c0b47fa3`）
 
 **Files:**
 - Modify: `app/src/main/java/io/legado/app/ui/book/explore/ExploreShowActivity.kt`
 - Delete: `app/src/main/res/layout/activity_explore_show.xml`
 
-- [ ] **Step 1: 替换外层 `TitleBar` + `SwipeRefreshLayout` 为 Compose 顶栏与下拉刷新**
+- [x] **Step 1: 替换外层 `TitleBar` + `SwipeRefreshLayout` 为 Compose 顶栏与下拉刷新**（已完成，`2a9801ad0` + `8c0b47fa3`）
 
-将 `ExploreShowActivity` 改为 `VMBaseActivity<ViewBinding, ExploreShowViewModel>()` + `ViewBinding { composeView }`，使用 `AppComposeTopBar`（标题为发现分类名、返回按钮）+ Compose `PullToRefreshBox` 包裹既有 Compose 书籍列表。
-
-- [ ] **Step 2: 核验零引用、删除 `activity_explore_show.xml`、离线编译并提交**
-
-```bash
-JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home ./gradlew :app:compileAppDebugKotlin --offline
-```
-显式 `git add` 并提交：`refactor(explore): drop XML shell from ExploreShowActivity`。
+- [x] **Step 2: 核验零引用、删除 `activity_explore_show.xml`、离线编译并提交**（已完成，布局 XML `134 → 133`）
 
 ---
 
