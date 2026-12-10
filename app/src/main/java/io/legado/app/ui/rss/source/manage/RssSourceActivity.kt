@@ -1,11 +1,7 @@
 package io.legado.app.ui.rss.source.manage
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.SubMenu
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateListOf
@@ -16,13 +12,13 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewbinding.ViewBinding
 import com.google.android.material.snackbar.Snackbar
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.ActivityRssSourceBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.model.CheckRssSource
 import io.legado.app.model.Debug
@@ -33,7 +29,6 @@ import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.rss.article.RssSortActivity
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.rss.source.edit.RssSourceEditActivity
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
@@ -52,9 +47,7 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.transaction
 import io.legado.app.utils.undoSnackbar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -67,16 +60,19 @@ import kotlinx.coroutines.launch
 /**
  * 订阅源管理
  */
-class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    SelectActionBar.CallBack {
+class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
 
-    override val binding by viewBinding(ActivityRssSourceBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<RssSourceViewModel>()
     private val importRecordKey = "rssSourceRecordKey"
     private var sourceFlowJob: Job? = null
     private var groups = arrayListOf<String>()
-    private var groupMenu: SubMenu? = null
     private val sourcesState = mutableStateListOf<RssSource>()
     private val selectedUrls = mutableStateOf<Set<String>>(emptySet())
     private val isSelectMode = mutableStateOf(false)
@@ -125,165 +121,108 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                AppManagementScaffold(
-                    title = getString(R.string.rss_source_manage),
-                    selectedCount = selectedUrls.value.size,
-                    totalCount = sourcesState.size,
-                    searchQuery = searchQueryState.value,
-                    searchHint = getString(R.string.search_rss_source),
-                    onSearchChange = ::updateSearchQuery,
-                    topActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.menu_action_group),
-                            iconRes = R.drawable.ic_groups,
-                            onClick = ::showFilterMenu
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.add),
-                            iconRes = R.drawable.ic_add,
-                            onClick = { startActivity<RssSourceEditActivity>() }
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.more_menu),
-                            iconRes = R.drawable.ic_more_vert,
-                            menuActions = ::pageMenuActions
-                        )
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            AppManagementScaffold(
+                title = getString(R.string.rss_source_manage),
+                selectedCount = selectedUrls.value.size,
+                totalCount = sourcesState.size,
+                searchQuery = searchQueryState.value,
+                searchHint = getString(R.string.search_rss_source),
+                onSearchChange = ::updateSearchQuery,
+                topActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.menu_action_group),
+                        iconRes = R.drawable.ic_groups,
+                        onClick = ::showFilterMenu
                     ),
-                    bottomActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.enable_selection),
-                            onClick = ::enableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.disable_selection),
-                            onClick = ::disableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.check_select_source),
-                            onClick = ::checkSource
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.add_group),
-                            onClick = ::selectionAddToGroups
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.remove_group),
-                            onClick = ::selectionRemoveFromGroups
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.selection_to_top),
-                            onClick = ::topSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.selection_to_bottom),
-                            onClick = ::bottomSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.export_selection),
-                            onClick = ::exportSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.share_selected_source),
-                            onClick = ::shareSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.check_selected_interval),
-                            onClick = ::checkSelectedInterval
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.delete),
-                            danger = true,
-                            onClick = ::delSourceDialog
-                        )
+                    AppManagementAction(
+                        text = getString(R.string.add),
+                        iconRes = R.drawable.ic_add,
+                        onClick = { startActivity<RssSourceEditActivity>() }
                     ),
-                    onBack = { finish() },
-                    onSelectAll = { selectAll(true) },
-                    onInvertSelection = { revertSelection() }
-                ) {
-                    RssSourceScreen(
-                        sources = sourcesState,
-                        selectedUrls = selectedUrls.value,
-                        isSelectMode = isSelectMode.value,
-                        reorderEnabled = searchQueryState.value.isBlank(),
-                        onReorder = { reordered -> viewModel.upOrder(reordered) },
-                        onToggleSelect = ::toggleSourceSelection,
-                        onToggleEnabled = ::toggleSourceEnabled,
-                        onEdit = ::editSource,
-                        sourceMenuActions = ::sourceMenuActions,
-                        debugMessages = debugMessagesState,
-                        isChecking = isCheckingState.value,
-                        emptyHint = when {
-                            sourcesState.isNotEmpty() -> null
-                            searchQueryState.value.isBlank() ->
-                                getString(R.string.rss_source_empty_import)
-
-                            else ->
-                                getString(R.string.rss_source_empty_filter)
-                        }
+                    AppManagementAction(
+                        text = getString(R.string.more_menu),
+                        iconRes = R.drawable.ic_more_vert,
+                        menuActions = ::pageMenuActions
                     )
-                }
+                ),
+                bottomActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.enable_selection),
+                        onClick = ::enableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.disable_selection),
+                        onClick = ::disableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.check_select_source),
+                        onClick = ::checkSource
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.add_group),
+                        onClick = ::selectionAddToGroups
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.remove_group),
+                        onClick = ::selectionRemoveFromGroups
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.selection_to_top),
+                        onClick = ::topSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.selection_to_bottom),
+                        onClick = ::bottomSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.export_selection),
+                        onClick = ::exportSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.share_selected_source),
+                        onClick = ::shareSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.check_selected_interval),
+                        onClick = ::checkSelectedInterval
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.delete),
+                        danger = true,
+                        onClick = ::delSourceDialog
+                    )
+                ),
+                onBack = { finish() },
+                onSelectAll = { selectAll(true) },
+                onInvertSelection = { revertSelection() }
+            ) {
+                RssSourceScreen(
+                    sources = sourcesState,
+                    selectedUrls = selectedUrls.value,
+                    isSelectMode = isSelectMode.value,
+                    reorderEnabled = searchQueryState.value.isBlank(),
+                    onReorder = { reordered -> viewModel.upOrder(reordered) },
+                    onToggleSelect = ::toggleSourceSelection,
+                    onToggleEnabled = ::toggleSourceEnabled,
+                    onEdit = ::editSource,
+                    sourceMenuActions = ::sourceMenuActions,
+                    debugMessages = debugMessagesState,
+                    isChecking = isCheckingState.value,
+                    emptyHint = when {
+                        sourcesState.isNotEmpty() -> null
+                        searchQueryState.value.isBlank() ->
+                            getString(R.string.rss_source_empty_import)
+
+                        else ->
+                            getString(R.string.rss_source_empty_filter)
+                    }
+                )
             }
         }
-        container.addView(cv, index)
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.rss_source, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        groupMenu = menu.findItem(R.id.menu_group)?.subMenu
-        upGroupMenu()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_add -> startActivity<RssSourceEditActivity>()
-            R.id.menu_import_local -> importDoc.launch {
-                mode = HandleFileContract.FILE
-                allowExtensions = arrayOf("txt", "json")
-            }
-
-            R.id.menu_import_onLine -> showImportDialog()
-            R.id.menu_import_qr -> qrCodeResult.launch()
-            R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
-            R.id.menu_import_default -> viewModel.importDefault()
-            R.id.menu_enabled_group -> {
-                updateSearchQuery(getString(R.string.enabled))
-            }
-
-            R.id.menu_disabled_group -> {
-                updateSearchQuery(getString(R.string.disabled))
-            }
-
-            R.id.menu_group_login -> {
-                updateSearchQuery(getString(R.string.need_login))
-            }
-
-            R.id.menu_group_null -> {
-                updateSearchQuery(getString(R.string.no_group))
-            }
-
-            R.id.menu_help -> showHelp("SourceMRssHelp")
-            else -> if (item.groupId == R.id.source_group) {
-                updateSearchQuery("group:${item.title}")
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     private fun showFilterMenu() {
@@ -346,36 +285,13 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         )
     }
 
-    private fun initSelectActionBar() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.rss_source_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
-    }
-
     private fun initGroupFlow() {
         lifecycleScope.launch {
             appDb.rssSourceDao.flowGroups().conflate().collect {
                 groups.clear()
                 groups.addAll(it)
-                upGroupMenu()
             }
         }
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_enable_selection -> enableSelected()
-            R.id.menu_disable_selection -> disableSelected()
-            R.id.menu_add_group -> selectionAddToGroups()
-            R.id.menu_remove_group -> selectionRemoveFromGroups()
-            R.id.menu_top_sel -> topSelected()
-            R.id.menu_bottom_sel -> bottomSelected()
-            R.id.menu_export_selection -> exportSelected()
-            R.id.menu_share_source -> shareSelected()
-            R.id.menu_check_selected_interval -> checkSelectedInterval()
-        }
-        return true
     }
 
     private fun enableSelected() {
@@ -578,25 +494,19 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         )
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedUrls.value = sourcesState.map { it.sourceUrl }.toSet()
         } else {
             selectedUrls.value = emptySet()
         }
         isSelectMode.value = selectedUrls.value.isNotEmpty()
-        upCountView()
     }
 
-    override fun revertSelection() {
+    fun revertSelection() {
         val allUrls = sourcesState.map { it.sourceUrl }.toSet()
         selectedUrls.value = allUrls - selectedUrls.value
         isSelectMode.value = selectedUrls.value.isNotEmpty()
-        upCountView()
-    }
-
-    override fun onClickSelectBarMainAction() {
-        delSourceDialog()
     }
 
     private fun delSourceDialog() {
@@ -624,13 +534,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
                 isSelectMode.value = false
             }
         )
-    }
-
-    private fun upGroupMenu() = groupMenu?.transaction { menu ->
-        menu.removeGroup(R.id.source_group)
-        groups.forEach {
-            menu.add(R.id.source_group, Menu.NONE, Menu.NONE, it)
-        }
     }
 
     private fun upSourceFlow(searchKey: String? = null) {
@@ -674,7 +577,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
                 val currentUrls = it.mapTo(mutableSetOf()) { source -> source.sourceUrl }
                 selectedUrls.value = selectedUrls.value.filter { url -> url in currentUrls }.toSet()
                 isSelectMode.value = selectedUrls.value.isNotEmpty()
-                upCountView()
                 delay(100)
                 }
             }
@@ -720,7 +622,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         }
         selectedUrls.value = current
         isSelectMode.value = current.isNotEmpty()
-        upCountView()
     }
 
     private fun toggleSourceEnabled(source: RssSource, enabled: Boolean) {
@@ -858,14 +759,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
             newSelected.add(sourcesState[i].sourceUrl)
         }
         selectedUrls.value = newSelected
-        upCountView()
-    }
-
-    private fun upCountView() {
-        binding.selectActionBar.upCountView(
-            getSelectedSources().size,
-            sourcesState.size
-        )
     }
 
     override fun onDestroy() {
