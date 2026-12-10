@@ -137,8 +137,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     private var webSourceVersion = 0L
     private var lastRenderedWebSourceUrl: String? = null
     private var rssTopOverlaySpace = 0
-    private var rssTopOverlayEnabled = false
-    private var pendingRenderCurrentSort = false
     private var lastRssGlassSignature = ""
     private var appliedRssSourceLayout = -1
     private val modernRssLayoutChangeListener =
@@ -173,13 +171,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             applyRssSourceLayout()
         }
         refreshRowGlassOnConfigChange()
-        if (pendingRenderCurrentSort && usingModernRss) {
-            binding.root.post {
-                if (pendingRenderCurrentSort) {
-                    renderCurrentSort()
-                }
-            }
-        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
@@ -221,7 +212,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         groupsMenuPopup = null
         rssFlowJob?.cancel()
         rssFlowJob = null
-        pendingRenderCurrentSort = false
         rssWebView?.let { webView ->
             binding.rssWebContainer.removeView(webView)
             webView.stopLoading()
@@ -317,6 +307,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         if (binding.recyclerView.adapter !== adapter) {
             binding.recyclerView.adapter = adapter
         }
+        binding.swipeRefreshLayout.isEnabled = true
         binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
         binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
         binding.swipeRefreshLayout.setOnRefreshListener {
@@ -492,9 +483,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     private fun updateModernRssTopBarOverlay() {
         if (!usingModernRss || view == null) return
         val topSpace = binding.topBar.height
-        val overlay = binding.topBar.isOverlayMode()
         rssTopOverlaySpace = topSpace
-        rssTopOverlayEnabled = overlay
         binding.recyclerView.clipToPadding = true
         binding.recyclerView.setPadding(
             binding.recyclerView.paddingLeft,
@@ -557,10 +546,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     private fun currentRssScrollTarget(): View? {
         return when {
             usingModernRss && binding.rssWebContainer.isVisible -> rssWebView
-            usingModernRss && binding.rssFragmentContainer.isVisible ->
-                childFragmentManager.findFragmentById(R.id.rss_fragment_container)
-                    ?.view
-                    ?.findViewById<View>(R.id.recycler_view)
             else -> binding.recyclerView
         }
     }
@@ -744,8 +729,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             renderEmptyState()
             return
         }
-        pendingRenderCurrentSort = false
-        binding.swipeRefreshLayout.isEnabled = true
+        // 下拉刷新交给 RssArticleFeedPane 内置 PullToRefreshBox，关闭外层 SwipeRefreshLayout 避免向下滚动时上滑误触发刷新
+        binding.swipeRefreshLayout.isRefreshing = false
+        binding.swipeRefreshLayout.isEnabled = false
         selectedTagIndex = selectedTagIndex.coerceIn(0, currentSorts.lastIndex)
         selectedTagIndex = validRssSortIndex(selectedTagIndex) ?: return
         binding.topBar.tagsBar.setSelectedIndex(selectedTagIndex, smooth = false)
@@ -757,6 +743,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         feedSource = source
         feedSort = sort
         mountRssFeedPane()
+        scheduleModernRssTopBarOverlayUpdate()
     }
 
     /**
@@ -768,10 +755,37 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
      */
     private fun mountRssFeedPane() {
         if (view == null) return
-        val composeView = rssFeedView ?: ComposeView(requireContext()).also { created ->
-            created.setViewCompositionStrategy(
-                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-            )
+        if (rssFeedView == null) {
+            val created = ComposeView(requireContext()).apply {
+                setViewCompositionStrategy(
+                    ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+                )
+                setContent {
+                    LegadoComposeTheme {
+                        val source = feedSource
+                        val sort = feedSort
+                        if (source != null && sort != null) {
+                            RssArticleFeedPane(
+                                source = source,
+                                sortName = sort.first,
+                                sortUrl = sort.second,
+                                searchKey = null,
+                                articleStyle = source.articleStyle,
+                                isActivePage = true,
+                                refreshSignal = feedRefreshSignal,
+                                palette = rememberAppManagementPalette(),
+                                onOpenArticle = { article ->
+                                    ReadRss.readRss(this@RssFragment, article, source)
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                topContentPadding = feedTopPadding,
+                                bottomContentPadding = feedBottomPadding,
+                                scrollToTopSignal = feedScrollSignal
+                            )
+                        }
+                    }
+                }
+            }
             binding.rssFragmentContainer.addView(
                 created,
                 FrameLayout.LayoutParams(
@@ -782,31 +796,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             rssFeedView = created
         }
         updateRssFeedPadding()
-        composeView.setContent {
-            LegadoComposeTheme {
-                val source = feedSource
-                val sort = feedSort
-                if (source != null && sort != null) {
-                    RssArticleFeedPane(
-                        source = source,
-                        sortName = sort.first,
-                        sortUrl = sort.second,
-                        searchKey = null,
-                        articleStyle = source.articleStyle,
-                        isActivePage = true,
-                        refreshSignal = feedRefreshSignal,
-                        palette = rememberAppManagementPalette(),
-                        onOpenArticle = { article ->
-                            ReadRss.readRss(this@RssFragment, article, source)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        topContentPadding = feedTopPadding,
-                        bottomContentPadding = feedBottomPadding,
-                        scrollToTopSignal = feedScrollSignal
-                    )
-                }
-            }
-        }
     }
 
     /** 文章流不吃 SwipeRefreshLayout 的容器 padding，留白要交给面板自己的 contentPadding。 */
