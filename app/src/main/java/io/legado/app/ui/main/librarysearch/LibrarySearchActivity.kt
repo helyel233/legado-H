@@ -89,7 +89,6 @@ class LibrarySearchActivity :
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                     ) {
                         LibrarySearchScreen(viewModel)
                     }
@@ -120,6 +119,7 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .background(glassPageBackgroundColor(style.surface, wallpaperVisible))
+            .navigationBarsPadding()
             .padding(horizontal = 12.dp)
     ) {
         Row(

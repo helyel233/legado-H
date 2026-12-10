@@ -69,6 +69,7 @@ class CacheManageActivity :
     override val viewModel by viewModels<CacheManageViewModel>()
 
     private var audioTaskReloadJob: Job? = null
+    private var cloudContainerRefreshJob: Job? = null
     private var lastMissingTaskReloadAt = 0L
     private val handledTerminalTaskReloads = hashSetOf<String>()
     private var cloudContainerId: String? = null
@@ -87,14 +88,13 @@ class CacheManageActivity :
     private var webDavTaskStateMap by mutableStateOf<Map<String, WebDavTaskState>>(emptyMap())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        refreshCloudContainerState()
-        initView()
-        observeData()
-        observeTasks()
         val initialSearchKey = intent.getStringExtra(EXTRA_INITIAL_SEARCH_KEY).orEmpty().trim()
         if (initialSearchKey.isNotBlank()) {
             searchQueryState = initialSearchKey
         }
+        initView()
+        observeData()
+        observeTasks()
         viewModel.load(CacheManageMode.BOOK)
     }
 
@@ -192,22 +192,28 @@ class CacheManageActivity :
 
     /**
      * S3 容器按钮的可见性与标题由当前云存储配置决定：
-     * 非 S3 时隐藏（但仍记下首个容器 id 供上传复用），S3 时显示当前 CACHE scope 选中的桶。
+     * 非 S3 时隐藏，S3 时显示当前 CACHE scope 选中的桶。
      */
     private fun refreshCloudContainerState() {
-        val containers = AppCloudStorage.listContainers().filter { it.enabled }
-        if (AppCloudStorage.type != CloudStorageType.S3) {
-            cloudContainerId = containers.firstOrNull()?.id
-            s3ContainerVisible = false
-            s3ContainerLabel = ""
-            return
+        cloudContainerRefreshJob?.cancel()
+        cloudContainerRefreshJob = lifecycleScope.launch {
+            val (containerId, visible, label) = withContext(Dispatchers.IO) {
+                if (AppCloudStorage.type != CloudStorageType.S3) {
+                    Triple(null, false, "")
+                } else {
+                    val containers = AppCloudStorage.listContainers().filter { it.enabled }
+                    val selectedId = AppCloudStorage.selectedContainer(S3ContainerScope.CACHE)?.id
+                        ?: containers.firstOrNull()?.id
+                    val displayLabel = containers.firstOrNull { it.id == selectedId }
+                        ?.let(AppCloudStorage::containerDisplayLabel)
+                        .orEmpty()
+                    Triple(selectedId, true, displayLabel)
+                }
+            }
+            cloudContainerId = containerId
+            s3ContainerVisible = visible
+            s3ContainerLabel = label
         }
-        cloudContainerId = AppCloudStorage.selectedContainer(S3ContainerScope.CACHE)?.id
-            ?: containers.firstOrNull()?.id
-        s3ContainerVisible = true
-        s3ContainerLabel = containers.firstOrNull { it.id == cloudContainerId }
-            ?.let(AppCloudStorage::containerDisplayLabel)
-            ?: getString(R.string.s3_bucket)
     }
 
     private fun showContainerSelector() {
@@ -250,8 +256,11 @@ class CacheManageActivity :
     }
 
     private fun updateSearchKey(key: String) {
+        val previousTrimmed = searchQueryState.trim()
         searchQueryState = key
-        applyFilters()
+        if (previousTrimmed != key.trim()) {
+            applyFilters()
+        }
     }
 
     private fun showSortSelector() {

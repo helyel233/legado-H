@@ -120,7 +120,6 @@ class CoverHtmlActivity : BaseActivity<ViewBinding>() {
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                     ) {
                         CoverHtmlTemplateScreen(
                             version = versionState.intValue,
@@ -200,6 +199,7 @@ private fun CoverHtmlTemplateScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(glassPageBackgroundColor(palette.settings.page, wallpaperVisible))
+            .navigationBarsPadding()
     ) {
         LazyColumn(
             modifier = Modifier

@@ -72,7 +72,6 @@ class YearlyReportActivity :
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                     ) {
                         YearlyReportScreen(viewModel)
                     }
@@ -93,6 +92,7 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .background(style.surface)
+            .navigationBarsPadding()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
