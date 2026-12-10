@@ -31,7 +31,8 @@
 |---|---|---|---|---|---|---|
 | TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 完成 | dsh:lead | 2026-12-10 | 提交 4e015cb89；含「来源」列入库校验（未跟踪文件即死链） | docs/agent-work-ledger.md |
 | XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 完成 | dsh:lead | 2026-12-10 | 原始 4 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de；评审修复 73ce203d0（另补 CoverHtml padding 一致性）+ 资源 30e8f9ab2 + 工具 e7bd7fe47；layout 163→145；全量单测 2694 例 0 失败；评审方 antigravity:a392233f | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
-| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-12 布局 XML + -6 菜单 XML） | 进行中 | dsh:lead | 2026-12-10 | Task1 5add7a596；Task2 2268846c9；Task3 63544c3de；Task4 进行中（2bb077b8f 列数策略；文章流已改挂 Compose 面板，删 7 Adapter + RssArticlesFragment/VM + 6 布局） | docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md |
+| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-12 布局 XML + -6 菜单 XML） | 完成 | dsh:lead | 2026-12-10 | 范围到此为止：Task1 5add7a596、Task2 2268846c9、Task3 63544c3de、Task4 部分 2bb077b8f/e02cf404b；评审 13 项修复 577993867/4b0c3a7d9/229b6a695（评审方 antigravity:a392233f）；layout 145→136、menu 60→56；全量单测 2704 例 0 失败。剩余经典宫格已拆为 XML-W2B | docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md |
+| XML-W2B | 订阅页经典宫格 Compose 化 + 程序化 MainTopBarView（删 fragment_rss.xml / item_rss.xml / RssAdapter / menu/main_rss.xml / menu/rss_main_item.xml） | 待开始 | 未认领 | 2026-12-10 | 目标 layouts 136→134、menus 56→54（计划的 133 不成立：item_rss_article.xml 被 RssFavoritesAdapter 共用）；setBackdropBlur 必须传兄弟子树 flRssContent，传祖先会 RenderNode 重入崩溃，需真机验证 | docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md |
 | XML-W3A | 路线 A 第 3 波 3A：常规弹窗收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3B | 路线 A 第 3 波 3B：剩余业务页收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3C1 | 路线 A 3C-1：书源全套迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
@@ -97,6 +98,10 @@
 | 2026-12-10 | dsh:lead | XML-W1 | 待评审 → 完成（修复已验收：编译 + 2694 例单测 + 5 个门禁全绿；另补 CoverHtml padding 一致性与台账校验器单测接线） |
 | 2026-12-10 | dsh:lead | XML-W2 | 待开始 → 进行中（接收第 2 波计划并认领） |
 | 2026-12-10 | human:zego | RHINO-WIP | 待确认 → 完成（用户指示提交 788cf74ff） |
+| 2026-12-10 | antigravity:a392233f | XML-W2 | 进行中 → 变更中（评审发现 5 阻断 + 5 应修，退回返工；经典宫格与程序化 MainTopBarView 尚未迁移） |
+| 2026-12-10 | antigravity:a392233f | XML-W2 | 变更中 → 待评审（已修全部 5 阻断 + 5 应修 + 3 可忽略项，工作区待复核与补单测） |
+| 2026-12-10 | dsh:lead | XML-W2 | 待评审 → 完成（13 项评审修复已验收：编译 + 2704 例单测 + 3 个门禁全绿） |
+| 2026-12-10 | dsh:lead | XML-W2B | 新建（从 XML-W2 拆出：经典宫格 + 程序化 MainTopBarView，待真机验证条件） |
 
 ## 6. 机器校验
 
