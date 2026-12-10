@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -200,6 +201,47 @@ def check_items(items: list[dict[str, str]], problems: list[str]) -> None:
             problems.append(f"{label}：工作项为空")
 
 
+def git_tracked_relpaths() -> set[str] | None:
+    """已入库（git 索引已跟踪）的相对路径集合；git 不可用时返回 None。"""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {p for p in proc.stdout.decode("utf-8", "replace").split("\0") if p}
+
+
+def check_sources(
+    items: list[dict[str, str]],
+    problems: list[str],
+    tracked: set[str] | None,
+) -> int:
+    """`来源` 列必须指向真实存在、且**已入库**的文件。
+
+    只查「文件存在」不够：未跟踪的文件在全新 clone 上并不存在，
+    台账的「来源」就成了死链——别的 harness 拉下来根本点不开。
+    """
+    checked = 0
+    for item in items:
+        src = item["来源"]
+        if src in EMPTY_CELLS:
+            continue
+        checked += 1
+        label = f"{item['ID']}（来源）"
+        if not (REPO_ROOT / src).is_file():
+            problems.append(f"{label}：`{src}` 不存在")
+            continue
+        if tracked is not None and src not in tracked:
+            problems.append(
+                f"{label}：`{src}` 尚未入库（git 未跟踪），全新 clone 上是死链 —— "
+                "先 git add 并与台账同批提交"
+            )
+    return checked
+
+
 def check_wiring(problems: list[str]) -> list[str]:
     ok_files: list[str] = []
     for rel in WIRING_FILES:
@@ -224,6 +266,11 @@ def main() -> int:
         action="store_true",
         help="跳过各 harness 入口文件自检（仅排查台账本身时用）",
     )
+    parser.add_argument(
+        "--skip-sources",
+        action="store_true",
+        help="跳过「来源」列的入库校验（仅排查台账本身时用）",
+    )
     args = parser.parse_args()
 
     ledger_path = Path(args.file)
@@ -231,12 +278,17 @@ def main() -> int:
         ledger_path = REPO_ROOT / ledger_path
 
     problems: list[str] = []
+    items: list[dict[str, str]] = []
+    sources = 0
+    tracked: set[str] | None = None
     if not ledger_path.is_file():
         problems.append(f"台账文件不存在：{ledger_path}")
-        items: list[dict[str, str]] = []
     else:
         items = parse_workitems(ledger_path.read_text(encoding="utf-8"), problems)
         check_items(items, problems)
+        if not args.skip_sources:
+            tracked = git_tracked_relpaths()
+            sources = check_sources(items, problems, tracked)
 
     wired = [] if args.skip_wiring else check_wiring(problems)
 
@@ -251,8 +303,15 @@ def main() -> int:
     for item in items:
         counts[item["状态"]] = counts.get(item["状态"], 0) + 1
     summary = " / ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+    if args.skip_sources:
+        sources_text = "来源校验已跳过（--skip-sources）"
+    elif tracked is None:
+        sources_text = f"来源 {sources} 条均存在（git 不可用，未校验入库状态）"
+    else:
+        sources_text = f"来源 {sources} 条均存在且已入库"
     print(
         f"[PASS] 工作台账校验通过：{len(items)} 个工作项（{summary}）；"
+        f"{sources_text}；"
         f"接线 {len(wired)} 个 harness 入口文件均指向 {WIRING_NEEDLE}"
     )
     return 0
