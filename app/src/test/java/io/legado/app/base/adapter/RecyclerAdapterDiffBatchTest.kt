@@ -11,7 +11,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.RssStar
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemTextBinding
@@ -21,7 +20,6 @@ import io.legado.app.ui.book.explore.ExploreShowBookCallback
 import io.legado.app.ui.book.explore.ExploreShowWaterfallAdapter
 import io.legado.app.ui.main.homepage.HomepageBookItemUi
 import io.legado.app.ui.main.homepage.HomepageBooksAdapter
-import io.legado.app.ui.main.rss.RssAdapter
 import io.legado.app.ui.rss.favorites.RssFavoritesAdapter
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 重点锁定两件事：
  * 1. 默认开启 diff 后，更新单个条目只派发局部变更（`onItemRangeChanged(position = 1, count = 1)`），
  *    不会触发全量重置（`onChanged`）；
- * 2. 对于覆写了只比主键的 `equals()` 的实体（[RssSource]、[SearchBook]、[BookChapter]），
+ * 2. 对于覆写了只比主键的 `equals()` 的实体（[SearchBook]、[BookChapter]），
  *    修改其可见字段（名称、书架状态、章节标题等）仍能被 `diffItemCallback.areContentsTheSame`
  *    捕获并触发该条目刷新；
  * 3. 未审计的默认子类（`useDiffUtil == false`）与依赖位置序号的 `HomepageBooksAdapter(MODE_RANK)`
@@ -68,44 +66,6 @@ class RecyclerAdapterDiffBatchTest {
     @After
     fun tearDown() {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
-    }
-
-    @Test
-    fun `rssAdapter dispatches targeted item change when source name changes`() {
-        val owner = FakeLifecycleOwner()
-        val adapter = RssAdapter(
-            context = context,
-            fragment = Fragment(),
-            callBack = object : RssAdapter.CallBack {
-                override fun openRss(rssSource: RssSource) = Unit
-                override fun edit(rssSource: RssSource) = Unit
-                override fun toTop(rssSource: RssSource) = Unit
-                override fun login(rssSource: RssSource) = Unit
-                override fun del(rssSource: RssSource) = Unit
-                override fun disable(rssSource: RssSource) = Unit
-            },
-            lifecycle = owner.lifecycle
-        )
-        val initial = listOf(
-            RssSource(sourceUrl = "https://rss.example/1", sourceName = "RSS 1"),
-            RssSource(sourceUrl = "https://rss.example/2", sourceName = "RSS 2"),
-            RssSource(sourceUrl = "https://rss.example/3", sourceName = "RSS 3")
-        )
-        submitAndAwaitDiff(adapter, initial)
-
-        val observer = RecordingObserver()
-        adapter.registerAdapterDataObserver(observer)
-
-        val updated = listOf(
-            RssSource(sourceUrl = "https://rss.example/1", sourceName = "RSS 1"),
-            RssSource(sourceUrl = "https://rss.example/2", sourceName = "RSS 2 Updated"),
-            RssSource(sourceUrl = "https://rss.example/3", sourceName = "RSS 3")
-        )
-        submitAndAwaitDiff(adapter, updated, observer)
-
-        assertEquals("DiffUtil 不得退化为全量 notifyDataSetChanged", 0, observer.fullResets)
-        assertEquals(listOf(1 to 1), observer.changedRanges)
-        assertEquals("RSS 2 Updated", adapter.getItem(1)?.sourceName)
     }
 
     @Test

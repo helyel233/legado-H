@@ -102,15 +102,11 @@ import kotlinx.coroutines.launch
 /**
  * 订阅页面
  */
-class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
-    RssAdapter.CallBack {
+class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss) {
 
     private val binding by viewBinding(FragmentRssBinding::bind)
     override val viewModel by viewModels<RssViewModel>()
     private val sortHostViewModel by viewModels<RssSortViewModel>()
-    private val adapter by lazy {
-        RssAdapter(requireContext(), this, this, viewLifecycleOwner.lifecycle)
-    }
     private val searchView: SearchView by lazy {
         binding.titleBar.findViewById(R.id.search_view)
     }
@@ -128,6 +124,12 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     private var feedScrollSignal by mutableIntStateOf(0)
     private var feedTopPadding by mutableStateOf(0.dp)
     private var feedBottomPadding by mutableStateOf(0.dp)
+    private var classicView: ComposeView? = null
+    private var classicSources by mutableStateOf<List<RssSource>>(emptyList())
+    private var classicRefreshing by mutableStateOf(false)
+    private var classicEmpty by mutableStateOf(false)
+    private var classicColumns by mutableIntStateOf(1)
+    private var classicScrollSignal by mutableIntStateOf(0)
     private var selectedRssSource: RssSource? = null
     private val rssSources = mutableListOf<RssSource>()
     private val currentSorts = mutableListOf<Pair<String, String>>()
@@ -300,21 +302,62 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         // 经典布局顶栏在列表上方、背后没有内容；从现代布局切过来时顶栏整体 GONE，
         // 这里显式解绑玻璃层，避免它继续挂在 GONE 子树里持有采样源。
         binding.topBar.setBackdropBlur(null)
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        binding.recyclerView.clipToPadding = false
-        binding.recyclerView.applyMainBottomBarPadding(withInitialPadding = true)
-        applyRssSourceLayout(force = true)
-        if (binding.recyclerView.adapter !== adapter) {
-            binding.recyclerView.adapter = adapter
+        binding.recyclerView.gone()
+        classicColumns = AppConfig.rssSourceLayout.coerceIn(1, 3)
+        binding.swipeRefreshLayout.isEnabled = false
+        val host = binding.flRssContent
+        val view = classicView ?: ComposeView(requireContext()).also { created ->
+            created.setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+            created.setContent {
+                LegadoComposeTheme {
+                    RssClassicScreen(
+                        sources = classicSources,
+                        columns = classicColumns,
+                        refreshing = classicRefreshing,
+                        emptyVisible = classicEmpty,
+                        scrollToTopSignal = classicScrollSignal,
+                        fragment = this@RssFragment,
+                        lifecycle = viewLifecycleOwner.lifecycle,
+                        onRefresh = { observeClassicRssSources(currentSearchKey) },
+                        onOpenSource = { openRss(it) },
+                        onSourceMenu = ::showClassicSourceMenu
+                    )
+                }
+            }
+            host.addView(
+                created,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            classicView = created
         }
-        binding.swipeRefreshLayout.isEnabled = true
-        binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
-        binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
-        binding.swipeRefreshLayout.setOnRefreshListener {
-            observeClassicRssSources(searchView.query?.toString())
-        }
-        binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
-            currentRssScrollTarget()?.canScrollVertically(-1) == true
+        view.visible()
+        observeClassicRssSources(currentSearchKey)
+    }
+
+    /** 经典宫格的源操作菜单（原来是 RssAdapter.CallBack 的点击项）。 */
+    private fun showClassicSourceMenu(source: RssSource) {
+        val actions = listOf(
+            getString(R.string.edit) to { edit(source) },
+            getString(R.string.selection_to_top) to { toTop(source) },
+        ) + listOfNotNull(
+            if (!source.loginUrl.isNullOrBlank()) {
+                getString(R.string.login) to { login(source) }
+            } else null,
+            if (source.enabled) {
+                getString(R.string.disable) to { disable(source) }
+            } else null,
+            getString(R.string.draw) to { del(source) }
+        )
+        showComposeActionListDialog(
+            title = source.sourceName,
+            labels = actions.map { it.first }
+        ) { index ->
+            actions.getOrNull(index)?.second?.invoke()
         }
     }
 
@@ -328,12 +371,11 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     }
 
     private fun applyRssSourceLayout(force: Boolean = false) {
-        val columns = AppConfig.rssSourceLayout
-        val currentSpanCount = (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount
-        if (!force && appliedRssSourceLayout == columns && currentSpanCount == columns) return
+        val columns = AppConfig.rssSourceLayout.coerceIn(1, 3)
+        if (!force && appliedRssSourceLayout == columns) return
         appliedRssSourceLayout = columns
-        (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount = columns
-        adapter.setColumns(columns)
+        classicColumns = columns
+        classicView?.visible()
     }
 
     /**
@@ -346,14 +388,17 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
      * `GlassSurface.configSignature`：后者不含背景图开关，关背景图后签名不变 →
      * 不重绑 → 已挂载的订阅行停在玻璃上，要等被滚动复用才回退。
      */
-    @SuppressLint("NotifyDataSetChanged")
+    /**
+     * 玻璃档位 / 强度 / 描边等设置改完返回订阅页时刷新一次。
+     *
+     * 迁到 Compose 后卡片材质由 `rememberAppManagementPalette()` 跟随配置重组，
+     * 不再需要 `notifyDataSetChanged` 整表重绑，这里只保留签名记录：
+     * 签名必须用 [wallpaperGlassSignature]（含壁纸可用性），否则关背景图后不重算。
+     */
     private fun refreshRowGlassOnConfigChange() {
-        // 必须含壁纸可用性：configSignature 不含背景图开关，关背景图后签名不变 → 不重绑
         val signature = wallpaperGlassSignature(requireContext())
         if (signature == lastRssGlassSignature) return
         lastRssGlassSignature = signature
-        // 现代布局不显示订阅源宫格（recycler 整体 GONE），没有需要重绑的卡片
-        if (!usingModernRss) adapter.notifyDataSetChanged()
     }
 
     private fun initModernRssView() {
@@ -583,16 +628,10 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             ).conflate().catch {
                 AppLog.put("订阅页面更新数据出错\n${it.localizedMessage}", it)
             }.flowOn(IO).collect {
-                val currentItems = adapter.getItems()
-                if (currentItems.size != it.size || currentItems.zip(it).any { (current, next) ->
-                        current.sourceUrl != next.sourceUrl ||
-                            current.sourceName != next.sourceName ||
-                            current.sourceIcon != next.sourceIcon
-                    }) {
-                    adapter.setItems(it)
-                }
-                binding.swipeRefreshLayout.isRefreshing = false
-                binding.tvEmptyMsg.visibility = if (it.isEmpty()) View.VISIBLE else View.GONE
+                classicSources = it
+                classicRefreshing = false
+                classicEmpty = it.isEmpty()
+                classicView?.visible()
             }
         }
     }
@@ -1012,7 +1051,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         }
     }
 
-    override fun openRss(rssSource: RssSource) {
+    private fun openRss(rssSource: RssSource) {
         openRssLegacy(rssSource)
     }
 
@@ -1052,21 +1091,21 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         return !singleUrl
     }
 
-    override fun toTop(rssSource: RssSource) {
+    private fun toTop(rssSource: RssSource) {
         viewModel.topSource(rssSource)
     }
 
-    override fun login(rssSource: RssSource) {
+    private fun login(rssSource: RssSource) {
         openRssLogin(rssSource)
     }
 
-    override fun edit(rssSource: RssSource) {
+    private fun edit(rssSource: RssSource) {
         startActivity<RssSourceEditActivity> {
             putExtra("sourceUrl", rssSource.sourceUrl)
         }
     }
 
-    override fun del(rssSource: RssSource) {
+    private fun del(rssSource: RssSource) {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del) + "\n" + rssSource.sourceName,
@@ -1079,7 +1118,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         )
     }
 
-    override fun disable(rssSource: RssSource) {
+    private fun disable(rssSource: RssSource) {
         viewModel.disable(rssSource)
     }
 
@@ -1136,6 +1175,10 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         if (binding.rssFragmentContainer.isVisible && rssFeedView != null) {
             // Compose 网格/列表的滚动状态归面板所有，用信号让它自己回到顶部
             feedScrollSignal += 1
+            return
+        }
+        if (!usingModernRss && classicView != null) {
+            classicScrollSignal += 1
             return
         }
         val target = when {

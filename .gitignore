@@ -55,3 +55,6 @@ docs/移植计划.md
 
 # 本地静态扫描/分析报告（一次性产物，不推送）
 /output/
+
+# ComposeProof 工具产物（设备截图/报告缓存）
+.composeproof/

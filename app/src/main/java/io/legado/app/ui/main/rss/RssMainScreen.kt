@@ -1,0 +1,212 @@
+package io.legado.app.ui.main.rss
+
+import android.widget.ImageView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.fragment.app.Fragment
+import io.legado.app.R
+import io.legado.app.data.entities.RssSource
+import io.legado.app.help.glide.ImageLoader
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+
+/**
+ * 经典订阅页：订阅源宫格。
+ *
+ * 原来由 `item_rss.xml` + `RssAdapter` 承载（1/2/3 列三套排版），迁移后
+ * `AppConfig.rssSourceLayout` 直接当列数，卡片由 [RssSourceCard] 渲染。
+ * 现代模式不经过这里（顶栏是 `MainTopBarView`，正文是文章流面板）。
+ */
+@Composable
+internal fun RssClassicScreen(
+    sources: List<RssSource>,
+    columns: Int,
+    refreshing: Boolean,
+    emptyVisible: Boolean,
+    scrollToTopSignal: Int,
+    fragment: Fragment,
+    lifecycle: Lifecycle,
+    onRefresh: () -> Unit,
+    onOpenSource: (RssSource) -> Unit,
+    onSourceMenu: (RssSource) -> Unit,
+) {
+    val palette = rememberAppManagementPalette()
+    val gridState = rememberLazyGridState()
+
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) gridState.scrollToItem(0)
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (sources.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (emptyVisible) {
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.rss_source_empty),
+                        color = palette.settings.secondaryText,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(24.dp)
+                    )
+                }
+            }
+            return@PullToRefreshBox
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns.coerceIn(1, 3)),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(sources, key = { it.sourceUrl }) { source ->
+                RssSourceCard(
+                    source = source,
+                    columns = columns,
+                    fragment = fragment,
+                    lifecycle = lifecycle,
+                    onClick = { onOpenSource(source) },
+                    onMenuClick = { onSourceMenu(source) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RssSourceCard(
+    source: RssSource,
+    columns: Int,
+    fragment: Fragment,
+    lifecycle: Lifecycle,
+    onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+) {
+    val palette = rememberAppManagementPalette()
+    val rowColor = Color(palette.settings.row)
+    val iconSize = if (columns <= 1) 44.dp else 40.dp
+    // 单列横排：图标 + 两行标题 + 更多；多列竖排：图标在上、三行标题居中
+    val horizontal = columns <= 1
+    LegadoMiuixCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        color = rowColor,
+        contentColor = palette.settings.primaryText,
+        cornerRadius = 12.dp,
+        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        if (horizontal) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RssSourceIcon(source, iconSize, fragment, lifecycle)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = source.sourceName,
+                    color = palette.settings.primaryText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "›",
+                    color = palette.settings.secondaryText,
+                    fontSize = 18.sp,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .clickable(onClick = onMenuClick)
+                        .padding(horizontal = 4.dp)
+                )
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RssSourceIcon(source, iconSize, fragment, lifecycle)
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    text = source.sourceName,
+                    color = palette.settings.primaryText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    minLines = 3,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onMenuClick)
+                )
+            }
+        }
+    }
+}
+
+/** 图标沿用 [ImageLoader]（与旧 RssAdapter 同一套 Glide 管线：按 sourceOrigin 取 UA/header）。 */
+@Composable
+private fun RssSourceIcon(
+    source: RssSource,
+    size: androidx.compose.ui.unit.Dp,
+    fragment: Fragment,
+    lifecycle: Lifecycle,
+) {
+    val context = LocalContext.current
+    val icon = remember(source.sourceUrl, source.sourceIcon) { source.sourceIcon }
+    AndroidView(
+        // 圆角交给 Compose 裁剪：FilletImageView 的 radius 只能从 XML 属性读，程序化创建设不了
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp)),
+        factory = { ctx ->
+            ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+        },
+        update = { view ->
+            ImageLoader.load(fragment, lifecycle, icon)
+                .placeholder(R.drawable.transparent_placeholder)
+                .into(view)
+        }
+    )
+}
