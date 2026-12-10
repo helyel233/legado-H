@@ -53,6 +53,8 @@ STATUSES = {
 }
 # 这些状态意味着「有人（或本该有人）在负责」
 ACTIVE_STATUSES = {"进行中", "待评审", "变更中", "阻塞"}
+# 这些状态必须填合法认领者
+OWNER_REQUIRED = ACTIVE_STATUSES | {"完成"}
 # 这些状态必须有可验收的产物
 ARTIFACT_REQUIRED = {"待评审", "完成"}
 # 这些状态不允许挂认领者
@@ -85,7 +87,8 @@ def split_row(line: str) -> list[str] | None:
     stripped = line.strip()
     if not (stripped.startswith("|") and stripped.endswith("|")):
         return None
-    return [norm(c) for c in stripped[1:-1].split("|")]
+    parts = re.split(r"(?<!\\)\|", stripped[1:-1])
+    return [norm(c.replace(r"\|", "|")) for c in parts]
 
 
 def is_separator(cells: list[str]) -> bool:
@@ -140,7 +143,8 @@ def parse_workitems(text: str, problems: list[str]) -> list[dict[str, str]]:
 
 def check_items(items: list[dict[str, str]], problems: list[str]) -> None:
     seen: dict[str, int] = {}
-    today = dt.date.today()
+    # 容忍东半球与 UTC CI 之间的日期差（全球时区最大到 UTC+14）
+    max_valid_date = dt.datetime.now(dt.timezone(dt.timedelta(hours=14))).date()
 
     for idx, item in enumerate(items, start=2):
         ident = item["ID"]
@@ -171,12 +175,12 @@ def check_items(items: list[dict[str, str]], problems: list[str]) -> None:
             except ValueError:
                 problems.append(f"{label}：最后更新 `{date_text}` 不是合法日期")
             else:
-                if parsed > today:
-                    problems.append(f"{label}：最后更新 `{date_text}` 在未来（今天是 {today}）")
+                if parsed > max_valid_date:
+                    problems.append(f"{label}：最后更新 `{date_text}` 在未来（当前最大合法日期 {max_valid_date}）")
 
         # 认领者
         owner = item["认领者"]
-        if status in ACTIVE_STATUSES:
+        if status in OWNER_REQUIRED:
             if owner in EMPTY_CELLS or owner == "未认领":
                 problems.append(
                     f"{label}：状态 `{status}` 必须写明认领者（`harness:标识`），当前是 `{owner}`"
@@ -191,6 +195,11 @@ def check_items(items: list[dict[str, str]], problems: list[str]) -> None:
                 problems.append(
                     f"{label}：状态 `待确认` 表示等人拍板，不应挂认领者（当前 `{owner}`）"
                 )
+        elif owner not in EMPTY_CELLS and owner != "未认领" and not OWNER_RE.match(owner):
+            problems.append(
+                f"{label}：认领者 `{owner}` 格式不对，应为 `harness:标识`，"
+                "harness ∈ dsh/antigravity/workbuddy/codex/claude/gemini/copilot/cursor/human"
+            )
 
         # 产物
         if status in ARTIFACT_REQUIRED and item["产物 / 证据"] in EMPTY_CELLS:
@@ -231,7 +240,15 @@ def check_sources(
             continue
         checked += 1
         label = f"{item['ID']}（来源）"
-        if not (REPO_ROOT / src).is_file():
+        src_path = Path(src)
+        if src_path.is_absolute():
+            problems.append(f"{label}：`{src}` 必须是仓库相对路径")
+            continue
+        resolved = (REPO_ROOT / src_path).resolve()
+        if not resolved.is_relative_to(REPO_ROOT):
+            problems.append(f"{label}：`{src}` 越出仓库根目录")
+            continue
+        if not resolved.is_file():
             problems.append(f"{label}：`{src}` 不存在")
             continue
         if tracked is not None and src not in tracked:

@@ -95,7 +95,9 @@ jobs:
       # .github/copilot-instructions.md 是否仍指向台账。结构坏了会拦住合并，
       # 这样「谁在做什么」不会退化成没人维护的散文。
       - name: Work ledger check
-        run: python3 tools/check_work_ledger.py
+        run: |
+          python3 tools/test_check_work_ledger.py
+          python3 tools/check_work_ledger.py
 
       # 玻璃/位运算治理门禁、日夜双键唯一注册表、UI 空间契约与 UI 组件收口棘轮门禁
       - name: Glass, night-key, and UI governance checks

@@ -7,7 +7,7 @@
 - **`docs/agent-work-ledger.md` is the single cross-harness source of truth for "who is doing what".** Before starting work, find your row and fill `认领者` / `状态` / `最后更新`; before finishing, advance the status and record the commit/PR in `产物 / 证据`. Read-only participation does not count.
 - Per-harness private memory (DSH `memory` tool, `.workbuddy/memory/`) is visible only to the harness that wrote it and **never** replaces the ledger.
 - Statuses, owner naming, conflict rules and the row format are defined inside the ledger — do not invent new values.
-- Validate before delivery: `python3 tools/check_work_ledger.py` (checks table structure **and** that every harness entry file still points at the ledger).
+- Validate before delivery: `python3 tools/check_work_ledger.py` (checks table structure, source links, **and** that every harness entry file still points at the ledger). After editing the checker itself, also run its unit tests: `python3 tools/test_check_work_ledger.py`.
 - Commit the ledger edit together with the work it describes (at most one trailing docs commit).
 
 ## Build, Static Gates & Delivery
