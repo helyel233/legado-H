@@ -30,8 +30,8 @@
 | ID | 工作项 | 状态 | 认领者 | 最后更新 | 产物 / 证据 | 来源 |
 |---|---|---|---|---|---|---|
 | TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 完成 | dsh:lead | 2026-12-10 | 提交 4e015cb89；含「来源」列入库校验（未跟踪文件即死链） | docs/agent-work-ledger.md |
-| XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 待评审 | dsh:lead | 2026-12-10 | 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de（未 push）；layout 163→145；全量单测 2693 例 0 失败 | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
-| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-5 主布局 + 7 item XML） | 待开始 | 未认领 | 2026-12-10 | 需先产出第 2 波实施计划，尚未开工 | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
+| XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 完成 | dsh:lead | 2026-12-10 | 原始 4 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de；评审修复 73ce203d0（另补 CoverHtml padding 一致性）+ 资源 30e8f9ab2 + 工具 e7bd7fe47；layout 163→145；全量单测 2694 例 0 失败；评审方 antigravity:a392233f | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
+| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-5 主布局 + 7 item XML） | 待开始 | 未认领 | 2026-12-10 | 需先产出第 2 波实施计划；用户 2026-12-10 指定计划编写交给其他 harness，dsh 不认领 | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3A | 路线 A 第 3 波 3A：常规弹窗收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3B | 路线 A 第 3 波 3B：剩余业务页收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3C1 | 路线 A 3C-1：书源全套迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
@@ -92,6 +92,9 @@
 | 2026-12-10 | dsh:lead | XML-W1 | 待开始 → 待评审（4 提交落库，等 Antigravity 代码评审） |
 | 2026-12-10 | dsh:lead | XML-W2..W3C3 | 建账时登记为待开始 |
 | 2026-12-10 | dsh:lead | RHINO-WIP | 建账时登记为待确认（工作区既有改动，归属未知） |
+| 2026-12-10 | antigravity:a392233f | XML-W1 | 待评审 → 变更中（评审发现 2 阻断 + 2 应修，退回返工） |
+| 2026-12-10 | antigravity:a392233f | XML-W1 | 变更中 → 待评审（已修 2 阻断 + 2 应修 + 3 可忽略项，工作区待复核与单测） |
+| 2026-12-10 | dsh:lead | XML-W1 | 待评审 → 完成（修复已验收：编译 + 2694 例单测 + 5 个门禁全绿；另补 CoverHtml padding 一致性与台账校验器单测接线） |
 
 ## 6. 机器校验
 
