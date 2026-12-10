@@ -38,7 +38,7 @@
 | XML-W3C2 | 路线 A 3C-2：搜索 + 发现展示迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3C3 | 路线 A 3C-3：书籍详情迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | UI-CONV | 全面 UI 组件化收口方案 v4（Wave 1–3） | 搁置 | 未认领 | 2026-12-10 | 方案基线为 3.5.1，仓库已到 3.10.4，需重估后才能开工 | docs/ui-component-convergence-plan.md |
-| RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 待确认 | 未认领 | 2026-12-10 | `git status` 可见；意图与归属未知，任何 harness 不得直接提交或回滚 | — |
+| RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 完成 | human:zego | 2026-12-10 | 提交 788cf74ff；改动来自本会话之外的 Rhino 源码缓存重构（eval/new Function 语法错误补 source context），按用户指示入库；RhinoEnginePortingTest 与全量 2702 例单测通过 | — |
 
 <!-- ledger:workitems:end -->
 
@@ -96,6 +96,7 @@
 | 2026-12-10 | antigravity:a392233f | XML-W1 | 变更中 → 待评审（已修 2 阻断 + 2 应修 + 3 可忽略项，工作区待复核与单测） |
 | 2026-12-10 | dsh:lead | XML-W1 | 待评审 → 完成（修复已验收：编译 + 2694 例单测 + 5 个门禁全绿；另补 CoverHtml padding 一致性与台账校验器单测接线） |
 | 2026-12-10 | dsh:lead | XML-W2 | 待开始 → 进行中（接收第 2 波计划并认领） |
+| 2026-12-10 | human:zego | RHINO-WIP | 待确认 → 完成（用户指示提交 788cf74ff） |
 
 ## 6. 机器校验
 
