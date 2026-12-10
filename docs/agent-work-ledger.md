@@ -104,6 +104,7 @@
 | 2026-12-10 | dsh:lead | XML-W2B | 新建（从 XML-W2 拆出：经典宫格 + 程序化 MainTopBarView，待真机验证条件） |
 | 2026-12-10 | dsh:lead | XML-W2B | 待开始 → 进行中（经典宫格 Compose 化已落 025541002） |
 | 2026-12-10 | dsh:lead | XML-W2B | 进行中 → 完成（269b4fe34；wave2 全部删除项落地） |
+| 2026-12-10 | dsh:lead | XML-W3C2 | 待开始 → 进行中（2a9801ad0 Task1 完成，剩 SearchActivity） |
 
 ## 6. 机器校验
 

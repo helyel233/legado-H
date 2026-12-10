@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.explore
 
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.help.webView.WebViewPool
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.book.SearchBookOpenHelper
 import io.legado.app.ui.main.homepage.HomepageModuleBuilder
 import io.legado.app.ui.widget.compose.AppComposeTopBar
@@ -32,7 +30,6 @@ import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.stableSearchBookKey
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
@@ -63,10 +60,8 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
     private val bookshelfTick = mutableIntStateOf(0)
     private var oldPage = -1
     private var isClearAll = false
-    private var composeListCanScrollBackward = false
 
     private var pageLabel by mutableStateOf("")
-    private var composeRefreshing by mutableStateOf(false)
 
     private fun showPagePicker() {
         val page = viewModel.pageLiveData.value ?: 1
@@ -78,10 +73,6 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
             .show { targetPage ->
                 if (page != targetPage) {
                     oldPage = targetPage
-                    // 跳页会作废在途请求（含下拉刷新的请求）：作废的结果
-                    // 不会走成功/失败回调，刷新圈必须在这里主动收起，
-                    // 否则下拉刷新与跳页连续操作时转圈卡死
-                    composeRefreshing = false
                     viewModel.skipPage(targetPage)
                     isClearAll = true
                     composeBooks.clear()
@@ -103,13 +94,11 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
         viewModel.errorLiveData.observe(this) {
             composeBottomLoading.value = false
             composeBottomError.value = it
-            composeRefreshing = false
         }
         viewModel.errorTopLiveData.observe(this) {
             composeTopLoading.value = false
             composeTopError.value = it
             composeHasPrevious.value = oldPage > 1
-            composeRefreshing = false
         }
         viewModel.upAdapterLiveData.observe(this) {
             bookshelfTick.intValue++
@@ -128,28 +117,26 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
         val sourceUrl = intent.getStringExtra("sourceUrl")?.takeIf { it.isNotBlank() } ?: return
         val exploreUrl = intent.getStringExtra("exploreUrl").orEmpty()
         val exploreName = intent.getStringExtra("exploreName").orEmpty()
-        run {
-                val styleTypes = HomepageModuleBuilder.quickModuleTypes.filter {
-                    it != HomepageModuleType.ButtonGroup
-                }
-                val labels = styleTypes.map { type ->
-                    "${getString(type.titleRes)} · ${getString(HomepageModuleBuilder.styleDescriptionRes(type))}"
-                }
-                showComposeChoiceListDialog(
-                    title = getString(R.string.homepage_choose_style),
-                    labels = labels
-                ) { index ->
-                    val chosen = styleTypes.getOrNull(index) ?: return@showComposeChoiceListDialog
-                    lifecycleScope.launch {
-                        HomepageModuleBuilder.pinExploreCategory(
-                            sourceUrl = sourceUrl,
-                            categoryTitle = exploreName,
-                            categoryUrl = exploreUrl,
-                            moduleType = chosen,
-                        )
-                        toastOnUi(getString(R.string.homepage_pinned_to_homepage, exploreName.ifBlank { chosen.key }))
-                    }
-                }
+        val styleTypes = HomepageModuleBuilder.quickModuleTypes.filter {
+            it != HomepageModuleType.ButtonGroup
+        }
+        val labels = styleTypes.map { type ->
+            "${getString(type.titleRes)} · ${getString(HomepageModuleBuilder.styleDescriptionRes(type))}"
+        }
+        showComposeChoiceListDialog(
+            title = getString(R.string.homepage_choose_style),
+            labels = labels
+        ) { index ->
+            val chosen = styleTypes.getOrNull(index) ?: return@showComposeChoiceListDialog
+            lifecycleScope.launch {
+                HomepageModuleBuilder.pinExploreCategory(
+                    sourceUrl = sourceUrl,
+                    categoryTitle = exploreName,
+                    categoryUrl = exploreUrl,
+                    moduleType = chosen,
+                )
+                toastOnUi(getString(R.string.homepage_pinned_to_homepage, exploreName.ifBlank { chosen.key }))
+            }
         }
     }
 
@@ -160,9 +147,6 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
     private fun refreshBooks() {
         if (composeTopLoading.value) return
         oldPage = 1
-        // skipPage 会作废在途请求（不会走成功/失败回调）：先收起刷新圈，
-        // 加载指示交由 composeBottomLoading 的底部加载态接管
-        composeRefreshing = false
         viewModel.skipPage(1)
         isClearAll = true
         composeBooks.clear()
@@ -180,61 +164,64 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
         composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
+        val hasSourceUrl = !intent.getStringExtra("sourceUrl").isNullOrBlank()
         composeView.setContent {
             LegadoComposeTheme {
-            Column(modifier = Modifier.fillMaxSize()) {
-                AppComposeTopBar(
-                    title = intent.getStringExtra("exploreName").orEmpty(),
-                    onBack = ::finish,
-                    actions = listOf(
-                        AppManagementAction(
-                            text = pageLabel,
-                            showText = true,
-                            onClick = ::showPagePicker
-                        ),
-                        AppManagementAction(
-                            text = stringResource(R.string.more_menu),
-                            iconRes = R.drawable.ic_more_vert,
-                            menuActions = {
-                                listOfNotNull(
-                                    intent.getStringExtra("sourceUrl")
-                                        ?.takeIf { it.isNotBlank() }
-                                        ?.let {
-                                            AppManagementMenuAction(
-                                                text = getString(R.string.homepage_pin_to_homepage),
-                                                onClick = ::pinToHomepage
+                val pinLabel = stringResource(R.string.homepage_pin_to_homepage)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AppComposeTopBar(
+                        title = intent.getStringExtra("exploreName").orEmpty(),
+                        onBack = ::finish,
+                        actions = buildList {
+                            add(
+                                AppManagementAction(
+                                    text = pageLabel,
+                                    showText = true,
+                                    onClick = ::showPagePicker
+                                )
+                            )
+                            if (hasSourceUrl) {
+                                add(
+                                    AppManagementAction(
+                                        text = stringResource(R.string.more_menu),
+                                        iconRes = R.drawable.ic_more_vert,
+                                        menuActions = {
+                                            listOf(
+                                                AppManagementMenuAction(
+                                                    text = pinLabel,
+                                                    onClick = ::pinToHomepage
+                                                )
                                             )
                                         }
+                                    )
                                 )
                             }
-                        )
+                        }
                     )
-                )
-                PullToRefreshBox(
-                    isRefreshing = composeRefreshing,
-                    onRefresh = ::refreshBooks,
-                    modifier = Modifier.weight(1f)
-                ) {
-                ExploreShowComposeScreen(
-                    books = composeBooks,
-                    isLoading = composeBottomLoading.value,
-                    isLoadingPrevious = composeTopLoading.value,
-                    hasMore = composeHasMore.value,
-                    hasPrevious = composeHasPrevious.value,
-                    errorMessage = composeBottomError.value,
-                    previousErrorMessage = composeTopError.value,
-                    scrollToTopSignal = composeScrollToTopSignal.intValue,
-                    keepPositionAfterPrependSignal = composeKeepPositionAfterPrependSignal.intValue,
-                    prependedItemCount = composePrependedItemCount.intValue,
-                    bookshelfTick = bookshelfTick.intValue,
-                    isInBookshelf = { book -> isInBookshelf(book) },
-                    lifecycle = lifecycle,
-                    onBookClick = { book -> showBookInfo(book) },
-                    onLoadMore = { scrollToBottom(forceLoad = composeBottomError.value != null) },
-                    onLoadPrevious = { scrollToTop(forceLoad = composeTopError.value != null) },
-                    onCanScrollBackwardChanged = { composeListCanScrollBackward = it }
-                )
-                }
+                    PullToRefreshBox(
+                        isRefreshing = false,
+                        onRefresh = ::refreshBooks,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        ExploreShowComposeScreen(
+                            books = composeBooks,
+                            isLoading = composeBottomLoading.value,
+                            isLoadingPrevious = composeTopLoading.value,
+                            hasMore = composeHasMore.value,
+                            hasPrevious = composeHasPrevious.value,
+                            errorMessage = composeBottomError.value,
+                            previousErrorMessage = composeTopError.value,
+                            scrollToTopSignal = composeScrollToTopSignal.intValue,
+                            keepPositionAfterPrependSignal = composeKeepPositionAfterPrependSignal.intValue,
+                            prependedItemCount = composePrependedItemCount.intValue,
+                            bookshelfTick = bookshelfTick.intValue,
+                            isInBookshelf = { book -> isInBookshelf(book) },
+                            lifecycle = lifecycle,
+                            onBookClick = { book -> showBookInfo(book) },
+                            onLoadMore = { scrollToBottom(forceLoad = composeBottomError.value != null) },
+                            onLoadPrevious = { scrollToTop(forceLoad = composeTopError.value != null) }
+                        )
+                    }
                 }
             }
         }
@@ -264,7 +251,6 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
         val oldSize = composeBooks.size
         composeBottomLoading.value = false
         composeBottomError.value = null
-        composeRefreshing = false
         if (books.isEmpty() && oldSize == 0) {
             composeHasMore.value = false
             replaceComposeBooks(emptyList())
@@ -284,7 +270,6 @@ class ExploreShowActivity : VMBaseActivity<ViewBinding, ExploreShowViewModel>() 
         val oldFirstKey = composeBooks.firstOrNull()?.stableSearchBookKey()
         composeTopLoading.value = false
         composeTopError.value = null
-        composeRefreshing = false
         replaceComposeBooks(books, resetPrepend = false)
         val prependedCount = oldFirstKey?.let { key ->
             books.indexOfFirst { it.stableSearchBookKey() == key }
