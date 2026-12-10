@@ -31,7 +31,7 @@
 |---|---|---|---|---|---|---|
 | TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 完成 | dsh:lead | 2026-12-10 | 提交 4e015cb89；含「来源」列入库校验（未跟踪文件即死链） | docs/agent-work-ledger.md |
 | XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 完成 | dsh:lead | 2026-12-10 | 原始 4 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de；评审修复 73ce203d0（另补 CoverHtml padding 一致性）+ 资源 30e8f9ab2 + 工具 e7bd7fe47；layout 163→145；全量单测 2694 例 0 失败；评审方 antigravity:a392233f | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
-| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-12 布局 XML + -6 菜单 XML） | 进行中 | dsh:lead | 2026-12-10 | 按 docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md（5 Tasks）执行；开工认领 | docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md |
+| XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-12 布局 XML + -6 菜单 XML） | 进行中 | dsh:lead | 2026-12-10 | Task1 5add7a596（RssSourceActivity 去壳）；Task2 进行中（RssSourceDebugActivity→Compose） | docs/superpowers/plans/2026-12-10-xml-wave2-rss-flow.md |
 | XML-W3A | 路线 A 第 3 波 3A：常规弹窗收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3B | 路线 A 第 3 波 3B：剩余业务页收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3C1 | 路线 A 3C-1：书源全套迁移 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
