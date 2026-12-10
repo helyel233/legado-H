@@ -29,7 +29,7 @@
 
 | ID | 工作项 | 状态 | 认领者 | 最后更新 | 产物 / 证据 | 来源 |
 |---|---|---|---|---|---|---|
-| TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 进行中 | dsh:lead | 2026-12-10 | 本次提交中 | docs/agent-work-ledger.md |
+| TOOL-LEDGER | 建立跨 harness 工作台账与接线（AGENTS/CLAUDE/GEMINI/.agents/rules/Copilot + 校验器 + CI） | 完成 | dsh:lead | 2026-12-10 | 提交 4e015cb89；`python3 tools/check_work_ledger.py` 通过 | docs/agent-work-ledger.md |
 | XML-W1 | XML→Compose 路线 A 第 1 波：空壳与孤儿布局大扫除（净减 18 个布局 XML） | 待评审 | dsh:lead | 2026-12-10 | 提交 09bc776d6 / 1b20a3b75 / 158f8918e / 49fa235de（未 push）；layout 163→145；全量单测 2693 例 0 失败 | docs/superpowers/plans/2026-12-09-xml-wave1-shell-cleanup.md |
 | XML-W2 | 路线 A 第 2 波：订阅（RSS）全链路收口（-5 主布局 + 7 item XML） | 待开始 | 未认领 | 2026-12-10 | 需先产出第 2 波实施计划，尚未开工 | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
 | XML-W3A | 路线 A 第 3 波 3A：常规弹窗收口 | 待开始 | 未认领 | 2026-12-10 | — | docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md |
@@ -85,6 +85,7 @@
 
 | 时间 | 谁 | 工作项 | 变化 |
 |---|---|---|---|
+| 2026-12-10 | dsh:lead | TOOL-LEDGER | 进行中 → 完成（台账 + 5 处接线 + 校验器 + CI 门禁，4e015cb89） |
 | 2026-12-10 | dsh:lead | XML-W1 | 待开始 → 待评审（4 提交落库，等 Antigravity 代码评审） |
 | 2026-12-10 | dsh:lead | XML-W2..W3C3 | 建账时登记为待开始 |
 | 2026-12-10 | dsh:lead | RHINO-WIP | 建账时登记为待确认（工作区既有改动，归属未知） |
