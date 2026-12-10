@@ -313,11 +313,7 @@ internal fun RssArticleFeedPane(
             }
         } else if (articleStyle == 2 || articleStyle == 3 || articleStyle == 4) {
             val gridState = rememberLazyGridState()
-            val columns = when (articleStyle) {
-                4 -> 3
-                3 -> if (isLandscape) 3 else 2
-                else -> 2
-            }
+            val columns = rssArticleGridColumns(articleStyle, isLandscape)
             val shouldLoadMore by remember(gridState) {
                 derivedStateOf {
                     val info = gridState.layoutInfo
