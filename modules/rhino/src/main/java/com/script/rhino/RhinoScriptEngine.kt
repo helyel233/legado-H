@@ -82,7 +82,7 @@ object RhinoScriptEngine {
         try {
             cx.checkRecursive()
             source = reader.readText()
-            sourceName = registerSource(source)
+            sourceName = nextSourceName()
             val script = cx.compileWithCompatibility(source, sourceName, 1, scope)
             ret = NestedScriptScope.enter(cx, scope).use {
                 script.exec(cx, scope, topLevelThis(scope))
@@ -119,7 +119,7 @@ object RhinoScriptEngine {
             try {
                 cx.checkRecursive()
                 source = reader.readText()
-                sourceName = registerSource(source)
+                sourceName = nextSourceName()
                 val script = cx.compileWithCompatibility(source, sourceName, 1, scope)
                 try {
                     ret = NestedScriptScope.enter(cx, scope).use {
@@ -183,7 +183,7 @@ object RhinoScriptEngine {
         var sourceName = UNKNOWN_SOURCE_NAME
         try {
             source = script.readText()
-            sourceName = registerSource(source)
+            sourceName = nextSourceName()
             val scr = (cx as RhinoContext).compileWithCompatibility(source, sourceName, 1)
             ret = RhinoCompiledScript(scr, source, sourceName)
         } catch (error: RhinoException) {
@@ -207,10 +207,12 @@ object RhinoScriptEngine {
         return ret
     }
 
-    private fun registerSource(source: String): String {
-        val sourceName = "<script-${sourceId.incrementAndGet()}>"
-        sourceCache.put(sourceName, source)
-        return sourceName
+    private fun nextSourceName(): String = "<script-${sourceId.incrementAndGet()}>"
+
+    internal fun cacheSource(sourceName: String, source: String) {
+        if (sourceName != UNKNOWN_SOURCE_NAME && source.isNotEmpty()) {
+            sourceCache.put(sourceName, source)
+        }
     }
 
     internal fun createScriptException(

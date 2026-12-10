@@ -50,6 +50,30 @@ class RhinoEnginePortingTest {
     }
 
     @Test
+    fun `eval syntax error includes dynamic eval source context`() {
+        try {
+            RhinoScriptEngine.eval("eval('let doc = { get x: 1 }')")
+            fail("Expected ScriptException")
+        } catch (e: ScriptException) {
+            val msg = e.message.orEmpty()
+            assertTrue("Expected Source context in message: $msg", msg.contains("Source context:"))
+            assertTrue("Expected eval line in message: $msg", msg.contains("> 1: let doc = { get x: 1 }"))
+        }
+    }
+
+    @Test
+    fun `new Function syntax error includes dynamic function source context`() {
+        try {
+            RhinoScriptEngine.eval("new Function('let doc = { get x: 1 }')")
+            fail("Expected ScriptException")
+        } catch (e: ScriptException) {
+            val msg = e.message.orEmpty()
+            assertTrue("Expected Source context in message: $msg", msg.contains("Source context:"))
+            assertTrue("Expected function line in message: $msg", msg.contains("let doc = { get x: 1 }"))
+        }
+    }
+
+    @Test
     fun `class shutter blocks htmlunit internal class loader and nested scope`() {
         assertFalse(RhinoClassShutter.visibleToScripts("org.htmlunit.corejs.javascript.DefiningClassLoader"))
         assertFalse(RhinoClassShutter.visibleToScripts("org.htmlunit.corejs.javascript.NestedScriptScope"))

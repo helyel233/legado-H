@@ -65,6 +65,7 @@ class RhinoContext(factory: ContextFactory) : Context(factory) {
         compilerEnvironsProcessor: Consumer<CompilerEnvirons>?,
     ): Script {
         val resolvedSourceName = sourceName ?: "<Unknown source>"
+        RhinoScriptEngine.cacheSource(resolvedSourceName, source)
         val normalizedSource = normalizeLegacySource(
             source,
             resolvedSourceName,
@@ -93,6 +94,7 @@ class RhinoContext(factory: ContextFactory) : Context(factory) {
         securityDomain: Any?,
     ): Function {
         val resolvedSourceName = sourceName ?: "<Unknown source>"
+        RhinoScriptEngine.cacheSource(resolvedSourceName, source)
         return compileFunction(
             FunctionCompileSpec.fromSource(
                 normalizeLegacySource(
