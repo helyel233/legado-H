@@ -42,7 +42,7 @@ internal data class RssSourceEditState(
     fun updateField(key: String, value: TextFieldValue): RssSourceEditState {
         val previous = fields[key] ?: TextFieldValue("")
         if (previous.text == value.text) {
-            return copy(focusedFieldKey = key)
+            return copy(fields = fields + (key to value), focusedFieldKey = key)
         }
         return copy(
             fields = fields + (key to value),
@@ -152,7 +152,14 @@ internal data class RssSourceEditState(
     }
 
     companion object {
-        fun fromSource(source: RssSource): RssSourceEditState = RssSourceEditState(
+        const val DEFAULT_TYPE_COUNT = 3
+        const val DEFAULT_ARTICLE_STYLE_COUNT = 5
+
+        fun fromSource(
+            source: RssSource,
+            typeCount: Int = DEFAULT_TYPE_COUNT,
+            articleStyleCount: Int = DEFAULT_ARTICLE_STYLE_COUNT,
+        ): RssSourceEditState = RssSourceEditState(
             fields = mapOf(
                 "sourceName" to of(source.sourceName),
                 "sourceUrl" to of(source.sourceUrl),
@@ -191,8 +198,8 @@ internal data class RssSourceEditState(
             singleUrl = source.singleUrl,
             enabledCookieJar = source.enabledCookieJar == true,
             preload = source.preload,
-            type = source.type,
-            articleStyle = source.articleStyle,
+            type = if (source.type in 0 until typeCount) source.type else 0,
+            articleStyle = if (source.articleStyle in 0 until articleStyleCount) source.articleStyle else 0,
             enableJs = source.enableJs,
             loadWithBaseUrl = source.loadWithBaseUrl,
             showWebLog = source.showWebLog,

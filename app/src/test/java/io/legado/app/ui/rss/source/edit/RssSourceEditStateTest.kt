@@ -246,4 +246,34 @@ class RssSourceEditStateTest {
 
         assertFalse("改过字段后必须判定为未保存", changed.equal(origin))
     }
+
+    @Test
+    fun selectionOnlyUpdateKeepsCursorWithoutPushingUndo() {
+        var state = RssSourceEditState.fromSource(RssSource().apply { sourceUrl = "abcdef" })
+
+        state = state.updateField("sourceUrl", TextFieldValue("abcdef", selection = TextRange(2, 4)))
+
+        assertEquals(TextRange(2, 4), state.fields.getValue("sourceUrl").selection)
+        assertEquals("sourceUrl", state.focusedFieldKey)
+        assertFalse("仅移动光标/选区不应入撤销栈", state.canUndoFocused())
+    }
+
+    @Test
+    fun fromSourceClampsOutOfRangeTypeAndArticleStyle() {
+        val negative = RssSourceEditState.fromSource(
+            RssSource().apply { type = -1; articleStyle = -2 },
+            typeCount = 3,
+            articleStyleCount = 5
+        )
+        val overflow = RssSourceEditState.fromSource(
+            RssSource().apply { type = 3; articleStyle = 99 },
+            typeCount = 3,
+            articleStyleCount = 5
+        )
+
+        assertEquals(0, negative.type)
+        assertEquals(0, negative.articleStyle)
+        assertEquals(0, overflow.type)
+        assertEquals(0, overflow.articleStyle)
+    }
 }

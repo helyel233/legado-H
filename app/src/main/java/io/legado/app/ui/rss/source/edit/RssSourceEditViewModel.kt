@@ -107,11 +107,11 @@ class RssSourceEditViewModel(application: Application) : BaseViewModel(applicati
     fun importSource(text: String, finally: (source: RssSource) -> Unit) {
         execute {
             val text1 = text.trim()
-            GSON.fromJsonObject<RssSource>(text1).getOrThrow().let {
-                // 同 pasteSource：导入/扫码后表单里是一个新源，清除原源引用避免保存时误删原源
-                rssSource = null
-                finally.invoke(it)
-            }
+            GSON.fromJsonObject<RssSource>(text1).getOrThrow()
+        }.onSuccess {
+            // 同 pasteSource：导入/扫码后表单里是一个新源，清除原源引用避免保存时误删原源
+            rssSource = null
+            finally.invoke(it)
         }.onError {
             context.toastOnUi(it.stackTraceStr)
         }

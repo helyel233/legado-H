@@ -1,18 +1,26 @@
 package io.legado.app.ui.rss.source.edit
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.ui.widget.compose.AppComposeTopBar
@@ -22,6 +30,8 @@ import io.legado.app.ui.widget.compose.AppRuleSwitchRow
 import io.legado.app.ui.widget.compose.AppRuleTabRow
 import io.legado.app.ui.widget.compose.AppRuleTextField
 import io.legado.app.ui.widget.compose.ComposeKeyboardToolBar
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 
 /** 表单字段定义：Tab 归属 + 标签 + 是否为开关行，顺序与原 XML 版一致。 */
 private data class RssFieldSpec(
@@ -115,7 +125,7 @@ internal fun RssSourceEditScreen(
     onPickType: () -> Unit,
     onPickArticleStyle: () -> Unit,
     onMenuAction: (String) -> Unit,
-    onHelpAction: (String) -> Unit,
+    onShowHelpMenu: () -> Unit,
     onBack: () -> Unit,
 ) {
     val tabs = listOf(
@@ -128,7 +138,11 @@ internal fun RssSourceEditScreen(
     val moreLabels = rememberActionLabels(loginVisible, autoComplete)
     val visibleSpecs = rssFieldSpecs.filter { it.tab == state.selectedTab }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+    ) {
         AppComposeTopBar(
             title = stringResource(R.string.rss_source_edit),
             onBack = onBack,
@@ -155,7 +169,7 @@ internal fun RssSourceEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .navigationBarsPadding(),
+                .then(if (showKeyboardToolBar) Modifier else Modifier.navigationBarsPadding()),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -225,7 +239,7 @@ internal fun RssSourceEditScreen(
                     val key = state.focusedFieldKey
                     if (key != null) onStateChange(state.insertTextAtFocus(key, text))
                 },
-                onShowHelpActions = { onHelpAction("ruleHelp") }
+                onShowHelpActions = onShowHelpMenu
             )
         }
     }
@@ -267,5 +281,37 @@ private data class ActionLabel(val id: String, val text: String, val checked: Bo
 
 @Composable
 private fun DropRow(label: String, value: String, onClick: () -> Unit) {
-    AppRuleSwitchRow(text = "$label：$value", checked = false, onCheckedChange = { onClick() })
+    val style = rememberAppDialogStyle()
+    LegadoMiuixCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        color = style.fieldSurface,
+        contentColor = style.primaryText,
+        cornerRadius = style.actionRadius,
+        insidePadding = PaddingValues(horizontal = 13.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = label,
+                color = style.primaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$value ›",
+                color = style.secondaryText,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }

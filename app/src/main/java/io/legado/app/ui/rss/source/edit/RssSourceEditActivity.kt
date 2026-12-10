@@ -31,6 +31,7 @@ import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
 import io.legado.app.ui.widget.dialog.UrlOptionDialog
+import io.legado.app.ui.widget.keyboard.KeyboardAssistsConfig
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.utils.GSON
@@ -65,6 +66,8 @@ class RssSourceEditActivity :
 
     private var state by mutableStateOf(RssSourceEditState())
     private var assists by mutableStateOf<List<KeyboardAssist>>(emptyList())
+    private var autoCompleteState by mutableStateOf(false)
+    private var fullEditFieldKey: String? = null
 
     private val selectDoc = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -79,8 +82,10 @@ class RssSourceEditActivity :
     private val textEditLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        val pendingKey = fullEditFieldKey
+        fullEditFieldKey = null
         if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
-        val key = state.focusedFieldKey
+        val key = pendingKey ?: state.focusedFieldKey
         if (key == null) {
             toastOnUi(R.string.focus_lost_on_textbox)
             return@registerForActivityResult
@@ -92,6 +97,7 @@ class RssSourceEditActivity :
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        autoCompleteState = viewModel.autoComplete
         initComposeContent()
         observeAssists()
         viewModel.initData(intent) { fillFrom(viewModel.rssSource) }
@@ -111,7 +117,11 @@ class RssSourceEditActivity :
     }
 
     private fun fillFrom(source: RssSource?) {
-        state = RssSourceEditState.fromSource(source ?: RssSource())
+        state = RssSourceEditState.fromSource(
+            source = source ?: RssSource(),
+            typeCount = resources.getStringArray(R.array.rss_type).size,
+            articleStyleCount = resources.getStringArray(R.array.layout_type).size,
+        )
     }
 
     private fun initComposeContent() {
@@ -125,7 +135,7 @@ class RssSourceEditActivity :
                 RssSourceEditScreen(
                     state = state,
                     assists = assists,
-                    autoComplete = viewModel.autoComplete,
+                    autoComplete = autoCompleteState,
                     loginVisible = !viewModel.rssSource?.loginUrl.isNullOrBlank(),
                     typeLabel = typeLabels.getOrElse(state.type) { typeLabels.first() },
                     articleStyleLabel = styleLabels.getOrElse(state.articleStyle) {
@@ -137,7 +147,7 @@ class RssSourceEditActivity :
                     onPickType = ::pickType,
                     onPickArticleStyle = ::pickArticleStyle,
                     onMenuAction = ::onMenuAction,
-                    onHelpAction = ::onHelpActionSelect,
+                    onShowHelpMenu = ::showHelpMenu,
                     onBack = ::finish
                 )
             }
@@ -171,6 +181,8 @@ class RssSourceEditActivity :
     ) { rule, preRule, type -> viewModel.ruleComplete(rule, preRule, type) }
 
     private fun onFullEditClicked(key: String) {
+        fullEditFieldKey = key
+        state = state.focus(key)
         val value = state.fields[key] ?: TextFieldValue("")
         textEditLauncher.launch(
             Intent(this, CodeEditActivity::class.java).apply {
@@ -204,9 +216,9 @@ class RssSourceEditActivity :
             RssEditAction.SET_VARIABLE -> setSourceVariable()
             RssEditAction.CLEAR_COOKIE -> viewModel.clearCookie(currentSource().sourceUrl)
             RssEditAction.AUTO_COMPLETE -> {
-                viewModel.autoComplete = !viewModel.autoComplete
-                // 菜单勾选态来自 viewModel，翻转后要触发一次重组
-                state = state.copy()
+                val next = !autoCompleteState
+                viewModel.autoComplete = next
+                autoCompleteState = next
             }
 
             RssEditAction.COPY -> sendToClip(GSON.toJson(currentSource()))
@@ -253,8 +265,26 @@ class RssSourceEditActivity :
         viewModel.rssSource?.setVariable(variable)
     }
 
+    private fun showHelpMenu() {
+        val items = listOf(
+            getString(R.string.assists_key_config) to "keyConfig",
+            getString(R.string.ui_main_insert_url_parameter) to "urlOption",
+            getString(R.string.ui_main_subscription_source_guide) to "ruleHelp",
+            getString(R.string.ui_main_js_guide) to "jsHelp",
+            getString(R.string.ui_main_regex_guide) to "regexHelp",
+            getString(R.string.select_file) to "selectFile",
+        )
+        showComposeChoiceListDialog(
+            title = getString(R.string.help),
+            labels = items.map { it.first }
+        ) { index ->
+            items.getOrNull(index)?.second?.let(::onHelpActionSelect)
+        }
+    }
+
     private fun onHelpActionSelect(action: String) {
         when (action) {
+            "keyConfig" -> showDialogFragment(KeyboardAssistsConfig())
             "urlOption" -> UrlOptionDialog.show(this) { sendText(it) }
             "ruleHelp" -> showHelp("rssRuleHelp")
             "jsHelp" -> showHelp("jsHelp")
