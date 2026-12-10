@@ -17,7 +17,7 @@
 
 - 保持 `minSdk 21`、`targetSdk 36`，所有 Gradle 命令携带 `JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home` 与 `--offline`。
 - **明确保留（本批不可删除）**：
-  - `res/layout/item_search_waterfall.xml`（仍被主 Tab `ExploreFragment.kt` 使用，不得删除）；
+  - `res/layout/item_search_waterfall.xml` 与 `BookAdapter`（仍被主 Tab `ExploreFragment.kt` 共用，不得删除）；
   - 本批不动主 Tab `ExploreFragment.kt` / `fragment_explore.xml`。
 - 任何 XML / `menu/*.xml` / Adapter 删除前全仓核验零引用；禁止 `git add -A` / `git add .`。
 - 开工前与收尾前按 `docs/agent-work-ledger.md` 契约更新 `XML-W3C2` 状态并跑 `python3 tools/check_work_ledger.py`。
@@ -28,7 +28,8 @@
 2. **`SearchActivity`**：
    - 搜索框自动聚焦/收起键盘、实时历史联想、书架内匹配书快捷行、精准搜索开关、搜索范围（全源/分组/单源）选择与筛选芯片条完整保留；
    - 搜索进行中顶部线性进度条（`LinearProgressIndicator`）与停止/继续搜索 FAB 行为与原 `RefreshProgressBar` + `FloatingActionButton` 完全等价；
-   - `menu/book_search.xml` 全部菜单项（搜索范围、精准搜索、换源/结果过滤、书源管理等）全部迁入 Compose 顶栏溢出菜单。
+   - `menu/book_search.xml` 全部菜单项（搜索范围、精准搜索、换源/结果过滤、书源管理等）全部迁入 Compose 顶栏溢出菜单；
+   - 删除已零引用的 `HistoryKeyAdapter` / `SearchAdapter`，保留 `ExploreFragment` 共用的 `item_search_waterfall.xml` 与 `BookAdapter`（`@grill-me` Q4 锁定）。
 
 ---
 
@@ -59,7 +60,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home ./gradl
 - Modify（按需）: `app/src/main/java/io/legado/app/ui/book/search/SearchResultScreen.kt`
 - Delete: `app/src/main/res/layout/activity_book_search.xml`
 - Delete: `app/src/main/res/menu/book_search.xml`
-- Conditional Delete（全仓核验零引用后）: 确认不再被引用的旧搜索 Adapter 文件
+- Delete（全仓核验零引用后）: `app/src/main/java/io/legado/app/ui/book/search/HistoryKeyAdapter.kt`、`app/src/main/java/io/legado/app/ui/book/search/SearchAdapter.kt`（保留 `BookAdapter` 与 `item_search_waterfall.xml`）
 
 - [ ] **Step 1: 创建统一 `SearchScreen.kt` 并整合 `SearchResultScreen`**
 

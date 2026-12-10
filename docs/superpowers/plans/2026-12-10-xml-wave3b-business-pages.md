@@ -136,7 +136,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home ./gradl
 
 - [ ] **Step 1: 抽出共享 `ReadRecordScreen.kt`**
 
-整合原 `activity_read_record.xml` 中分散的 6 个 `ComposeView`、总时长统计头、阅读目标卡、`ReadHeatmapView`（可通过 `AndroidView` 复用既有自定义 View 或纯 Compose Canvas 等价实现）以及各区块展开/收起交互，暴露 `topContentPadding: Dp` 与 `bottomContentPadding: Dp`。
+整合原 `activity_read_record.xml` 中分散的 6 个 `ComposeView`、总时长统计头、阅读目标卡以及各区块展开/收起交互；`ReadHeatmapView` 直接通过 `AndroidView` 稳妥嵌入复用（不做高风险 Canvas 重写，`@grill-me` Q1 锁定），暴露 `topContentPadding: Dp` 与 `bottomContentPadding: Dp`。
 
 - [ ] **Step 2: 迁 `ReadRecordActivity` 与 `ReadRecordFragment`**
 

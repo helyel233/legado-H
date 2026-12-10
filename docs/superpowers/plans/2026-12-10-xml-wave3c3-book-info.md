@@ -4,12 +4,12 @@
 
 **Goal:** 完成路线 A 最后一个重型业务页 `XML-W3C3`（`BookInfoActivity` 竖屏与横屏全量 Compose 收口），净减 **2 个布局 XML**（`res/layout/activity_book_info.xml`、`res/layout-land/activity_book_info.xml`）与 **1 个菜单 XML**（`menu/book_info.xml`），并完成路线 A 全量总验收。
 
-**Architecture:** `BookInfoActivity.kt`（3862 行）是全仓体量最大的业务页，必须分两步稳妥落地：
-1. **先解耦状态与附属引用**：先解除 `BookInfoManageActivity` 对 `activity_book_info` 的预览/布局引用（如有），把 `BookInfoActivity` 中散落的展示状态、竖/横屏双栏排版规则、书架按钮/分组/换源/目录预览/简介展开状态抽离为纯 Kotlin `BookInfoUiState` + 单元测试；
-2. **再迁 `BookInfoScreen`（竖屏 + 横屏双布局）**：用 Compose 完整承接封面（含高斯模糊背景/主题装饰/标签）、书名/作者/分类/字数/最新章节/来源/分组/简介折叠展开、目录预览与多页标签、底部主操作栏（加入/移出书架、开始阅读）及 `menu/book_info.xml` 全部菜单项，脱离 `ActivityBookInfoBinding` 并删除竖横 2 个布局 XML 与 1 个菜单 XML；
+**Architecture:** `BookInfoActivity.kt`（3862 行）是全仓体量最大的业务页，按 `@grill-me` Q5 锁定分两步稳妥落地（已核实 `BookInfoManageActivity` 仅存路由 key 字符串 `"activity_book_info_manage"`，并未引用 `activity_book_info.xml`，无需额外改动）：
+1. **先抽离纯 Kotlin `BookInfoUiState` + 单元测试**：抽离元数据拼装、`BookInfoComponentConfig` 动态组件列表（用户可自定义顺序、显隐与经典/现代样式）、竖/横屏双栏排版判定、书架态与各书型（本地/网页/有声/漫画）操作矩阵并写单测锁定；
+2. **再迁 `BookInfoScreen`（竖屏 + 横屏双布局）**：严格按 `BookInfoComponentConfig` 动态顺序与样式渲染各区块，横屏采用左右双栏布局，完整承接封面/模糊头图/书名作者/来源换源/分组合集/简介折叠展开/目录预览/AI 入口/底部操作条与 `menu/book_info.xml` 全部菜单项，脱离 `ActivityBookInfoBinding` 并删除竖横 2 个布局 XML 与 1 个菜单 XML；
 3. **路线 A 全量收官验收与台账闭环**。
 
-**Tech Stack:** Kotlin, Jetpack Compose, Glide (`ImageLoader`), `AppComposeTopBar`, `GlassSurfaceCard`, `LegadoComposeTheme`, Gradle (`--offline`, JDK 17).
+**Tech Stack:** Kotlin, Jetpack Compose, Glide (`ImageLoader`), `BookInfoComponentConfig`, `AppComposeTopBar`, `GlassSurfaceCard`, `LegadoComposeTheme`, Gradle (`--offline`, JDK 17).
 
 **Spec:** `docs/superpowers/specs/2026-12-09-xml-to-compose-route-a-design.md`
 
@@ -23,36 +23,32 @@
 
 ## Review Focus
 
-1. **`BookInfoManageActivity` 解耦**：代码扫描确认 `BookInfoManageActivity.kt` 存在对 `activity_book_info` 的引用，迁移删除 `activity_book_info.xml` 前必须先清理/改写该引用为 Compose 预览组件，防止编译断裂。
-2. **竖屏 + 横屏双排版与书籍详情外观套件兼容**：`BookInfoActivity` 支持多种书籍详情皮肤/布局配置（封面比例、模糊头图、卡片圆角、标签流、简介展开、目录预览区、底部操作条），横屏（`LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE`）采用左右双栏布局，避免大屏/平板内容拉宽失真。
+1. **`BookInfoComponentConfig` 动态驱动**：`BookInfoScreen` 必须严格读取 `BookInfoComponentConfig.loadStyle()`（经典/现代样式）与 `BookInfoComponentConfig.load()`（组件顺序与显隐），严禁把区块顺序写死。
+2. **竖屏 + 横屏双排版**：横屏（`LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE`）采用左侧固定封面与核心操作、右侧独立滚动元数据/简介/目录的双栏布局，避免大屏/平板内容拉宽失真。
 3. **3862 行全量业务逻辑零丢弃**：书架增删、换源弹窗、目录跳转、缓存/听书/编辑书籍信息/修改封面/分组/合集/书签/分享/刷新/AI 入口/长按复制书名作者/来源跳转、以及 `ActivityResult` 与 `EventBus` 监听必须全部无损保留。
 
 ---
 
-### Task 1: 解耦 `BookInfoManageActivity` 引用并抽离 `BookInfoUiState`（含单测）
+### Task 1: 抽离 `BookInfoUiState` 与 `BookInfoComponentConfig` 布局策略（含单测）
 
 **Files:**
-- Modify: `app/src/main/java/io/legado/app/ui/config/BookInfoManageActivity.kt`
 - Create: `app/src/main/java/io/legado/app/ui/book/info/BookInfoUiState.kt`
 - Create: `app/src/test/java/io/legado/app/ui/book/info/BookInfoUiStateTest.kt`
 
-- [ ] **Step 1: 核查并解除 `BookInfoManageActivity.kt` 对 `activity_book_info` 的依赖**
-
-定位 `BookInfoManageActivity.kt` 中引用 `activity_book_info` / `ActivityBookInfoBinding` 的位置，改为独立 Compose 预览或纯数据配置，确保后续删除 `activity_book_info.xml` 零影响。
-
-- [ ] **Step 2: 编写失败单测 `BookInfoUiStateTest.kt` 并实现 `BookInfoUiState.kt`**
+- [ ] **Step 1: 编写失败单测 `BookInfoUiStateTest.kt` 并实现 `BookInfoUiState.kt`**
 
 抽离并单测锁定：
 1. 书籍元数据拼装（作者、分组名、最新章节、字数/状态标签、来源展示名）；
-2. 书架态（在架 / 未在架）与本地书 / 网页书 / 有声书 / 漫画书的菜单与操作可见性矩阵；
-3. 竖屏单栏 vs 横屏双栏布局模式判定。
+2. `BookInfoComponentConfig` 自定义顺序与显隐过滤（隐藏项不渲染、重排顺序严格保留）；
+3. 书架态（在架 / 未在架）与本地书 / 网页书 / 有声书 / 漫画书的菜单与操作可见性矩阵；
+4. 竖屏单栏 vs 横屏双栏布局模式判定。
 
-- [ ] **Step 3: 跑单测、离线编译并提交**
+- [ ] **Step 2: 跑单测、离线编译并提交**
 
 ```bash
 JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home ./gradlew :app:compileAppDebugKotlin :app:testAppDebugUnitTest --tests "io.legado.app.ui.book.info.BookInfoUiStateTest" --offline
 ```
-显式 `git add` 并提交：`refactor(bookinfo): decouple BookInfoManageActivity and extract BookInfoUiState`。
+显式 `git add` 并提交：`refactor(bookinfo): extract BookInfoUiState and dynamic component layout policy`。
 
 ---
 
@@ -68,13 +64,13 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/openjdk-17.jdk/Contents/Home ./gradl
 
 > **注意**：`res/layout/view_book_intro.xml` 与 `res/layout-land/view_book_intro.xml` 被 `VideoPlayerActivity` 引用，**绝对不可删除**。
 
-- [ ] **Step 1: 实现 `BookInfoScreen.kt`（竖屏 + 横屏双模式）**
+- [ ] **Step 1: 实现 `BookInfoScreen.kt`（竖屏 + 横屏双模式 + 动态组件顺序）**
 
-按书籍详情既有外观与交互完整实现：
+按 `BookInfoComponentConfig` 与书籍详情既有交互完整实现：
 - 透明沉浸顶栏 `AppComposeTopBar`（返回、刷新、分享、溢出菜单完整承接 `menu/book_info.xml` 全部动作）
 - 头部区：背景高斯模糊封面层 + 清晰封面（点击换封面）+ 书名/作者（点击搜索/长按复制）+ 来源行（点击换源）+ 分组/合集行 + 标签流
-- 正文滚动区：简介折叠/展开（支持 HTML/富文本清洗与长按复制）、目录预览与最新章节行（点击进 `TocActivity`）、扩展信息/AI 入口卡片
-- 横屏适配：左侧固定封面与核心操作、右侧独立滚动元数据/简介/目录
+- 动态区块列表：严格按 `BookInfoComponentConfig` 顺序与显隐渲染简介（折叠/展开、长按复制）、目录预览与最新章节行（点击进 `TocActivity`）、扩展信息/AI 入口等组件
+- 横屏适配：左侧固定封面与核心操作、右侧独立滚动动态区块
 - 底部固定操作栏（含 `navigationBarsPadding()`）：加入/移出书架 + 开始阅读
 
 - [ ] **Step 2: 切换 `BookInfoActivity.kt` 为无 XML Compose 并删旧文件**
