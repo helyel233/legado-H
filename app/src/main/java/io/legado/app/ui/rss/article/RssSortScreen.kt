@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -245,7 +246,10 @@ internal fun RssArticleFeedPane(
     refreshSignal: Int,
     palette: AppManagementPalette,
     onOpenArticle: (RssArticle) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topContentPadding: Dp = 0.dp,
+    bottomContentPadding: Dp = 0.dp,
+    scrollToTopSignal: Int = 0
 ) {
     val scope = rememberCoroutineScope()
     val controller = remember(source.sourceUrl, sortName, sortUrl, searchKey) {
@@ -314,6 +318,9 @@ internal fun RssArticleFeedPane(
         } else if (articleStyle == 2 || articleStyle == 3 || articleStyle == 4) {
             val gridState = rememberLazyGridState()
             val columns = rssArticleGridColumns(articleStyle, isLandscape)
+            LaunchedEffect(scrollToTopSignal) {
+                if (scrollToTopSignal > 0) gridState.scrollToItem(0)
+            }
             val shouldLoadMore by remember(gridState) {
                 derivedStateOf {
                     val info = gridState.layoutInfo
@@ -335,7 +342,12 @@ internal fun RssArticleFeedPane(
                     columns = GridCells.Fixed(columns),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(
+                        start = 10.dp,
+                        end = 10.dp,
+                        top = 8.dp + topContentPadding,
+                        bottom = 8.dp + bottomContentPadding
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -367,6 +379,9 @@ internal fun RssArticleFeedPane(
             }
         } else {
             val listState = rememberLazyListState()
+            LaunchedEffect(scrollToTopSignal) {
+                if (scrollToTopSignal > 0) listState.scrollToItem(0)
+            }
             val shouldLoadMore by remember(listState) {
                 derivedStateOf {
                     val info = listState.layoutInfo
@@ -387,7 +402,12 @@ internal fun RssArticleFeedPane(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 8.dp + topContentPadding,
+                        bottom = 8.dp + bottomContentPadding
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(

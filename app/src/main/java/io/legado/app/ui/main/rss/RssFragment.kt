@@ -10,7 +10,18 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.appcompat.widget.SearchView
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.core.view.doOnLayout
@@ -35,6 +46,10 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.source.sortUrls
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.rss.article.RssArticleFeedPane
+import io.legado.app.ui.rss.read.ReadRss
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.applyUiTitleTypeface
 import io.legado.app.lib.theme.primaryColor
@@ -44,7 +59,6 @@ import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.wallpaperGlassSignature
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.rss.article.ReadRecordDialog
-import io.legado.app.ui.rss.article.RssArticlesFragment
 import io.legado.app.ui.rss.article.RssSearchActivity
 import io.legado.app.ui.rss.article.RssSortViewModel
 import io.legado.app.ui.rss.favorites.RssFavoritesActivity
@@ -107,6 +121,13 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     /** 经典订阅页「分组」自绘菜单（ModernActionPopup）的句柄，切模式 / 销毁视图时收起。 */
     private var groupsMenuPopup: ModernActionPopup.Handle? = null
     private var rssWebView: WebView? = null
+    private var rssFeedView: ComposeView? = null
+    private var feedSource by mutableStateOf<RssSource?>(null)
+    private var feedSort by mutableStateOf<Pair<String, String>?>(null)
+    private var feedRefreshSignal by mutableIntStateOf(0)
+    private var feedScrollSignal by mutableIntStateOf(0)
+    private var feedTopPadding by mutableStateOf(0.dp)
+    private var feedBottomPadding by mutableStateOf(0.dp)
     private var selectedRssSource: RssSource? = null
     private val rssSources = mutableListOf<RssSource>()
     private val currentSorts = mutableListOf<Pair<String, String>>()
@@ -208,6 +229,8 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             webView.destroy()
         }
         rssWebView = null
+        binding.rssFragmentContainer.removeAllViews()
+        rssFeedView = null
         WebViewPool.destroyScope(WebViewPool.Scope.RSS)
         super.onDestroyView()
     }
@@ -482,8 +505,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         rssWebView?.let { webView ->
             applyModernRssWebViewTopSpace(webView)
         }
-        (childFragmentManager.findFragmentById(R.id.rss_fragment_container) as? RssArticlesFragment)
-            ?.setTopOverlaySpace(topSpace, overlay)
+        if (rssFeedView != null) {
+            updateRssFeedPadding()
+        }
         binding.swipeRefreshLayout.setProgressViewOffset(
             true,
             (topSpace - 28.dpToPx()).coerceAtLeast(0),
@@ -720,10 +744,6 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
             renderEmptyState()
             return
         }
-        if (!canCommitRssChildFragment()) {
-            pendingRenderCurrentSort = true
-            return
-        }
         pendingRenderCurrentSort = false
         binding.swipeRefreshLayout.isEnabled = true
         selectedTagIndex = selectedTagIndex.coerceIn(0, currentSorts.lastIndex)
@@ -734,28 +754,72 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
         binding.rssWebContainer.gone()
         binding.rssFragmentContainer.visible()
         binding.pbRssLoading.gone()
-        childFragmentManager.commit {
-            replace(
-                R.id.rss_fragment_container,
-                RssArticlesFragment(sort.first, sort.second, null),
-                "rss_articles_${source.sourceUrl}_${selectedTagIndex}"
+        feedSource = source
+        feedSort = sort
+        mountRssFeedPane()
+    }
+
+    /**
+     * 把文章流面板挂进 `rss_fragment_container`。
+     *
+     * 原实现用子 Fragment（RssArticlesFragment + 7 个 Adapter + 8 个 item 布局），
+     * 这里直接复用 RssSortScreen 的 RssArticleFeedPane —— 它已是 internal，
+     * 同模块可见，不需要搬文件即可在独立分类页与本页之间共享同一套卡片渲染。
+     */
+    private fun mountRssFeedPane() {
+        if (view == null) return
+        val composeView = rssFeedView ?: ComposeView(requireContext()).also { created ->
+            created.setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
             )
-            runOnCommit {
-                (childFragmentManager.findFragmentById(R.id.rss_fragment_container) as? RssArticlesFragment)
-                    ?.setTopOverlaySpace(rssTopOverlaySpace, rssTopOverlayEnabled)
-                binding.root.post {
-                    updateModernRssTopBarOverlay()
+            binding.rssFragmentContainer.addView(
+                created,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            rssFeedView = created
+        }
+        updateRssFeedPadding()
+        composeView.setContent {
+            LegadoComposeTheme {
+                val source = feedSource
+                val sort = feedSort
+                if (source != null && sort != null) {
+                    RssArticleFeedPane(
+                        source = source,
+                        sortName = sort.first,
+                        sortUrl = sort.second,
+                        searchKey = null,
+                        articleStyle = source.articleStyle,
+                        isActivePage = true,
+                        refreshSignal = feedRefreshSignal,
+                        palette = rememberAppManagementPalette(),
+                        onOpenArticle = { article ->
+                            ReadRss.readRss(this@RssFragment, article, source)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        topContentPadding = feedTopPadding,
+                        bottomContentPadding = feedBottomPadding,
+                        scrollToTopSignal = feedScrollSignal
+                    )
                 }
             }
         }
     }
 
-    private fun canCommitRssChildFragment(): Boolean {
-        return isAdded &&
-                view != null &&
-                !childFragmentManager.isStateSaved &&
-                viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    /** 文章流不吃 SwipeRefreshLayout 的容器 padding，留白要交给面板自己的 contentPadding。 */
+    private fun updateRssFeedPadding() {
+        feedTopPadding = rssTopOverlaySpace.dpToPxDp()
+        feedBottomPadding = (
+            resources.getDimensionPixelSize(R.dimen.main_bottom_bar_height) +
+                resources.getDimensionPixelSize(R.dimen.main_bottom_controls_bottom_padding) +
+                5.dpToPx()
+            ).dpToPxDp()
     }
+
+    private fun Int.dpToPxDp(): Dp = (this / resources.displayMetrics.density).dp
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun renderWebSource(source: RssSource) {
@@ -841,15 +905,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
                 }
                 renderWebSource(source)
             } else {
-                val articlesFragment = childFragmentManager.findFragmentById(
-                    R.id.rss_fragment_container
-                ) as? RssArticlesFragment
-                if (binding.rssFragmentContainer.isVisible && articlesFragment != null) {
-                    articlesFragment.refreshFromParent {
-                        if (view != null) {
-                            binding.swipeRefreshLayout.isRefreshing = false
-                        }
-                    }
+                if (binding.rssFragmentContainer.isVisible && rssFeedView != null) {
+                    feedRefreshSignal += 1
+                    binding.swipeRefreshLayout.isRefreshing = false
                 } else {
                     viewLifecycleOwner.lifecycleScope.launch {
                         presentSource(source)
@@ -1086,13 +1144,19 @@ class RssFragment : VMBaseFragment<RssViewModel>(R.layout.fragment_rss),
     }
 
     fun gotoTop() {
+        if (binding.rssFragmentContainer.isVisible && rssFeedView != null) {
+            // Compose 网格/列表的滚动状态归面板所有，用信号让它自己回到顶部
+            feedScrollSignal += 1
+            return
+        }
         val target = when {
             binding.rssWebContainer.isVisible -> rssWebView
-            else -> childFragmentManager.findFragmentById(R.id.rss_fragment_container)?.view?.findViewById<View>(R.id.recycler_view)
+            else -> binding.recyclerView
         }
         when (target) {
             is WebView -> target.scrollTo(0, 0)
             is androidx.recyclerview.widget.RecyclerView -> target.scrollToPosition(0)
+            else -> Unit
         }
     }
 }
