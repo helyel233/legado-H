@@ -3387,7 +3387,6 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
 
     <string name="note_export">Export notes</string>
     <string name="note_export_empty">No notes in this book</string>
-    <string name="smart_group">Smart groups</string>
     <string name="smart_group_add_condition">+ Add condition</string>
     <string name="smart_group_add_rule">Add rule</string>
     <string name="smart_group_apply_done">Grouping done: %1$d books updated</string>

@@ -3179,7 +3179,6 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
 
     <string name="note_export">导出笔记</string>
     <string name="note_export_empty">本书暂无笔记</string>
-    <string name="smart_group">智能分组</string>
     <string name="smart_group_add_condition">+ 添加条件</string>
     <string name="smart_group_add_rule">新建规则</string>
     <string name="smart_group_apply_done">分组完成：%1$d 本书有变动</string>

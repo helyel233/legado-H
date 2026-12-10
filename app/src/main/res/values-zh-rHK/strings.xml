@@ -1464,7 +1464,6 @@
 
     <string name="note_export">匯出筆記</string>
     <string name="note_export_empty">本書暫無筆記</string>
-    <string name="smart_group">智能分組</string>
     <string name="smart_group_add_condition">+ 新增條件</string>
     <string name="smart_group_add_rule">新增規則</string>
     <string name="smart_group_apply_done">分組完成：%1$d 本書有變動</string>
