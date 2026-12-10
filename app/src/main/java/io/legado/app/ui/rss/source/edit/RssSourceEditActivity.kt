@@ -1,106 +1,100 @@
 package io.legado.app.ui.rss.source.edit
 
 import android.content.Intent
-import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewTreeObserver
-import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.tabs.TabLayout
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import androidx.viewbinding.ViewBinding
+import com.google.gson.Gson
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.ActivityRssSourceEditBinding
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.ui.widget.compose.showComposeConfirmDialog
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.glass.applyWallpaperGlassBackground
-import io.legado.app.utils.dpToPx
 import io.legado.app.ui.about.AppLogDialog
-import io.legado.app.ui.code.CodeEditActivity
+import io.legado.app.ui.association.ImportRssSourceDialog
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.rss.source.debug.RssSourceDebugActivity
-import io.legado.app.ui.widget.dialog.UrlOptionDialog
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
-import io.legado.app.ui.widget.keyboard.KeyboardToolPop
-import io.legado.app.ui.widget.text.EditEntity
+import io.legado.app.ui.widget.dialog.UrlOptionDialog
+import io.legado.app.ui.code.CodeEditActivity
+import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.utils.GSON
-import io.legado.app.utils.imeHeight
 import io.legado.app.utils.isContentScheme
-import io.legado.app.utils.isTrue
-import io.legado.app.utils.launch
-import io.legado.app.utils.navigationBarHeight
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setEdgeEffectColor
-import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.share
 import io.legado.app.utils.shareWithQr
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import splitties.views.bottomPadding
-import kotlin.text.isNotEmpty
-import splitties.init.appCtx
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
+/**
+ * 订阅源编辑。表单状态收在 [RssSourceEditState]（纯数据 + 按字段撤销栈），
+ * 与原 XML 版的两个「视图即状态」隐患（EditEntity 列表 + EditText 焦点回写）解耦。
+ */
 class RssSourceEditActivity :
-    VMBaseActivity<ActivityRssSourceEditBinding, RssSourceEditViewModel>(),
-    KeyboardToolPop.CallBack,
+    VMBaseActivity<ViewBinding, RssSourceEditViewModel>(),
     VariableDialog.Callback {
 
-    override val binding by viewBinding(ActivityRssSourceEditBinding::inflate)
-    override val viewModel by viewModels<RssSourceEditViewModel>()
-    private val softKeyboardTool by lazy {
-        KeyboardToolPop(this, lifecycleScope, binding.root, this)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
     }
-    private val adapter by lazy { RssSourceEditAdapter() }
-    private val sourceEntities: ArrayList<EditEntity> = ArrayList()
-    private val listEntities: ArrayList<EditEntity> = ArrayList()
-    private val webViewEntities: ArrayList<EditEntity> = ArrayList()
-    private val startEntities: ArrayList<EditEntity> = ArrayList()
+    override val viewModel by viewModels<RssSourceEditViewModel>()
+
+    private var state by mutableStateOf(RssSourceEditState())
+    private var assists by mutableStateOf<List<KeyboardAssist>>(emptyList())
+
     private val selectDoc = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
-            if (uri.isContentScheme()) {
-                sendText(uri.toString())
-            } else {
-                sendText(uri.path.toString())
-            }
+            if (uri.isContentScheme()) sendText(uri.toString()) else sendText(uri.path.toString())
         }
     }
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
-        it?.let {
-            viewModel.importSource(it) { source: RssSource ->
-                upSourceView(source)
-            }
+        it?.let { json ->
+            viewModel.importSource(json) { source -> fillFrom(source) }
         }
+    }
+    private val textEditLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
+        val key = state.focusedFieldKey
+        if (key == null) {
+            toastOnUi(R.string.focus_lost_on_textbox)
+            return@registerForActivityResult
+        }
+        val text = result.data?.getStringExtra("text") ?: return@registerForActivityResult
+        val cursor = result.data?.getIntExtra("cursorPosition", -1) ?: -1
+        val selection = if (cursor in 0..text.length) TextRange(cursor) else TextRange(text.length)
+        state = state.updateField(key, TextFieldValue(text, selection = selection))
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        softKeyboardTool.attachToWindow(window)
-        initView()
-        viewModel.initData(intent) {
-            upSourceView(viewModel.rssSource)
-        }
+        initComposeContent()
+        observeAssists()
+        viewModel.initData(intent) { fillFrom(viewModel.rssSource) }
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
@@ -110,410 +104,139 @@ class RssSourceEditActivity :
         }
     }
 
-    /**
-     * 订阅源编辑页栏目栏接壁纸域玻璃管线，逻辑与书源编辑页一致。
-     * 玻璃层自带主题描边；回退为「原背景 + 1dp 主题描边」，签名去重后 onResume 重铺。
-     */
-    private fun applyTabLayoutGlass() {
-        binding.tabLayout.applyWallpaperGlassBackground(cornerRadiusPx = 0f) {
-            UiCorner.opaqueRoundedStroke(
-                backgroundColor,
-                0f,
-                1.dpToPx(),
-                UiCorner.borderLineColor(this)
-            )
+    private fun observeAssists() {
+        lifecycleScope.launch {
+            appDb.keyboardAssistsDao.flowByType(0).collectLatest { assists = it }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        applyTabLayoutGlass()
+    private fun fillFrom(source: RssSource?) {
+        state = RssSourceEditState.fromSource(source ?: RssSource())
     }
 
-    override fun finish() {
-        val source = getRssSource()
-        if (!source.equal(viewModel.rssSource ?: RssSource())) {
-            showComposeConfirmDialog(
-                title = getString(R.string.exit),
-                message = getString(R.string.exit_no_save),
-                positiveText = getString(R.string.yes),
-                negativeText = getString(R.string.no),
-                onPositive = {},
-                onNegative = {
-                    super.finish()
-                }
-            )
-        } else {
-            super.finish()
-        }
-    }
-
-    private var globalFocusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
-
-    override fun onDestroy() {
-        globalFocusChangeListener?.let {
-            binding.recyclerView.viewTreeObserver.removeOnGlobalFocusChangeListener(it)
-        }
-        globalFocusChangeListener = null
-        super.onDestroy()
-        softKeyboardTool.dismiss()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.source_edit, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !viewModel.rssSource?.loginUrl.isNullOrBlank()
-        menu.findItem(R.id.menu_auto_complete)?.isChecked = viewModel.autoComplete
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val view = window.decorView.findFocus()
-            if (view is EditText) {
-                result.data?.getStringExtra("text")?.let {
-                    view.setText(it)
-                }
-                result.data?.getIntExtra("cursorPosition", -1)?.takeIf { it in 0 ..< view.text.length }?.let {
-                    view.setSelection(it)
-                }
-            } else {
-                toastOnUi(R.string.focus_lost_on_textbox)
+    private fun initComposeContent() {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                val typeLabels = resources.getStringArray(R.array.rss_type)
+                val styleLabels = resources.getStringArray(R.array.layout_type)
+                RssSourceEditScreen(
+                    state = state,
+                    assists = assists,
+                    autoComplete = viewModel.autoComplete,
+                    loginVisible = !viewModel.rssSource?.loginUrl.isNullOrBlank(),
+                    typeLabel = typeLabels.getOrElse(state.type) { typeLabels.first() },
+                    articleStyleLabel = styleLabels.getOrElse(state.articleStyle) {
+                        styleLabels.first()
+                    },
+                    showKeyboardToolBar = state.focusedFieldKey != null,
+                    onStateChange = { state = it },
+                    onFullEdit = ::onFullEditClicked,
+                    onPickType = ::pickType,
+                    onPickArticleStyle = ::pickArticleStyle,
+                    onMenuAction = ::onMenuAction,
+                    onHelpAction = ::onHelpActionSelect,
+                    onBack = ::finish
+                )
             }
         }
     }
-    private fun onFullEditClicked() {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            val hint = findParentTextInputLayout(view)?.hint?.toString()
-            val currentText = view.text.toString()
-            val intent = Intent(this, CodeEditActivity::class.java).apply {
-                putExtra("text", currentText)
-                putExtra("title", hint)
-                putExtra("cursorPosition", view.selectionStart)
-            }
-            textEditLauncher.launch(intent)
-        }
-        else {
-            toastOnUi(R.string.please_focus_cursor_on_textbox)
+
+    private fun pickType() {
+        val labels = resources.getStringArray(R.array.rss_type)
+        showComposeChoiceListDialog(
+            title = getString(R.string.book_type),
+            labels = labels.toList(),
+            selectedIndex = state.type
+        ) { index ->
+            state = state.copy(type = index)
         }
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_fullscreen_edit -> onFullEditClicked()
+    private fun pickArticleStyle() {
+        val labels = resources.getStringArray(R.array.layout_type)
+        showComposeChoiceListDialog(
+            title = getString(R.string.layout_type),
+            labels = labels.toList(),
+            selectedIndex = state.articleStyle
+        ) { index ->
+            state = state.copy(articleStyle = index)
+        }
+    }
 
-            R.id.menu_save -> viewModel.save(getRssSource()) {
+    private fun currentSource(): RssSource = state.toRssSource(
+        viewModel.rssSource ?: RssSource()
+    ) { rule, preRule, type -> viewModel.ruleComplete(rule, preRule, type) }
+
+    private fun onFullEditClicked(key: String) {
+        val value = state.fields[key] ?: TextFieldValue("")
+        textEditLauncher.launch(
+            Intent(this, CodeEditActivity::class.java).apply {
+                putExtra("text", value.text)
+                putExtra("title", key)
+                putExtra("cursorPosition", value.selection.min)
+            }
+        )
+    }
+
+    private fun onMenuAction(action: String) {
+        when (action) {
+            RssEditAction.SAVE -> viewModel.save(currentSource()) {
                 // 保存后页面立刻关闭，没有提示的话用户不确定到底存没存上
                 toastOnUi(R.string.save_success)
-                setResult(RESULT_OK)
+                setResult(android.app.Activity.RESULT_OK)
                 finish()
             }
 
-            R.id.menu_debug_source -> viewModel.save(getRssSource()) { source ->
-                startActivity<RssSourceDebugActivity> {
+            RssEditAction.DEBUG -> viewModel.save(currentSource()) { source ->
+                startActivity<RssSourceDebugActivity> { putExtra("key", source.sourceUrl) }
+            }
+
+            RssEditAction.LOGIN -> viewModel.save(currentSource()) { source ->
+                startActivity<SourceLoginActivity> {
+                    putExtra("type", "rssSource")
                     putExtra("key", source.sourceUrl)
                 }
             }
 
-            R.id.menu_login -> viewModel.save(getRssSource()) {
-                startActivity<SourceLoginActivity> {
-                    putExtra("type", "rssSource")
-                    putExtra("key", it.sourceUrl)
-                }
+            RssEditAction.SET_VARIABLE -> setSourceVariable()
+            RssEditAction.CLEAR_COOKIE -> viewModel.clearCookie(currentSource().sourceUrl)
+            RssEditAction.AUTO_COMPLETE -> {
+                viewModel.autoComplete = !viewModel.autoComplete
+                // 菜单勾选态来自 viewModel，翻转后要触发一次重组
+                state = state.copy()
             }
 
-            R.id.menu_set_source_variable -> setSourceVariable()
-            R.id.menu_clear_cookie -> viewModel.clearCookie(getRssSource().sourceUrl)
-            R.id.menu_auto_complete -> viewModel.autoComplete = !viewModel.autoComplete
-            R.id.menu_copy_source -> sendToClip(GSON.toJson(getRssSource()))
-            R.id.menu_qr_code_camera -> qrCodeResult.launch()
-            R.id.menu_paste_source -> viewModel.pasteSource { upSourceView(it) }
-            R.id.menu_share_str -> share(GSON.toJson(getRssSource()))
-            R.id.menu_share_qr -> shareWithQr(
-                GSON.toJson(getRssSource()),
+            RssEditAction.COPY -> sendToClip(GSON.toJson(currentSource()))
+            RssEditAction.QR_IMPORT -> qrCodeResult.launch(null)
+            RssEditAction.PASTE -> viewModel.pasteSource { fillFrom(it) }
+            RssEditAction.SHARE_STR -> share(GSON.toJson(currentSource()))
+            RssEditAction.SHARE_QR -> shareWithQr(
+                GSON.toJson(currentSource()),
                 getString(R.string.share_rss_source),
                 ErrorCorrectionLevel.L
             )
 
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            R.id.menu_help -> showHelp("rssRuleHelp")
-        }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
-    private fun initView() {
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_base)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_start)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_list)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            text = "WEB_VIEW"
-        })
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        val createSpanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int): Int = when (adapter.getItemViewType(position)) {
-                EditEntity.ViewType.checkBox -> 1 //CheckBox 占1个span
-                else -> 2 //占2个span（整行）
+            RssEditAction.LOG -> showDialogFragment<AppLogDialog>()
+            RssEditAction.HELP -> showHelp("rssRuleHelp")
+            RssEditAction.FULL_EDIT -> {
+                val key = state.focusedFieldKey
+                if (key != null) onFullEditClicked(key) else toastOnUi(R.string.please_focus_cursor_on_textbox)
             }
         }
-        val gridLayoutManager = if (adapter.editEntityMaxLine < 999) {
-            object : GridLayoutManager(this, 2) {
-                init {
-                    spanSizeLookup = createSpanSizeLookup
-                }
-                override fun requestChildRectangleOnScreen(parent: RecyclerView, child: View, rect: Rect, immediate: Boolean, focusedChildVisible: Boolean) = false
-                override fun requestChildRectangleOnScreen(parent: RecyclerView, child: View, rect: Rect, immediate: Boolean) = false
-            }
-        } else {
-            GridLayoutManager(this, 2).apply {
-                spanSizeLookup = createSpanSizeLookup
-            }
-        }
-        binding.recyclerView.layoutManager = gridLayoutManager
-        binding.recyclerView.adapter = adapter
-        val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus is EditText) {
-                newFocus.postDelayed({
-                    if (!isDestroyed && !isFinishing) {
-                        sendText("")
-                    }
-                }, 120)
-            }
-        }
-        globalFocusChangeListener = focusListener
-        binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
-        applyTabLayoutGlass()
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                setEditEntities(tab?.position)
-            }
-        })
-        binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
-            val navigationBarHeight = windowInsets.navigationBarHeight
-            val imeHeight = windowInsets.imeHeight
-            view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
-            softKeyboardTool.initialPadding = imeHeight
-            windowInsets
-        }
-    }
-
-    private fun setEditEntities(tabPosition: Int?) {
-        when (tabPosition) {
-            1 -> adapter.editEntities = startEntities
-            2 -> adapter.editEntities = listEntities
-            3 -> adapter.editEntities = webViewEntities
-            else -> adapter.editEntities = sourceEntities
-        }
-        binding.recyclerView.scrollToPosition(0)
-        window.decorView.rootView.clearFocus()
-    }
-
-    private fun upSourceView(rssSource: RssSource?) {
-        val rs = rssSource ?: RssSource()
-        rs.let {
-            binding.cbIsEnable.isChecked = rs.enabled
-            binding.cbSingleUrl.isChecked = rs.singleUrl
-            binding.cbIsEnableCookie.isChecked = rs.enabledCookieJar == true
-            binding.cbIsEnablePreload.isChecked = rs.preload
-            if (rs.type !in 0..<binding.spType.count) {
-                rs.type = 0
-            }
-            binding.spType.setSelection(rs.type)
-            if (rs.articleStyle !in 0..<binding.lyType.count) {
-                rs.articleStyle = 0
-            }
-            binding.lyType.setSelection(rs.articleStyle)
-        }
-        sourceEntities.clear()
-        sourceEntities.apply {
-            add(EditEntity("sourceName", rs.sourceName, R.string.source_name))
-            add(EditEntity("sourceUrl", rs.sourceUrl, R.string.source_url))
-            add(EditEntity("sourceIcon", rs.sourceIcon, R.string.source_icon))
-            add(EditEntity("sourceGroup", rs.sourceGroup, R.string.source_group))
-            add(EditEntity("sourceComment", rs.sourceComment, R.string.comment))
-            add(EditEntity("searchUrl", rs.searchUrl, R.string.r_search_url))
-            add(EditEntity("sortUrl", rs.sortUrl, R.string.sort_url))
-            add(EditEntity("loginUrl", rs.loginUrl, R.string.login_url))
-            add(EditEntity("loginUi", rs.loginUi, R.string.login_ui))
-            add(EditEntity("loginCheckJs", rs.loginCheckJs, R.string.login_check_js))
-            add(EditEntity("coverDecodeJs", rs.coverDecodeJs, R.string.cover_decode_js))
-            add(EditEntity("header", rs.header, R.string.source_http_header))
-            add(EditEntity("variableComment", rs.variableComment, R.string.variable_comment))
-            add(EditEntity("concurrentRate", rs.concurrentRate, R.string.concurrent_rate))
-            add(EditEntity("jsLib", rs.jsLib, "jsLib"))
-        }
-        startEntities.clear()
-        startEntities.apply {
-            add(EditEntity("startHtml", rs.startHtml, R.string.r_startHtml))
-            add(EditEntity("startStyle", rs.startStyle, R.string.r_startStyle))
-            add(EditEntity("startJs", rs.startJs, R.string.r_startJs))
-            add(EditEntity("preloadJs", rs.preloadJs, R.string.r_preloadJs))
-        }
-        listEntities.clear()
-        listEntities.apply {
-            add(EditEntity("ruleArticles", rs.ruleArticles, R.string.r_articles))
-            add(EditEntity("ruleNextPage", rs.ruleNextPage, R.string.r_next))
-            add(EditEntity("ruleTitle", rs.ruleTitle, R.string.r_title))
-            add(EditEntity("rulePubDate", rs.rulePubDate, R.string.r_date))
-            add(EditEntity("ruleDescription", rs.ruleDescription, R.string.r_description))
-            add(EditEntity("ruleImage", rs.ruleImage, R.string.r_image))
-            add(EditEntity("ruleLink", rs.ruleLink, R.string.r_link))
-        }
-        webViewEntities.clear()
-        webViewEntities.apply {
-            add(
-                EditEntity(
-                    "enableJs",
-                    rs.enableJs.toString(),
-                    R.string.enable_js,
-                    EditEntity.ViewType.checkBox
-                )
-            )
-            add(
-                EditEntity(
-                    "loadWithBaseUrl",
-                    rs.loadWithBaseUrl.toString(),
-                    R.string.load_with_base_url,
-                    EditEntity.ViewType.checkBox
-                )
-            )
-            add(
-                 EditEntity(
-                     "showWebLog",
-                     rs.showWebLog.toString(),
-                     R.string.load_with_web_log,
-                     EditEntity.ViewType.checkBox
-                 )
-             )
-            add(
-                EditEntity(
-                    "cacheFirst",
-                    rs.cacheFirst.toString(),
-                    R.string.cache_first,
-                    EditEntity.ViewType.checkBox
-                )
-            )
-            add(EditEntity("ruleContent", rs.ruleContent, R.string.r_content))
-            add(EditEntity("style", rs.style, R.string.r_style))
-            add(EditEntity("injectJs", rs.injectJs, R.string.r_inject_js))
-            add(EditEntity("contentWhitelist", rs.contentWhitelist, R.string.c_whitelist))
-            add(EditEntity("contentBlacklist", rs.contentBlacklist, R.string.c_blacklist))
-            add(
-                EditEntity(
-                    "shouldOverrideUrlLoading",
-                    rs.shouldOverrideUrlLoading,
-                    appCtx.getString(R.string.ui_main_url_redirect_interception_js_return)
-                )
-            )
-        }
-        binding.tabLayout.selectTab(binding.tabLayout.getTabAt(0))
-        setEditEntities(0)
-    }
-
-    private fun getRssSource(): RssSource {
-        val source = viewModel.rssSource?.copy() ?: RssSource()
-        source.enabled = binding.cbIsEnable.isChecked
-        source.singleUrl = binding.cbSingleUrl.isChecked
-        source.enabledCookieJar = binding.cbIsEnableCookie.isChecked
-        source.preload = binding.cbIsEnablePreload.isChecked
-        source.type = binding.spType.selectedItemPosition
-        source.articleStyle = binding.lyType.selectedItemPosition
-        sourceEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "sourceName" -> source.sourceName = it.value ?: ""
-                "sourceUrl" -> source.sourceUrl = it.value ?: ""
-                "sourceIcon" -> source.sourceIcon = it.value ?: ""
-                "sourceGroup" -> source.sourceGroup = it.value
-                "sourceComment" -> source.sourceComment = it.value
-                "loginUrl" -> source.loginUrl = it.value
-                "loginUi" -> source.loginUi = it.value
-                "loginCheckJs" -> source.loginCheckJs = it.value
-                "coverDecodeJs" -> source.coverDecodeJs = it.value
-                "header" -> source.header = it.value
-                "variableComment" -> source.variableComment = it.value
-                "concurrentRate" -> source.concurrentRate = it.value
-                "searchUrl" -> source.searchUrl = it.value
-                "sortUrl" -> source.sortUrl = it.value
-                "jsLib" -> source.jsLib = it.value
-            }
-        }
-        startEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "startHtml" -> source.startHtml = it.value
-                "startStyle" -> source.startStyle = it.value
-                "startJs" -> source.startJs = it.value
-                "preloadJs" -> source.preloadJs = it.value
-            }
-        }
-        listEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "ruleArticles" -> source.ruleArticles = it.value
-                "ruleNextPage" -> source.ruleNextPage =
-                    viewModel.ruleComplete(it.value, source.ruleArticles, 2)
-
-                "ruleTitle" -> source.ruleTitle =
-                    viewModel.ruleComplete(it.value, source.ruleArticles)
-
-                "rulePubDate" -> source.rulePubDate =
-                    viewModel.ruleComplete(it.value, source.ruleArticles)
-
-                "ruleDescription" -> source.ruleDescription =
-                    viewModel.ruleComplete(it.value, source.ruleArticles)
-
-                "ruleImage" -> source.ruleImage =
-                    viewModel.ruleComplete(it.value, source.ruleArticles, 3)
-
-                "ruleLink" -> source.ruleLink =
-                    viewModel.ruleComplete(it.value, source.ruleArticles)
-            }
-        }
-        webViewEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "enableJs" -> source.enableJs = it.value.isTrue()
-                "loadWithBaseUrl" -> source.loadWithBaseUrl = it.value.isTrue()
-                "showWebLog" -> source.showWebLog = it.value.isTrue()
-                "cacheFirst" -> source.cacheFirst = it.value.isTrue()
-                "ruleContent" -> source.ruleContent =
-                    viewModel.ruleComplete(it.value, source.ruleArticles)
-
-                "style" -> source.style = it.value
-                "injectJs" -> source.injectJs = it.value
-                "contentWhitelist" -> source.contentWhitelist = it.value
-                "contentBlacklist" -> source.contentBlacklist = it.value
-                "shouldOverrideUrlLoading" -> source.shouldOverrideUrlLoading = it.value
-            }
-        }
-        return source
     }
 
     private fun setSourceVariable() {
-        viewModel.save(getRssSource()) { source ->
+        viewModel.save(currentSource()) { source ->
             lifecycleScope.launch {
-                val comment =
-                    source.getDisplayVariableComment(appCtx.getString(R.string.ui_main_source_variables_can_be_read))
-                val variable = withContext(Dispatchers.IO) { source.getVariable() }
+                val comment = source.getDisplayVariableComment(
+                    getString(R.string.ui_main_source_variables_can_be_read)
+                )
+                val variable = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    source.getVariable()
+                }
                 showDialogFragment(
                     VariableDialog(
                         getString(R.string.set_source_variable),
@@ -530,91 +253,36 @@ class RssSourceEditActivity :
         viewModel.rssSource?.setVariable(variable)
     }
 
-    override fun helpActions(): List<SelectItem<String>> {
-        return arrayListOf(
-            SelectItem(appCtx.getString(R.string.ui_main_insert_url_parameter), "urlOption"),
-            SelectItem(appCtx.getString(R.string.ui_main_subscription_source_guide), "ruleHelp"),
-            SelectItem(appCtx.getString(R.string.ui_main_js_guide), "jsHelp"),
-            SelectItem(appCtx.getString(R.string.ui_main_regex_guide), "regexHelp"),
-            SelectItem(appCtx.getString(R.string.select_file), "selectFile"),
-        )
-    }
-
-    override fun onHelpActionSelect(action: String) {
+    private fun onHelpActionSelect(action: String) {
         when (action) {
-            "urlOption" -> UrlOptionDialog.show(this) {
-                sendText(it)
-            }
-
+            "urlOption" -> UrlOptionDialog.show(this) { sendText(it) }
             "ruleHelp" -> showHelp("rssRuleHelp")
             "jsHelp" -> showHelp("jsHelp")
             "regexHelp" -> showHelp("regexHelp")
-            "selectFile" -> selectDoc.launch {
-                mode = HandleFileContract.FILE
-            }
+            "selectFile" -> selectDoc.launch { mode = HandleFileContract.FILE }
         }
     }
 
-    override fun sendText(text: String) {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            var start = view.selectionStart
-            var end = view.selectionEnd
-            if (start > end) {
-                val temp = start
-                start = end
-                end = temp
-            }
-            if (text.isNotEmpty()) {
-                val edit = view.editableText//获取EditText的文字
-                if (start < 0 || start >= edit.length) {
-                    edit.append(text)
-                } else {
-                    edit.replace(start, end, text)//光标所在位置插入文字
-                }
-            }
-            if (adapter.editEntityMaxLine >= 999) {
-                view.post {
-                    val editTextLocation = IntArray(2)
-                    view.getLocationOnScreen(editTextLocation)
-                    val recyclerViewLocation = IntArray(2)
-                    binding.recyclerView.getLocationOnScreen(recyclerViewLocation)
-                    val layout = view.layout
-                    if (layout != null) {
-                        val line = layout.getLineForOffset(end)
-                        val cursorYInEditText = layout.getLineTop(line)
-                        // 光标相对于屏幕的位置
-                        val cursorYOnScreen = editTextLocation[1] + cursorYInEditText
-                        // 光标相对于RecyclerView的位置
-                        val cursorYInRecyclerView = cursorYOnScreen - recyclerViewLocation[1]
-                        val recyclerViewBottom = binding.recyclerView.height - 120 //考虑键盘的经验值
-                        // 如果光标不在可见范围内，则滚动到光标位置
-                        if (cursorYInRecyclerView !in 0..recyclerViewBottom) {
-                            val scrollDistance = cursorYInRecyclerView - recyclerViewBottom / 3
-                            if (scrollDistance > 0 && binding.recyclerView.canScrollVertically(1) || scrollDistance < 0 && binding.recyclerView.canScrollVertically(-1)) {
-                                binding.recyclerView.smoothScrollBy(0, scrollDistance)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    /** 往当前聚焦字段插入文本；没有聚焦字段时静默丢弃（原版靠 EditText 焦点判断）。 */
+    private fun sendText(text: String) {
+        val key = state.focusedFieldKey ?: return
+        if (text.isEmpty()) return
+        state = state.insertTextAtFocus(key, text)
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onUndoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.undo)
+    override fun finish() {
+        val edited = currentSource()
+        if (!edited.equal(viewModel.rssSource ?: RssSource())) {
+            showComposeConfirmDialog(
+                title = getString(R.string.exit),
+                message = getString(R.string.exit_no_save),
+                positiveText = getString(R.string.yes),
+                negativeText = getString(R.string.no),
+                onPositive = {},
+                onNegative = { super.finish() }
+            )
+        } else {
+            super.finish()
         }
     }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onRedoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.redo)
-        }
-    }
-
 }
