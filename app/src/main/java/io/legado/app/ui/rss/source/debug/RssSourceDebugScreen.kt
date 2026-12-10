@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -60,7 +61,7 @@ internal fun RssSourceDebugScreen(
 ) {
     val palette = rememberAppManagementPalette()
     val listState = rememberLazyListState()
-    val focusRequester = FocusRequester()
+    val focusRequester = remember { FocusRequester() }
 
     // 新日志到达时贴底，等价于原 RecyclerView 的 smoothScrollToPosition(最后一条)
     LaunchedEffect(logs.size) {
@@ -193,8 +194,12 @@ private fun DebugHelpPanel(
             DebugChip(
                 text = sortChipText.ifBlank { "系统::http://xxx" },
                 palette = palette,
-                // 首项为 ERROR: 时不触发调试（与原 XML 版一致），长按仍可切换分类
-                onClick = { if (!sortChipText.startsWith("ERROR:")) onSubmitQuery(sortChipText) },
+                // 首项为 ERROR: 时不触发调试（与原 XML 版一致），未加载完成前空串也不触发，长按仍可切换分类
+                onClick = {
+                    if (sortChipText.isNotBlank() && !sortChipText.startsWith("ERROR:")) {
+                        onSubmitQuery(sortChipText)
+                    }
+                },
                 onLongClick = onLongClickSortChip
             )
         }

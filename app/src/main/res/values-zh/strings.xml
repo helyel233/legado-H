@@ -3444,6 +3444,7 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="search_result_empty">没有找到相关书籍</string>
     <string name="search_result_empty_hint">试试更换关键词，或检查书源是否启用</string>
     <string name="undo">撤销</string>
+    <string name="redo">重做</string>
     <string name="deleted_book_sources">已删除 %1$d 个书源</string>
     <string name="bookshelf_empty_guide">第一步：导入书源后即可搜索在线书籍；也可以直接导入本地书籍。点击这里重新打开本引导。</string>
     <string name="cloud_storage">&#20113;&#23384;&#20648;</string>

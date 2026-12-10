@@ -2126,6 +2126,7 @@ Note: custom buttons are meant for reading and helper actions; modifying chapter
     <string name="search_result_empty">No matching books found</string>
     <string name="search_result_empty_hint">Try different keywords or check whether the book source is enabled</string>
     <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
     <string name="deleted_book_sources">%1$d book sources deleted</string>
     <string name="bookshelf_empty_guide">Step 1: import book sources to search online books, or import local books directly. Tap here to reopen this guide.</string>
     <string name="find">Find</string>

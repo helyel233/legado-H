@@ -48,10 +48,12 @@ class RssSourceDebugActivity : VMBaseActivity<ViewBinding, RssSourceDebugModel>(
         initComposeContent()
         viewModel.initData(intent.getStringExtra("key")) { initSortKinds() }
         viewModel.observe { state, msg ->
-            // Debug 回调可能在 Activity 销毁后到达，操作状态前判生命周期
-            if (isDestroyed || isFinishing) return@observe
-            logs.add(msg)
-            if (state == -1 || state == 1000) isLoading = false
+            lifecycleScope.launch {
+                // Debug 回调可能在 Activity 销毁后到达，操作状态前判生命周期，并切回主线程写 Compose 状态
+                if (isDestroyed || isFinishing) return@launch
+                logs.add(msg)
+                if (state == -1 || state == 1000) isLoading = false
+            }
         }
     }
 

@@ -15,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.legado.app.R
 import io.legado.app.data.entities.KeyboardAssist
 
 /**
@@ -95,16 +97,16 @@ fun ComposeKeyboardToolBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        ToolBarAction(text = "撤销", enabled = canUndo, onClick = onUndo)
-        ToolBarAction(text = "重做", enabled = canRedo, onClick = onRedo)
-        ToolBarAction(text = "帮助", enabled = true, onClick = onShowHelpActions)
+        ToolBarAction(text = stringResource(R.string.undo), enabled = canUndo, onClick = onUndo)
+        ToolBarAction(text = stringResource(R.string.redo), enabled = canRedo, onClick = onRedo)
+        ToolBarAction(text = stringResource(R.string.help), enabled = true, onClick = onShowHelpActions)
         LazyRow(
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(assists) { assist ->
                 Text(
-                    text = assist.value,
+                    text = assist.key.ifBlank { assist.value },
                     color = textColor,
                     fontSize = 14.sp,
                     maxLines = 1,
