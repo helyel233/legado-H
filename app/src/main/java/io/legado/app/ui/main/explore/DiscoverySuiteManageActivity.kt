@@ -6,8 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
@@ -24,15 +22,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -65,13 +68,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import com.google.android.flexbox.FlexboxLayout
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.rule.ExploreKind
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.databinding.ItemFilletCompleteTextBinding
 import io.legado.app.databinding.ItemFilletSelectorSingleBinding
 import io.legado.app.databinding.ItemFilletTextBinding
@@ -85,9 +88,11 @@ import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
+import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementListRow
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.appSettingPanelBackground
@@ -96,7 +101,6 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,9 +108,15 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import splitties.init.appCtx
 
-class DiscoverySuiteManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class DiscoverySuiteManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private var configState by mutableStateOf(DiscoverySuiteStore.load())
     private var selectedSuiteIdState by mutableStateOf(DiscoverySuiteStore.selectedSuiteId())
@@ -117,122 +127,122 @@ class DiscoverySuiteManageActivity : BaseActivity<ActivityThemeManageBinding>() 
     private var screenModeState by mutableStateOf<DiscoverySuiteManageMode>(DiscoverySuiteManageMode.List)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.setNavigationOnClickListener { handleBackNavigation() }
         onBackPressedDispatcher.addCallback(this) {
             handleBackNavigation()
         }
         initComposeContent()
         refreshConfig()
-        updateTitleBar()
         loadSourceOptions()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        when (val mode = screenModeState) {
-            DiscoverySuiteManageMode.List -> {
-                menu.add(0, MENU_CREATE_SUITE, 0, R.string.discovery_suite_create).apply {
-                    setIcon(R.drawable.ic_add)
-                    setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-                }
-            }
-            is DiscoverySuiteManageMode.Detail -> {
-                if (configState.suites.any { it.id == mode.suiteId }) {
-                    menu.add(0, MENU_ADD_WIDGET, 0, R.string.discovery_suite_add_widget).apply {
-                        setIcon(R.drawable.ic_add)
-                        setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-                    }
-                }
-            }
-            is DiscoverySuiteManageMode.WidgetEditor -> Unit
-        }
-        return true
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            MENU_CREATE_SUITE -> {
-                showCreateSuiteDialog()
-                return true
-            }
-            MENU_ADD_WIDGET -> {
-                val mode = screenModeState as? DiscoverySuiteManageMode.Detail ?: return true
-                configState.suites.firstOrNull { it.id == mode.suiteId }?.let {
-                    openWidgetEditor(it, null)
-                }
-                return true
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        container.removeView(binding.tabBar)
-        container.removeView(binding.tvSummary)
-        container.removeView(binding.btnAdd)
-        val composeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-            setContent {
-                LegadoComposeTheme {
-                    when (val mode = screenModeState) {
-                        is DiscoverySuiteManageMode.WidgetEditor -> {
-                            val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
-                            val widget = suite?.widgets?.firstOrNull { it.id == mode.widgetId }
-                            DiscoverySuiteWidgetEditorScreen(
-                                suite = suite,
-                                widget = widget,
-                                sourceOptions = sourceTagOptionsState,
-                                loadingOptions = loadingTagsState,
-                                loadingSourceUrls = loadingSourceTagUrlsState,
-                                loadedSourceUrls = loadedSourceTagUrlsState,
-                                onLoadSourceTags = ::loadSourceTags,
-                                onSave = { title, type, targets ->
-                                    saveWidget(mode.suiteId, widget, title, type, targets)
-                                },
-                                onCancel = { closeWidgetEditor(mode.suiteId) }
-                            )
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                val topBarTitle = when (val mode = screenModeState) {
+                    DiscoverySuiteManageMode.List ->
+                        stringResource(R.string.discovery_suite_manage_title)
+                    is DiscoverySuiteManageMode.Detail ->
+                        stringResource(R.string.discovery_suite_manage)
+                    is DiscoverySuiteManageMode.WidgetEditor -> {
+                        val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
+                        val widget = suite?.widgets?.firstOrNull { it.id == mode.widgetId }
+                        if (widget == null) {
+                            stringResource(R.string.discovery_suite_add_widget)
+                        } else {
+                            stringResource(R.string.edit)
                         }
-                        is DiscoverySuiteManageMode.Detail -> {
-                            val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
-                            DiscoverySuiteDetailScreen(
-                                suite = suite,
-                                loadingOptions = loadingTagsState,
-                                sourceCount = sourceTagOptionsState.size,
-                                tagOptionCount = sourceTagOptionsState.sumOf { it.tags.size },
-                                onOpacityMultiplierChange = ::updateSuiteOpacityMultiplier,
-                                onEditWidget = { targetSuite, targetWidget ->
-                                    openWidgetEditor(targetSuite, targetWidget)
-                                },
-                                onDeleteWidget = ::confirmDeleteWidget,
-                                onReorderWidgets = ::reorderWidgets
+                    }
+                }
+                val topBarActions = when (val mode = screenModeState) {
+                    DiscoverySuiteManageMode.List -> listOf(
+                        AppManagementAction(
+                            text = stringResource(R.string.discovery_suite_create),
+                            iconRes = R.drawable.ic_add,
+                            onClick = ::showCreateSuiteDialog
+                        )
+                    )
+                    is DiscoverySuiteManageMode.Detail -> {
+                        val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
+                        if (suite != null) {
+                            listOf(
+                                AppManagementAction(
+                                    text = stringResource(R.string.discovery_suite_add_widget),
+                                    iconRes = R.drawable.ic_add,
+                                    onClick = { openWidgetEditor(suite, null) }
+                                )
                             )
+                        } else {
+                            emptyList()
                         }
-                        DiscoverySuiteManageMode.List -> {
-                            DiscoverySuiteListScreen(
-                                config = configState,
-                                selectedSuiteId = selectedSuiteIdState,
-                                loadingOptions = loadingTagsState,
-                                sourceCount = sourceTagOptionsState.size,
-                                tagOptionCount = sourceTagOptionsState.sumOf { it.tags.size },
-                                onOpenSuite = ::openSuiteDetail,
-                                onSetCurrentSuite = ::selectSuite,
-                                onRenameSuite = ::showRenameSuiteDialog,
-                                onAliasSuite = ::showSuiteAliasDialog,
-                                onDeleteSuite = ::confirmDeleteSuite
-                            )
+                    }
+                    is DiscoverySuiteManageMode.WidgetEditor -> emptyList()
+                }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AppComposeTopBar(
+                        title = topBarTitle,
+                        onBack = ::handleBackNavigation,
+                        actions = topBarActions
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        when (val mode = screenModeState) {
+                            is DiscoverySuiteManageMode.WidgetEditor -> {
+                                val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
+                                val widget = suite?.widgets?.firstOrNull { it.id == mode.widgetId }
+                                DiscoverySuiteWidgetEditorScreen(
+                                    suite = suite,
+                                    widget = widget,
+                                    sourceOptions = sourceTagOptionsState,
+                                    loadingOptions = loadingTagsState,
+                                    loadingSourceUrls = loadingSourceTagUrlsState,
+                                    loadedSourceUrls = loadedSourceTagUrlsState,
+                                    onLoadSourceTags = ::loadSourceTags,
+                                    onSave = { title, type, targets ->
+                                        saveWidget(mode.suiteId, widget, title, type, targets)
+                                    },
+                                    onCancel = { closeWidgetEditor(mode.suiteId) }
+                                )
+                            }
+                            is DiscoverySuiteManageMode.Detail -> {
+                                val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
+                                DiscoverySuiteDetailScreen(
+                                    suite = suite,
+                                    loadingOptions = loadingTagsState,
+                                    sourceCount = sourceTagOptionsState.size,
+                                    tagOptionCount = sourceTagOptionsState.sumOf { it.tags.size },
+                                    onOpacityMultiplierChange = ::updateSuiteOpacityMultiplier,
+                                    onEditWidget = { targetSuite, targetWidget ->
+                                        openWidgetEditor(targetSuite, targetWidget)
+                                    },
+                                    onDeleteWidget = ::confirmDeleteWidget,
+                                    onReorderWidgets = ::reorderWidgets
+                                )
+                            }
+                            DiscoverySuiteManageMode.List -> {
+                                DiscoverySuiteListScreen(
+                                    config = configState,
+                                    selectedSuiteId = selectedSuiteIdState,
+                                    loadingOptions = loadingTagsState,
+                                    sourceCount = sourceTagOptionsState.size,
+                                    tagOptionCount = sourceTagOptionsState.sumOf { it.tags.size },
+                                    onOpenSuite = ::openSuiteDetail,
+                                    onSetCurrentSuite = ::selectSuite,
+                                    onRenameSuite = ::showRenameSuiteDialog,
+                                    onAliasSuite = ::showSuiteAliasDialog,
+                                    onDeleteSuite = ::confirmDeleteSuite
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        container.addView(composeView, index.coerceAtMost(container.childCount))
     }
 
     private fun handleBackNavigation() {
@@ -253,24 +263,6 @@ class DiscoverySuiteManageActivity : BaseActivity<ActivityThemeManageBinding>() 
 
     private fun setScreenMode(mode: DiscoverySuiteManageMode) {
         screenModeState = mode.validatedAgainst(configState)
-        updateTitleBar()
-        invalidateOptionsMenu()
-    }
-
-    private fun updateTitleBar() {
-        binding.titleBar.title = when (val mode = screenModeState) {
-            DiscoverySuiteManageMode.List -> getString(R.string.discovery_suite_manage_title)
-            is DiscoverySuiteManageMode.Detail -> getString(R.string.discovery_suite_manage)
-            is DiscoverySuiteManageMode.WidgetEditor -> {
-                val suite = configState.suites.firstOrNull { it.id == mode.suiteId }
-                val widget = suite?.widgets?.firstOrNull { it.id == mode.widgetId }
-                if (widget == null) {
-                    getString(R.string.discovery_suite_add_widget)
-                } else {
-                    getString(R.string.edit)
-                }
-            }
-        }
     }
 
     private fun refreshConfig() {
@@ -284,8 +276,6 @@ class DiscoverySuiteManageActivity : BaseActivity<ActivityThemeManageBinding>() 
         configState = config
         selectedSuiteIdState = selectedId
         screenModeState = screenModeState.validatedAgainst(config)
-        updateTitleBar()
-        invalidateOptionsMenu()
     }
 
     private fun loadSourceOptions() {
@@ -593,8 +583,6 @@ class DiscoverySuiteManageActivity : BaseActivity<ActivityThemeManageBinding>() 
             )
         )
         private const val MAX_MANAGER_SOURCES = 200
-        private const val MENU_CREATE_SUITE = 1
-        private const val MENU_ADD_WIDGET = 2
     }
 }
 
@@ -988,7 +976,7 @@ private fun DiscoverySuiteWidgetEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
     ) {
         LazyColumn(
             modifier = Modifier.weight(1f),

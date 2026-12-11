@@ -1,31 +1,19 @@
 package io.legado.app.ui.book.search
 
-import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.View.GONE
-import android.view.View.VISIBLE
-import android.view.ViewGroup
-import android.widget.TextView
-import android.widget.LinearLayout
 import androidx.activity.viewModels
-import androidx.appcompat.widget.SearchView
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
@@ -36,42 +24,20 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.SearchKeyword
-import io.legado.app.databinding.ActivityBookSearchBinding
 import io.legado.app.help.book.isVideo
-import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.Selector
-import io.legado.app.lib.theme.TopBarSearchStyle
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeMutedColorOrDefault
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.SearchBookOpenHelper
 import io.legado.app.ui.book.info.BookInfoNavigator
 import io.legado.app.ui.book.source.manage.BookSourceActivity
-import io.legado.app.ui.glass.GlassSamplingDomain
-import io.legado.app.ui.widget.ModernActionPopup
-import io.legado.app.ui.widget.applyGlassDomain
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
-import io.legado.app.utils.ColorUtils
-import io.legado.app.utils.applyNavigationBarMargin
-import io.legado.app.utils.applyTint
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getPrefBoolean
-import io.legado.app.utils.gone
-import io.legado.app.utils.imeHeight
-import io.legado.app.utils.invisible
-import io.legado.app.utils.navigationBarHeight
 import io.legado.app.utils.putPrefBoolean
-import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
-import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.legado.app.utils.visible
-import io.legado.app.utils.splitNotBlank
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -82,13 +48,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
-class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel>(),
+class SearchActivity : VMBaseActivity<ViewBinding, SearchViewModel>(),
     SearchScopeDialog.Callback {
 
-    override val binding by viewBinding(ActivityBookSearchBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<SearchViewModel>()
 
-    // 搜索结果列表已 Compose 化(SearchResultScreen)，用快照状态驱动，替代原 SearchAdapter。
     private val searchResults = mutableStateListOf<SearchBook>()
     private val bookshelfTick = mutableIntStateOf(0)
     private val resultScrollToTopSignal = mutableIntStateOf(0)
@@ -96,273 +67,212 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private val searchFinished = mutableStateOf(false)
     // 与 searchFinished 不等价：初始均 false 且加载更多时 isSearching 为 true，不可合并
     private val isSearching = mutableStateOf(false)
-    // 输入帮助区(书架命中 + 搜索历史)已 Compose 化，用快照状态驱动，替代原 BookAdapter/HistoryKeyAdapter。
+    private val canResumeSearch = mutableStateOf(false)
     private val bookshelfHintBooks = mutableStateListOf<Book>()
     private val historyKeywords = mutableStateListOf<SearchKeyword>()
-    private val searchView: SearchView by lazy { binding.searchView }
-    private var groups: List<String>? = null
+    private val enabledGroups = mutableStateListOf<String>()
+    private val queryText = mutableStateOf("")
+    private val showInputHelp = mutableStateOf(true)
+    private val autoFocusSignal = mutableIntStateOf(0)
+    private val clearFocusSignal = mutableIntStateOf(0)
+    private val searchScopeState = mutableStateOf("")
+
     private var historyFlowJob: Job? = null
     private var booksFlowJob: Job? = null
-    private var modernMenuPopup: ModernActionPopup.Handle? = null
+    private var hasSearchFocus = false
     private var isManualStopSearch = false
-    private var sourceGroupBarBaseBottomMargin = 0
-    private var inputHelpBaseBottomMargin = 0
-    private var currentBottomInset = 0
-    private var currentImeInset = 0
-    private var rootBaseTopPadding = 0
-    private val searchEditText: TextView?
-        get() = searchView.findViewById(androidx.appcompat.R.id.search_src_text)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        initTopBar()
-        initRecyclerView()
-        initSearchView()
-        initOtherView()
+        searchScopeState.value = viewModel.searchScope.toString()
+        initCompose()
         initData()
         receiptIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         receiptIntent(intent)
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_precision_search -> {
-                putPrefBoolean(
-                    PreferKey.precisionSearch,
-                    !getPrefBoolean(PreferKey.precisionSearch)
-                )
-                searchView.query?.toString()?.trim()?.let {
-                    searchView.setQuery(it, true)
-                }
-            }
-
-            R.id.menu_search_scope -> alertSearchScope()
-            R.id.menu_source_manage -> startActivity<BookSourceActivity>()
-            R.id.menu_log -> showDialogFragment(AppLogDialog())
-            R.id.menu_1 -> viewModel.searchScope.update("")
-            else -> {
-                if (item.groupId == R.id.menu_group_1) {
-                    viewModel.searchScope.remove(item.title.toString())
-                } else if (item.groupId == R.id.menu_group_2) {
-                    viewModel.searchScope.update(item.title.toString())
-                }
-            }
-        }
-        return true
-    }
-
-    private fun initTopBar() {
-        rootBaseTopPadding = binding.root.paddingTop
-        binding.btnMenu.setColorFilter(secondaryTextColor)
-        TopBarSearchStyle.apply(binding.searchView)
-        // 页面根布局无底色、无 TitleBar，搜索栏背后是主题壁纸
-        binding.searchView.applyGlassDomain(GlassSamplingDomain.WALLPAPER)
-        updateSourceGroupTags()
-        binding.btnMenu.setOnClickListener {
-            showSearchMenu(it)
-        }
-    }
-
-    private fun showSearchMenu(anchor: View) {
-        modernMenuPopup = ModernActionPopup.showFromMenu(
-            anchor = anchor,
-            menuRes = R.menu.book_search,
-            previousPopup = modernMenuPopup,
-            prepare = {
-                prepareSearchMenu(this)
-            }
-        ) {
-            onCompatOptionsItemSelected(it)
-        }
-    }
-
-    private fun prepareSearchMenu(menu: Menu) {
-        menu.findItem(R.id.menu_precision_search)?.isChecked = getPrefBoolean(PreferKey.precisionSearch)
-        menu.removeGroup(R.id.menu_group_1)
-        menu.removeGroup(R.id.menu_group_2)
-        var hasChecked = false
-        val searchScopeNames = viewModel.searchScope.displayNames
-        if (viewModel.searchScope.isSource()) {
-            menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, searchScopeNames.first()).apply {
-                isChecked = true
-                hasChecked = true
-            }
-        }
-        val allSourceMenu =
-            menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.all_source))
-                .apply {
-                    if (searchScopeNames.isEmpty()) {
-                        isChecked = true
-                        hasChecked = true
-                    }
-                }
-        groups?.forEach {
-            if (searchScopeNames.contains(it)) {
-                menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, it).apply {
-                    isChecked = true
-                    hasChecked = true
-                }
-            } else {
-                menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it)
-            }
-        }
-        if (!hasChecked) {
-            viewModel.searchScope.update("")
-            allSourceMenu.isChecked = true
-        }
-        menu.setGroupCheckable(R.id.menu_group_1, true, false)
-        menu.setGroupCheckable(R.id.menu_group_2, true, true)
-    }
-
-    private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
-        searchEditText?.apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            setTextColor(primaryTextColor)
-            setHintTextColor(secondaryTextColor)
-            setOnFocusChangeListener { _, _ ->
-                updateKeyboardGroupBarVisible()
-            }
-        }
-        searchView.findViewById<android.view.View>(androidx.appcompat.R.id.search_plate)
-            ?.setBackgroundColor(Color.TRANSPARENT)
-        searchView.findViewById<android.view.View>(androidx.appcompat.R.id.search_edit_frame)
-            ?.setBackgroundColor(Color.TRANSPARENT)
-        searchView.findViewById<android.view.View>(androidx.appcompat.R.id.submit_area)
-            ?.setBackgroundColor(Color.TRANSPARENT)
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.search_book_key)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
-                searchView.clearFocus()
-                query.trim().let { searchKey ->
-                    isManualStopSearch = false
-                    viewModel.saveSearchKey(searchKey)
-                    viewModel.searchKey = ""
-                    viewModel.search(searchKey)
-                }
-                visibleInputHelp(false)
-                return true
-            }
-
-            override fun onQueryTextChange(newText: String): Boolean {
-                viewModel.stop()
-                binding.fbStartStop.invisible()
-                searchEditText?.apply {
-                    setTextColor(primaryTextColor)
-                    setHintTextColor(secondaryTextColor)
-                }
-                upHistory(newText.trim())
-                return false
-            }
-        })
-        searchView.setOnQueryTextFocusChangeListener { _, hasFocus ->
-            updateKeyboardGroupBarVisible()
-            if (binding.refreshProgressBar.isAutoLoading || (!hasFocus && searchResults.isNotEmpty() && searchView.query.isNotBlank())) {
-                visibleInputHelp(false)
-            } else {
-                visibleInputHelp(true)
-            }
-        }
-        visibleInputHelp(true)
-    }
-
-    private fun initRecyclerView() {
-        initInputHelpCompose()
-        initResultsCompose()
-    }
-
-    private fun initResultsCompose() {
-        binding.composeResults.setViewCompositionStrategy(
+    private fun initCompose() {
+        composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        binding.composeResults.setContent {
+        composeView.setContent {
             LegadoComposeTheme {
-            SearchResultScreen(
-                books = searchResults,
-                isLoading = isSearching.value,
+            val currentScope = searchScopeState.value
+            val isSingleSourceScope = currentScope.contains("::")
+            val selectedScopeGroups = if (isSingleSourceScope) {
+                emptySet()
+            } else {
+                currentScope.splitNotBlank(",").toSet()
+            }
+            SearchScreen(
+                query = queryText.value,
+                onQueryChange = ::updateQueryDraft,
+                onSubmitSearch = ::submitSearch,
+                onBack = ::finish,
+                menuActionsProvider = ::buildSearchMenuActions,
+                showInputHelp = showInputHelp.value,
+                onSearchFocusChanged = ::onSearchFocusChanged,
+                autoFocusSignal = autoFocusSignal.intValue,
+                clearFocusSignal = clearFocusSignal.intValue,
+                isSearching = isSearching.value,
+                canResumeSearch = canResumeSearch.value,
+                onStartStopClick = ::onStartStopClick,
+                enabledGroups = enabledGroups,
+                selectedScopeGroups = selectedScopeGroups,
+                isSingleSourceScope = isSingleSourceScope,
+                onSelectGroupScope = { group -> viewModel.searchScope.update(group) },
+                bookshelfHintBooks = bookshelfHintBooks,
+                historyKeywords = historyKeywords,
+                onHistoryBookClick = ::showBookInfo,
+                onHistoryClick = ::searchHistory,
+                onHistoryDelete = ::deleteHistory,
+                onClearHistory = ::alertClearHistory,
+                searchResults = searchResults,
                 hasMore = viewModel.hasMore,
                 scrollToTopSignal = resultScrollToTopSignal.intValue,
                 bookshelfTick = bookshelfTick.intValue,
                 searchFinished = searchFinished.value,
-                isInBookshelf = { isInBookshelf(it) },
+                isInBookshelf = ::isInBookshelf,
                 lifecycle = lifecycle,
-                onBookClick = { showBookInfo(it) },
-                onLoadMore = { scrollToBottom() }
+                onResultBookClick = ::showBookInfo,
+                onLoadMore = ::scrollToBottom
             )
+        }
+            }
+    }
+
+    private fun buildSearchMenuActions(): List<AppManagementMenuAction> {
+        return buildList {
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.precision_search),
+                    checked = getPrefBoolean(PreferKey.precisionSearch),
+                    onClick = {
+                        putPrefBoolean(
+                            PreferKey.precisionSearch,
+                            !getPrefBoolean(PreferKey.precisionSearch)
+                        )
+                        queryText.value.trim().takeIf { it.isNotEmpty() }?.let {
+                            submitSearch(it)
+                        }
                     }
+                )
+            )
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.book_source_manage),
+                    onClick = { startActivity<BookSourceActivity>() }
+                )
+            )
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.groups_or_source),
+                    onClick = ::alertSearchScope
+                )
+            )
+            val searchScopeNames = viewModel.searchScope.displayNames
+            val isSingleSource = viewModel.searchScope.isSource() && searchScopeNames.isNotEmpty()
+            val matchedGroups = enabledGroups.filter { searchScopeNames.contains(it) }
+            val hasValidScope = isSingleSource || matchedGroups.isNotEmpty()
+            if (!hasValidScope && searchScopeNames.isNotEmpty()) {
+                viewModel.searchScope.update("")
+            }
+            if (isSingleSource) {
+                val singleName = searchScopeNames.first()
+                add(
+                    AppManagementMenuAction(
+                        text = singleName,
+                        checked = true,
+                        onClick = { viewModel.searchScope.remove(singleName) }
+                    )
+                )
+            }
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.all_source),
+                    checked = !hasValidScope,
+                    onClick = { viewModel.searchScope.update("") }
+                )
+            )
+            enabledGroups.forEach { group ->
+                val selected = !isSingleSource && searchScopeNames.contains(group)
+                add(
+                    AppManagementMenuAction(
+                        text = group,
+                        checked = selected,
+                        onClick = {
+                            if (selected) {
+                                viewModel.searchScope.remove(group)
+                            } else {
+                                viewModel.searchScope.update(group)
+                            }
+                        }
+                    )
+                )
+            }
+            add(
+                AppManagementMenuAction(
+                    text = getString(R.string.log),
+                    onClick = { showDialogFragment(AppLogDialog()) }
+                )
+            )
         }
     }
 
-    private fun initInputHelpCompose() {
-        binding.composeInputHelp.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.composeInputHelp.setContent {
-            LegadoComposeTheme {
-            SearchInputHelpScreen(
-                bookshelfBooks = bookshelfHintBooks,
-                historyKeywords = historyKeywords,
-                onBookClick = { showBookInfo(it) },
-                onHistoryClick = { searchHistory(it) },
-                onHistoryDelete = { deleteHistory(it) },
-                onClearHistory = { alertClearHistory() }
-            )
-                    }
+    private fun updateQueryDraft(newText: String) {
+        queryText.value = newText
+        viewModel.stop()
+        searchFinished.value = false
+        canResumeSearch.value = false
+        upHistory(newText.trim())
+        if (newText.isBlank() || hasSearchFocus) {
+            showInputHelp.value = true
         }
     }
 
-    private fun initOtherView() {
-        binding.fbStartStop.backgroundTintList =
-            Selector.colorBuild()
-                .setDefaultColor(accentColor)
-                .setPressedColor(ColorUtils.darkenColor(accentColor))
-                .create()
-        binding.fbStartStop.setOnClickListener {
-            if (viewModel.isSearchLiveData.value == true) {
-                isManualStopSearch = true
-                viewModel.stop()
-                binding.refreshProgressBar.isAutoLoading = false
-            } else {
-                viewModel.search("")
-            }
+    private fun submitSearch(rawKey: String) {
+        val searchKey = rawKey.trim()
+        queryText.value = rawKey
+        clearFocusSignal.intValue++
+        if (searchKey.isEmpty()) return
+        isManualStopSearch = false
+        searchFinished.value = false
+        isSearching.value = true
+        canResumeSearch.value = false
+        viewModel.saveSearchKey(searchKey)
+        viewModel.searchKey = ""
+        viewModel.search(searchKey)
+        showInputHelp.value = false
+    }
+
+    private fun onSearchFocusChanged(hasFocus: Boolean) {
+        hasSearchFocus = hasFocus
+        if (isSearching.value || (!hasFocus && (searchResults.isNotEmpty() || searchFinished.value) && queryText.value.isNotBlank())) {
+            showInputHelp.value = false
+        } else {
+            upHistory(queryText.value.trim())
+            showInputHelp.value = true
         }
-        binding.fbStartStop.applyNavigationBarMargin(true)
-        sourceGroupBarBaseBottomMargin =
-            (binding.hsvSourceGroupBar.layoutParams as? ViewGroup.MarginLayoutParams)
-                ?.bottomMargin ?: 0
-        inputHelpBaseBottomMargin =
-            (binding.llInputHelp.layoutParams as? ViewGroup.MarginLayoutParams)
-                ?.bottomMargin ?: 0
-        binding.hsvSourceGroupBar.bringToFront()
-        binding.root.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-            val statusInset = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            binding.root.setPadding(
-                binding.root.paddingLeft,
-                rootBaseTopPadding + statusInset,
-                binding.root.paddingRight,
-                binding.root.paddingBottom
-            )
-            val imeInset = windowInsets.imeHeight
-            currentImeInset = imeInset
-            val bottomInset = if (imeInset > 0) imeInset else windowInsets.navigationBarHeight
-            currentBottomInset = bottomInset
-            binding.hsvSourceGroupBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = sourceGroupBarBaseBottomMargin + bottomInset
-            }
-            updateKeyboardGroupBarVisible()
-            updateInputHelpBottomMargin()
-            windowInsets
+    }
+
+    private fun onStartStopClick() {
+        if (isSearching.value || viewModel.isSearchLiveData.value == true) {
+            isManualStopSearch = true
+            viewModel.stop()
+            isSearching.value = false
+            canResumeSearch.value = false
+        } else {
+            viewModel.search("")
         }
     }
 
     private fun initData() {
         viewModel.searchScope.stateLiveData.observe(this) {
-            updateSourceGroupTags()
-            updateKeyboardGroupBarVisible()
+            searchScopeState.value = viewModel.searchScope.toString()
         }
         viewModel.isSearchLiveData.observe(this) {
             if (it) {
@@ -383,9 +293,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         }
         lifecycleScope.launch {
             appDb.bookSourceDao.flowEnabledGroups().collect {
-                groups = it
-                updateSourceGroupTags()
-                updateKeyboardGroupBarVisible()
+                enabledGroups.clear()
+                enabledGroups.addAll(it)
             }
         }
         lifecycleScope.launch {
@@ -407,12 +316,15 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         val searchScope = intent?.getStringExtra("searchScope")
         searchScope?.let {
             viewModel.searchScope.update(searchScope, postValue = false, save = false)
+            searchScopeState.value = viewModel.searchScope.toString()
         }
         val key = intent?.getStringExtra("key")
         if (key.isNullOrBlank()) {
-            searchEditText?.requestFocus()
+            showInputHelp.value = true
+            upHistory(queryText.value.trim())
+            autoFocusSignal.intValue++
         } else {
-            searchView.setQuery(key, true)
+            submitSearch(key)
         }
     }
 
@@ -429,116 +341,6 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         ) {
             viewModel.search("")
         }
-    }
-
-    /**
-     * 打开关闭输入帮助
-     */
-    private fun visibleInputHelp(visible: Boolean) {
-        if (visible) {
-            upHistory(searchView.query.toString())
-            updateSourceGroupTags()
-            updateKeyboardGroupBarVisible()
-            binding.llInputHelp.visibility = VISIBLE
-        } else {
-            binding.llInputHelp.visibility = GONE
-        }
-    }
-
-    private fun updateSourceGroupTags() {
-        val currentGroups = groups.orEmpty()
-        val container = binding.llSourceGroupTags
-        container.removeAllViews()
-        if (currentGroups.isEmpty()) {
-            binding.hsvSourceGroupBar.gone()
-            return
-        }
-        updateKeyboardGroupBarVisible()
-        val selectedNames = if (viewModel.searchScope.isSource()) {
-            emptySet()
-        } else {
-            viewModel.searchScope.toString().splitNotBlank(",").toSet()
-        }
-        container.addView(createSourceGroupChip(getString(R.string.all_source), selectedNames.isEmpty()) {
-            updateSearchScopeFromTag("")
-        })
-        currentGroups.forEach { group ->
-            container.addView(createSourceGroupChip(group, selectedNames.contains(group)) {
-                updateSearchScopeFromTag(group)
-            })
-        }
-    }
-
-    private fun updateKeyboardGroupBarVisible() {
-        val show = currentImeInset > 0 && groups.orEmpty().isNotEmpty()
-        val oldVisible = binding.hsvSourceGroupBar.isVisible
-        if (show) {
-            binding.hsvSourceGroupBar.bringToFront()
-            binding.hsvSourceGroupBar.visible()
-        } else {
-            binding.hsvSourceGroupBar.gone()
-        }
-        if (oldVisible != binding.hsvSourceGroupBar.isVisible) {
-            updateInputHelpBottomMargin()
-        }
-    }
-
-    private fun updateInputHelpBottomMargin() {
-        val groupBarHeight = binding.hsvSourceGroupBar.height
-            .takeIf { it > 0 } ?: 46.dpToPx()
-        val inputHelpBottomInset = currentBottomInset +
-            if (binding.hsvSourceGroupBar.isVisible) groupBarHeight else 0
-        binding.llInputHelp.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin = inputHelpBaseBottomMargin + inputHelpBottomInset
-        }
-    }
-
-    private fun createSourceGroupChip(
-        title: String,
-        selected: Boolean,
-        onClick: () -> Unit
-    ): TextView {
-        val bgColor = if (selected) {
-            ColorUtils.adjustAlpha(accentColor, if (AppConfig.isNightTheme) 0.28f else 0.16f)
-        } else {
-            themeMutedColorOrDefault()
-        }
-        val strokeColor = if (selected) {
-            accentColor
-        } else {
-            TopBarSearchStyle.strokeColor(this)
-        }
-        return TextView(this).apply {
-            text = title
-            isSelected = selected
-            gravity = android.view.Gravity.CENTER
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            minWidth = 52.dpToPx()
-            setTextColor(if (selected) accentColor else primaryTextColor)
-            textSize = 12f
-            typeface = uiTypeface()
-            includeFontPadding = false
-            setPadding(12.dpToPx(), 0, 12.dpToPx(), 0)
-            background = UiCorner.opaqueRoundedStroke(
-                bgColor,
-                UiCorner.actionRadius(this@SearchActivity),
-                1.dpToPx(),
-                strokeColor
-            )
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                30.dpToPx()
-            ).apply {
-                setMargins(0, 4.dpToPx(), 8.dpToPx(), 4.dpToPx())
-            }
-        }
-    }
-
-    private fun updateSearchScopeFromTag(group: String) {
-        viewModel.searchScope.update(group)
-        updateSourceGroupTags()
     }
 
     /**
@@ -577,10 +379,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private fun startSearch() {
         searchFinished.value = false
         isSearching.value = true
-        binding.refreshProgressBar.visible()
-        binding.refreshProgressBar.isAutoLoading = true
-        binding.fbStartStop.setImageResource(R.drawable.ic_stop_black_24dp)
-        binding.fbStartStop.visible()
+        canResumeSearch.value = false
     }
 
     /**
@@ -589,13 +388,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private fun searchFinally() {
         searchFinished.value = true
         isSearching.value = false
-        binding.refreshProgressBar.isAutoLoading = false
-        binding.refreshProgressBar.gone()
-        if (!isManualStopSearch && viewModel.hasMore) {
-            binding.fbStartStop.setImageResource(R.drawable.ic_play_24dp)
-        } else {
-            binding.fbStartStop.invisible()
-        }
+        canResumeSearch.value = !isManualStopSearch && viewModel.hasMore
     }
 
     override fun observeLiveBus() {
@@ -623,7 +416,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
                         viewModel.searchScope.update("")
                     }
                     viewModel.searchKey = ""
-                    viewModel.search(searchView.query.toString())
+                    viewModel.search(queryText.value.trim())
                 }
             )
         }
@@ -672,17 +465,9 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private fun searchHistory(key: String) {
         lifecycleScope.launch {
             when {
-                searchView.query.toString() == key -> {
-                    searchView.setQuery(key, true)
-                }
-
-                withContext(IO) { appDb.bookDao.findByName(key).isEmpty() } -> {
-                    searchView.setQuery(key, true)
-                }
-
-                else -> {
-                    searchView.setQuery(key, false)
-                }
+                queryText.value == key -> submitSearch(key)
+                withContext(IO) { appDb.bookDao.findByName(key).isEmpty() } -> submitSearch(key)
+                else -> updateQueryDraft(key)
             }
         }
     }
@@ -693,7 +478,6 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private fun deleteHistory(searchKeyword: SearchKeyword) {
         viewModel.deleteHistory(searchKeyword)
     }
-
 
     override fun onSearchScopeOk(searchScope: SearchScope) {
         viewModel.searchScope.update(searchScope.toString())
@@ -717,8 +501,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     override fun finish() {
-        if (searchView.hasFocus() && searchResults.isNotEmpty() && searchView.query.isNotBlank()) {
-            searchView.clearFocus()
+        if (hasSearchFocus && searchResults.isNotEmpty() && queryText.value.isNotBlank()) {
+            clearFocusSignal.intValue++
             return
         }
         super.finish()

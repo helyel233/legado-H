@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -50,16 +51,16 @@ fun SearchResultScreen(
     lifecycle: Lifecycle,
     onBookClick: (SearchBook) -> Unit,
     onLoadMore: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState()
 ) {
     LegadoComposeTheme {
         val renderConfig = rememberBookshelfListRenderConfig()
         val rounded = AppConfig.bookshelfListItemStyle == BookshelfListItemStyle.RoundedCard
-        // 玻璃签名按页算一次、逐行传入：本页根布局无自绘背景（activity_book_search 的
-        // 根 ConstraintLayout），列表卡片背后就是壁纸，属标准壁纸域。
+        // 玻璃签名按页算一次、逐行传入：本页根布局无自绘背景，
+        // 列表卡片背后就是壁纸，属标准壁纸域。
         // 书架页 / 发现页调用同一个卡片骨架但不传这个签名，因此逐值保持原实底卡面。
         val glassSignature = rememberGlassConfigSignature()
-        val listState = rememberLazyListState()
         var previewState by remember { mutableStateOf<SearchBookPreviewState?>(null) }
 
         val shouldLoadMore by remember(books, hasMore, isLoading) {
