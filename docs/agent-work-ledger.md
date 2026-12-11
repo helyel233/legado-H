@@ -40,6 +40,7 @@
 | XML-W3C3 | 路线 A 3C-3：书籍详情迁移（-2 布局 XML + -1 菜单 XML） | 完成 | antigravity:123cc5d0 | 2026-12-11 | `BookInfoUiState.kt`（纯 Kotlin 元数据/书型/动作矩阵/横竖屏策略）、`BookInfoScreen.kt`（严格按 `BookInfoComponentConfig` 动态顺序显隐渲染、竖屏单栏与横屏左右双栏排版、完整承接 `menu/book_info.xml` 与目录搜索/卷折叠）、`BookInfoActivity.kt` 纯 Compose 化（复用 `BookInfoComposeRoute` 的富文本/WebView/底图能力，保留 `ContentBackdropHost` 与全部云备份/换源/目录/阅读分支）；删 `layout/activity_book_info.xml`、`layout-land/activity_book_info.xml`、`menu/book_info.xml` 及 2 个内部旧 Adapter，保留 `view_book_intro.xml` 与 `layout-land/view_book_intro.xml`；layouts 100→98、menus 38→37（Wave 3 累计 133→98 / 54→37）；工作区待补 `BookInfoUiStateTest.kt`、跑单测与提交；dsh:lead 代为提交（编译 + 门禁通过）：94bf452ca；收官孤儿清理 ea3567fec（layouts 98→87、menus 37→23；路线 A 累计 163→87 / 60→23）+ 全量单测 2730 例 0 失败 + 8 项门禁全绿| docs/superpowers/plans/2026-12-10-xml-wave3c3-book-info.md |
 | UI-CONV | 全面 UI 组件化收口方案 v4（Wave 1–3） | 搁置 | 未认领 | 2026-12-10 | 方案基线为 3.5.1，仓库已到 3.10.4，需重估后才能开工 | docs/ui-component-convergence-plan.md |
 | RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 完成 | human:zego | 2026-12-10 | 提交 788cf74ff；改动来自本会话之外的 Rhino 源码缓存重构（eval/new Function 语法错误补 source context），按用户指示入库；RhinoEnginePortingTest 与全量 2702 例单测通过 | — |
+| UI-B1 | 主界面与四大 Tab 渐进 Compose 收口（B1 路线，**MainActivity 主壳豁免**）：预清 → My → Homepage → Bookshelf1 → Explore，每批独立门禁 + 真机验收 | 待开始 | 未认领 | 2026-12-11 | 设计与计划已入库，待 Antigravity 认领实施；每批交 APK + 外观对等清单 + 行为契约表，验收人 human:zego | docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md |
 
 <!-- ledger:workitems:end -->
 
@@ -114,6 +115,7 @@
 | 2026-12-11 | dsh:lead | XML-W3A..W3C3 | 代为提交 5 笔（a70cbbedb / 7827cefdc / df3d1dade / f5b3b2c50 / 94bf452ca）：工作区 wave-3 全部改动入库，compileAppDebugKotlin 通过、7 项门禁通过 |
 | 2026-12-11 | dsh:lead | XML-W2B | 完成态补齐：094080533 修复经典宫格源菜单文案、恢复长按菜单与图标 sourceOriginOption 加载 |
 | 2026-12-11 | dsh:lead | XML-W3A..W3C3 | 待评审 → 完成（路线 A 收官关账：删 25 个 0 引用孤儿 XML ea3567fec；compileAppDebugKotlin --offline 通过、全量单测 2730 例 0 失败、8 项门禁全绿；最终 layouts 87 / menus 23） |
+| 2026-12-11 | dsh:lead | UI-B1 | 新建（B1 方案选定、B2 标「搁置（未选）」；MainActivity 主壳豁免；spec 与计划入库，待 Antigravity 认领） |
 
 ## 6. 机器校验
 
