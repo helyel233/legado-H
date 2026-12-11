@@ -2099,7 +2099,7 @@ private fun BookInfoActionButton(
 }
 
 @Composable
-private fun BookInfoBackdropImage(
+internal fun BookInfoBackdropImage(
     path: String?,
     modifier: Modifier = Modifier
 ) {
@@ -2139,7 +2139,7 @@ private fun BookInfoBackdropImage(
 }
 
 @Composable
-private fun BookInfoPreviewImage(
+internal fun BookInfoPreviewImage(
     path: String?,
     style: BookInfoComposeStyle,
     modifier: Modifier = Modifier
@@ -2281,7 +2281,7 @@ private data class BookInfoRichIntroTag(
 )
 
 @Composable
-private fun BookInfoIntroContent(
+internal fun BookInfoIntroContent(
     rawIntro: String,
     state: BookInfoUiState,
     actions: BookInfoActions,
@@ -2659,7 +2659,7 @@ private fun bookInfoUseWebThemeCss(style: BookInfoComposeStyle): String {
     """.trimIndent()
 }
 
-private suspend fun loadCoverThemeColor(context: Context, coverPath: String?): Int? {
+internal suspend fun loadCoverThemeColor(context: Context, coverPath: String?): Int? {
     if (coverPath.isNullOrBlank()) return null
     return withContext(Dispatchers.IO) {
         runCatching {
@@ -2738,6 +2738,18 @@ private fun String.cleanBookInfoValue(): String {
 }
 
 private fun String.extractWrappedIntro(prefixLength: Int): String {
-    val endIndex = lastIndexOf("<").takeIf { it > prefixLength } ?: length
-    return substring(prefixLength.coerceAtMost(length), endIndex.coerceAtLeast(prefixLength).coerceAtMost(length))
+    val body = substring(prefixLength.coerceAtMost(length))
+    val trimmed = body.trimEnd()
+    val closingTag = when {
+        startsWith("<usehtml>", ignoreCase = true) -> "</usehtml>"
+        startsWith("<useweb>", ignoreCase = true) -> "</useweb>"
+        startsWith("<md>", ignoreCase = true) -> "</md>"
+        else -> null
+    }
+    return when {
+        closingTag != null && trimmed.endsWith(closingTag, ignoreCase = true) ->
+            trimmed.dropLast(closingTag.length)
+        trimmed.endsWith("<") -> trimmed.dropLast(1)
+        else -> body
+    }
 }

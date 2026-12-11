@@ -783,7 +783,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun clearCache(book: Book) {
+    fun clearCache(book: Book, onCleared: (() -> Unit)? = null) {
         execute {
             BookHelp.clearCache(book)
             if (ReadBook.book?.bookUrl == book.bookUrl) {
@@ -794,6 +794,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             }
         }.onSuccess {
             context.toastOnUi(R.string.clear_cache_success)
+            onCleared?.invoke()
         }.onError {
             context.toastOnUi(appCtx.getString(R.string.ui_book_failed_clear_cache_n, it.localizedMessage))
         }
