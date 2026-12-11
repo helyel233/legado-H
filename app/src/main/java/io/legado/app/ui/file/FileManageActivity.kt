@@ -3,29 +3,33 @@ package io.legado.app.ui.file
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.FileProvider
+import androidx.viewbinding.ViewBinding
 import io.legado.app.constant.AppConst
-import io.legado.app.databinding.ActivityFileManageBinding
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.ui.widget.compose.ComposeConfirmDialog
 import java.io.File
 
-class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageBinding, FileManageViewModel>() {
+class FileManageActivity : io.legado.app.base.VMBaseActivity<ViewBinding, FileManageViewModel>() {
 
     companion object {
         const val EXTRA_ROOT_PATH = "rootPath"
         const val EXTRA_TITLE = "title"
     }
 
-    override val binding by viewBinding(ActivityFileManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<FileManageViewModel>()
     private val dirParent = ".."
     private val pageTitle by lazy {
@@ -50,18 +54,12 @@ class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageB
     }
 
     private fun initComposeContent() {
-        val container = binding.container
-        container.removeAllViews()
-        val cv = ComposeView(this).apply {
-            // 唯一 id：compose retained store 以 (ViewModelStoreOwner, viewId) 为作用域
-            id = View.generateViewId()
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.id = View.generateViewId()
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 FileManageScreen(
                     title = pageTitle,
                     currentFiles = filesState.value,
@@ -74,10 +72,8 @@ class FileManageActivity : io.legado.app.base.VMBaseActivity<ActivityFileManageB
                     onRootBreadcrumbClick = ::onRootBreadcrumbClick,
                     onBackClick = { finish() }
                 )
-                            }
             }
         }
-        container.addView(cv)
     }
 
     private fun handleBack() {

@@ -5,29 +5,34 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.ViewGroup
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityAiImageProviderEditBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.main.ai.AiImageProviderConfig
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import splitties.init.appCtx
 
-class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBinding>() {
+class AiImageProviderEditActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityAiImageProviderEditBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private var providerId: String? = null
 
     // Compose state
@@ -66,23 +71,11 @@ class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBind
     }
 
     private fun initComposeContent() {
-        val container = binding.root as? ViewGroup ?: return
-        val titleBar = binding.titleBar
-        val index = container.indexOfChild(titleBar)
-        // Remove all children after the title bar (the ScrollView and save button)
-        while (container.childCount > index + 1) {
-            container.removeViewAt(index + 1)
-        }
-        // Also remove the title bar itself since Compose handles the top bar
-        container.removeView(titleBar)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 val isOpenAi = providerType == AiImageProviderConfig.TYPE_OPENAI
                 AiImageProviderEditScreen(
                     name = nameText,
@@ -99,7 +92,6 @@ class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBind
                     onTimeoutChange = { timeoutText = it },
                     enabled = enabledState,
                     onEnabledChange = { enabledState = it },
-                    providerType = providerType,
                     isOpenAi = isOpenAi,
                     onTypeClick = { selectType() },
                     stylePromptSummary = "${getString(R.string.ai_image_style_prompt)}: ${summary(stylePromptText)}",
@@ -130,10 +122,8 @@ class AiImageProviderEditActivity : BaseActivity<ActivityAiImageProviderEditBind
                     onSave = { save() },
                     onBack = { finish() }
                 )
-                            }
             }
         }
-        container.addView(cv)
     }
 
     private fun bind(provider: AiImageProviderConfig?) {

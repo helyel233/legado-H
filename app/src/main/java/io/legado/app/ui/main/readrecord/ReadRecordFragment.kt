@@ -1,78 +1,72 @@
 package io.legado.app.ui.main.readrecord
 
 import android.app.DatePickerDialog
-import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.content.ContextCompat
+import androidx.compose.ui.unit.dp
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
-import io.legado.app.data.entities.Book
-import io.legado.app.databinding.ActivityReadRecordBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.TopBarConfig
-import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
-import io.legado.app.ui.widget.compose.showComposeConfirmDialog
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
-import io.legado.app.lib.theme.themeCardColorOrDefault
-import io.legado.app.ui.about.ReadHeatmapCell
-import io.legado.app.ui.about.ReadRecordCoverRow
-import io.legado.app.ui.about.ReadRecordCoverUi
+import io.legado.app.ui.about.DailyReadSummary
 import io.legado.app.ui.about.ReadRecordComponentConfigDialog
-import io.legado.app.ui.about.ReadRecordComponentType
+import io.legado.app.ui.about.ReadRecordComponentItem
 import io.legado.app.ui.about.ReadRecordComponents
+import io.legado.app.ui.about.ReadRecordCoverUi
+import io.legado.app.ui.about.ReadRecordDashboard
+import io.legado.app.ui.about.ReadRecordDayUi
 import io.legado.app.ui.about.ReadRecordGoalConfig
-import io.legado.app.ui.about.ReadRecordGoalCardContent
-import io.legado.app.ui.about.ReadRecordGoalUi
 import io.legado.app.ui.about.ReadRecordRankDialog
 import io.legado.app.ui.about.ReadRecordRankItem
-import io.legado.app.ui.about.ReadRecordWidgetStore
-import io.legado.app.ui.about.ReadRecentVisualItem
-import io.legado.app.ui.about.ReadRecordDailyList
-import io.legado.app.ui.about.ReadRecordDayUi
-import io.legado.app.ui.about.ReadRecordOverviewCard
-import io.legado.app.ui.about.ReadRecordOverviewUi
-import io.legado.app.ui.about.ReadRecordRankList
 import io.legado.app.ui.about.ReadRecordRankUi
 import io.legado.app.ui.about.ReadRecordRecentBookUi
-import io.legado.app.ui.about.ReadRecordRecentBooksList
+import io.legado.app.ui.about.ReadRecordScreen
+import io.legado.app.ui.about.ReadRecordScreenState
+import io.legado.app.ui.about.ReadRecordWidgetStore
+import io.legado.app.ui.about.ReadRecentVisualItem
+import io.legado.app.ui.about.RecentReadBook
+import io.legado.app.ui.about.buildReadRecordDashboard
+import io.legado.app.ui.about.buildReadRecordDaySubtitle
+import io.legado.app.ui.about.buildReadRecordGoalUi
+import io.legado.app.ui.about.buildReadRecordRecentBookMeta
+import io.legado.app.ui.about.formatReadRecordDuring
 import io.legado.app.ui.about.openReadRecordBook
 import io.legado.app.ui.about.showReadRecordBookActionDialog
 import io.legado.app.ui.about.showReadRecordGoalDialog
+import io.legado.app.ui.about.toOverviewUi
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.glass.GlassSurface
-import io.legado.app.ui.glass.panelContentBaseColor
 import io.legado.app.ui.glass.wallpaperGlassSignature
 import io.legado.app.ui.image.ImageCropContract
 import io.legado.app.ui.widget.MainTopBarView
 import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
-import io.legado.app.utils.ColorUtils
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.ui.widget.shouldEnableTopBarBackdrop
 import io.legado.app.utils.ImageCropHelper
-import io.legado.app.utils.applyMainBottomBarPadding
 import io.legado.app.utils.applyStatusBarPadding
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.registerForActivityResult
-import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -81,13 +75,13 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Date
 import java.util.Locale
 
-class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
+class ReadRecordFragment : BaseFragment(0) {
 
-    private val binding by viewBinding(ActivityReadRecordBinding::bind)
+    private lateinit var contentComposeView: ComposeView
+    private lateinit var topBar: MainTopBarView
+
     private val headlineFormatter by lazy {
         DateTimeFormatter.ofPattern(getString(R.string.read_record_date_pattern), Locale.getDefault())
     }
@@ -101,21 +95,13 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
     }
 
-    private var currentHeatmapCells: List<ReadHeatmapCell> = emptyList()
     private var selectedDate: LocalDate = LocalDate.now()
     private var loadJob: Job? = null
     private var loadedDate: LocalDate? = null
     private var lastLoadTime = 0L
     private var lastRecentReadTime = 0L
-
-    /**
-     * 上次铺卡片背景时的重绑签名（null = 还没铺过），用于 onResume 的重绑判定。
-     *
-     * 口径是 [wallpaperGlassSignature]（玻璃观感 + 壁纸此刻是否可用），**不是**
-     * `GlassSurface.configSignature`：后者不含背景图开关，「进设置关背景图 → 返回」时
-     * 签名不变 → 面板停在玻璃上，而页根背景已被 `BaseActivity` 换成实底。
-     */
     private var lastGlassRebindSignature: String? = null
+
     private var componentItems = ReadRecordComponents.load()
     private var currentRankItems: List<ReadRecordRankItem> = emptyList()
     private var currentGoalConfig: ReadRecordGoalConfig = ReadRecordWidgetStore.loadGoalConfig()
@@ -123,17 +109,21 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
     private var currentTotalTime: Long = 0L
     private var currentReadBookCount: Int = 0
     private var currentDashboard: ReadRecordDashboard? = null
-    private val overviewUiState = mutableStateOf<ReadRecordOverviewUi?>(null)
-    private val recentBooksUiState = mutableStateOf<List<ReadRecordRecentBookUi>>(emptyList())
-    private val dailyRecordsUiState = mutableStateOf<List<ReadRecordDayUi>>(emptyList())
-    private val rankUiState = mutableStateOf<List<ReadRecordRankUi>>(emptyList())
-    private val recentCoversUiState = mutableStateOf<List<ReadRecordCoverUi>>(emptyList())
-    private val goalUiState = mutableStateOf<ReadRecordGoalUi?>(null)
     private var currentRecentBooks: List<RecentReadBook> = emptyList()
     private var currentDailyTimeline: List<DailyReadSummary> = emptyList()
     private var currentVisibleRankItems: List<ReadRecordRankItem> = emptyList()
     private var currentRecentCovers: List<ReadRecentVisualItem> = emptyList()
     private var recordDaysExpanded = false
+
+    private var screenState by mutableStateOf(
+        ReadRecordScreenState(componentItems = componentItems)
+    )
+    private var topContentPadding by mutableStateOf(0.dp)
+    private var regularTopBarState by mutableStateOf(false)
+    private var lastOverlayHeight: Int = -1
+    private var lastOverlayVisible: Boolean? = null
+    private var lastOverlayMode: Boolean? = null
+
     private var pendingAvatarUpdate: ((String) -> Unit)? = null
     private var pendingAvatarCropRequest: ImageCropHelper.Request? = null
     private val selectGoalAvatar = registerForActivityResult(HandleFileContract()) {
@@ -144,7 +134,7 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         }
     }
     private val cropGoalAvatar = registerForActivityResult(ImageCropContract()) { result ->
-        val request = pendingAvatarCropRequest ?: return@registerForActivityResult
+        pendingAvatarCropRequest ?: return@registerForActivityResult
         pendingAvatarCropRequest = null
         if (result == null) {
             pendingAvatarUpdate = null
@@ -158,27 +148,99 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         pendingAvatarUpdate = null
     }
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val root = FrameLayout(ctx)
+        contentComposeView = ComposeView(ctx).apply {
+            setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+            setContent {
+                LegadoComposeTheme {
+                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val extraBottom = (
+                    resources.getDimensionPixelSize(R.dimen.main_content_bottom_bar_padding) /
+                        resources.displayMetrics.density
+                    ).dp
+                ReadRecordScreen(
+                    state = screenState,
+                    topContentPadding = topContentPadding,
+                    bottomContentPadding = navBottom + extraBottom,
+                    applyStatusBarPaddingToHeader = !regularTopBarState,
+                    onDateClick = {
+                        if (isRegularReadRecordTopBar()) {
+                            showYearSelector()
+                        } else {
+                            showDatePicker()
+                        }
+                    },
+                    onComponentMenuClick = ::showComponentConfigDialog,
+                    onRecentBookClick = ::openRecentBook,
+                    onRecentBookLongClick = ::showRecentBookActions,
+                    onDailyLongClick = ::confirmDeleteDailyRecord,
+                    onRecentCoverClick = ::openRecentCover,
+                    onRecentCoverLongClick = ::showRecentCoverActions,
+                    onRankMoreClick = ::openAllRankDialog,
+                    onRankClick = ::openRankBook,
+                    onRankLongClick = ::showRankBookActions,
+                    onGoalEditClick = ::openGoalEditDialog
+                )
+            }
+                }
+        }
+        root.addView(
+            contentComposeView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        topBar = MainTopBarView(ctx).apply {
+            applyStatusBarPadding(withInitialPadding = true)
+            setMode(MainTopBarView.Mode.READ_RECORD)
+            setSearchEntryVisible(false)
+            isVisible = false
+        }
+        root.addView(
+            topBar,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
+        )
+        return root
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        setSupportToolbar(binding.titleBar.toolbar)
-        binding.titleBar.visibility = View.GONE
-        binding.scrollView.applyMainBottomBarPadding(withInitialPadding = true)
-        binding.llRecordHeader.applyStatusBarPadding(withInitialPadding = true)
-        binding.topBar.applyStatusBarPadding(withInitialPadding = true)
-        binding.topBar.setMode(MainTopBarView.Mode.READ_RECORD)
-        binding.topBar.setSearchEntryVisible(false)
-        binding.topBar.setOnFilterExpandedChangedListener {
+        topBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (topBar.height != lastOverlayHeight ||
+                topBar.isVisible != lastOverlayVisible ||
+                topBar.isOverlayMode() != lastOverlayMode
+            ) {
+                topBar.post { updateTopBarOverlay() }
+            }
+        }
+        topBar.setOnHeightChangedListener {
+            topBar.post { updateTopBarOverlay() }
+        }
+        topBar.setOnFilterExpandedChangedListener {
             recordDaysExpanded = it
         }
-        binding.topBar.titleSelect.setOnClickListener {
+        topBar.titleSelect.setOnClickListener {
             showYearSelector()
         }
-        binding.topBar.moreButton.setOnClickListener {
+        topBar.moreButton.setOnClickListener {
             showComponentConfigDialog()
         }
-        binding.topBar.primaryBar.setOnTagClickListener { index ->
+        topBar.primaryBar.setOnTagClickListener { index ->
             selectMonth(index + 1)
         }
-        binding.topBar.tagsBar.setOnTagClickListener { index ->
+        topBar.tagsBar.setOnTagClickListener { index ->
             val month = YearMonth.from(selectedDate)
             val date = month.atDay((index + 1).coerceIn(1, month.lengthOfMonth()))
             if (selectedDate != date) {
@@ -187,117 +249,53 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
                 loadData(force = true)
             }
         }
-        binding.tvRecordDate.setOnClickListener {
-            if (isRegularReadRecordTopBar()) {
-                showYearSelector()
-            } else {
-                showDatePicker()
-            }
-        }
-        binding.ivComponentMenu.setOnClickListener {
-            showComponentConfigDialog()
-        }
-        binding.panelOverview.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.panelOverview.setContent {
-            LegadoComposeTheme {
-                overviewUiState.value?.let { ui ->
-                    ReadRecordOverviewCard(ui = ui)
-                }
-            }
-        }
-        binding.llRecentBooks.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.llRecentBooks.setContent {
-            LegadoComposeTheme {
-                ReadRecordRecentBooksList(
-                    items = recentBooksUiState.value,
-                    onClick = { index -> openRecentBook(index) },
-                    onLongClick = { index -> showRecentBookActions(index) }
-                )
-            }
-        }
-        binding.llDailyRecords.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.llDailyRecords.setContent {
-            LegadoComposeTheme {
-                ReadRecordDailyList(
-                    items = dailyRecordsUiState.value,
-                    onLongClick = { index -> confirmDeleteDailyRecord(index) }
-                )
-            }
-        }
-        binding.llReadRank.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.llReadRank.setContent {
-            LegadoComposeTheme {
-                ReadRecordRankList(
-                    items = rankUiState.value,
-                    onClick = { index -> openRankBook(index) },
-                    onLongClick = { index -> showRankBookActions(index) }
-                )
-            }
-        }
-        binding.ivRankMore.setOnClickListener {
-            ReadRecordRankDialog.show(requireContext(), currentRankItems, ::formatDuring) { item ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(IO) {
-                        appDb.readRecordDao.deleteByName(item.displayName)
-                    }
-                    loadData(force = true)
-                }
-            }
-        }
-        binding.ivGoalEdit.setOnClickListener {
-            requireContext().showReadRecordGoalDialog(
-                initial = currentGoalConfig,
-                onPickAvatarRequest = { update ->
-                    pendingAvatarUpdate = update
-                    selectGoalAvatar.launch {
-                        mode = HandleFileContract.IMAGE
-                        title = getString(R.string.read_record_goal_avatar)
-                    }
-                }
-            ) { config ->
-                currentGoalConfig = config
-                ReadRecordWidgetStore.saveGoalConfig(config)
-                renderGoalCard(currentTodayTime, currentTotalTime, currentReadBookCount)
-            }
-        }
-        binding.rvRecentCovers.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.rvRecentCovers.setContent {
-            LegadoComposeTheme {
-                ReadRecordCoverRow(
-                    items = recentCoversUiState.value,
-                    onClick = { index -> openRecentCover(index) },
-                    onLongClick = { index -> showRecentCoverActions(index) }
-                )
-            }
-        }
-        binding.goalCardContent.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
-        )
-        binding.goalCardContent.setContent {
-            LegadoComposeTheme {
-                goalUiState.value?.let { ui ->
-                    ReadRecordGoalCardContent(ui = ui)
-                }
-            }
-        }
-        applyComponentLayout()
         preloadData()
+    }
+
+    override fun onDestroyView() {
+        loadJob?.cancel()
+        loadJob = null
+        if (::topBar.isInitialized) {
+            topBar.setBackdropBlur(null)
+        }
+        lastOverlayHeight = -1
+        lastOverlayVisible = null
+        lastOverlayMode = null
+        super.onDestroyView()
+    }
+
+    private fun updateTopBarOverlay() {
+        if (view == null) return
+        val visible = topBar.isVisible
+        val height = topBar.height
+        val overlayMode = topBar.isOverlayMode()
+        lastOverlayHeight = height
+        lastOverlayVisible = visible
+        lastOverlayMode = overlayMode
+        topContentPadding = if (visible) {
+            (height / resources.displayMetrics.density).dp
+        } else {
+            0.dp
+        }
+        // 兄弟采样：只能传 contentComposeView，传根 FrameLayout 会 RenderNode 重入录制导致 hwui abort。
+        topBar.setBackdropBlur(
+            if (visible && shouldEnableTopBarBackdrop(
+                    overlayContent = overlayMode,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    sourceAvailable = true
+                )
+            ) {
+                contentComposeView
+            } else {
+                null
+            }
+        )
     }
 
     override fun observeLiveBus() {
         observeEvent<Boolean>(EventBus.TOP_BAR_CHANGED) {
             if (it == AppConfig.isNightTheme) {
-                binding.topBar.refreshStyle()
+                topBar.refreshStyle()
                 currentDashboard?.let(::renderDateTopBar)
             }
         }
@@ -305,17 +303,13 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
 
     override fun onResume() {
         super.onResume()
-        // 玻璃档位 / 描边色 / 夜间模式可能在设置页改过：本页是主界面常驻标签，
-        // 卡片背景是在 applyPageChrome 里一次性铺好的，不重绑会停在旧材质上
-        // （四个统计小卡是 Compose，签名变化自动重建，这里不跟着走就是半新半旧）。
-        // 与发现页同一兜底口径：只比签名，未变化时零开销；lastGlassRebindSignature 非空
-        // 才比较——首帧由 renderDashboard → applyPageChrome 铺，不必在数据到达前空跑一遍。
-        // 签名必须用 wallpaperGlassSignature（含壁纸可用性）：本页是常驻标签，返回时不重建
-        // Activity，`ThemePackageManager` 的 `applyConfig(notify = false)` 路径也不会发
-        // RECREATE，只比 configSignature 会漏掉「关/开背景图」这一次变化。
+        if (regularTopBarState != isRegularReadRecordTopBar()) {
+            currentDashboard?.let(::renderDateTopBar)
+        }
         val glassSignature = wallpaperGlassSignature(requireContext())
         if (lastGlassRebindSignature != null && glassSignature != lastGlassRebindSignature) {
-            applyPageChrome()
+            lastGlassRebindSignature = glassSignature
+            screenState = screenState.copy(chromeVersion = screenState.chromeVersion + 1)
         }
         viewLifecycleOwner.lifecycleScope.launch {
             val latestRecentReadTime = withContext(IO) {
@@ -327,43 +321,6 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
                     isDataStale() ||
                     latestRecentReadTime != lastRecentReadTime
             )
-        }
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu) {
-        menuInflater.inflate(R.menu.book_read_record, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem) {
-        when (item.itemId) {
-            R.id.menu_enable_record -> {
-                AppConfig.enableReadRecord = !item.isChecked
-                supportToolbar?.menu?.findItem(R.id.menu_enable_record)?.isChecked =
-                    AppConfig.enableReadRecord
-            }
-
-            R.id.menu_yearly_report -> startActivity<YearlyReportActivity>()
-
-            R.id.menu_clear_record -> {
-                showComposeConfirmDialog(
-                    title = getString(R.string.delete),
-                    message = getString(R.string.sure_del),
-                    positiveText = getString(R.string.yes),
-                    negativeText = getString(R.string.no),
-                    dangerPositive = true,
-                    onPositive = {
-                        lifecycleScope.launch {
-                            withContext(IO) {
-                                appDb.readRecordDao.clear()
-                                appDb.readRecordDailyDao.clear()
-                                appDb.readRecentBookDao.clear()
-                                ReadRecordWidgetStore.clearRecentSnapshots()
-                            }
-                            loadData(force = true)
-                        }
-                    }
-                )
-            }
         }
     }
 
@@ -381,17 +338,46 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
             if (!force) return
             loadJob?.cancel()
         }
-        supportToolbar?.menu?.findItem(R.id.menu_enable_record)?.isChecked =
-            AppConfig.enableReadRecord
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
-            val loadDate = selectedDate
             val dashboard = withContext(IO) {
-                buildDashboard(loadDate)
+                buildReadRecordDashboard(selectedDate)
             }
-            if (loadDate != selectedDate) return@launch
-            loadedDate = loadDate
+            loadedDate = selectedDate
             lastLoadTime = System.currentTimeMillis()
+            lastRecentReadTime = dashboard.latestRecentReadTime
             renderDashboard(dashboard)
+        }
+    }
+
+    private fun openAllRankDialog() {
+        val ctx = requireContext()
+        ReadRecordRankDialog.show(ctx, currentRankItems, { formatReadRecordDuring(ctx, it) }) { item ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                withContext(IO) {
+                    appDb.readRecordDao.deleteByName(item.displayName)
+                }
+                loadData(force = true)
+            }
+        }
+    }
+
+    private fun openGoalEditDialog() {
+        val ctx = requireContext()
+        ctx.showReadRecordGoalDialog(
+            initial = currentGoalConfig,
+            onPickAvatarRequest = { update ->
+                pendingAvatarUpdate = update
+                selectGoalAvatar.launch {
+                    mode = HandleFileContract.IMAGE
+                    title = getString(R.string.read_record_goal_avatar)
+                }
+            }
+        ) { config ->
+            currentGoalConfig = config
+            ReadRecordWidgetStore.saveGoalConfig(config)
+            screenState = screenState.copy(
+                goalUi = buildReadRecordGoalUi(ctx, currentGoalConfig, currentTodayTime, currentTotalTime, currentReadBookCount)
+            )
         }
     }
 
@@ -399,7 +385,7 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         val request = ImageCropHelper.buildRequest(
             context = requireContext(),
             sourceUri = uri,
-            requestCode = requestGoalAvatar,
+            requestCode = 502,
             aspectWidth = 1,
             aspectHeight = 1,
             dirName = "readRecordGoalAvatar",
@@ -410,138 +396,132 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         cropGoalAvatar.launch(request.params)
     }
 
-    private fun buildDashboard(today: LocalDate): ReadRecordDashboard {
-        val month = YearMonth.from(today)
-        val readRecordMap = appDb.readRecordDao.allShow.associateBy { it.bookName }
-        val totalTime = appDb.readRecordDao.allTime
-        val dailyStats = appDb.readRecordDailyDao.allDesc.mapNotNull { record ->
-            runCatching {
-                DailyReadSummary(
-                    date = LocalDate.parse(record.date),
-                    readTime = record.readTime
-                )
-            }.getOrNull()
-        }.sortedByDescending { it.date }
-        val dailyMap = dailyStats.associate { it.date to it.readTime }
-        val recentBooks = appDb.readRecentBookDao.recentBooks(6)
-            .map { book ->
-                RecentReadBook(
-                    book = book,
-                    totalReadTime = readRecordMap[book.name]?.readTime ?: 0L
-                )
-            }
-        val heatmapStart = today.minusDays(111)
-        val heatmapCells = (0L..111L).map { offset ->
-            val date = heatmapStart.plusDays(offset)
-            ReadHeatmapCell(date, dailyMap[date] ?: 0L)
-        }
-        return ReadRecordDashboard(
-            today = today,
-            todayTime = dailyMap[today] ?: 0L,
-            monthTime = dailyStats.filter { YearMonth.from(it.date) == month }.sumOf { it.readTime },
-            totalTime = totalTime,
-            activeDays = dailyStats.count { it.readTime > 0L },
-            heatmapCells = heatmapCells,
-            recentBooks = recentBooks,
-            dailyTimeline = dailyStats.take(14),
-            hasDailyStats = dailyStats.isNotEmpty(),
-            recentCoverItems = ReadRecordWidgetStore.loadRecentVisualItems(5),
-            rankItems = ReadRecordWidgetStore.buildRankItems(),
-            goalConfig = ReadRecordWidgetStore.loadGoalConfig(),
-            readBookCount = appDb.readRecordDao.allShow.size,
-            latestRecentReadTime = appDb.readRecentBookDao.latestReadTime() ?: 0L
-        )
-    }
-
     private fun renderDashboard(dashboard: ReadRecordDashboard) {
         currentDashboard = dashboard
-        currentHeatmapCells = dashboard.heatmapCells
-        binding.tvRecordDate.text = dashboard.today.format(headlineFormatter)
-        binding.tvRecordDateHint.text = getString(
-            if (dashboard.hasDailyStats) {
-                R.string.read_record_stats_ready
-            } else {
-                R.string.read_record_stats_waiting
-            }
-        )
-        overviewUiState.value = dashboard.toOverviewUi()
-
         val startDate = dashboard.heatmapCells.firstOrNull()?.date ?: dashboard.today
         val centerDate = dashboard.heatmapCells.getOrNull(dashboard.heatmapCells.size / 2)?.date
             ?: dashboard.today
         val endDate = dashboard.heatmapCells.lastOrNull()?.date ?: dashboard.today
-        binding.tvHeatmapMonthStart.text = startDate.format(monthFormatter)
-        binding.tvHeatmapMonthCenter.text = centerDate.format(monthFormatter)
-        binding.tvHeatmapMonthEnd.text = endDate.format(monthFormatter)
-        binding.tvHeatmapEmpty.isVisible = !dashboard.hasDailyStats
         currentTodayTime = dashboard.todayTime
         currentTotalTime = dashboard.totalTime
         currentReadBookCount = dashboard.readBookCount
-        lastRecentReadTime = dashboard.latestRecentReadTime
-
-        renderDateTopBar(dashboard)
-        renderRecentBooks(dashboard.recentBooks)
-        renderDailyTimeline(dashboard.dailyTimeline, dashboard.hasDailyStats)
-        renderRecentCovers(dashboard.recentCoverItems)
-        renderReadRank(dashboard.rankItems.take(5), dashboard.rankItems)
         currentGoalConfig = dashboard.goalConfig
-        renderGoalCard(dashboard.todayTime, dashboard.totalTime, dashboard.readBookCount)
-        applyPageChrome()
-    }
+        currentRecentBooks = dashboard.recentBooks
+        currentDailyTimeline = if (dashboard.hasDailyStats) dashboard.dailyTimeline else emptyList()
+        currentRecentCovers = dashboard.recentCoverItems
+        currentRankItems = dashboard.rankItems
+        currentVisibleRankItems = dashboard.rankItems.take(5)
 
-    private fun ReadRecordDashboard.toOverviewUi(): ReadRecordOverviewUi {
-        val placeholder = getString(R.string.read_record_placeholder)
-        return ReadRecordOverviewUi(
-            todayValue = if (hasDailyStats) formatDuring(todayTime) else placeholder,
-            todayLabel = if (today == LocalDate.now()) {
-                getString(R.string.read_record_today_label)
-            } else {
-                getString(R.string.read_record_selected_day_label)
-            },
-            monthValue = if (hasDailyStats) formatDuring(monthTime) else placeholder,
-            monthLabel = getString(R.string.read_record_month_label),
-            totalValue = formatDuring(totalTime),
-            totalLabel = getString(R.string.read_record_total_label),
-            activeDaysValue = getString(R.string.read_record_active_days_value, activeDays),
-            activeDaysLabel = getString(R.string.read_record_active_days_label)
-        )
-    }
+        val ctx = requireContext()
+        val recentBooksUi = dashboard.recentBooks.map {
+            ReadRecordRecentBookUi(
+                name = it.book.name,
+                meta = buildReadRecordRecentBookMeta(ctx, it.book, lastOpenFormatter),
+                readTime = formatReadRecordDuring(ctx, it.totalReadTime)
+            )
+        }
+        val dailyRecordsUi = if (dashboard.hasDailyStats) {
+            dashboard.dailyTimeline.map {
+                ReadRecordDayUi(
+                    title = it.date.format(fullDayFormatter),
+                    subtitle = buildReadRecordDaySubtitle(ctx, it.date),
+                    readTime = formatReadRecordDuring(ctx, it.readTime)
+                )
+            }
+        } else {
+            emptyList()
+        }
+        val recentCoversUi = dashboard.recentCoverItems.map {
+            ReadRecordCoverUi(book = it.book, snapshot = it.snapshot)
+        }
+        val rankUi = currentVisibleRankItems.mapIndexed { index, item ->
+            val name = item.book?.name ?: item.snapshot?.name ?: item.displayName
+            val author = item.book?.author ?: item.snapshot?.author ?: item.displayAuthor
+            ReadRecordRankUi(
+                name = name,
+                meta = if (author.isBlank()) {
+                    getString(R.string.read_record_rank_number, index + 1)
+                } else {
+                    "${index + 1}. $author"
+                },
+                readTime = formatReadRecordDuring(ctx, item.readTime),
+                dimmed = item.book == null,
+                book = item.book,
+                snapshot = item.snapshot
+            )
+        }
 
-    private fun renderDateTopBar(dashboard: ReadRecordDashboard) {
+        lastGlassRebindSignature = wallpaperGlassSignature(ctx)
         val regular = isRegularReadRecordTopBar()
-        binding.topBar.isVisible = regular
-        binding.llRecordHeader.isVisible = !regular
-        if (!regular) {
-            binding.llRecordHeader.background = null
-            binding.tvRecordDate.textSize = 28f
-            binding.tvRecordDate.text = dashboard.today.format(headlineFormatter)
-            binding.tvRecordDateHint.isVisible = true
-            binding.tvRecordDateHint.text = getString(
+        regularTopBarState = regular
+        renderDateTopBar(dashboard)
+
+        screenState = screenState.copy(
+            dateText = dashboard.today.format(headlineFormatter),
+            dateHintText = getString(
                 if (dashboard.hasDailyStats) {
                     R.string.read_record_stats_ready
                 } else {
                     R.string.read_record_stats_waiting
                 }
-            )
+            ),
+            showHeader = !regular,
+            componentItems = ensureAtLeastOneComponentEnabled(),
+            overviewUi = dashboard.toOverviewUi(ctx),
+            heatmapCells = dashboard.heatmapCells,
+            heatmapMonthStart = startDate.format(monthFormatter),
+            heatmapMonthCenter = centerDate.format(monthFormatter),
+            heatmapMonthEnd = endDate.format(monthFormatter),
+            heatmapEmpty = !dashboard.hasDailyStats,
+            recentBooks = recentBooksUi,
+            recentBooksEmpty = dashboard.recentBooks.isEmpty(),
+            dailyRecords = dailyRecordsUi,
+            dailyRecordsEmpty = !dashboard.hasDailyStats || dashboard.dailyTimeline.isEmpty(),
+            recentCovers = recentCoversUi,
+            recentCoversEmpty = dashboard.recentCoverItems.isEmpty(),
+            rankItems = rankUi,
+            rankEmpty = currentVisibleRankItems.isEmpty(),
+            rankHasMore = dashboard.rankItems.isNotEmpty(),
+            goalUi = buildReadRecordGoalUi(ctx, currentGoalConfig, dashboard.todayTime, dashboard.totalTime, dashboard.readBookCount),
+            chromeVersion = screenState.chromeVersion + 1
+        )
+    }
+
+    private fun ensureAtLeastOneComponentEnabled(): List<ReadRecordComponentItem> {
+        if (componentItems.none { it.enabled }) {
+            componentItems.firstOrNull()?.enabled = true
+            ReadRecordComponents.save(componentItems)
+        }
+        return componentItems.map { it.copy() }
+    }
+
+    private fun renderDateTopBar(dashboard: ReadRecordDashboard) {
+        val regular = isRegularReadRecordTopBar()
+        regularTopBarState = regular
+        topBar.isVisible = regular
+        screenState = screenState.copy(showHeader = !regular)
+        if (!regular) {
+            updateTopBarOverlay()
             return
         }
         val month = YearMonth.from(dashboard.today)
-        binding.topBar.setMode(MainTopBarView.Mode.READ_RECORD)
-        binding.topBar.setSearchEntryVisible(false)
-        binding.topBar.setTitle(getString(R.string.read_record_year_value, dashboard.today.year))
-        binding.topBar.setPrimaryItems(
+        topBar.setMode(MainTopBarView.Mode.READ_RECORD)
+        topBar.setSearchEntryVisible(false)
+        topBar.setTitle(getString(R.string.read_record_year_value, dashboard.today.year))
+        topBar.setPrimaryItems(
             (1..12).map { RoundedTagBarView.Item(getString(R.string.read_record_month_value, it)) },
             dashboard.today.monthValue - 1
         )
-        binding.topBar.selectsBar.submitItems(emptyList(), -1)
-        binding.topBar.showSelects(false)
-        binding.topBar.tagsBar.submitItems(
+        topBar.selectsBar.submitItems(emptyList(), -1)
+        topBar.showSelects(false)
+        topBar.tagsBar.submitItems(
             (1..month.lengthOfMonth()).map { RoundedTagBarView.Item(it.toString()) },
             dashboard.today.dayOfMonth - 1
         )
-        binding.topBar.showTags(true)
+        topBar.showTags(true)
         val defaultExpanded = TopBarConfig.currentConfig(requireContext(), AppConfig.isNightTheme).expandFiltersByDefault
-        binding.topBar.setFiltersExpanded(defaultExpanded || recordDaysExpanded)
+        topBar.setFiltersExpanded(defaultExpanded || recordDaysExpanded)
+        topBar.post { updateTopBarOverlay() }
     }
 
     private fun selectMonth(monthValue: Int) {
@@ -574,43 +554,10 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         ReadRecordComponentConfigDialog.show(requireContext(), componentItems) { items ->
             componentItems = items.toMutableList()
             ReadRecordComponents.save(componentItems)
-            applyComponentLayout()
-            applyPageChrome()
-        }
-    }
-
-    private fun applyComponentLayout() {
-        if (componentItems.none { it.enabled }) {
-            componentItems.firstOrNull()?.enabled = true
-            ReadRecordComponents.save(componentItems)
-        }
-        val parent = binding.llReadRecordComponents
-        val componentViews = linkedMapOf(
-            ReadRecordComponentType.OVERVIEW to binding.panelOverview,
-            ReadRecordComponentType.HEATMAP to binding.panelHeatmap,
-            ReadRecordComponentType.RECENT_BOOKS to binding.panelRecentBooks,
-            ReadRecordComponentType.DAILY_RECORDS to binding.panelDailyRecords,
-            ReadRecordComponentType.RECENT_COVERS to binding.panelRecentCovers,
-            ReadRecordComponentType.READ_RANK to binding.panelReadRank,
-            ReadRecordComponentType.GOAL_CARD to binding.panelGoalCard
-        )
-        componentViews.values.forEach { view ->
-            (view.parent as? ViewGroup)?.removeView(view)
-            view.isVisible = false
-        }
-        parent.removeAllViews()
-        componentItems.filter { it.enabled }.forEachIndexed { index, item ->
-            componentViews[item.type]?.let { view ->
-                val lp = (view.layoutParams as? ViewGroup.MarginLayoutParams)
-                    ?: ViewGroup.MarginLayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                lp.topMargin = if (index == 0) 0 else 16.dpToPx()
-                view.layoutParams = lp
-                view.isVisible = true
-                parent.addView(view)
-            }
+            screenState = screenState.copy(
+                componentItems = ensureAtLeastOneComponentEnabled(),
+                chromeVersion = screenState.chromeVersion + 1
+            )
         }
     }
 
@@ -626,34 +573,6 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
             date.monthValue - 1,
             date.dayOfMonth
         ).show()
-    }
-
-    private fun renderRecentBooks(items: List<RecentReadBook>) {
-        currentRecentBooks = items
-        recentBooksUiState.value = items.map {
-            ReadRecordRecentBookUi(
-                name = it.book.name,
-                meta = buildRecentBookMeta(it.book),
-                readTime = formatDuring(it.totalReadTime)
-            )
-        }
-        binding.tvRecentBooksEmpty.isVisible = items.isEmpty()
-    }
-
-    private fun renderDailyTimeline(items: List<DailyReadSummary>, hasDailyStats: Boolean) {
-        currentDailyTimeline = items
-        dailyRecordsUiState.value = if (hasDailyStats) {
-            items.map {
-                ReadRecordDayUi(
-                    title = it.date.format(fullDayFormatter),
-                    subtitle = buildDaySubtitle(it.date),
-                    readTime = formatDuring(it.readTime)
-                )
-            }
-        } else {
-            emptyList()
-        }
-        binding.tvDailyRecordsEmpty.isVisible = !hasDailyStats || items.isEmpty()
     }
 
     private fun openRecentBook(index: Int) {
@@ -684,7 +603,7 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
             negativeText = getString(R.string.no),
             dangerPositive = true,
             onPositive = {
-                lifecycleScope.launch {
+                viewLifecycleOwner.lifecycleScope.launch {
                     withContext(IO) {
                         appDb.readRecordDailyDao.delete(item.date.toString())
                     }
@@ -692,15 +611,6 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
                 }
             }
         )
-    }
-
-    private fun renderRecentCovers(items: List<ReadRecentVisualItem>) {
-        currentRecentCovers = items
-        recentCoversUiState.value = items.map {
-            ReadRecordCoverUi(book = it.book, snapshot = it.snapshot)
-        }
-        binding.tvRecentCoversEmpty.isVisible = items.isEmpty()
-        binding.rvRecentCovers.isVisible = items.isNotEmpty()
     }
 
     private fun openRecentCover(index: Int) {
@@ -731,29 +641,6 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
         }
     }
 
-    private fun renderReadRank(items: List<ReadRecordRankItem>, allItems: List<ReadRecordRankItem>) {
-        currentRankItems = allItems
-        currentVisibleRankItems = items
-        rankUiState.value = items.mapIndexed { index, item ->
-            val name = item.book?.name ?: item.snapshot?.name ?: item.displayName
-            val author = item.book?.author ?: item.snapshot?.author ?: item.displayAuthor
-            ReadRecordRankUi(
-                name = name,
-                meta = if (author.isBlank()) {
-                    getString(R.string.read_record_rank_number, index + 1)
-                } else {
-                    "${index + 1}. $author"
-                },
-                readTime = formatDuring(item.readTime),
-                dimmed = item.book == null,
-                book = item.book,
-                snapshot = item.snapshot
-            )
-        }
-        binding.tvReadRankEmpty.isVisible = items.isEmpty()
-        binding.ivRankMore.isVisible = allItems.isNotEmpty()
-    }
-
     private fun openRankBook(index: Int) {
         currentVisibleRankItems.getOrNull(index)?.let {
             requireContext().openReadRecordBook(it.book, it.displayName)
@@ -775,189 +662,6 @@ class ReadRecordFragment : BaseFragment(R.layout.activity_read_record) {
             }
         }
     }
-
-    private fun renderGoalCard(todayTime: Long, totalTime: Long, readBookCount: Int) {
-        val todayText = formatDuring(todayTime)
-        val totalText = formatDuring(totalTime)
-        val goalMs = currentGoalConfig.dailyGoalMinutes * 60L * 1000L
-        val percent = if (goalMs <= 0L) 0 else ((todayTime * 100) / goalMs).toInt().coerceIn(0, 100)
-        goalUiState.value = ReadRecordGoalUi(
-            userName = currentGoalConfig.userName.orEmpty(),
-            avatar = currentGoalConfig.avatar,
-            todayText = getString(R.string.read_record_goal_today, todayText),
-            totalText = getString(R.string.read_record_goal_total, totalText),
-            booksText = getString(R.string.read_record_goal_books, readBookCount),
-            progressText = getString(
-                R.string.read_record_goal_target_progress,
-                todayText,
-                formatDuring(goalMs)
-            ),
-            progressPercent = percent
-        )
-    }
-
-    private fun buildRecentBookMeta(book: Book): String {
-        val parts = mutableListOf<String>()
-        book.durChapterTitle?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            parts += getString(R.string.read_record_current_chapter, it)
-        }
-        parts += getString(
-            R.string.read_record_last_open,
-            lastOpenFormatter.format(Date(book.durChapterTime))
-        )
-        return parts.joinToString(" 路 ")
-    }
-
-    private fun buildDaySubtitle(date: LocalDate): String {
-        val today = LocalDate.now()
-        return when (date) {
-            today -> getString(R.string.read_record_today_word)
-            today.minusDays(1) -> getString(R.string.read_record_yesterday_word)
-            else -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-        }
-    }
-
-    private fun applyPageChrome() {
-        val panelSurfaceColor = requireContext().themeCardColorOrDefault()
-        // 卡片是否让位给壁纸域玻璃：由 GlassSurface 单点判定（档位 / 壁纸可见性 /
-        // 墨水屏 / 低内存），本页不另立条件。热力图格子等自绘底色要跟着同一个结论走。
-        lastGlassRebindSignature = wallpaperGlassSignature(requireContext())
-        val panelGlassActive = GlassSurface.pageGlassAllowed(requireContext())
-
-        binding.panelOverview.background = null
-        listOf(
-            binding.panelHeatmap,
-            binding.panelRecentBooks,
-            binding.panelDailyRecords
-        ).forEach { panel ->
-            panel.background = createPanelBackground(panel, panelSurfaceColor, 14f)
-        }
-        binding.tvRecordDate.setTextColor(primaryTextColor)
-        binding.tvRecordDateHint.setTextColor(secondaryTextColor)
-        // 标题区（panelOverview 无面板底）：背景图模式下加自适应投影保证可读，普通主题无投影
-        if (ThemeConfig.hasUsableBgImage(requireContext())) {
-            val shadowColor = if (androidx.core.graphics.ColorUtils.calculateLuminance(primaryTextColor) > 0.5) {
-                0xB3000000.toInt()
-            } else {
-                0xB3FFFFFF.toInt()
-            }
-            binding.tvRecordDate.setShadowLayer(4f, 1f, 1f, shadowColor)
-            binding.tvRecordDateHint.setShadowLayer(4f, 1f, 1f, shadowColor)
-        }
-        binding.tvHeatmapSubtitle.setTextColor(secondaryTextColor)
-        binding.tvHeatmapEmpty.setTextColor(secondaryTextColor)
-        binding.tvRecentBooksEmpty.setTextColor(secondaryTextColor)
-        binding.tvDailyRecordsEmpty.setTextColor(secondaryTextColor)
-        binding.tvHeatmapMonthStart.setTextColor(secondaryTextColor)
-        binding.tvHeatmapMonthCenter.setTextColor(secondaryTextColor)
-        binding.tvHeatmapMonthEnd.setTextColor(secondaryTextColor)
-        binding.panelRecentCovers.background =
-            createPanelBackground(binding.panelRecentCovers, panelSurfaceColor, 14f)
-        binding.panelReadRank.background =
-            createPanelBackground(binding.panelReadRank, panelSurfaceColor, 14f)
-        binding.panelGoalCard.background =
-            createPanelBackground(binding.panelGoalCard, panelSurfaceColor, 14f)
-        binding.ivComponentMenu.background = null
-        binding.ivComponentMenu.setColorFilter(primaryTextColor)
-        binding.ivRankMore.background = null
-        binding.ivGoalEdit.background = null
-        binding.ivRankMore.setColorFilter(secondaryTextColor)
-        binding.ivGoalEdit.setColorFilter(secondaryTextColor)
-        // 格子底与卡面同一结论：卡面让位给玻璃后，格子若仍用不透明卡色会把玻璃整片盖住
-        binding.heatmapView.submit(
-            currentHeatmapCells,
-            accentColor,
-            panelContentBaseColor(
-                panelFillColor = panelSurfaceColor,
-                cardGlassActive = panelGlassActive,
-                layoutAlpha = UiCorner.layoutAlpha()
-            )
-        )
-    }
-
-    private fun createDivider(): View {
-        return View(requireContext()).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                1.dpToPx()
-            ).apply {
-                marginStart = 15.dpToPx()
-            }
-            setBackgroundColor(ColorUtils.adjustAlpha(primaryTextColor, 0.08f))
-        }
-    }
-
-    /**
-     * 面板背景：页面背后真实露出壁纸时走壁纸域玻璃（与四个统计小卡同一管线），
-     * 否则回退主题实底表面。采样前提与降级链由 [GlassSurface.pagePanelBackground]
-     * 统一判定，本页不另立条件——与 `ReadRecordActivity` 的同名实现逐值一致。
-     */
-    private fun createPanelBackground(
-        panel: View,
-        fillColor: Int,
-        radiusDp: Float
-    ): Drawable {
-        return GlassSurface.pagePanelBackground(panel, UiCorner.scaledDp(radiusDp)) {
-            createSurfaceDrawable(fillColor, radiusDp)
-        }
-    }
-
-    private fun createSurfaceDrawable(
-        fillColor: Int,
-        radiusDp: Float
-    ): Drawable {
-        return UiCorner.panelInsetStrokeDrawable(
-            requireContext(),
-            fillColor,
-            UiCorner.scaledDp(radiusDp)
-        )
-    }
-
-    private fun formatDuring(mss: Long): String {
-        val days = mss / (1000 * 60 * 60 * 24)
-        val hours = mss % (1000 * 60 * 60 * 24) / (1000 * 60 * 60)
-        val minutes = mss % (1000 * 60 * 60) / (1000 * 60)
-        val seconds = mss % (1000 * 60) / 1000
-        val d = if (days > 0) getString(R.string.duration_day, days) else ""
-        val h = if (hours > 0) getString(R.string.duration_hour, hours) else ""
-        val m = if (minutes > 0) getString(R.string.duration_minute, minutes) else ""
-        val s = if (seconds > 0 && days == 0L && hours == 0L) {
-            getString(R.string.duration_second, seconds)
-        } else {
-            ""
-        }
-        val time = "$d$h$m$s"
-        return if (time.isBlank()) getString(R.string.duration_zero) else time
-    }
-
 }
 
 private const val DATA_STALE_MS = 60_000L
-private const val requestGoalAvatar = 501
-
-private data class ReadRecordDashboard(
-    val today: LocalDate,
-    val todayTime: Long,
-    val monthTime: Long,
-    val totalTime: Long,
-    val activeDays: Int,
-    val heatmapCells: List<ReadHeatmapCell>,
-    val recentBooks: List<RecentReadBook>,
-    val dailyTimeline: List<DailyReadSummary>,
-    val hasDailyStats: Boolean,
-    val recentCoverItems: List<ReadRecentVisualItem>,
-    val rankItems: List<ReadRecordRankItem>,
-    val goalConfig: ReadRecordGoalConfig,
-    val readBookCount: Int,
-    val latestRecentReadTime: Long
-)
-
-private data class RecentReadBook(
-    val book: Book,
-    val totalReadTime: Long
-)
-
-private data class DailyReadSummary(
-    val date: LocalDate,
-    val readTime: Long
-)

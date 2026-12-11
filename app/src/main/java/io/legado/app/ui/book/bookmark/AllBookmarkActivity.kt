@@ -1,25 +1,31 @@
 package io.legado.app.ui.book.bookmark
 
+import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.ViewGroup
+import android.view.View
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Bookmark
-import io.legado.app.databinding.ActivityAllBookmarkBinding
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivityForBook
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -29,10 +35,16 @@ import kotlinx.coroutines.withContext
 /**
  * 所有书签
  */
-class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookmarkViewModel>() {
+class AllBookmarkActivity : VMBaseActivity<ViewBinding, AllBookmarkViewModel>() {
 
     override val viewModel by viewModels<AllBookmarkViewModel>()
-    override val binding by viewBinding(ActivityAllBookmarkBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private val bookmarksState = mutableStateOf<List<Bookmark>>(emptyList())
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -44,7 +56,6 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.applyWallpaperGlass()
         initComposeContent()
         lifecycleScope.launch {
             appDb.bookmarkDao.flowAll().catch {
@@ -56,24 +67,48 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        val params = binding.recyclerView.layoutParams
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = params
-            setContent {
-                LegadoComposeTheme {
-                AllBookmarkScreen(
-                    bookmarks = bookmarksState.value,
-                    onItemClick = ::onItemClick,
-                    onItemLongClick = ::onItemLongClick
-                )
-                            }
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AppComposeTopBar(
+                        title = stringResource(R.string.bookmark),
+                        onBack = ::finish,
+                        actions = listOf(
+                            AppManagementAction(
+                                text = stringResource(R.string.more_menu),
+                                iconRes = R.drawable.ic_more_vert,
+                                menuActions = {
+                                    listOf(
+                                        AppManagementMenuAction(
+                                            text = getString(R.string.export),
+                                            onClick = { exportDir.launch { requestCode = 1 } }
+                                        ),
+                                        AppManagementMenuAction(
+                                            text = getString(R.string.export_md),
+                                            onClick = { exportDir.launch { requestCode = 2 } }
+                                        )
+                                    )
+                                }
+                            )
+                        )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        AllBookmarkScreen(
+                            bookmarks = bookmarksState.value,
+                            onItemClick = ::onItemClick,
+                            onItemLongClick = ::onItemLongClick
+                        )
+                    }
+                }
             }
         }
-        container.addView(cv, index)
     }
 
     private fun onItemClick(bookmark: Bookmark, position: Int) {
@@ -94,23 +129,6 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
 
     private fun onItemLongClick(bookmark: Bookmark, position: Int) {
         showDialogFragment(BookmarkDialog(bookmark, position))
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.bookmark, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_export -> exportDir.launch {
-                requestCode = 1
-            }
-            R.id.menu_export_md -> exportDir.launch {
-                requestCode = 2
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
 }

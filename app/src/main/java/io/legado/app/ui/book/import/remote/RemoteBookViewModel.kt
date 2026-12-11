@@ -119,7 +119,6 @@ class RemoteBookViewModel(application: Application) : BaseViewModel(application)
         executeLazy {
             val bookWebDav = remoteBookWebDav
                 ?: throw NoStackTraceException("没有配置webDav")
-            dataCallback?.clear()
             val url = path ?: bookWebDav.rootBookUrl
             val bookList = bookWebDav.getRemoteBookList(url)
             dataCallback?.setItems(bookList)

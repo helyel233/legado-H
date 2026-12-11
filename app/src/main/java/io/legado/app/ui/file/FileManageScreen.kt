@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +50,6 @@ import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.AppSettingPalette
-import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import java.io.File
@@ -72,7 +69,6 @@ internal fun FileManageScreen(
 ) {
     val context = LocalContext.current
     val palette = rememberAppSettingPalette()
-    val dialogStyle = rememberAppDialogStyle()
     val headerBg = Color(context.backgroundColor)
     val headerTextColor = Color(context.accentColor)
     // 壁纸模式下页面根透明，顶栏背后是壁纸（壁纸域）；无背景图 / 墨水屏保持原页色。
@@ -115,9 +111,7 @@ internal fun FileManageScreen(
         // Search field
         SearchBar(
             query = searchQuery,
-            onQueryChange = onSearchQueryChange,
-            palette = palette,
-            dialogStyle = dialogStyle
+            onQueryChange = onSearchQueryChange
         )
 
         // File list
@@ -165,9 +159,7 @@ internal fun FileManageScreen(
 @Composable
 private fun SearchBar(
     query: String,
-    onQueryChange: (String) -> Unit,
-    palette: AppSettingPalette,
-    dialogStyle: io.legado.app.ui.widget.compose.AppDialogStyle
+    onQueryChange: (String) -> Unit
 ) {
     AppSearchField(
         query = query,

@@ -1,12 +1,7 @@
 package io.legado.app.ui.replace
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.SubMenu
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateListOf
@@ -14,12 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
-import io.legado.app.databinding.ActivityReplaceRuleBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.coroutine.Coroutine
@@ -28,7 +23,6 @@ import io.legado.app.ui.association.showShibbolethDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.replace.edit.ReplaceEditActivity
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
@@ -47,8 +41,6 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
-import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -60,16 +52,20 @@ import kotlinx.coroutines.launch
 /**
  * 替换规则管理
  */
-class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRuleViewModel>(),
-    SelectActionBar.CallBack {
-    override val binding by viewBinding(ActivityReplaceRuleBinding::inflate)
+class ReplaceRuleActivity : VMBaseActivity<ViewBinding, ReplaceRuleViewModel>() {
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<ReplaceRuleViewModel>()
     private val importRecordKey = "replaceRuleRecordKey"
     private val rulesState = mutableStateListOf<ReplaceRule>()
     private val selectedIds = mutableStateOf<Set<Long>>(emptySet())
     private val searchQueryState = mutableStateOf("")
     private var groups = arrayListOf<String>()
-    private var groupMenu: SubMenu? = null
     private var replaceRuleFlowJob: Job? = null
     private var dataInit = false
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
@@ -116,117 +112,105 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                AppManagementScaffold(
-                    title = getString(R.string.replace_purify),
-                    selectedCount = selectedIds.value.size,
-                    totalCount = rulesState.size,
-                    searchQuery = searchQueryState.value,
-                    searchHint = getString(R.string.replace_purify_search),
-                    onSearchChange = ::updateSearchQuery,
-                    topActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.menu_action_group),
-                            iconRes = R.drawable.ic_groups,
-                            onClick = ::showFilterMenu
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.add_replace_rule),
-                            iconRes = R.drawable.ic_add,
-                            onClick = {
-                                editActivity.launch(
-                                    ReplaceEditActivity.startIntent(this@ReplaceRuleActivity)
-                                )
-                            }
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.more_menu),
-                            iconRes = R.drawable.ic_more_vert,
-                            menuActions = ::pageMenuActions
-                        )
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            AppManagementScaffold(
+                title = getString(R.string.replace_purify),
+                selectedCount = selectedIds.value.size,
+                totalCount = rulesState.size,
+                searchQuery = searchQueryState.value,
+                searchHint = getString(R.string.replace_purify_search),
+                onSearchChange = ::updateSearchQuery,
+                topActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.menu_action_group),
+                        iconRes = R.drawable.ic_groups,
+                        onClick = ::showFilterMenu
                     ),
-                    bottomActions = listOf(
-                        AppManagementAction(
-                            text = getString(R.string.enable_selection),
-                            onClick = ::enableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.disable_selection),
-                            onClick = ::disableSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.selection_to_top),
-                            onClick = { viewModel.topSelect(getSelectedRules()) }
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.selection_to_bottom),
-                            onClick = { viewModel.bottomSelect(getSelectedRules()) }
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.export_selection),
-                            onClick = ::exportSelected
-                        ),
-                        AppManagementAction(
-                            text = getString(R.string.delete),
-                            danger = true,
-                            onClick = ::onClickSelectBarMainAction
-                        )
+                    AppManagementAction(
+                        text = getString(R.string.add_replace_rule),
+                        iconRes = R.drawable.ic_add,
+                        onClick = {
+                            editActivity.launch(
+                                ReplaceEditActivity.startIntent(this@ReplaceRuleActivity)
+                            )
+                        }
                     ),
-                    onBack = { finish() },
-                    onSelectAll = { selectAll(true) },
-                    onInvertSelection = { revertSelection() }
-                ) {
-                    ReplaceRuleScreen(
-                        rules = rulesState,
-                        selected = selectedIds.value,
-                        isSelectMode = selectedIds.value.isNotEmpty(),
-                        reorderEnabled = searchQueryState.value.isBlank(),
-                        onReorder = { reordered ->
-                            setResult(RESULT_OK)
-                            viewModel.upOrder(reordered)
-                        },
-                        onSelectToggle = ::onSelectToggle,
-                        onToggleEnabled = ::onToggleEnabled,
-                        onEdit = ::edit,
-                        ruleMenuActions = ::ruleMenuActions
+                    AppManagementAction(
+                        text = getString(R.string.more_menu),
+                        iconRes = R.drawable.ic_more_vert,
+                        menuActions = ::pageMenuActions
                     )
-                }
+                ),
+                bottomActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.enable_selection),
+                        onClick = ::enableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.disable_selection),
+                        onClick = ::disableSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.selection_to_top),
+                        onClick = { viewModel.topSelect(getSelectedRules()) }
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.selection_to_bottom),
+                        onClick = { viewModel.bottomSelect(getSelectedRules()) }
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.export_selection),
+                        onClick = ::exportSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.delete),
+                        danger = true,
+                        onClick = ::onClickSelectBarMainAction
+                    )
+                ),
+                onBack = { finish() },
+                onSelectAll = { selectAll(true) },
+                onInvertSelection = { revertSelection() }
+            ) {
+                ReplaceRuleScreen(
+                    rules = rulesState,
+                    selected = selectedIds.value,
+                    isSelectMode = selectedIds.value.isNotEmpty(),
+                    reorderEnabled = searchQueryState.value.isBlank(),
+                    onReorder = { reordered ->
+                        setResult(RESULT_OK)
+                        viewModel.upOrder(reordered)
+                    },
+                    onSelectToggle = ::onSelectToggle,
+                    onToggleEnabled = ::onToggleEnabled,
+                    onEdit = ::edit,
+                    ruleMenuActions = ::ruleMenuActions
+                )
             }
         }
-        container.addView(cv, index)
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedIds.value = rulesState.map { it.id }.toSet()
         } else {
             revertSelection()
         }
-        upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val currentRules = rulesState
         val currentSelected = selectedIds.value
         selectedIds.value = currentRules
             .filter { it.id !in currentSelected }
             .map { it.id }
             .toSet()
-        upCountView()
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del),
@@ -235,15 +219,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             dangerPositive = true,
             onPositive = { viewModel.delSelection(getSelectedRules()) }
         )
-    }
-
-    private fun initSelectActionView() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.replace_rule_sel)
-        binding.selectActionBar.setOnMenuItemClickListener { item ->
-            onMenuItemClick(item)
-        }
-        binding.selectActionBar.setCallBack(this)
     }
 
     private fun observeReplaceRuleData(searchKey: String? = null) {
@@ -286,7 +261,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
                 val currentIds = it.map { rule -> rule.id }.toSet()
                 selectedIds.value = selectedIds.value.filter { id -> id in currentIds }.toSet()
                 dataInit = true
-                upCountView()
                 delay(100)
             }
         }
@@ -297,53 +271,8 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             appDb.replaceRuleDao.flowGroups().collect {
                 groups.clear()
                 groups.addAll(it)
-                upGroupMenu()
             }
         }
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.replace_rule, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        groupMenu = menu.findItem(R.id.menu_group)?.subMenu
-        upGroupMenu()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_add_replace_rule ->
-                editActivity.launch(ReplaceEditActivity.startIntent(this))
-
-            R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
-            R.id.menu_enabled_group -> {
-                updateSearchQuery(getString(R.string.enabled))
-            }
-
-            R.id.menu_disabled_group -> {
-                updateSearchQuery(getString(R.string.disabled))
-            }
-            R.id.menu_del_selection -> viewModel.delSelection(getSelectedRules())
-            R.id.menu_import_onLine -> showImportDialog()
-            R.id.menu_import_local -> importDoc.launch {
-                mode = HandleFileContract.FILE
-                allowExtensions = arrayOf("txt", "json")
-            }
-
-            R.id.menu_import_qr -> qrCodeResult.launch()
-            R.id.menu_help -> showHelp("replaceRuleHelp")
-            R.id.menu_group_null -> {
-                updateSearchQuery(getString(R.string.no_group))
-            }
-
-            else -> if (item.groupId == R.id.replace_group) {
-                updateSearchQuery("group:${item.title}")
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     private fun showFilterMenu() {
@@ -388,17 +317,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         )
     }
 
-    private fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_enable_selection -> enableSelected()
-            R.id.menu_disable_selection -> disableSelected()
-            R.id.menu_top_sel -> viewModel.topSelect(getSelectedRules())
-            R.id.menu_bottom_sel -> viewModel.bottomSelect(getSelectedRules())
-            R.id.menu_export_selection -> exportSelected()
-        }
-        return true
-    }
-
     private fun enableSelected() {
         val selected = getSelectedRules()
         updateSelectedEnabled(enabled = true)
@@ -422,14 +340,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         }
     }
 
-    private fun upGroupMenu() = groupMenu?.transaction { menu ->
-        menu.removeGroup(R.id.replace_group)
-        groups.forEach {
-            menu.add(R.id.replace_group, Menu.NONE, Menu.NONE, it)
-        }
-    }
-
-    @SuppressLint("InflateParams")
     private fun showImportDialog() {
         val aCache = ACache.get(cacheDir = false)
         val cacheUrls: MutableList<String> = aCache
@@ -462,7 +372,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             current.add(rule.id)
         }
         selectedIds.value = current
-        upCountView()
     }
 
     private fun onToggleEnabled(rule: ReplaceRule, isEnabled: Boolean) {
@@ -528,13 +437,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
     override fun onDestroy() {
         super.onDestroy()
         Coroutine.async(Coroutine.defaultScope) { ContentProcessor.upReplaceRules() }
-    }
-
-    private fun upCountView() {
-        binding.selectActionBar.upCountView(
-            selectedIds.value.size,
-            rulesState.size
-        )
     }
 
     private fun sameReplaceRuleContent(old: ReplaceRule, new: ReplaceRule): Boolean {

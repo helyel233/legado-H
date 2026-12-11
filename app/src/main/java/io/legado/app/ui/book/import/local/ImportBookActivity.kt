@@ -1,59 +1,68 @@
 package io.legado.app.ui.book.import.local
 
-import android.annotation.SuppressLint
 import android.app.ProgressDialog
 import android.net.Uri
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import androidx.activity.addCallback
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
+import io.legado.app.constant.AppConst
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.progressDialog
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
-import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.ui.book.import.BaseImportBookActivity
+import io.legado.app.ui.book.import.ImportBookItemUi
+import io.legado.app.ui.book.import.ImportBookScreen
+import io.legado.app.ui.book.import.ImportBookSelection
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.widget.SelectActionBar
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.ArchiveUtils
+import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.FileDoc
-import io.legado.app.utils.gone
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isUri
 import io.legado.app.utils.launch
 import io.legado.app.utils.putPrefInt
-import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import splitties.init.appCtx
+import java.io.File
 
 /**
  * 导入本地书籍界面
  */
-class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    ImportBookAdapter.CallBack,
-    SelectActionBar.CallBack {
+class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>() {
 
     override val viewModel by viewModels<ImportBookViewModel>()
-    private val adapter by lazy { ImportBookAdapter(this, this) }
     private var scanDocJob: Job? = null
-    private var currentPathText: CharSequence = ""
+    private var currentPathText: String = ""
     private var importProgressDialog: ProgressDialog? = null
+    private var rawDocs: List<ImportBook> = emptyList()
+
+    private val itemsState = mutableStateOf<List<ImportBookItemUi>>(emptyList())
+    private val selectedIdsState = mutableStateOf<Set<String>>(emptySet())
+    private val searchQueryState = mutableStateOf("")
+    private val pathTextState = mutableStateOf("")
+    private val canGoBackState = mutableStateOf(false)
+    private val isLoadingState = mutableStateOf(false)
+    private val showEmptyState = mutableStateOf(false)
+    private val sortState = mutableIntStateOf(0)
 
     private val selectFolder = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -63,15 +72,14 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        searchView.queryHint = getString(R.string.screen) + " • " + getString(R.string.local_book)
+        sortState.intValue = viewModel.sort
+        initComposeContent()
         onBackPressedDispatcher.addCallback(this) {
             if (!goBackDir()) {
                 finish()
             }
         }
         lifecycleScope.launch {
-            initView()
-            initEvent()
             if (setBookStorage() && AppConfig.importBookPath.isNullOrBlank()) {
                 AppConfig.importBookPath = AppConfig.defaultBookTreeUri
             }
@@ -79,50 +87,129 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         }
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.import_book, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_sort_name)?.isChecked = viewModel.sort == 0
-        menu.findItem(R.id.menu_sort_size)?.isChecked = viewModel.sort == 1
-        menu.findItem(R.id.menu_sort_time)?.isChecked = viewModel.sort == 2
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_select_folder -> selectFolder.launch()
-            R.id.menu_scan_folder -> scanFolder()
-            R.id.menu_import_file_name -> alertImportFileName()
-            R.id.menu_sort_name -> upSort(0)
-            R.id.menu_sort_size -> upSort(1)
-            R.id.menu_sort_time -> upSort(2)
+    private fun initComposeContent() {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+            val currentSort = sortState.intValue
+            ImportBookScreen(
+                title = getString(R.string.local_book),
+                searchQuery = searchQueryState.value,
+                searchHint = getString(R.string.screen) + " • " + getString(R.string.local_book),
+                onSearchChange = { query ->
+                    searchQueryState.value = query
+                    onSearchTextChange(query)
+                },
+                topActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.select_folder),
+                        iconRes = R.drawable.ic_folder_open,
+                        onClick = { selectFolder.launch() }
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.sort),
+                        iconRes = R.drawable.ic_sort,
+                        menuActions = {
+                            listOf(
+                                AppManagementMenuAction(
+                                    text = getString(R.string.sort_by_name),
+                                    checked = currentSort == 0,
+                                    onClick = { upSort(0) }
+                                ),
+                                AppManagementMenuAction(
+                                    text = getString(R.string.sort_by_size),
+                                    checked = currentSort == 1,
+                                    onClick = { upSort(1) }
+                                ),
+                                AppManagementMenuAction(
+                                    text = getString(R.string.sort_by_time),
+                                    checked = currentSort == 2,
+                                    onClick = { upSort(2) }
+                                )
+                            )
+                        }
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.more_menu),
+                        iconRes = R.drawable.ic_more_vert,
+                        menuActions = {
+                            listOf(
+                                AppManagementMenuAction(
+                                    text = getString(R.string.scan_folder),
+                                    onClick = ::scanFolder
+                                ),
+                                AppManagementMenuAction(
+                                    text = getString(R.string.import_file_name),
+                                    onClick = ::alertImportFileName
+                                )
+                            )
+                        }
+                    )
+                ),
+                bottomActions = listOf(
+                    AppManagementAction(
+                        text = getString(R.string.delete),
+                        onClick = ::deleteSelected
+                    ),
+                    AppManagementAction(
+                        text = getString(R.string.add_to_bookshelf),
+                        primary = true,
+                        onClick = ::addSelectedToBookshelf
+                    )
+                ),
+                pathText = pathTextState.value,
+                canGoBack = canGoBackState.value,
+                onGoBackDir = { goBackDir() },
+                isLoading = isLoadingState.value,
+                items = itemsState.value,
+                selectedIds = selectedIdsState.value,
+                emptyText = getString(R.string.empty_msg_import_book),
+                showEmpty = showEmptyState.value,
+                onBack = ::finish,
+                onSelectAll = ::toggleSelectAll,
+                onInvertSelection = ::revertSelection,
+                onItemClick = ::onItemClick
+            )
         }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_del_selection -> viewModel.deleteDoc(adapter.selected) {
-                adapter.removeSelection()
             }
+    }
+
+    private fun toggleSelectAll() {
+        val items = itemsState.value
+        val checkableCount = ImportBookSelection.checkableIds(items).size
+        val selectAll = selectedIdsState.value.size < checkableCount
+        selectedIdsState.value = ImportBookSelection.selectAll(items, selectAll)
+    }
+
+    private fun revertSelection() {
+        selectedIdsState.value = ImportBookSelection.revertSelection(
+            itemsState.value,
+            selectedIdsState.value
+        )
+    }
+
+    private fun deleteSelected() {
+        val selected = rawDocs.filter { it.file.toString() in selectedIdsState.value }.toHashSet()
+        if (selected.isEmpty()) return
+        viewModel.deleteDoc(selected) {
+            rawDocs = rawDocs.filterNot { it in selected }
+            selectedIdsState.value = emptySet()
+            itemsState.value = rawDocs.map { it.toUi() }
+            viewModel.dataCallback?.removeItems(selected)
         }
-        return false
     }
 
-    override fun selectAll(selectAll: Boolean) {
-        adapter.selectAll(selectAll)
+    override fun onDestroy() {
+        importProgressDialog?.dismiss()
+        importProgressDialog = null
+        super.onDestroy()
     }
 
-    override fun revertSelection() {
-        adapter.revertSelection()
-    }
-
-    @SuppressLint("NotifyDataSetChanged")
-    override fun onClickSelectBarMainAction() {
-        val selected = HashSet(adapter.selected)
+    private fun addSelectedToBookshelf() {
+        val selected = rawDocs.filter { it.file.toString() in selectedIdsState.value }.toHashSet()
+        if (selected.isEmpty()) return
         importProgressDialog?.dismiss()
         importProgressDialog = progressDialog(
             title = appCtx.getString(R.string.ui_book_import_books),
@@ -138,26 +225,22 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
             selected.forEach {
                 it.isOnBookShelf = true
             }
-            adapter.selected.clear()
-            adapter.notifyDataSetChanged()
+            selectedIdsState.value = emptySet()
+            itemsState.value = rawDocs.map { it.toUi() }
         }
     }
 
-    private fun initView() {
-        binding.layTop.setBackgroundColor(backgroundColor)
-        binding.tvEmptyMsg.setText(R.string.empty_msg_import_book)
-        binding.recyclerView.layoutManager = LinearLayoutManager(this)
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.recycledViewPool.setMaxRecycledViews(0, 15)
-        binding.selectActionBar.setMainActionText(R.string.add_to_bookshelf)
-        binding.selectActionBar.inflateMenu(R.menu.import_book_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
-    }
-
-    private fun initEvent() {
-        binding.tvGoBack.setOnClickListener {
-            goBackDir()
+    private fun onItemClick(item: ImportBookItemUi) {
+        val doc = rawDocs.firstOrNull { it.file.toString() == item.id } ?: return
+        when {
+            doc.isDir -> nextDoc(doc.file)
+            doc.isOnBookShelf -> startRead(doc.file)
+            else -> {
+                selectedIdsState.value = ImportBookSelection.toggleSelection(
+                    selectedIdsState.value,
+                    item
+                )
+            }
         }
     }
 
@@ -167,31 +250,38 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         }
         lifecycleScope.launch {
             viewModel.dataFlow.conflate().collect { docs ->
-                adapter.setItems(docs)
+                rawDocs = docs.toList()
+                val mapped = rawDocs.map { it.toUi() }
+                itemsState.value = mapped
+                selectedIdsState.value = ImportBookSelection.pruneSelection(
+                    mapped,
+                    selectedIdsState.value
+                )
             }
         }
         lifecycleScope.launch {
             viewModel.scanProgressFlow.collect { progress ->
                 if (progress == null) {
-                    binding.refreshProgressBar.isAutoLoading = false
-                    binding.tvPath.text = currentPathText
+                    isLoadingState.value = false
+                    pathTextState.value = currentPathText
                 } else {
-                    binding.refreshProgressBar.isAutoLoading = true
-                    binding.tvPath.text = "扫描中：已扫${progress.scannedDirs}个文件夹，发现${progress.foundBooks}本，待扫${progress.pendingDirs}个"
+                    isLoadingState.value = true
+                    pathTextState.value =
+                        "扫描中：已扫${progress.scannedDirs}个文件夹，发现${progress.foundBooks}本，待扫${progress.pendingDirs}个"
                 }
             }
         }
         lifecycleScope.launch {
             viewModel.importProgressFlow.collect { progress ->
                 if (progress == null) {
-                    binding.refreshProgressBar.isAutoLoading = false
-                    binding.tvPath.text = currentPathText
+                    isLoadingState.value = false
+                    pathTextState.value = currentPathText
                 } else {
-                    binding.refreshProgressBar.isAutoLoading = true
+                    isLoadingState.value = true
                     val message = progress.message.ifBlank {
                         "导入中：${progress.processed}/${progress.total}，成功${progress.imported}，失败${progress.failed}"
                     }
-                    binding.tvPath.text = message
+                    pathTextState.value = message
                     importProgressDialog?.run {
                         max = progress.total
                         this.progress = progress.processed
@@ -208,7 +298,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         } else {
             val lastPath = AppConfig.importBookPath
             if (lastPath.isNullOrBlank()) {
-                binding.tvEmptyMsg.visible()
+                showEmptyState.value = true
                 selectFolder.launch()
             } else {
                 val rootUri = if (lastPath.isUri()) {
@@ -228,7 +318,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         kotlin.runCatching {
             val doc = DocumentFile.fromTreeUri(this, rootUri)
             if (doc == null || doc.name.isNullOrEmpty() || !doc.isDirectory) {
-                binding.tvEmptyMsg.visible()
+                showEmptyState.value = true
                 selectFolder.launch()
             } else {
                 viewModel.subDocs.clear()
@@ -236,13 +326,13 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
                 upPath()
             }
         }.onFailure {
-            binding.tvEmptyMsg.visible()
+            showEmptyState.value = true
             selectFolder.launch()
         }
     }
 
     private fun initRootPath(path: String) {
-        binding.tvEmptyMsg.visible()
+        showEmptyState.value = true
         PermissionsCompat.Builder()
             .addPermissions(*Permissions.Group.STORAGE)
             .rationale(R.string.tip_perm_request_storage)
@@ -250,7 +340,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
                 kotlin.runCatching {
                     val file = File(path)
                     if (!file.isDirectory) {
-                        binding.tvEmptyMsg.visible()
+                        showEmptyState.value = true
                         selectFolder.launch()
                     } else {
                         viewModel.subDocs.clear()
@@ -258,7 +348,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
                         upPath()
                     }
                 }.onFailure {
-                    binding.tvEmptyMsg.visible()
+                    showEmptyState.value = true
                     selectFolder.launch()
                 }
             }
@@ -267,6 +357,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
 
     private fun upSort(sort: Int) {
         viewModel.sort = sort
+        sortState.intValue = sort
         putPrefInt(PreferKey.localBookImportSort, sort)
         if (scanDocJob?.isActive != true) {
             viewModel.dataCallback?.upAdapter()
@@ -275,7 +366,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
 
     @Synchronized
     private fun upPath() {
-        binding.tvGoBack.isEnabled = viewModel.subDocs.isNotEmpty()
+        canGoBackState.value = viewModel.subDocs.isNotEmpty()
         viewModel.rootDoc?.let {
             scanDocJob?.cancel()
             upDocs(it)
@@ -283,7 +374,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
     }
 
     private fun upDocs(rootDoc: FileDoc) {
-        binding.tvEmptyMsg.gone()
+        showEmptyState.value = false
         var path = rootDoc.name + File.separator
         var lastDoc = rootDoc
         for (doc in viewModel.subDocs) {
@@ -291,9 +382,10 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
             path = path + doc.name + File.separator
         }
         currentPathText = path
-        binding.tvPath.text = currentPathText
-        adapter.selected.clear()
-        adapter.clearItems()
+        pathTextState.value = currentPathText
+        selectedIdsState.value = emptySet()
+        rawDocs = emptyList()
+        itemsState.value = emptyList()
         viewModel.loadDoc(lastDoc)
     }
 
@@ -302,14 +394,16 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
      */
     private fun scanFolder() {
         viewModel.rootDoc?.let { doc ->
-            adapter.clearItems()
+            rawDocs = emptyList()
+            selectedIdsState.value = emptySet()
+            itemsState.value = emptyList()
             val lastDoc = viewModel.subDocs.lastOrNull() ?: doc
-            binding.refreshProgressBar.isAutoLoading = true
+            isLoadingState.value = true
             scanDocJob?.cancel()
             scanDocJob = lifecycleScope.launch(IO) {
                 viewModel.scanDoc(lastDoc)
                 withContext(Main) {
-                    binding.refreshProgressBar.isAutoLoading = false
+                    isLoadingState.value = false
                 }
             }
         }
@@ -326,7 +420,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
     }
 
     @Synchronized
-    override fun nextDoc(fileDoc: FileDoc) {
+    private fun nextDoc(fileDoc: FileDoc) {
         viewModel.subDocs.add(fileDoc)
         upPath()
     }
@@ -346,11 +440,7 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         viewModel.updateCallBackFlow(newText)
     }
 
-    override fun upCountView() {
-        binding.selectActionBar.upCountView(adapter.selected.size, adapter.checkableCount)
-    }
-
-    override fun startRead(fileDoc: FileDoc) {
+    private fun startRead(fileDoc: FileDoc) {
         if (!ArchiveUtils.isArchive(fileDoc.name)) {
             appDb.bookDao.getBookByFileName(fileDoc.name)?.let {
                 val filePath = fileDoc.toString()
@@ -365,4 +455,15 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>(),
         }
     }
 
+    private fun ImportBook.toUi(): ImportBookItemUi {
+        return ImportBookItemUi(
+            id = file.toString(),
+            name = name,
+            isDir = isDir,
+            isOnBookShelf = isOnBookShelf,
+            tag = if (isDir) "" else name.substringAfterLast("."),
+            sizeText = if (isDir) "" else ConvertUtils.formatFileSize(size),
+            dateText = if (isDir) "" else AppConst.dateFormat.format(lastModified),
+        )
+    }
 }

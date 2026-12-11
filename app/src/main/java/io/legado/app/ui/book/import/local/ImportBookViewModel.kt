@@ -73,6 +73,13 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
                 trySend(list)
             }
 
+            override fun removeItems(items: Collection<ImportBook>) {
+                if (items.isEmpty()) return
+                val paths = items.mapTo(HashSet()) { it.file.toString() }
+                list.removeAll { it.file.toString() in paths }
+                trySend(list)
+            }
+
             override fun onScanStart() {
                 scanProgressFlow.value = ScanProgress(
                     pendingDirs = 1,
@@ -293,6 +300,8 @@ class ImportBookViewModel(application: Application) : BaseViewModel(application)
         fun clear()
 
         fun upAdapter()
+
+        fun removeItems(items: Collection<ImportBook>) {}
 
         fun onScanStart() {}
 
