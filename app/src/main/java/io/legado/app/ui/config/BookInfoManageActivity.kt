@@ -2,54 +2,43 @@ package io.legado.app.ui.config
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
-import android.view.ViewGroup
+import android.view.View
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.BookInfoComponentConfig
 import io.legado.app.help.config.BookInfoComponentItem
 import io.legado.app.help.config.BookInfoPageStyle
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
-class BookInfoManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class BookInfoManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val styleState = mutableStateOf(BookInfoPageStyle.CLASSIC)
     private val componentsState = mutableStateOf<List<BookInfoComponentItem>>(emptyList())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = android.view.View.GONE
-
-        // Load initial state
         styleState.value = BookInfoComponentConfig.loadStyle()
         componentsState.value = BookInfoComponentConfig.load()
-
-        // Hide legacy XML views (tab_bar, tv_summary, btn_add)
-        binding.tabBar.visibility = android.view.View.GONE
-        binding.tvSummary.visibility = android.view.View.GONE
-        binding.btnAdd.visibility = android.view.View.GONE
-
         initComposeContent()
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-
-        val composeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 BookInfoManageScreen(
                     style = styleState.value,
                     components = componentsState.value,
@@ -59,10 +48,8 @@ class BookInfoManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                     onReset = ::onReset,
                     onMoveBy = ::onMoveItemBy
                 )
-                            }
             }
         }
-        container.addView(composeView, index)
     }
 
     private fun onStyleChanged(style: BookInfoPageStyle) {

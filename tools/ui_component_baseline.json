@@ -4,9 +4,5 @@
   "app/src/main/java/io/legado/app/lib/permission/PermissionActivity.kt::legacy-view-alert-dialog::rationaleDialog = AlertDialog.Builder(this)": 1,
   "app/src/main/java/io/legado/app/lib/permission/PermissionActivity.kt::legacy-xml-activity::class PermissionActivity : AppCompatActivity() {": 1,
   "app/src/main/java/io/legado/app/receiver/SharedReceiverActivity.kt::legacy-xml-activity::class SharedReceiverActivity : AppCompatActivity() {": 1,
-  "app/src/main/java/io/legado/app/service/WebTileService.kt::raw-android-dialog::val dialog = Dialog(this, R.style.AppTheme_Transparent)": 1,
-  "app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugActivity.kt::legacy-xml-activity::class BookSourceDebugActivity : VMBaseActivity<ActivitySourceDebugBinding, BookSourceDebugModel>() {": 1,
-  "app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditActivity.kt::legacy-xml-activity::class BookSourceEditActivity :": 1,
-  "app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugActivity.kt::legacy-xml-activity::class RssSourceDebugActivity : VMBaseActivity<ActivityRssSourceDebugBinding, RssSourceDebugModel>() {": 1,
-  "app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditActivity.kt::legacy-xml-activity::class RssSourceEditActivity :": 1
+  "app/src/main/java/io/legado/app/service/WebTileService.kt::raw-android-dialog::val dialog = Dialog(this, R.style.AppTheme_Transparent)": 1
 }

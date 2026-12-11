@@ -4,15 +4,14 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.EpubLoadingTemplate
 import io.legado.app.help.config.EpubLoadingTemplateStore
@@ -26,14 +25,19 @@ import io.legado.app.utils.inputStream
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class EpubLoadingTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>() {
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+class EpubLoadingTemplateManageActivity : BaseActivity<ViewBinding>() {
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     private val templates = mutableStateOf(EpubLoadingTemplate.builtins)
     private val selectedId = mutableStateOf(EpubLoadingTemplate.default.id)
     private val previewNight = mutableStateOf(AppConfig.isNightTheme)
@@ -84,30 +88,27 @@ class EpubLoadingTemplateManageActivity : BaseActivity<ActivityThemeManageBindin
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         editingId = savedInstanceState?.getString("editingId")
         previewNight.value = savedInstanceState?.getBoolean("previewNight") ?: AppConfig.isNightTheme
-        binding.titleBar.visibility = View.GONE
-        binding.tabBar.visibility = View.GONE
-        binding.tvSummary.visibility = View.GONE
-        binding.btnAdd.visibility = View.GONE
-        val container = binding.recyclerView.parent as ViewGroup
-        val index = container.indexOfChild(binding.recyclerView)
-        val params = binding.recyclerView.layoutParams
-        container.removeView(binding.recyclerView)
-        container.addView(ComposeView(this).apply {
-            layoutParams = params
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                LegadoComposeTheme {
-                    EpubLoadingTemplateManageScreen(templates.value, selectedId.value, previewNight.value,
-                        onBack = ::supportFinishAfterTransition,
-                        onNightChanged = { previewNight.value = it },
-                        onApply = {
-                            EpubLoadingTemplateStore.apply(this@EpubLoadingTemplateManageActivity, it)
-                            reload()
-                        },
-                        onPreview = ::preview, onMoreActions = ::actions, onAdd = ::add)
-                }
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                EpubLoadingTemplateManageScreen(
+                    templates.value,
+                    selectedId.value,
+                    previewNight.value,
+                    onBack = ::supportFinishAfterTransition,
+                    onNightChanged = { previewNight.value = it },
+                    onApply = {
+                        EpubLoadingTemplateStore.apply(this@EpubLoadingTemplateManageActivity, it)
+                        reload()
+                    },
+                    onPreview = ::preview,
+                    onMoreActions = ::actions,
+                    onAdd = ::add
+                )
             }
-        }, index)
+        }
         reload()
     }
 

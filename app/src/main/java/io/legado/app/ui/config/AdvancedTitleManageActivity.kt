@@ -4,16 +4,15 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.AdvancedTitleConfig
 import io.legado.app.help.config.AdvancedTitlePackageManager
 import io.legado.app.help.config.ReadBookConfig
@@ -33,17 +32,22 @@ import io.legado.app.utils.readBytesLimited
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AdvancedTitleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
+class AdvancedTitleManageActivity : BaseActivity<ViewBinding>(),
     AdvancedTitleConfigDialog.Host {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val entriesState = mutableStateOf<List<AdvancedTitlePackageManager.Entry>>(emptyList())
     private val activeIdState = mutableStateOf(AdvancedTitlePackageManager.activeId())
@@ -85,7 +89,6 @@ class AdvancedTitleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = View.GONE
         initComposeContent()
         loadEntries()
     }
@@ -96,36 +99,23 @@ class AdvancedTitleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        binding.tabBar.visibility = View.GONE
-        binding.tvSummary.visibility = View.GONE
-        binding.btnAdd.visibility = View.GONE
-        container.addView(
-            ComposeView(this).apply {
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setContent {
-                    LegadoComposeTheme {
-                    AdvancedTitleManageScreen(
-                        entries = entriesState.value,
-                        activeId = activeIdState.value,
-                        loading = loadingState.value,
-                        onBack = ::supportFinishAfterTransition,
-                        onApply = ::applyEntry,
-                        onEdit = ::editEntry,
-                        onMoreActions = ::entryActions,
-                        onImport = ::showAddMenu
-                    )
-                                    }
-                }
-            },
-            index
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
+        composeView.setContent {
+            LegadoComposeTheme {
+                AdvancedTitleManageScreen(
+                    entries = entriesState.value,
+                    activeId = activeIdState.value,
+                    loading = loadingState.value,
+                    onBack = ::supportFinishAfterTransition,
+                    onApply = ::applyEntry,
+                    onEdit = ::editEntry,
+                    onMoreActions = ::entryActions,
+                    onImport = ::showAddMenu
+                )
+            }
+        }
     }
 
     private fun loadEntries() {

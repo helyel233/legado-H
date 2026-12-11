@@ -57,11 +57,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.AppearanceKitManager
 import io.legado.app.help.config.CoverCollectionManager
@@ -132,10 +132,14 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
-class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
+class AppearanceKitActivity : BaseActivity<ViewBinding>() {
 
-    override val binding: ActivityThemeManageBinding by lazy {
-        ActivityThemeManageBinding.inflate(layoutInflater)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
     }
 
     private data class CloneDialogTarget(
@@ -374,11 +378,6 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         AppearanceKitManager.alignBaselineAfterMigration(this)
-        binding.titleBar.visibility = View.GONE
-        binding.tabBar.visibility = View.GONE
-        binding.tvSummary.visibility = View.GONE
-        binding.recyclerView.visibility = View.GONE
-        binding.btnAdd.visibility = View.GONE
         installComposeContent()
         observeWebDavTasks()
         refreshStudioState()
@@ -461,10 +460,10 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun installComposeContent() {
-        val composeView = ComposeView(this).apply {
-            layoutParams = binding.recyclerView.layoutParams
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
                 val glassOptions = remember {
                     ParamStylePreset.all.map { SegmentedOption(it.id, it.label) }
                 }
@@ -772,8 +771,6 @@ class AppearanceKitActivity : BaseActivity<ActivityThemeManageBinding>() {
                 }
             }
         }
-        binding.root.addView(composeView, binding.root.indexOfChild(binding.recyclerView))
-    }
 
     private fun syncStudioRuntimeStates() {
         val night = AppConfig.isNightTheme

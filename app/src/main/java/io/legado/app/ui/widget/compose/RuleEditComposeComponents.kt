@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +46,7 @@ fun AppRuleTextField(
     maxLines: Int = if (singleLine) 1 else 6,
     keyboardType: KeyboardType = KeyboardType.Text,
     style: AppDialogStyle = rememberAppDialogStyle(),
+    focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null
 ) {
@@ -64,6 +67,7 @@ fun AppRuleTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { if (it.isFocused) onFocused?.invoke() },
             singleLine = singleLine,
             minLines = if (singleLine) 1 else minLines,

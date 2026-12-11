@@ -38,9 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.AdvancedTipPackageManager
 import io.legado.app.help.config.AdvancedTipSlot
 import io.legado.app.help.config.AdvancedTitlePackageManager
@@ -71,51 +71,48 @@ import kotlinx.coroutines.withContext
  * 阅读装饰中心：统一集中管理阅读器内的 5 类视觉素材包与模板
  * （正文气泡包、高级标题包、页眉/页脚模板包、EPUB 加载模板、分享笔记模板）。
  */
-class ReadingDecorCenterActivity : BaseActivity<ActivityThemeManageBinding>() {
+class ReadingDecorCenterActivity : BaseActivity<ViewBinding>() {
 
-    override val binding: ActivityThemeManageBinding by lazy {
-        ActivityThemeManageBinding.inflate(layoutInflater)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
     }
 
     private var summaryState by mutableStateOf(ReadingDecorSummaries())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = View.GONE
-        binding.tabBar.visibility = View.GONE
-        binding.tvSummary.visibility = View.GONE
-        binding.recyclerView.visibility = View.GONE
-        binding.btnAdd.visibility = View.GONE
-        val composeView = ComposeView(this).apply {
-            layoutParams = binding.recyclerView.layoutParams
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                LegadoComposeTheme {
-                    val palette = rememberAppManagementPalette()
-                    ReadingDecorCenterScreen(
-                        summaries = summaryState,
-                        palette = palette,
-                        onBack = ::supportFinishAfterTransition,
-                        onOpenBubble = { startActivity<BubbleManageActivity>() },
-                        onOpenAdvancedTitle = { startActivity<AdvancedTitleManageActivity>() },
-                        onOpenHeaderTip = {
-                            AdvancedTipManageActivity.start(
-                                this@ReadingDecorCenterActivity,
-                                AdvancedTipSlot.HEADER
-                            )
-                        },
-                        onOpenFooterTip = {
-                            AdvancedTipManageActivity.start(
-                                this@ReadingDecorCenterActivity,
-                                AdvancedTipSlot.FOOTER
-                            )
-                        },
-                        onOpenEpubLoading = { startActivity<EpubLoadingTemplateManageActivity>() },
-                        onOpenShareNote = { startActivity<ShareNoteTemplateManageActivity>() }
-                    )
-                }
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                val palette = rememberAppManagementPalette()
+                ReadingDecorCenterScreen(
+                    summaries = summaryState,
+                    palette = palette,
+                    onBack = ::supportFinishAfterTransition,
+                    onOpenBubble = { startActivity<BubbleManageActivity>() },
+                    onOpenAdvancedTitle = { startActivity<AdvancedTitleManageActivity>() },
+                    onOpenHeaderTip = {
+                        AdvancedTipManageActivity.start(
+                            this@ReadingDecorCenterActivity,
+                            AdvancedTipSlot.HEADER
+                        )
+                    },
+                    onOpenFooterTip = {
+                        AdvancedTipManageActivity.start(
+                            this@ReadingDecorCenterActivity,
+                            AdvancedTipSlot.FOOTER
+                        )
+                    },
+                    onOpenEpubLoading = { startActivity<EpubLoadingTemplateManageActivity>() },
+                    onOpenShareNote = { startActivity<ShareNoteTemplateManageActivity>() }
+                )
             }
         }
-        binding.root.addView(composeView, binding.root.indexOfChild(binding.recyclerView))
         refreshSummaries()
     }
 

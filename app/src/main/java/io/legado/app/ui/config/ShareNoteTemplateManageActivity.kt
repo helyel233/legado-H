@@ -4,16 +4,16 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.view.ViewGroup
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.ShareNoteTemplateManager
 import io.legado.app.ui.book.read.ShareNoteImageRenderer
 import io.legado.app.ui.code.CodeEditActivity
@@ -26,7 +26,6 @@ import io.legado.app.utils.readBytes
 import io.legado.app.utils.readText
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,9 +33,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class ShareNoteTemplateManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val entriesState = mutableStateOf<List<ShareNoteTemplateManager.Entry>>(emptyList())
     private val activeDirNameState = mutableStateOf(ShareNoteTemplateManager.activeDirName())
@@ -99,7 +104,6 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = android.view.View.GONE
         initComposeContent()
         loadTemplates()
     }
@@ -116,20 +120,11 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        binding.tabBar.visibility = android.view.View.GONE
-        binding.tvSummary.visibility = android.view.View.GONE
-        binding.btnAdd.visibility = android.view.View.GONE
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 ShareNoteTemplateManageScreen(
                     entries = entriesState.value,
                     activeDirName = activeDirNameState.value,
@@ -142,10 +137,8 @@ class ShareNoteTemplateManageActivity : BaseActivity<ActivityThemeManageBinding>
                     onMoreActions = ::templateActions,
                     onAddClick = ::showAddActions
                 )
-                            }
             }
         }
-        container.addView(cv, index)
     }
 
     private fun loadTemplates() {

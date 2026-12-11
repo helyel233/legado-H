@@ -115,7 +115,8 @@ class AppSurfaceState internal constructor(
 fun rememberAppSurfaceState(
     domain: AppSurfaceDomain,
     corners: SurfaceCorners = SurfaceCorners.ALL,
-    gravity: BackdropCropGravity = BackdropCropGravity.CENTER
+    gravity: BackdropCropGravity = BackdropCropGravity.CENTER,
+    allowWallpaperGlass: Boolean = true
 ): AppSurfaceState {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -124,8 +125,8 @@ fun rememberAppSurfaceState(
     val style = rememberAppDialogStyle()
     val glassSignature = rememberGlassConfigSignature()
 
-    val wallpaperGlassAllowed = remember(context, glassSignature, dialogScope.materialMode, tokens.env.isEInk) {
-        !tokens.env.isEInk && GlassSurface.dialogGlassAllowed(context)
+    val wallpaperGlassAllowed = remember(context, glassSignature, dialogScope.materialMode, tokens.env.isEInk, allowWallpaperGlass) {
+        allowWallpaperGlass && !tokens.env.isEInk && GlassSurface.dialogGlassAllowed(context)
     }
     val clearAllowed = remember(context, glassSignature, dialogScope.materialMode, dialogScope.isCustomOverride, tokens.env.isEInk) {
         !tokens.env.isEInk && GlassSurface.dialogClearAllowed(context)

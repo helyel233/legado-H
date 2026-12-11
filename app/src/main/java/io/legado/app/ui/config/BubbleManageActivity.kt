@@ -6,18 +6,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
@@ -46,7 +45,6 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.share
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -56,10 +54,16 @@ import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.util.Locale
 
-class BubbleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
+class BubbleManageActivity : BaseActivity<ViewBinding>(),
     ColorPickerDialogListener {
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val entriesState = mutableStateOf<List<BubblePackageManager.Entry>>(emptyList())
     private val summaryState = mutableStateOf("")
@@ -122,7 +126,6 @@ class BubbleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = View.GONE
         updateContainerMenu()
         initComposeContent()
         loadPackages()
@@ -135,20 +138,11 @@ class BubbleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        binding.tabBar.visibility = android.view.View.GONE
-        binding.tvSummary.visibility = android.view.View.GONE
-        binding.btnAdd.visibility = android.view.View.GONE
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 BubbleManageScreen(
                     entries = entriesState.value,
                     summary = summaryState.value,
@@ -163,10 +157,8 @@ class BubbleManageActivity : BaseActivity<ActivityThemeManageBinding>(),
                     onMoreActions = ::bubbleActions,
                     onAddClick = ::showAddActions
                 )
-                            }
             }
         }
-        container.addView(cv, index)
     }
 
     private fun topBarActions(): List<AppManagementAction> {

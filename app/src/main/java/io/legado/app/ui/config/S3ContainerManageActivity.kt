@@ -2,14 +2,14 @@ package io.legado.app.ui.config
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.os.Bundle
-import android.view.ViewGroup
+import android.view.View
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityS3ContainerManageBinding
 import io.legado.app.help.AppCloudStorage
 import io.legado.app.lib.cloud.S3CloudStorageBackend
 import io.legado.app.lib.cloud.S3Config
@@ -20,7 +20,6 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextFormDialogWithChecks
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,9 +27,15 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 
-class S3ContainerManageActivity : BaseActivity<ActivityS3ContainerManageBinding>() {
+class S3ContainerManageActivity : BaseActivity<ViewBinding>() {
 
-    override val binding by viewBinding(ActivityS3ContainerManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val containersState = mutableStateOf<List<S3Container>>(emptyList())
     private var _waitDialog: WaitDialog? = null
@@ -48,16 +53,11 @@ class S3ContainerManageActivity : BaseActivity<ActivityS3ContainerManageBinding>
     }
 
     private fun initComposeContent() {
-        val container = binding.root as? ViewGroup ?: return
-        container.removeAllViews()
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                LegadoComposeTheme {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
                 S3ContainerManageScreen(
                     containers = containersState.value,
                     onBack = { finish() },
@@ -65,10 +65,8 @@ class S3ContainerManageActivity : BaseActivity<ActivityS3ContainerManageBinding>
                     onItemClick = { showEditDialog(it) },
                     onMoreActions = ::containerActions
                 )
-                            }
             }
         }
-        container.addView(cv)
     }
 
     private fun reload() {

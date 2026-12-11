@@ -54,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -341,7 +343,8 @@ fun AppDialogTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     textStyle: TextStyle? = null,
     enabled: Boolean = true,
-    isError: Boolean = false
+    isError: Boolean = false,
+    focusRequester: FocusRequester? = null
 ) {
     val style = rememberAppDialogStyle()
     val palette = style.toMiuixPalette()
@@ -399,6 +402,7 @@ fun AppDialogTextField(
                 onValueChange = onValueChange,
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .onFocusChanged { isFocused = it.isFocused }
                     .semantics {
                         if (accessibleDesc.isNotBlank()) {

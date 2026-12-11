@@ -4,7 +4,6 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -16,10 +15,10 @@ import io.legado.app.ui.code.CodeEditActivity
 import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.EventBus
-import io.legado.app.databinding.ActivityThemeManageBinding
 import io.legado.app.help.config.AdvancedTipSlot
 import io.legado.app.help.config.ReadTipConfig
 import io.legado.app.help.config.AdvancedTipPackageManager
@@ -38,14 +37,13 @@ import io.legado.app.utils.readBytesLimited
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AdvancedTipManageActivity : BaseActivity<ActivityThemeManageBinding>() {
+class AdvancedTipManageActivity : BaseActivity<ViewBinding>() {
 
     companion object : ActivitySearchSource {
         const val EXTRA_SLOT = "slot"
@@ -91,7 +89,13 @@ class AdvancedTipManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
     private val manager: AdvancedTipPackageManager by lazy { AdvancedTipPackageManager.of(slot) }
 
-    override val binding by viewBinding(ActivityThemeManageBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
 
     private val entriesState = mutableStateOf<List<AdvancedTipPackageManager.Entry>>(emptyList())
     private val activeIdState = mutableStateOf(AdvancedTipPackageManager.BUILTIN_ID)
@@ -155,7 +159,6 @@ class AdvancedTipManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.visibility = View.GONE
         activeIdState.value = manager.activeId()
         initComposeContent()
         loadEntries()
@@ -167,37 +170,24 @@ class AdvancedTipManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun initComposeContent() {
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        binding.tabBar.visibility = View.GONE
-        binding.tvSummary.visibility = View.GONE
-        binding.btnAdd.visibility = View.GONE
-        container.addView(
-            ComposeView(this).apply {
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setContent {
-                    LegadoComposeTheme {
-                    AdvancedTipManageScreen(
-                        entries = entriesState.value,
-                        activeId = activeIdState.value,
-                        loading = loadingState.value,
-                        titleRes = slot.manageTitleRes,
-                        summaryRes = slot.manageSummaryRes,
-                        onBack = ::supportFinishAfterTransition,
-                        onApply = ::applyEntry,
-                        onMoreActions = ::entryActions,
-                        onImport = ::showAddMenu
-                    )
-                                    }
-                }
-            },
-            index
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
+        composeView.setContent {
+            LegadoComposeTheme {
+                AdvancedTipManageScreen(
+                    entries = entriesState.value,
+                    activeId = activeIdState.value,
+                    loading = loadingState.value,
+                    titleRes = slot.manageTitleRes,
+                    summaryRes = slot.manageSummaryRes,
+                    onBack = ::supportFinishAfterTransition,
+                    onApply = ::applyEntry,
+                    onMoreActions = ::entryActions,
+                    onImport = ::showAddMenu
+                )
+            }
+        }
     }
 
     private fun loadEntries() {
