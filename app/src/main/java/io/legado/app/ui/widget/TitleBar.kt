@@ -280,7 +280,7 @@ class TitleBar @JvmOverloads constructor(
     private val navigationIconTintMode: Int
     private val fitStatusBar: Boolean
     private val fitNavigationBar: Boolean
-    private val attachToActivity: Boolean
+    var attachToActivity: Boolean
     private val opaque: Boolean
     private val forceDarkText: Boolean
 
