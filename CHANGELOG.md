@@ -1,5 +1,27 @@
 # 更新日志
 
+## 3.10.5 版（2026-12-11）
+
+XML→Compose 路线 A 第 3 波全部落地：弹窗 / 共享管理壳、9 个轻中型业务页、书源全套、搜索与发现展示、书籍详情迁移到 Compose，净删 35 个布局与 16 个菜单。**仅重构 → patch + 1。**
+
+### 重构
+
+- **3A 弹窗与共享管理壳**：11 个管理页去共享壳（删 `activity_theme_manage` / `activity_s3_container_manage`）；`BookGroupSelectDialog` / `BookCollectionSelectDialog` 迁 Compose；`HomepageModuleManageSheet` 迁 Compose（State / Content + 测试），删 8 个 homepage manage 布局；删除零调用 `IntegerInputDialog` 与 `dialog_edit_text`
+- **3B 轻中型业务页**：`ImportBookScreen`（导入 / 远程导入 / 基础导入三页收口，补无选态底部导航栏 inset 与选择单测）、`ReadRecordScreen`（记录页与 Fragment 统一，抽共享仪表盘与格式化，保留程序化 MainTopBarView 与热力图 AndroidView）、`AiImageProviderEdit` / `FileManage` / `DictRule` / `ReplaceRule` / `RuleSub` / `TxtTocRule` / `AllBookmark` 去 XML 壳
+- **3C-1 书源全套**：`BookSourceActivity` 去壳；`BookSourceDebugScreen`；`BookSourceEditState` + `BookSourceEditScreen`（复用 `ComposeKeyboardToolBar`，6 Tab 67 字段唯一键 + 状态单测）
+- **3C-2 搜索与发现**：`SearchScreen` + `SearchActivity` 纯 Compose 化；`ExploreShowActivity` 去 XML 壳
+- **3C-3 书籍详情**：`BookInfoUiState`（元数据 / 书型 / 动作矩阵 / 横竖屏策略）+ `BookInfoScreen`（按 `BookInfoComponentConfig` 动态渲染、竖屏单栏 / 横屏双栏）+ `BookInfoActivity` 纯 Compose 化，承接原菜单全部动作与云备份 / 换源 / 目录分支
+- 治理基线再收敛，`legacy-xml-activity` 命中降到 2；Wave 3 累计布局 133→98、菜单 54→37
+
+### 测试与文档
+
+- 新增 `ImportBookSelectionTest`、`BookInfoUiStateTest`、`BookSourceEditStateTest`、`HomepageModuleManageStateTest`
+- 工作台账补 5 个工作项的提交号（XML-W3A / W3B / W3C1 / W3C2 / W3C3）
+
+### 待真机复核
+
+- 书籍详情横屏双栏、书源编辑 6 Tab 表单、导入页多选态、阅读记录热力图、RSS 顶栏玻璃
+
 ## 3.10.4 版（2026-12-09）
 
 修复 Rhino 类快门未放行 `InfoMap`，导致探索页 `infoMap` 读写全部失效。**仅修复 → patch + 1。**
