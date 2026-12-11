@@ -1,219 +1,181 @@
 package io.legado.app.ui.book.source.debug
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
-import androidx.appcompat.widget.SearchView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.databinding.ActivitySourceDebugBinding
+import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyThemedFilletControlBackground
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.applyGlassDomain
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.dialog.TextDialog
-import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.launch
-import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.launch
-import splitties.views.onClick
-import splitties.views.onLongClick
 import splitties.init.appCtx
 
-class BookSourceDebugActivity : VMBaseActivity<ActivitySourceDebugBinding, BookSourceDebugModel>() {
+/**
+ * 书源调试。日志与辅助面板状态由 Compose 持有。
+ */
+class BookSourceDebugActivity : VMBaseActivity<ViewBinding, BookSourceDebugModel>() {
 
-    override val binding by viewBinding(ActivitySourceDebugBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<BookSourceDebugModel>()
 
-    private val adapter by lazy { BookSourceDebugAdapter(this) }
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
-    }
+    private val logs = mutableStateListOf<String>()
+    private var query by mutableStateOf("")
+    private var helpVisible by mutableStateOf(true)
+    private var isLoading by mutableStateOf(false)
+    private var checkKeyWordChipText by mutableStateOf("")
+    private var exploreChipText by mutableStateOf("")
+    private var exploreKinds: List<ExploreKind> = emptyList()
+
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
-        it?.let {
-            startSearch(it)
-        }
+        it?.let(::startSearch)
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.root.applyThemedFilletControlBackground()
-        initRecyclerView()
-        initSearchView()
+        checkKeyWordChipText = getString(R.string.my)
+        initComposeContent()
         viewModel.init(intent.getStringExtra("key")) {
-            initHelpView()
+            initHelpData()
         }
         viewModel.observe { state, msg ->
             lifecycleScope.launch {
-                adapter.addItem(msg)
+                if (isDestroyed || isFinishing) return@launch
+                logs.add(msg)
                 if (state == -1 || state == 1000) {
-                    binding.rotateLoading.gone()
+                    isLoading = false
                 }
             }
         }
     }
 
-    private fun initRecyclerView() {
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.applyNavigationBarPadding()
-        binding.rotateLoading.loadingColor = accentColor
+    override fun onDestroy() {
+        if (isFinishing) {
+            viewModel.observe(null)
+        }
+        super.onDestroy()
     }
 
-    private fun initSearchView() {
-        // 搜索栏在透明 TitleBar 内容区里，背后是主题壁纸
-        searchView.applyGlassDomain(GlassSamplingDomain.WALLPAPER)
-        searchView.onActionViewExpanded()
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.search_book_key)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                searchView.clearFocus()
-                openOrCloseHelp(false)
-                startSearch(query ?: appCtx.getString(R.string.my))
-                return true
+    private fun initComposeContent() {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                BookSourceDebugScreen(
+                    logs = logs,
+                    query = query,
+                    helpVisible = helpVisible,
+                    isLoading = isLoading,
+                    checkKeyWordChipText = checkKeyWordChipText,
+                    exploreChipText = exploreChipText,
+                    onQueryChange = { query = it },
+                    onFocusSearch = { helpVisible = true },
+                    onSubmitQuery = ::startSearch,
+                    onLongClickExploreChip = ::showExploreKindsDialog,
+                    onPrefixAutoComplete = ::prefixAutoComplete,
+                    onScanQr = { qrCodeResult.launch() },
+                    onShowSearchSrc = { showDialogFragment(TextDialog("html", viewModel.searchSrc)) },
+                    onShowBookSrc = { showDialogFragment(TextDialog("html", viewModel.bookSrc)) },
+                    onShowTocSrc = { showDialogFragment(TextDialog("html", viewModel.tocSrc)) },
+                    onShowContentSrc = { showDialogFragment(TextDialog("html", viewModel.contentSrc)) },
+                    onRefreshExplore = ::refreshExplore,
+                    onShowHelp = { showHelp("debugHelp") },
+                    onBack = ::finish
+                )
             }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                return false
-            }
-        })
-        searchView.setOnQueryTextFocusChangeListener { _, hasFocus ->
-            openOrCloseHelp(hasFocus)
         }
-        openOrCloseHelp(true)
     }
 
-    @SuppressLint("SetTextI18n")
-    private fun initHelpView() {
-        viewModel.bookSource?.ruleSearch?.checkKeyWord?.let {
-            if (it.isNotBlank()) {
-                binding.textMy.text = it
-            }
-        }
-        binding.textMy.onClick {
-            searchView.setQuery(binding.textMy.text, true)
-        }
-        binding.textXt.onClick {
-            searchView.setQuery(binding.textXt.text, true)
-        }
-        binding.textFx.onClick {
-            if (!binding.textFx.text.startsWith("ERROR:")) {
-                searchView.setQuery(binding.textFx.text, true)
-            }
-        }
-        binding.textInfo.onClick {
-            if (!searchView.query.isNullOrBlank()) {
-                searchView.setQuery(searchView.query, true)
-            }
-        }
-        binding.textToc.onClick {
-            prefixAutoComplete("++")
-        }
-        binding.textContent.onClick {
-            prefixAutoComplete("--")
+    private fun initHelpData() {
+        viewModel.bookSource?.ruleSearch?.checkKeyWord?.takeIf { it.isNotBlank() }?.let {
+            checkKeyWordChipText = it
         }
         initExploreKinds()
     }
 
-    @SuppressLint("SetTextI18n")
     private fun initExploreKinds() {
         lifecycleScope.launch {
-            val exploreKinds = viewModel.bookSource?.exploreKinds()?.filter {
+            val kinds = viewModel.bookSource?.exploreKinds()?.filter {
                 !it.url.isNullOrBlank()
+            } ?: return@launch
+            exploreKinds = kinds
+            val first = kinds.firstOrNull() ?: return@launch
+            exploreChipText = "${first.title}::${first.url}"
+            if (first.title.startsWith("ERROR:")) {
+                logs.add(appCtx.getString(R.string.ui_book_failed_load_discover_n, first.url))
+                helpVisible = false
             }
-            exploreKinds?.firstOrNull()?.let {
-                binding.textFx.text = "${it.title}::${it.url}"
-                if (it.title.startsWith("ERROR:")) {
-                    adapter.addItem(appCtx.getString(R.string.ui_book_failed_load_discover_n, it.url))
-                    openOrCloseHelp(false)
-                    searchView.clearFocus()
-                    return@launch
-                }
-            }
-            @Suppress("USELESS_ELVIS")
-            exploreKinds?.map { it.title ?: "" }?.let { exploreKindTitles ->
-                binding.textFx.onLongClick {
-                    showComposeChoiceListDialog(
-                        title = appCtx.getString(R.string.ui_book_select_discover),
-                        labels = exploreKindTitles
-                    ) { index ->
-                        val explore = exploreKinds[index]
-                        binding.textFx.text = "${explore.title}::${explore.url}"
-                        searchView.setQuery(binding.textFx.text, true)
-                    }
-                }
-            }
+        }
+    }
+
+    private fun showExploreKindsDialog() {
+        val kinds = exploreKinds
+        if (kinds.isEmpty()) return
+        @Suppress("USELESS_ELVIS")
+        val titles = kinds.map { it.title ?: "" }
+        showComposeChoiceListDialog(
+            title = appCtx.getString(R.string.ui_book_select_discover),
+            labels = titles
+        ) { index ->
+            val explore = kinds.getOrNull(index) ?: return@showComposeChoiceListDialog
+            exploreChipText = "${explore.title}::${explore.url}"
+            startSearch(exploreChipText)
         }
     }
 
     private fun prefixAutoComplete(prefix: String) {
-        val query = searchView.query
-        if (query.isNullOrBlank() || query.length <= 2) {
-            searchView.setQuery(prefix, false)
+        val current = query
+        if (current.isBlank() || current.length <= 2) {
+            query = prefix
+        } else if (!current.startsWith(prefix)) {
+            startSearch("$prefix$current")
         } else {
-            if (!query.startsWith(prefix)) {
-                searchView.setQuery("$prefix$query", true)
-            } else {
-                searchView.setQuery(query, true)
-            }
+            startSearch(current)
         }
     }
 
-    /**
-     * 打开关闭历史界面
-     */
-    private fun openOrCloseHelp(open: Boolean) {
-        if (open) {
-            binding.help.visibility = View.VISIBLE
-        } else {
-            binding.help.visibility = View.GONE
+    private fun refreshExplore() {
+        lifecycleScope.launch {
+            viewModel.bookSource?.clearExploreKindsCache()
+            exploreKinds = emptyList()
+            exploreChipText = ""
+            logs.clear()
+            helpVisible = true
+            initExploreKinds()
         }
     }
 
     private fun startSearch(key: String) {
-        adapter.clearItems()
+        query = key
+        helpVisible = false
+        logs.clear()
         viewModel.startDebug(key, {
-            binding.rotateLoading.visible()
+            isLoading = true
         }, {
+            isLoading = false
             toastOnUi(appCtx.getString(R.string.ui_main_no_source_obtained))
         })
     }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.book_source_debug, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_scan -> qrCodeResult.launch()
-            R.id.menu_search_src -> showDialogFragment(TextDialog("html", viewModel.searchSrc))
-            R.id.menu_book_src -> showDialogFragment(TextDialog("html", viewModel.bookSrc))
-            R.id.menu_toc_src -> showDialogFragment(TextDialog("html", viewModel.tocSrc))
-            R.id.menu_content_src -> showDialogFragment(TextDialog("html", viewModel.contentSrc))
-            R.id.menu_refresh_explore -> lifecycleScope.launch {
-                viewModel.bookSource?.clearExploreKindsCache()
-                adapter.clearItems()
-                openOrCloseHelp(true)
-                initExploreKinds()
-            }
-
-            R.id.menu_help -> showHelp("debugHelp")
-        }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
 }

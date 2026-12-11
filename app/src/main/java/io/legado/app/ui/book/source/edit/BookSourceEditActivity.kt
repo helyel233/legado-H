@@ -1,37 +1,31 @@
 package io.legado.app.ui.book.source.edit
 
+import android.app.Activity
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.ViewTreeObserver
-import android.widget.EditText
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.tabs.TabLayout
+import androidx.viewbinding.ViewBinding
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
-import io.legado.app.constant.BookSourceType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
-import io.legado.app.data.entities.rule.BookInfoRule
-import io.legado.app.data.entities.rule.ContentRule
-import io.legado.app.data.entities.rule.ExploreRule
-import io.legado.app.data.entities.rule.SearchRule
-import io.legado.app.data.entities.rule.TocRule
-import io.legado.app.databinding.ActivityBookSourceEditBinding
+import io.legado.app.data.entities.KeyboardAssist
+import io.legado.app.help.CacheManager
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
-import io.legado.app.lib.dialogs.SelectItem
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.glass.applyWallpaperGlassBackground
-import io.legado.app.utils.dpToPx
+import io.legado.app.help.source.SourceApiField
+import io.legado.app.help.source.SourceApiUsageScanner
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.source.debug.BookSourceDebugActivity
@@ -39,59 +33,60 @@ import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.qrcode.QrCodeResult
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.dialog.UrlOptionDialog
 import io.legado.app.ui.widget.dialog.VariableDialog
-import io.legado.app.ui.widget.keyboard.KeyboardToolPop
-import io.legado.app.ui.widget.recycler.NoChildScrollLinearLayoutManager
-import io.legado.app.ui.widget.text.EditEntity
+import io.legado.app.ui.widget.keyboard.KeyboardAssistsConfig
 import io.legado.app.utils.GSON
-import io.legado.app.utils.imeHeight
 import io.legado.app.utils.isContentScheme
-import io.legado.app.utils.launch
-import io.legado.app.utils.navigationBarHeight
-import io.legado.app.help.source.SourceApiField
-import io.legado.app.help.source.SourceApiUsageScanner
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setEdgeEffectColor
-import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.share
 import io.legado.app.utils.shareWithQr
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.views.bottomPadding
 import splitties.init.appCtx
 
+/**
+ * 书源编辑。表单状态收在 [BookSourceEditState]（纯数据 + 按字段撤销栈），
+ * 底部工具条直接复用 [io.legado.app.ui.widget.compose.ComposeKeyboardToolBar]。
+ */
 class BookSourceEditActivity :
-    VMBaseActivity<ActivityBookSourceEditBinding, BookSourceEditViewModel>(),
-    KeyboardToolPop.CallBack,
+    VMBaseActivity<ViewBinding, BookSourceEditViewModel>(),
     VariableDialog.Callback {
 
-    override val binding by viewBinding(ActivityBookSourceEditBinding::inflate)
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<BookSourceEditViewModel>()
 
-    private val adapter by lazy { BookSourceEditAdapter() }
-    private val sourceEntities: ArrayList<EditEntity> = ArrayList()
-    private val searchEntities: ArrayList<EditEntity> = ArrayList()
-    private val exploreEntities: ArrayList<EditEntity> = ArrayList()
-    private val infoEntities: ArrayList<EditEntity> = ArrayList()
-    private val tocEntities: ArrayList<EditEntity> = ArrayList()
-    private val contentEntities: ArrayList<EditEntity> = ArrayList()
+    private var state by mutableStateOf(BookSourceEditState())
+    private var baselineState: BookSourceEditState = state
+    private var assists by mutableStateOf<List<KeyboardAssist>>(emptyList())
+    private var autoCompleteState by mutableStateOf(false)
+    private var jumpRequest by mutableStateOf<JumpFieldRequest?>(null)
+    private var jumpNonce = 0L
+    private var fullEditFieldId: String? = null
+    private var fullEditCacheKey: String? = null
 
-    //    private val reviewEntities: ArrayList<EditEntity> = ArrayList()
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
         it ?: return@registerForActivityResult
         viewModel.importSource(it) { source ->
-            upSourceView(source)
+            fillFrom(source)
         }
     }
+
     private val selectDoc = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             if (uri.isContentScheme()) {
@@ -102,15 +97,52 @@ class BookSourceEditActivity :
         }
     }
 
-    private val softKeyboardTool by lazy {
-        KeyboardToolPop(this, lifecycleScope, binding.root, this)
+    private val textEditLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pendingId = fullEditFieldId
+        val sourceCacheKey = fullEditCacheKey
+        fullEditFieldId = null
+        fullEditCacheKey = null
+        val data = result.data
+        val returnedCacheKey = data?.getStringExtra("cacheKey")
+        try {
+            if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            val key = pendingId ?: state.focusedFieldKey
+            if (key == null) {
+                toastOnUi(R.string.focus_lost_on_textbox)
+                return@registerForActivityResult
+            }
+            val editedText = if (returnedCacheKey != null) {
+                CacheManager.getFromMemory(returnedCacheKey) as? String
+            } else {
+                data?.getStringExtra("text")
+            }
+            val cursor = data?.getIntExtra("cursorPosition", -1) ?: -1
+            if (editedText != null) {
+                val selection = if (cursor in 0..editedText.length) TextRange(cursor) else TextRange(editedText.length)
+                state = state.updateField(key, TextFieldValue(editedText, selection = selection))
+            } else if (cursor >= 0) {
+                val current = state.fields[key] ?: TextFieldValue("")
+                if (cursor in 0..current.text.length) {
+                    state = state.updateField(key, current.copy(selection = TextRange(cursor)))
+                }
+            }
+        } finally {
+            sourceCacheKey?.let(CacheManager::deleteMemory)
+            if (returnedCacheKey != null && returnedCacheKey != sourceCacheKey) {
+                CacheManager.deleteMemory(returnedCacheKey)
+            }
+        }
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        softKeyboardTool.attachToWindow(window)
-        initView()
+        autoCompleteState = viewModel.autoComplete
+        initComposeContent()
+        observeAssists()
         viewModel.initData(intent) {
-            upSourceView(viewModel.bookSource)
+            fillFrom(viewModel.bookSource)
+            baselineState = state
         }
     }
 
@@ -121,565 +153,185 @@ class BookSourceEditActivity :
         }
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.source_edit, menu)
-        return super.onCompatCreateOptionsMenu(menu)
+    private fun observeAssists() {
+        lifecycleScope.launch {
+            appDb.keyboardAssistsDao.flowByType(0).collectLatest { assists = it }
+        }
     }
 
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !getSource().loginUrl.isNullOrBlank()
-        menu.findItem(R.id.menu_auto_complete)?.isChecked = viewModel.autoComplete
-        return super.onMenuOpened(featureId, menu)
+    private fun fillFrom(source: BookSource?) {
+        state = BookSourceEditState.fromSource(source ?: BookSource())
     }
 
-    private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val view = window.decorView.findFocus()
-            if (view is EditText) {
-                result.data?.getStringExtra("text")?.let {
-                    view.setText(it)
-                }
-                result.data?.getIntExtra("cursorPosition", -1)?.takeIf { it in 0 ..< view.text.length }?.let {
-                    view.setSelection(it)
-                }
-            } else {
-                toastOnUi(R.string.focus_lost_on_textbox)
+    private fun initComposeContent() {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            LegadoComposeTheme {
+                val bookTypeLabels = resources.getStringArray(R.array.book_type)
+                BookSourceEditScreen(
+                    state = state,
+                    assists = assists,
+                    autoComplete = autoCompleteState,
+                    loginVisible = state.text(BookSourceEditState.TAB_BASE, "loginUrl").isNotBlank(),
+                    bookTypeLabel = bookTypeLabels.getOrElse(state.bookSourceType) {
+                        bookTypeLabels.first()
+                    },
+                    fieldMaxLines = AppConfig.sourceEditMaxLine,
+                    showKeyboardToolBar = state.focusedFieldKey != null,
+                    jumpRequest = jumpRequest,
+                    onJumpHandled = { jumpRequest = null },
+                    onStateChange = { state = it },
+                    onFullEdit = ::onFullEditClicked,
+                    onPickBookType = ::pickBookType,
+                    onMenuAction = ::onMenuAction,
+                    onShowHelpMenu = ::showHelpMenu,
+                    onBack = ::finish
+                )
             }
         }
     }
 
-    private fun onFullEditClicked() {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            val hint = findParentTextInputLayout(view)?.hint?.toString()
-            val currentText = view.text.toString()
-            val intent = Intent(this, CodeEditActivity::class.java).apply {
-                putExtra("text", currentText)
-                putExtra("title", hint)
-                putExtra("cursorPosition", view.selectionStart)
-            }
-            textEditLauncher.launch(intent)
-        }
-        else {
-            toastOnUi(R.string.please_focus_cursor_on_textbox)
+    private fun pickBookType() {
+        val labels = resources.getStringArray(R.array.book_type)
+        showComposeChoiceListDialog(
+            title = getString(R.string.book_type),
+            labels = labels.toList(),
+            selectedIndex = state.bookSourceType
+        ) { index ->
+            state = state.copy(bookSourceType = index)
         }
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_fullscreen_edit -> onFullEditClicked()
-
-            R.id.menu_save -> viewModel.save(getSource()) {
-                setResult(RESULT_OK, Intent().putExtra("origin", it.bookSourceUrl))
-                finish()
-            }
-
-            R.id.menu_debug_source -> viewModel.save(getSource()) { source ->
-                startActivity<BookSourceDebugActivity> {
-                    putExtra("key", source.bookSourceUrl)
-                }
-            }
-
-            R.id.menu_clear_cookie -> viewModel.clearCookie(getSource().bookSourceUrl)
-            R.id.menu_auto_complete -> viewModel.autoComplete = !viewModel.autoComplete
-            R.id.menu_copy_source -> sendToClip(GSON.toJson(getSource()))
-            R.id.menu_paste_source -> viewModel.pasteSource { upSourceView(it) }
-            R.id.menu_qr_code_camera -> qrCodeResult.launch()
-            R.id.menu_share_str -> share(GSON.toJson(getSource()))
-            R.id.menu_share_qr -> shareWithQr(
-                GSON.toJson(getSource()),
-                getString(R.string.share_book_source),
-                ErrorCorrectionLevel.L
-            )
-
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            R.id.menu_help -> showHelp("ruleHelp")
-            R.id.menu_login -> viewModel.save(getSource()) { source ->
-                startActivity<SourceLoginActivity> {
-                    putExtra("type", "bookSource")
-                    putExtra("key", source.bookSourceUrl)
-                }
-            }
-
-            R.id.menu_set_source_variable -> setSourceVariable()
-            R.id.menu_source_api -> showSourceApiUsage()
-            R.id.menu_search -> viewModel.save(getSource()) { source ->
-                SearchActivity.start(this, source)
-            }
-
+    private fun currentSourceOrNull(): BookSource? = runCatching {
+        state.toBookSource(viewModel.bookSource ?: BookSource()) { rule, preRule, type ->
+            viewModel.ruleComplete(rule, preRule, type)
         }
-        return super.onCompatOptionsItemSelected(item)
-    }
+    }.onFailure {
+        toastOnUi(it.localizedMessage ?: "Error")
+    }.getOrNull()
 
-    private fun initView() {
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_base)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_search)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_find)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_info)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_toc)
-        })
-        binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            setText(R.string.source_tab_content)
-        })
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        if (adapter.editEntityMaxLine < 999) {
-            binding.recyclerView.layoutManager = NoChildScrollLinearLayoutManager(this) //启用后会阻止RecyclerView跟随光标滚动,行数少时,用的TextView跟随
-        }
-        binding.recyclerView.adapter = adapter
-        val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus is EditText) {
-                newFocus.postDelayed({
-                    if (!isDestroyed && !isFinishing) {
-                        sendText("")
-                    }
-                }, 120)
+    private fun onFullEditClicked(fieldId: String) {
+        fullEditFieldId = fieldId
+        state = state.focus(fieldId)
+        val value = state.fields[fieldId] ?: TextFieldValue("")
+        val spec = bookSourceFieldSpecs.firstOrNull { it.id == fieldId }
+        val title = spec?.literalLabel ?: spec?.labelRes?.let(::getString)
+        val useCache = value.text.toByteArray(Charsets.UTF_8).size > 100_000
+        val cacheKey = if (useCache) {
+            "book_source_editor_${System.nanoTime()}".also {
+                CacheManager.putMemory(it, value.text)
             }
-        }
-        globalFocusChangeListener = focusListener
-        binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
-        applyTabLayoutGlass()
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                setEditEntities(tab?.position)
-            }
-        })
-        binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
-            val navigationBarHeight = windowInsets.navigationBarHeight
-            val imeHeight = windowInsets.imeHeight
-            view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
-            softKeyboardTool.initialPadding = imeHeight
-            windowInsets
-        }
-    }
-
-    /**
-     * 编辑页的栏目栏是通栏 bar（贴边、不带圆角），与顶栏一样浮在壁纸上。
-     * 复用 [applyWallpaperGlassBackground] 的壁纸域玻璃管线：玻璃档拿到玻璃层
-     * （自带主题包「边框线色」描边），solid / 无壁纸 / 墨水屏 / 低内存回退到
-     * 「原背景色 + 1dp 主题描边」。签名去重，切档 / 开关背景图后 onResume 重铺。
-     */
-    private fun applyTabLayoutGlass() {
-        binding.tabLayout.applyWallpaperGlassBackground(cornerRadiusPx = 0f) {
-            UiCorner.opaqueRoundedStroke(
-                backgroundColor,
-                0f,
-                1.dpToPx(),
-                UiCorner.borderLineColor(this)
-            )
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        applyTabLayoutGlass()
-    }
-
-    override fun finish() {
-        val source = getSource()
-        if (!source.equal(viewModel.bookSource ?: BookSource())) {
-            showComposeConfirmDialog(
-                title = getString(R.string.exit),
-                message = getString(R.string.exit_no_save),
-                positiveText = getString(R.string.yes),
-                negativeText = getString(R.string.no),
-                onPositive = {},
-                onNegative = {
-                    super.finish()
-                }
-            )
         } else {
-            super.finish()
+            null
         }
-    }
-
-    private var globalFocusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
-
-    override fun onDestroy() {
-        globalFocusChangeListener?.let {
-            binding.recyclerView.viewTreeObserver.removeOnGlobalFocusChangeListener(it)
-        }
-        globalFocusChangeListener = null
-        super.onDestroy()
-        softKeyboardTool.dismiss()
-    }
-
-    private fun setEditEntities(tabPosition: Int?) {
-        adapter.editEntities = when (tabPosition) {
-            1 -> searchEntities
-            2 -> exploreEntities
-            3 -> infoEntities
-            4 -> tocEntities
-            5 -> contentEntities
-//            6 -> reviewEntities
-            else -> sourceEntities
-        }
-        binding.recyclerView.scrollToPosition(0)
-        window.decorView.rootView.clearFocus()
-    }
-
-    private fun upSourceView(bookSource: BookSource?) {
-        val bs = bookSource ?: BookSource()
-        bs.let {
-            binding.cbIsEnable.isChecked = it.enabled
-            binding.cbIsEnableExplore.isChecked = it.enabledExplore
-            binding.cbIsEnableCookie.isChecked = it.enabledCookieJar ?: false
-            binding.spType.setSelection(
-                when (it.bookSourceType) {
-                    BookSourceType.video -> 4
-                    BookSourceType.file -> 3
-                    BookSourceType.image -> 2
-                    BookSourceType.audio -> 1
-                    else -> 0
+        fullEditCacheKey = cacheKey
+        textEditLauncher.launch(
+            Intent(this, CodeEditActivity::class.java).apply {
+                if (cacheKey != null) {
+                    putExtra("cacheKey", cacheKey)
+                    putExtra("writable", true)
+                } else {
+                    putExtra("text", value.text)
                 }
-            )
-            binding.cbIsEventListener.isChecked = it.eventListener
-            binding.cbIsCustomButton.isChecked = it.customButton
-        }
-        // 基本信息
-        sourceEntities.clear()
-        sourceEntities.apply {
-            add(EditEntity("bookSourceUrl", bs.bookSourceUrl, R.string.source_url))
-            add(EditEntity("bookSourceName", bs.bookSourceName, R.string.source_name))
-            add(EditEntity("snapshotProtocol", bs.ruleReview?.snapshotProtocol, R.string.review_download_protocol))
-            add(EditEntity("bookSourceGroup", bs.bookSourceGroup, R.string.source_group))
-            add(EditEntity("bookSourceComment", bs.bookSourceComment, R.string.comment))
-            add(EditEntity("loginUrl", bs.loginUrl, R.string.login_url))
-            add(EditEntity("loginUi", bs.loginUi, R.string.login_ui))
-            add(EditEntity("loginCheckJs", bs.loginCheckJs, R.string.login_check_js))
-            add(EditEntity("coverDecodeJs", bs.coverDecodeJs, R.string.cover_decode_js))
-            add(EditEntity("bookUrlPattern", bs.bookUrlPattern, R.string.book_url_pattern))
-            add(EditEntity("header", bs.header, R.string.source_http_header))
-            add(EditEntity("variableComment", bs.variableComment, R.string.variable_comment))
-            add(EditEntity("concurrentRate", bs.concurrentRate, R.string.concurrent_rate))
-            add(EditEntity("jsLib", bs.jsLib, "jsLib"))
-        }
-        // 搜索
-        val sr = bs.getSearchRule()
-        searchEntities.clear()
-        searchEntities.apply {
-            add(EditEntity("searchUrl", bs.searchUrl, R.string.r_search_url))
-            add(EditEntity("checkKeyWord", sr.checkKeyWord, R.string.check_key_word))
-            add(EditEntity("bookList", sr.bookList, R.string.r_book_list))
-            add(EditEntity("name", sr.name, R.string.r_book_name))
-            add(EditEntity("author", sr.author, R.string.r_author))
-            add(EditEntity("kind", sr.kind, R.string.rule_book_kind))
-            add(EditEntity("wordCount", sr.wordCount, R.string.rule_word_count))
-            add(EditEntity("lastChapter", sr.lastChapter, R.string.rule_last_chapter))
-            add(EditEntity("intro", sr.intro, R.string.rule_book_intro))
-            add(EditEntity("coverUrl", sr.coverUrl, R.string.rule_cover_url))
-            add(EditEntity("bookUrl", sr.bookUrl, R.string.r_book_url))
-        }
-        // 发现
-        val er = bs.getExploreRule()
-        exploreEntities.clear()
-        exploreEntities.apply {
-            add(EditEntity("exploreUrl", bs.exploreUrl, R.string.r_find_url))
-            add(EditEntity("bookList", er.bookList, R.string.r_book_list))
-            add(EditEntity("name", er.name, R.string.r_book_name))
-            add(EditEntity("author", er.author, R.string.r_author))
-            add(EditEntity("kind", er.kind, R.string.rule_book_kind))
-            add(EditEntity("wordCount", er.wordCount, R.string.rule_word_count))
-            add(EditEntity("lastChapter", er.lastChapter, R.string.rule_last_chapter))
-            add(EditEntity("intro", er.intro, R.string.rule_book_intro))
-            add(EditEntity("coverUrl", er.coverUrl, R.string.rule_cover_url))
-            add(EditEntity("bookUrl", er.bookUrl, R.string.r_book_url))
-        }
-        // 详情页
-        val ir = bs.getBookInfoRule()
-        infoEntities.clear()
-        infoEntities.apply {
-            add(EditEntity("init", ir.init, R.string.rule_book_info_init))
-            add(EditEntity("name", ir.name, R.string.r_book_name))
-            add(EditEntity("author", ir.author, R.string.r_author))
-            add(EditEntity("kind", ir.kind, R.string.rule_book_kind))
-            add(EditEntity("wordCount", ir.wordCount, R.string.rule_word_count))
-            add(EditEntity("lastChapter", ir.lastChapter, R.string.rule_last_chapter))
-            add(EditEntity("intro", ir.intro, R.string.rule_book_intro))
-            add(EditEntity("coverUrl", ir.coverUrl, R.string.rule_cover_url))
-            add(EditEntity("tocUrl", ir.tocUrl, R.string.rule_toc_url))
-            add(EditEntity("canReName", ir.canReName, R.string.rule_can_re_name))
-            add(EditEntity("downloadUrls", ir.downloadUrls, R.string.download_url_rule))
-        }
-        // 目录页
-        val tr = bs.getTocRule()
-        tocEntities.clear()
-        tocEntities.apply {
-            add(EditEntity("preUpdateJs", tr.preUpdateJs, R.string.pre_update_js))
-            add(EditEntity("chapterList", tr.chapterList, R.string.rule_chapter_list))
-            add(EditEntity("chapterName", tr.chapterName, R.string.rule_chapter_name))
-            add(EditEntity("chapterUrl", tr.chapterUrl, R.string.rule_chapter_url))
-            add(EditEntity("formatJs", tr.formatJs, R.string.format_js_rule))
-            add(EditEntity("isVolume", tr.isVolume, R.string.rule_is_volume))
-            add(EditEntity("updateTime", tr.updateTime, R.string.rule_update_time))
-            add(EditEntity("isVip", tr.isVip, R.string.rule_is_vip))
-            add(EditEntity("isPay", tr.isPay, R.string.rule_is_pay))
-            add(EditEntity("nextTocUrl", tr.nextTocUrl, R.string.rule_next_toc_url))
-        }
-        // 正文页
-        val cr = bs.getContentRule()
-        contentEntities.clear()
-        contentEntities.apply {
-            add(EditEntity("content", cr.content, R.string.rule_book_content))
-            add(EditEntity("nextContentUrl", cr.nextContentUrl, R.string.rule_next_content))
-            add(EditEntity("subContent", cr.subContent, R.string.rule_sub_content))
-            add(EditEntity("replaceRegex", cr.replaceRegex, R.string.rule_replace_regex))
-            add(EditEntity("title", cr.title, R.string.rule_chapter_name))
-            add(EditEntity("sourceRegex", cr.sourceRegex, R.string.rule_source_regex))
-            add(EditEntity("imageStyle", cr.imageStyle, R.string.rule_image_style))
-            add(EditEntity("imageDecode", cr.imageDecode, R.string.rule_image_decode))
-            add(EditEntity("webJs", cr.webJs, R.string.rule_web_js))
-            add(EditEntity("payAction", cr.payAction, R.string.rule_pay_action))
-            add(EditEntity("callBackJs", cr.callBackJs, R.string.rule_call_back))
-        }
-        // 段评
-//        val rr = bs.getReviewRule()
-//        reviewEntities.clear()
-//        reviewEntities.apply {
-//            add(EditEntity("reviewUrl", rr.reviewUrl, R.string.rule_review_url))
-//            add(EditEntity("avatarRule", rr.avatarRule, R.string.rule_avatar))
-//            add(EditEntity("contentRule", rr.contentRule, R.string.rule_review_content))
-//            add(EditEntity("postTimeRule", rr.postTimeRule, R.string.rule_post_time))
-//            add(EditEntity("reviewQuoteUrl", rr.reviewQuoteUrl, R.string.rule_review_quote))
-//            add(EditEntity("voteUpUrl", rr.voteUpUrl, R.string.review_vote_up))
-//            add(EditEntity("voteDownUrl", rr.voteDownUrl, R.string.review_vote_down))
-//            add(EditEntity("postReviewUrl", rr.postReviewUrl, R.string.post_review_url))
-//            add(EditEntity("postQuoteUrl", rr.postQuoteUrl, R.string.post_quote_url))
-//            add(EditEntity("deleteUrl", rr.deleteUrl, R.string.delete_review_url))
-//        }
-        binding.tabLayout.selectTab(binding.tabLayout.getTabAt(0))
-        setEditEntities(0)
+                putExtra("title", title)
+                putExtra("cursorPosition", value.selection.min)
+            }
+        )
     }
 
-    private fun getSource(): BookSource {
-        val source = viewModel.bookSource?.copy() ?: BookSource()
-        source.enabled = binding.cbIsEnable.isChecked
-        source.enabledExplore = binding.cbIsEnableExplore.isChecked
-        source.enabledCookieJar = binding.cbIsEnableCookie.isChecked
-        source.bookSourceType = when (binding.spType.selectedItemPosition) {
-            4 -> BookSourceType.video
-            3 -> BookSourceType.file
-            2 -> BookSourceType.image
-            1 -> BookSourceType.audio
-            else -> BookSourceType.default
-        }
-        source.eventListener = binding.cbIsEventListener.isChecked
-        source.customButton = binding.cbIsCustomButton.isChecked
-        val searchRule = SearchRule()
-        val exploreRule = ExploreRule()
-        val bookInfoRule = BookInfoRule()
-        val tocRule = TocRule()
-        val contentRule = ContentRule()
-//        val reviewRule = ReviewRule()
-        sourceEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "bookSourceUrl" -> source.bookSourceUrl = it.value ?: ""
-                "bookSourceName" -> source.bookSourceName = it.value ?: ""
-                "snapshotProtocol" -> {
-                    val protocol = it.value?.trim().orEmpty()
-                    require(protocol.isEmpty() || protocol == "idea_comment") { "未知评论数据协议：$protocol" }
-                    source.ruleReview = (source.ruleReview
-                        ?: io.legado.app.data.entities.rule.ReviewRule()).copy(snapshotProtocol = protocol)
+    private fun onMenuAction(action: String) {
+        when (action) {
+            BookSourceEditAction.FULL_EDIT -> {
+                val key = state.focusedFieldKey
+                if (key != null) {
+                    onFullEditClicked(key)
+                } else {
+                    toastOnUi(R.string.please_focus_cursor_on_textbox)
                 }
-                "bookSourceGroup" -> source.bookSourceGroup = it.value
-                "loginUrl" -> source.loginUrl = it.value
-                "loginUi" -> source.loginUi = it.value
-                "loginCheckJs" -> source.loginCheckJs = it.value
-                "coverDecodeJs" -> source.coverDecodeJs = it.value
-                "bookUrlPattern" -> source.bookUrlPattern = it.value
-                "header" -> source.header = it.value
-                "bookSourceComment" -> source.bookSourceComment = it.value
-                "concurrentRate" -> source.concurrentRate = it.value
-                "variableComment" -> source.variableComment = it.value
-                "jsLib" -> source.jsLib = it.value
             }
-        }
-        searchEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "searchUrl" -> source.searchUrl = it.value
-                "checkKeyWord" -> searchRule.checkKeyWord = it.value
-                "bookList" -> searchRule.bookList = it.value
-                "name" -> searchRule.name =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
 
-                "author" -> searchRule.author =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-                "kind" -> searchRule.kind =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-                "intro" -> searchRule.intro =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-//                "updateTime" -> searchRule.updateTime =
-//                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-                "wordCount" -> searchRule.wordCount =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-                "lastChapter" -> searchRule.lastChapter =
-                    viewModel.ruleComplete(it.value, searchRule.bookList)
-
-                "coverUrl" -> searchRule.coverUrl =
-                    viewModel.ruleComplete(it.value, searchRule.bookList, 3)
-
-                "bookUrl" -> searchRule.bookUrl =
-                    viewModel.ruleComplete(it.value, searchRule.bookList, 2)
+            BookSourceEditAction.SAVE -> {
+                val edited = currentSourceOrNull() ?: return
+                viewModel.save(edited) {
+                    baselineState = state
+                    setResult(RESULT_OK, Intent().putExtra("origin", it.bookSourceUrl))
+                    finish()
+                }
             }
-        }
-        exploreEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "exploreUrl" -> source.exploreUrl = it.value
-                "bookList" -> exploreRule.bookList = it.value
-                "name" -> exploreRule.name =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
 
-                "author" -> exploreRule.author =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-                "kind" -> exploreRule.kind =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-                "intro" -> exploreRule.intro =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-//                "updateTime" -> exploreRule.updateTime =
-//                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-                "wordCount" -> exploreRule.wordCount =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-                "lastChapter" -> exploreRule.lastChapter =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList)
-
-                "coverUrl" -> exploreRule.coverUrl =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList, 3)
-
-                "bookUrl" -> exploreRule.bookUrl =
-                    viewModel.ruleComplete(it.value, exploreRule.bookList, 2)
+            BookSourceEditAction.DEBUG -> {
+                val edited = currentSourceOrNull() ?: return
+                viewModel.save(edited) { source ->
+                    baselineState = state
+                    startActivity<BookSourceDebugActivity> {
+                        putExtra("key", source.bookSourceUrl)
+                    }
+                }
             }
-        }
-        infoEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "init" -> bookInfoRule.init = it.value
-                "name" -> bookInfoRule.name = viewModel.ruleComplete(it.value, bookInfoRule.init)
-                "author" -> bookInfoRule.author =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
 
-                "kind" -> bookInfoRule.kind =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
-
-                "intro" -> bookInfoRule.intro =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
-
-//                "updateTime" -> bookInfoRule.updateTime =
-//                    viewModel.ruleComplete(it.value, bookInfoRule.init)
-
-                "wordCount" -> bookInfoRule.wordCount =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
-
-                "lastChapter" -> bookInfoRule.lastChapter =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
-
-                "coverUrl" -> bookInfoRule.coverUrl =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init, 3)
-
-                "tocUrl" -> bookInfoRule.tocUrl =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init, 2)
-
-                "canReName" -> bookInfoRule.canReName = it.value
-                "downloadUrls" -> bookInfoRule.downloadUrls =
-                    viewModel.ruleComplete(it.value, bookInfoRule.init)
+            BookSourceEditAction.LOGIN -> {
+                val edited = currentSourceOrNull() ?: return
+                viewModel.save(edited) { source ->
+                    baselineState = state
+                    startActivity<SourceLoginActivity> {
+                        putExtra("type", "bookSource")
+                        putExtra("key", source.bookSourceUrl)
+                    }
+                }
             }
-        }
-        tocEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "preUpdateJs" -> tocRule.preUpdateJs = it.value
-                "chapterList" -> tocRule.chapterList = it.value
-                "chapterName" -> tocRule.chapterName =
-                    viewModel.ruleComplete(it.value, tocRule.chapterList)
 
-                "chapterUrl" -> tocRule.chapterUrl =
-                    viewModel.ruleComplete(it.value, tocRule.chapterList, 2)
-
-                "formatJs" -> tocRule.formatJs = it.value
-                "isVolume" -> tocRule.isVolume = it.value
-                "updateTime" -> tocRule.updateTime = it.value
-                "isVip" -> tocRule.isVip = it.value
-                "isPay" -> tocRule.isPay = it.value
-                "nextTocUrl" -> tocRule.nextTocUrl =
-                    viewModel.ruleComplete(it.value, tocRule.chapterList, 2)
+            BookSourceEditAction.SEARCH -> {
+                val edited = currentSourceOrNull() ?: return
+                viewModel.save(edited) { source ->
+                    baselineState = state
+                    SearchActivity.start(this, source)
+                }
             }
-        }
-        contentEntities.forEach {
-            it.value = it.value?.takeIf { s -> s.isNotBlank() }
-            when (it.key) {
-                "content" -> contentRule.content = viewModel.ruleComplete(it.value)
-                "nextContentUrl" -> contentRule.nextContentUrl =
-                    viewModel.ruleComplete(it.value, type = 2)
-                "subContent" -> contentRule.subContent = viewModel.ruleComplete(it.value)
-                "title" -> contentRule.title = viewModel.ruleComplete(it.value)
 
-                "webJs" -> contentRule.webJs = it.value
-                "sourceRegex" -> contentRule.sourceRegex = it.value
-                "replaceRegex" -> contentRule.replaceRegex = it.value
-                "imageStyle" -> contentRule.imageStyle = it.value
-                "imageDecode" -> contentRule.imageDecode = it.value
-                "payAction" -> contentRule.payAction = it.value
-                "callBackJs" -> contentRule.callBackJs = it.value
+            BookSourceEditAction.SOURCE_API -> showSourceApiUsage()
+
+            BookSourceEditAction.CLEAR_COOKIE -> {
+                val url = state.text(BookSourceEditState.TAB_BASE, "bookSourceUrl")
+                viewModel.clearCookie(url)
             }
+
+            BookSourceEditAction.AUTO_COMPLETE -> {
+                val next = !autoCompleteState
+                viewModel.autoComplete = next
+                autoCompleteState = next
+            }
+
+            BookSourceEditAction.COPY -> {
+                val edited = currentSourceOrNull() ?: return
+                sendToClip(GSON.toJson(edited))
+            }
+
+            BookSourceEditAction.PASTE -> viewModel.pasteSource { fillFrom(it) }
+
+            BookSourceEditAction.SET_VARIABLE -> setSourceVariable()
+
+            BookSourceEditAction.QR_IMPORT -> qrCodeResult.launch(null)
+
+            BookSourceEditAction.SHARE_QR -> {
+                val edited = currentSourceOrNull() ?: return
+                shareWithQr(
+                    GSON.toJson(edited),
+                    getString(R.string.share_book_source),
+                    ErrorCorrectionLevel.L
+                )
+            }
+
+            BookSourceEditAction.SHARE_STR -> {
+                val edited = currentSourceOrNull() ?: return
+                share(GSON.toJson(edited))
+            }
+
+            BookSourceEditAction.LOG -> showDialogFragment<AppLogDialog>()
+
+            BookSourceEditAction.HELP -> showHelp("ruleHelp")
         }
-//        reviewEntities.forEach {
-//            when (it.key) {
-//                "reviewUrl" -> reviewRule.reviewUrl = it.value
-//                "avatarRule" -> reviewRule.avatarRule =
-//                    viewModel.ruleComplete(it.value, reviewRule.reviewUrl, 3)
-//
-//                "contentRule" -> reviewRule.contentRule =
-//                    viewModel.ruleComplete(it.value, reviewRule.reviewUrl)
-//
-//                "postTimeRule" -> reviewRule.postTimeRule =
-//                    viewModel.ruleComplete(it.value, reviewRule.reviewUrl)
-//
-//                "reviewQuoteUrl" -> reviewRule.reviewQuoteUrl =
-//                    viewModel.ruleComplete(it.value, reviewRule.reviewUrl, 2)
-//
-//                "voteUpUrl" -> reviewRule.voteUpUrl = it.value
-//                "voteDownUrl" -> reviewRule.voteDownUrl = it.value
-//                "postReviewUrl" -> reviewRule.postReviewUrl = it.value
-//                "postQuoteUrl" -> reviewRule.postQuoteUrl = it.value
-//                "deleteUrl" -> reviewRule.deleteUrl = it.value
-//            }
-//        }
-        source.ruleSearch = searchRule
-        source.ruleExplore = exploreRule
-        source.ruleBookInfo = bookInfoRule
-        source.ruleToc = tocRule
-        source.ruleContent = contentRule
-//        source.ruleReview = reviewRule
-        return source
     }
 
     private fun showSourceApiUsage() {
@@ -705,131 +357,27 @@ class BookSourceEditActivity :
             getString(R.string.source_tab_toc),
             getString(R.string.source_tab_content)
         )
-        val entityLists = listOf(
-            sourceEntities, searchEntities, exploreEntities,
-            infoEntities, tocEntities, contentEntities
-        )
-        return entityLists.flatMapIndexed { index, entities ->
-            entities.map { SourceApiField(index, tabNames[index], it.key, it.value) }
+        return bookSourceFieldSpecs.map { spec ->
+            SourceApiField(
+                tabIndex = spec.tab,
+                tabName = tabNames[spec.tab],
+                key = spec.rawKey,
+                value = state.text(spec.id).takeIf { it.isNotBlank() }
+            )
         }
     }
 
     private fun jumpToField(tabIndex: Int, fieldKey: String) {
         if (tabIndex !in 0..5) return
-        binding.tabLayout.getTabAt(tabIndex)?.select()
-        setEditEntities(tabIndex)
-        val index = adapter.editEntities.indexOfFirst { it.key == fieldKey }
-        if (index < 0) return
-        binding.recyclerView.post {
-            binding.recyclerView.scrollToPosition(index)
-            binding.recyclerView.postDelayed({
-                val holder = binding.recyclerView.findViewHolderForAdapterPosition(index)
-                holder?.itemView?.findViewById<EditText>(R.id.editText)?.requestFocus()
-            }, 200)
-        }
-    }
-
-    private fun alertGroups() {
-        lifecycleScope.launch {
-            val groups = withContext(IO) {
-                appDb.bookSourceDao.allGroups()
-            }
-            showComposeChoiceListDialog(
-                title = getString(R.string.ui_book_insert_group),
-                labels = groups
-            ) { index ->
-                sendText(groups[index])
-            }
-        }
-    }
-
-    override fun helpActions(): List<SelectItem<String>> {
-        val helpActions = arrayListOf(
-            SelectItem(appCtx.getString(R.string.ui_main_insert_url_parameter), "urlOption"),
-            SelectItem(appCtx.getString(R.string.ui_book_book_source_guide), "ruleHelp"),
-            SelectItem(appCtx.getString(R.string.ui_main_js_guide), "jsHelp"),
-            SelectItem(appCtx.getString(R.string.ui_main_regex_guide), "regexHelp"),
-        )
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            when (view.getTag(R.id.tag)) {
-                "bookSourceGroup" -> {
-                    helpActions.add(
-                        SelectItem(appCtx.getString(R.string.ui_book_insert_group), "addGroup")
-                    )
-                }
-
-                else -> {
-                    helpActions.add(
-                        SelectItem(appCtx.getString(R.string.select_file), "selectFile")
-                    )
-                }
-            }
-        }
-        return helpActions
-    }
-
-    override fun onHelpActionSelect(action: String) {
-        when (action) {
-            "addGroup" -> alertGroups()
-            "urlOption" -> UrlOptionDialog.show(this) { sendText(it) }
-            "ruleHelp" -> showHelp("ruleHelp")
-            "jsHelp" -> showHelp("jsHelp")
-            "regexHelp" -> showHelp("regexHelp")
-            "selectFile" -> selectDoc.launch {
-                mode = HandleFileContract.FILE
-            }
-        }
-    }
-
-    override fun sendText(text: String) {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            var start = view.selectionStart
-            var end = view.selectionEnd
-            if (start > end) {
-                val temp = start
-                start = end
-                end = temp
-            }
-            if (text.isNotEmpty()) {
-                val edit = view.editableText//获取EditText的文字
-                if (start < 0 || start >= edit.length) {
-                    edit.append(text)
-                } else {
-                    edit.replace(start, end, text)//光标所在位置插入文字
-                }
-            }
-            if (adapter.editEntityMaxLine >= 999) {
-                view.post {
-                    val editTextLocation = IntArray(2)
-                    view.getLocationOnScreen(editTextLocation)
-                    val recyclerViewLocation = IntArray(2)
-                    binding.recyclerView.getLocationOnScreen(recyclerViewLocation)
-                    val layout = view.layout
-                    if (layout != null) {
-                        val line = layout.getLineForOffset(end)
-                        val cursorYInEditText = layout.getLineTop(line)
-                        // 光标相对于屏幕的位置
-                        val cursorYOnScreen = editTextLocation[1] + cursorYInEditText
-                        // 光标相对于RecyclerView的位置
-                        val cursorYInRecyclerView = cursorYOnScreen - recyclerViewLocation[1]
-                        val recyclerViewBottom = binding.recyclerView.height - 120 //考虑键盘的经验值
-                        // 如果光标不在可见范围内，则滚动到光标位置
-                        if (cursorYInRecyclerView !in 0..recyclerViewBottom) {
-                            val scrollDistance = cursorYInRecyclerView - recyclerViewBottom / 3
-                            if (scrollDistance > 0 && binding.recyclerView.canScrollVertically(1) || scrollDistance < 0 && binding.recyclerView.canScrollVertically(-1)) {
-                                binding.recyclerView.smoothScrollBy(0, scrollDistance)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        val targetId = BookSourceEditState.fieldId(tabIndex, fieldKey)
+        if (bookSourceFieldSpecs.none { it.id == targetId }) return
+        state = state.selectTab(tabIndex).focus(targetId)
+        jumpRequest = JumpFieldRequest(++jumpNonce, tabIndex, targetId)
     }
 
     private fun setSourceVariable() {
-        viewModel.save(getSource()) { source ->
+        val edited = currentSourceOrNull() ?: return
+        viewModel.save(edited) { source ->
             lifecycleScope.launch {
                 val comment =
                     source.getDisplayVariableComment(appCtx.getString(R.string.ui_main_source_variables_can_be_read))
@@ -850,20 +398,94 @@ class BookSourceEditActivity :
         viewModel.bookSource?.setVariable(variable)
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onUndoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.undo)
+    private fun showHelpMenu() {
+        val items = mutableListOf(
+            getString(R.string.assists_key_config) to "keyConfig",
+            appCtx.getString(R.string.ui_main_insert_url_parameter) to "urlOption",
+            appCtx.getString(R.string.ui_book_book_source_guide) to "ruleHelp",
+            appCtx.getString(R.string.ui_main_js_guide) to "jsHelp",
+            appCtx.getString(R.string.ui_main_regex_guide) to "regexHelp",
+        )
+        when (state.focusedFieldKey) {
+            BookSourceEditState.fieldId(BookSourceEditState.TAB_BASE, "bookSourceGroup") -> {
+                items += appCtx.getString(R.string.ui_book_insert_group) to "addGroup"
+            }
+
+            null -> Unit
+
+            else -> {
+                items += appCtx.getString(R.string.select_file) to "selectFile"
+            }
+        }
+        showComposeChoiceListDialog(
+            title = getString(R.string.help),
+            labels = items.map { it.first }
+        ) { index ->
+            items.getOrNull(index)?.second?.let(::onHelpActionSelect)
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onRedoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.redo)
+    private fun onHelpActionSelect(action: String) {
+        when (action) {
+            "keyConfig" -> showDialogFragment(KeyboardAssistsConfig())
+            "addGroup" -> alertGroups()
+            "urlOption" -> UrlOptionDialog.show(this) { sendText(it) }
+            "ruleHelp" -> showHelp("ruleHelp")
+            "jsHelp" -> showHelp("jsHelp")
+            "regexHelp" -> showHelp("regexHelp")
+            "selectFile" -> selectDoc.launch {
+                mode = HandleFileContract.FILE
+            }
         }
     }
 
+    private fun alertGroups() {
+        lifecycleScope.launch {
+            val groups = withContext(IO) {
+                appDb.bookSourceDao.allGroups()
+            }
+            showComposeChoiceListDialog(
+                title = getString(R.string.ui_book_insert_group),
+                labels = groups
+            ) { index ->
+                groups.getOrNull(index)?.let(::sendText)
+            }
+        }
+    }
+
+    private fun sendText(text: String) {
+        val key = state.focusedFieldKey ?: return
+        if (text.isEmpty()) return
+        state = state.insertTextAtFocus(key, text)
+    }
+
+    override fun finish() {
+        val dirty = runCatching {
+            val base = viewModel.bookSource ?: BookSource()
+            val edited = state.toBookSource(base) { rule, preRule, type ->
+                viewModel.ruleComplete(rule, preRule, type)
+            }
+            val baseline = baselineState.toBookSource(base) { rule, preRule, type ->
+                viewModel.ruleComplete(rule, preRule, type)
+            }
+            !edited.equal(baseline) ||
+                edited.eventListener != baseline.eventListener ||
+                edited.customButton != baseline.customButton ||
+                edited.ruleReview?.snapshotProtocol.orEmpty() != baseline.ruleReview?.snapshotProtocol.orEmpty()
+        }.getOrDefault(true)
+        if (dirty) {
+            showComposeConfirmDialog(
+                title = getString(R.string.exit),
+                message = getString(R.string.exit_no_save),
+                positiveText = getString(R.string.yes),
+                negativeText = getString(R.string.no),
+                onPositive = {},
+                onNegative = {
+                    super.finish()
+                }
+            )
+        } else {
+            super.finish()
+        }
+    }
 }

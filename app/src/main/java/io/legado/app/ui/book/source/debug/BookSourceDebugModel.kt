@@ -4,6 +4,7 @@ import android.app.Application
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
+import io.legado.app.exception.NoStackTraceException
 import io.legado.app.model.Debug
 
 class BookSourceDebugModel(application: Application) : BaseViewModel(application),
@@ -27,14 +28,14 @@ class BookSourceDebugModel(application: Application) : BaseViewModel(application
         }
     }
 
-    fun observe(callback: (Int, String) -> Unit) {
+    fun observe(callback: ((Int, String) -> Unit)?) {
         this.callback = callback
     }
 
     fun startDebug(key: String, start: (() -> Unit)? = null, error: (() -> Unit)? = null) {
         execute {
             Debug.callback = this@BookSourceDebugModel
-            Debug.startDebug(this, bookSource!!, key)
+            Debug.startDebug(this, bookSource ?: throw NoStackTraceException("书源不存在"), key)
         }.onStart {
             start?.invoke()
         }.onError {

@@ -2,12 +2,10 @@ package io.legado.app.ui.book.source.manage
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
-import android.view.SubMenu
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.viewbinding.ViewBinding
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +50,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
-import io.legado.app.databinding.ActivityBookSourceBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.model.CheckSource
@@ -67,7 +64,6 @@ import io.legado.app.ui.config.CheckSourceConfig
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.qrcode.QrCodeResult
-import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
@@ -103,8 +99,6 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.transaction
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -120,16 +114,19 @@ import splitties.init.appCtx
 /**
  * 书源管理界面
  */
-class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceViewModel>(),
-    MenuItem.OnMenuItemClickListener,
-    SelectActionBar.CallBack {
-    override val binding by viewBinding(ActivityBookSourceBinding::inflate)
+class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
+    private lateinit var composeView: ComposeView
+    override val binding: ViewBinding by lazy {
+        composeView = ComposeView(this)
+        object : ViewBinding {
+            override fun getRoot(): View = composeView
+        }
+    }
     override val viewModel by viewModels<BookSourceViewModel>()
     private val importRecordKey = "bookSourceRecordKey"
     private var sourceFlowJob: Job? = null
     private var checkMessageRefreshJob: Job? = null
     private val groups = linkedSetOf<String>()
-    private var groupMenu: SubMenu? = null
     private var sort = BookSourceSort.Default
         private set
     private var sortAscending = true
@@ -211,19 +208,11 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     private fun initComposeContent() {
-        binding.titleBar.visibility = View.GONE
-        binding.selectActionBar.visibility = View.GONE
-        val container = binding.recyclerView.parent as? ViewGroup ?: return
-        val index = container.indexOfChild(binding.recyclerView)
-        container.removeView(binding.recyclerView)
-        val cv = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                AppManagementScaffold(
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        composeView.setContent {
+            AppManagementScaffold(
                     title = getString(R.string.book_source_manage),
                     selectedCount = selectedUrls.value.size,
                     totalCount = sourcesState.size,
@@ -367,120 +356,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                         }
                     }
                 }
-            }
         }
-        container.addView(cv, index)
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.book_source, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        groupMenu = menu.findItem(R.id.menu_group).subMenu
-        val sortSubMenu = menu.findItem(R.id.action_sort).subMenu!!
-        sortSubMenu.findItem(R.id.menu_sort_desc).isChecked = !sortAscending
-        sortSubMenu.setGroupCheckable(R.id.menu_group_sort, true, true)
-        upGroupMenu()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_add_book_source -> startActivity<BookSourceEditActivity>()
-            R.id.menu_import_qr -> qrResult.launch()
-            R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
-            R.id.menu_import_local -> importDoc.launch {
-                mode = HandleFileContract.FILE
-                allowExtensions = arrayOf("txt", "json")
-            }
-
-            R.id.menu_import_onLine -> showImportDialog()
-
-            R.id.menu_sort_desc -> {
-                sortAscending = !sortAscending
-                item.isChecked = !sortAscending
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_manual -> {
-                item.isChecked = true
-                sort = BookSourceSort.Default
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_auto -> {
-                item.isChecked = true
-                sort = BookSourceSort.Weight
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_name -> {
-                item.isChecked = true
-                sort = BookSourceSort.Name
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_url -> {
-                item.isChecked = true
-                sort = BookSourceSort.Url
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_time -> {
-                item.isChecked = true
-                sort = BookSourceSort.Update
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_respondTime -> {
-                item.isChecked = true
-                sort = BookSourceSort.Respond
-                refreshBookSources()
-            }
-
-            R.id.menu_sort_enable -> {
-                item.isChecked = true
-                sort = BookSourceSort.Enable
-                refreshBookSources()
-            }
-
-            R.id.menu_enabled_group -> {
-                updateSearchQuery(getString(R.string.enabled))
-            }
-
-            R.id.menu_disabled_group -> {
-                updateSearchQuery(getString(R.string.disabled))
-            }
-
-            R.id.menu_group_login -> {
-                updateSearchQuery(getString(R.string.need_login))
-            }
-
-            R.id.menu_group_null -> {
-                updateSearchQuery(getString(R.string.no_group))
-            }
-
-            R.id.menu_enabled_explore_group -> {
-                updateSearchQuery(getString(R.string.enabled_explore))
-            }
-
-            R.id.menu_disabled_explore_group -> {
-                updateSearchQuery(getString(R.string.disabled_explore))
-            }
-
-            R.id.menu_group_sources_by_domain -> {
-                item.isChecked = !item.isChecked
-                setGroupSourcesByDomain(item.isChecked)
-            }
-
-            R.id.menu_help -> showHelp("SourceMBookHelp")
-        }
-        if (item.groupId == R.id.source_group) {
-            updateSearchQuery("group:${item.title}")
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     private fun showSortMenu() {
@@ -642,7 +518,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         if (redundant.isEmpty()) return
         selectedUrls.value = redundant
         isSelectMode.value = true
-        upCountView()
     }
 
     private fun setSort(next: BookSourceSort) {
@@ -796,7 +671,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 isSelectMode.value = selectedUrls.value.isNotEmpty()
                 updateSourceHostHeaders(data)
                 refreshDebugMessages()
-                upCountView()
                 delay(500)
             }
         }
@@ -823,30 +697,27 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 .collect {
                     groups.clear()
                     groups.addAll(it)
-                    upGroupMenu()
                     delay(500)
                 }
         }
     }
 
-    override fun selectAll(selectAll: Boolean) {
+    private fun selectAll(selectAll: Boolean) {
         if (selectAll) {
             selectedUrls.value = sourcesState.map { it.bookSourceUrl }.toSet()
         } else {
             selectedUrls.value = emptySet()
         }
         isSelectMode.value = selectedUrls.value.isNotEmpty()
-        upCountView()
     }
 
-    override fun revertSelection() {
+    private fun revertSelection() {
         val allUrls = sourcesState.map { it.bookSourceUrl }.toSet()
         selectedUrls.value = allUrls - selectedUrls.value
         isSelectMode.value = selectedUrls.value.isNotEmpty()
-        upCountView()
     }
 
-    override fun onClickSelectBarMainAction() {
+    private fun onClickSelectBarMainAction() {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del),
@@ -869,35 +740,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 }
                 selectedUrls.value = emptySet()
                 isSelectMode.value = false
-                upCountView()
             }
         )
-    }
-
-    private fun initSelectActionBar() {
-        binding.selectActionBar.setMainActionText(R.string.delete)
-        binding.selectActionBar.inflateMenu(R.menu.book_source_sel)
-        binding.selectActionBar.setOnMenuItemClickListener(this)
-        binding.selectActionBar.setCallBack(this)
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_enable_selection -> enableSelected()
-            R.id.menu_disable_selection -> disableSelected()
-            R.id.menu_enable_explore -> enableExploreSelected()
-            R.id.menu_disable_explore -> disableExploreSelected()
-            R.id.menu_check_source -> checkSource()
-            R.id.menu_top_sel -> topSelected()
-            R.id.menu_bottom_sel -> bottomSelected()
-            R.id.menu_add_group -> selectionAddToGroups()
-            R.id.menu_remove_group -> selectionRemoveFromGroups()
-            R.id.menu_export_selection -> exportSelected()
-            R.id.menu_share_source -> shareSelected()
-
-            R.id.menu_check_selected_interval -> checkSelectedInterval()
-        }
-        return true
     }
 
     private fun enableSelected() {
@@ -975,6 +819,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     CheckSource.keyword = text
                 }
                 val selectItems = getSelectedSources()
+                selectedUrls.value = emptySet()
+                isSelectMode.value = false
                 CheckSource.start(this@BookSourceActivity, selectItems)
                 val currentItems = sourcesState
                 val firstItem = currentItems.indexOf(selectItems.firstOrNull())
@@ -1028,13 +874,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         )
     }
 
-    private fun upGroupMenu() = groupMenu?.transaction { menu ->
-        menu.removeGroup(R.id.source_group)
-        groups.forEach {
-            menu.add(R.id.source_group, Menu.NONE, Menu.NONE, it)
-        }
-    }
-
     private fun showImportDialog() {
         val aCache = ACache.get(cacheDir = false)
         val cacheUrls: MutableList<String> = aCache
@@ -1068,9 +907,16 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     .setAction(R.string.cancel) {
                         CheckSource.stop(this)
                         Debug.finishChecking()
+                        snackBar = null
                         updateCheckingState(false)
                         refreshDebugMessages(force = true)
-                    }.apply { show() }
+                    }.addCallback(object : com.google.android.material.snackbar.BaseTransientBottomBar.BaseCallback<Snackbar>() {
+                        override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                            if (snackBar === transientBottomBar) {
+                                snackBar = null
+                            }
+                        }
+                    }).apply { show() }
             }
         }
         observeEvent<Int>(EventBus.CHECK_SOURCE_DONE) {
@@ -1119,11 +965,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         }
     }
 
-    private fun upCountView() {
-        binding.selectActionBar
-            .upCountView(getSelectedSources().size, sourcesState.size)
-    }
-
     private fun getSelectedSources(): List<BookSourcePart> {
         val urls = selectedUrls.value
         return sourcesState.filter { it.bookSourceUrl in urls }
@@ -1138,7 +979,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         }
         selectedUrls.value = current
         isSelectMode.value = current.isNotEmpty()
-        upCountView()
     }
 
     private fun toggleSourceEnabled(source: BookSourcePart, enabled: Boolean) {
@@ -1183,7 +1023,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         }
         selectedUrls.value = newSelected
         isSelectMode.value = newSelected.isNotEmpty()
-        upCountView()
     }
 
     private fun buildSourceHostHeaders(sources: List<BookSourcePart>): Map<String, String?> {
