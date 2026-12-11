@@ -888,14 +888,14 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
         viewModel.disable(rssSource)
     }
 
-    /** 经典宫格的源操作菜单（原来是 RssAdapter.CallBack 的点击项）。 */
+    /** 经典宫格的源操作菜单（对齐历史 RssAdapter 长按菜单项与文案）。 */
     private fun showClassicSourceMenu(source: RssSource) {
         val actions = buildList {
             add(getString(R.string.edit) to { edit(source) })
-            add(getString(R.string.selection_to_top) to { toTop(source) })
+            add(getString(R.string.to_top) to { toTop(source) })
             if (!source.loginUrl.isNullOrBlank()) add(getString(R.string.login) to { login(source) })
-            if (source.enabled) add(getString(R.string.disable) to { disable(source) })
-            add(getString(R.string.draw) to { del(source) })
+            if (source.enabled) add(getString(R.string.disable_source) to { disable(source) })
+            add(getString(R.string.delete) to { del(source) })
         }
         showComposeActionListDialog(
             title = source.sourceName,

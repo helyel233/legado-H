@@ -1,7 +1,8 @@
 package io.legado.app.ui.main.rss
 
 import android.widget.ImageView
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,27 +20,27 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import com.bumptech.glide.request.RequestOptions
 import io.legado.app.R
 import io.legado.app.data.entities.RssSource
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
 /**
@@ -113,6 +114,7 @@ internal fun RssClassicScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RssSourceCard(
     source: RssSource,
@@ -125,13 +127,17 @@ private fun RssSourceCard(
     val palette = rememberAppManagementPalette()
     val rowColor = Color(palette.settings.row)
     val iconSize = if (columns <= 1) 44.dp else 40.dp
-    // 单列横排：图标 + 两行标题 + 更多；多列竖排：图标在上、三行标题居中
+    // 单列横排：图标 + 两行标题 + 箭头；多列竖排：图标在上、三行标题居中
+    // 整张卡片短按进列表、长按弹操作菜单，与历史 RssAdapter 交互保持一致
     val horizontal = columns <= 1
     LegadoMiuixCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onMenuClick
+            ),
         color = rowColor,
         contentColor = palette.settings.primaryText,
         cornerRadius = 12.dp,
@@ -155,10 +161,7 @@ private fun RssSourceCard(
                     text = "›",
                     color = palette.settings.secondaryText,
                     fontSize = 18.sp,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .clickable(onClick = onMenuClick)
-                        .padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(start = 6.dp, end = 4.dp)
                 )
             }
         } else {
@@ -174,16 +177,14 @@ private fun RssSourceCard(
                     minLines = 3,
                     textAlign = TextAlign.Center,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onMenuClick)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
     }
 }
 
-/** 图标沿用 [ImageLoader]（与旧 RssAdapter 同一套 Glide 管线：按 sourceOrigin 取 UA/header）。 */
+/** 图标沿用 [ImageLoader]（与旧 RssAdapter 同一套 Glide 管线：按 sourceOrigin 取 UA/header，失败/空图回退默认订阅图标）。 */
 @Composable
 private fun RssSourceIcon(
     source: RssSource,
@@ -191,8 +192,7 @@ private fun RssSourceIcon(
     fragment: Fragment,
     lifecycle: Lifecycle,
 ) {
-    val context = LocalContext.current
-    val icon = remember(source.sourceUrl, source.sourceIcon) { source.sourceIcon }
+    val loadKey = source.sourceUrl to source.sourceIcon
     AndroidView(
         // 圆角交给 Compose 裁剪：FilletImageView 的 radius 只能从 XML 属性读，程序化创建设不了
         modifier = Modifier
@@ -204,8 +204,15 @@ private fun RssSourceIcon(
             }
         },
         update = { view ->
-            ImageLoader.load(fragment, lifecycle, icon)
-                .placeholder(R.drawable.transparent_placeholder)
+            if (view.tag == loadKey) return@AndroidView
+            view.tag = loadKey
+            val options = RequestOptions()
+                .set(OkHttpModelLoader.sourceOriginOption, source.sourceUrl)
+            ImageLoader.load(fragment, lifecycle, source.sourceIcon)
+                .apply(options)
+                .centerCrop()
+                .placeholder(R.drawable.image_rss)
+                .error(R.drawable.image_rss)
                 .into(view)
         }
     )
