@@ -47,7 +47,7 @@
 | D1 | 目标口径 = 维护/一致性，**不是**终局全 Compose |
 | D2 | `MainActivity` 主壳**本轮不入范围**，登记豁免；触发重评条件见 §7 |
 | D3 | 批次顺序 = 预清 → My → Homepage → Bookshelf1 → Explore |
-| D4 | 每批产出一个 debug APK 交 `human:zego` 按清单验收，未经真机验收不得进入下一批 |
+| D4 | 每批出一个验收包交 `human:zego` 按清单验收，未经真机验收不得进入下一批；**验收包由用户指派其它 harness 构建**，Antigravity 不出包（用户 2026-12-11 明确禁止） |
 | D5 | 禁止新增依赖（含 `androidx.fragment:fragment-compose`）；主壳一律保留 `FragmentStateAdapter` |
 | D6 | 选定计划当天 commit 入库 + 台账新增 `UI-B1` 一行并认领（不再把台账写进最后一步） |
 | D7 | 主壳豁免只写进本 spec + 台账，**不动** `tools/check_ui_component_governance.py` 的 `EXEMPT_XML_ACTIVITIES`（该名单语义是「渲染内核/启动跳板」；且 `legacy-xml-activity` 命中条件是「继承 Activity 基类且不含 `setContent`」，`MainActivity` 内有 `ComposeView.setContent`，规则本就不命中） |
@@ -122,9 +122,9 @@ python3 tools/check_night_key_pairs.py          # 新增颜色/键对时必跑
 
 1. **认领**：在 `docs/agent-work-ledger.md` 找到 `UI-B1` 行，把 `认领者` 改为 `antigravity:<标识>`、
    `状态` 改为 `进行中`、`最后更新` 写当天，与第一个批次提交**同一个 commit**。
-2. **按批推进**：每批读计划里对应 Task 的 Files/Steps，先跑通门禁再交 APK。
-3. **交 APK**：把 `app/build/outputs/apk/app/debug/*.apk` 与 `versionName`（`H.dev.<yy.MMddHH>`）
-   交给 `human:zego`，并附上 §5.2 外观对等清单与 §9 行为契约表的勾选结果。
+2. **按批推进**：每批读计划里对应 Task 的 Files/Steps，先跑通门禁，再向用户申请验收包（**不要自己编译 debug 包**）。
+3. **交验收材料**：验收包由用户指派的 harness 构建；Antigravity 提供该批 `versionName`（`H.dev.<yy.MMddHH>`）、
+   §5.2 外观对等清单与 §9 行为契约表的勾选结果给 `human:zego`。
 4. **状态推进**：每批验收通过后把 `产物 / 证据` 追加该批 commit hash；全部批次完成后
    `状态` 推进 `待评审`，由 `dsh:lead` 复核后 `完成`。
 5. **待实施方补的清单**（本 spec 明确留空，不视为已决，不得默默假设）：
@@ -151,5 +151,5 @@ python3 tools/check_night_key_pairs.py          # 新增颜色/键对时必跑
 | 首页迁移后「首屏变慢、首模块不优先」 | 先把可见性判定抽成纯函数补测，再把 `HomepageAdapter` 的 6 类 viewType 映射表写进计划 |
 | 书架1 顶栏玻璃重入崩溃 | 只允许「原生根 + ComposeView 内容 + 原生玻璃兄弟」；`setBackdropBlur` 传兄弟子树，改完对 `view_pager_bookshelf` 单独真机验 |
 | 发现页 4564 行双模式改写失控 | 先搬「经典列表 + 瀑布流」两条渲染路径，现代发现已 Compose 的路径零改动；单批不碰 `DiscoverySuiteHomePage` |
-| 无截图测试、回归只能靠人眼 | 每批外观对等清单 + 每批 APK 真机验收 + 单批 `git revert` 兜底 |
+| 无截图测试、回归只能靠人眼 | 每批外观对等清单 + 每批验收包真机验收（验收包由用户指派 harness 构建）+ 单批 `git revert` 兜底 |
 | 台账与文档漂移（计划未入库导致「来源」死链） | 本 spec 与计划先入库，`check_work_ledger.py` 的 `来源` 入库校验会在 CI 拦下 |

@@ -4,16 +4,12 @@ import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
-import android.widget.ImageView
 import android.widget.LinearLayout
-import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.SearchView
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
@@ -50,11 +46,9 @@ import io.legado.app.ui.source.recycle.SourceRecycleBinActivity
 import io.legado.app.ui.autoTask.AutoTaskActivity
 import io.legado.app.ui.replace.ReplaceRuleActivity
 import io.legado.app.ui.rss.source.manage.RssSourceActivity
-import io.legado.app.ui.widget.SearchView as LegadoSearchView
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.ui.widget.applyGlassDomain
 import io.legado.app.utils.defaultSharedPreferences
-import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.observeEventSticky
@@ -66,8 +60,6 @@ import io.legado.app.utils.LogUtils
 class MyFragment : BaseFragment(0),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
-    private var titleBarView: TitleBar? = null
-    private var settingsSearchView: SearchView? = null
     private val searchQueryState = mutableStateOf("")
     private val themeModeState = mutableStateOf("0")
     private val eInkModeState = mutableStateOf(AppConfig.isEInkMode)
@@ -91,53 +83,20 @@ class MyFragment : BaseFragment(0),
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        val titleBar = TitleBar(ctx).apply {
-            id = R.id.title_bar
-            attachToActivity = false
-            setTitle(R.string.my)
-        }
-        titleBarView = titleBar
         root.addView(
-            titleBar,
+            TitleBar(ctx).apply {
+                id = R.id.title_bar
+                // 顶栏菜单由 Fragment 自己经 setSupportToolbar 接管，不能让 TitleBar 抢 Activity 的 supportActionBar
+                attachToActivity = false
+                setTitle(R.string.my)
+            },
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
-
-        val actionBarTheme = TypedValue()
-        val searchContext = if (
-            ctx.theme.resolveAttribute(androidx.appcompat.R.attr.actionBarStyle, actionBarTheme, true) &&
-            actionBarTheme.resourceId != 0
-        ) {
-            ContextThemeWrapper(ctx, actionBarTheme.resourceId)
-        } else {
-            ctx
-        }
-        val searchView = LegadoSearchView(searchContext).apply {
-            id = R.id.search_view
-            setBackgroundResource(R.drawable.bg_searchview)
-            isFocusable = false
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setIconifiedByDefault(false)
-            queryHint = getString(R.string.search)
-            findViewById<ImageView>(androidx.appcompat.R.id.search_mag_icon)?.setImageDrawable(null)
-            findViewById<View>(androidx.appcompat.R.id.search_plate)?.background = null
-            findViewById<View>(androidx.appcompat.R.id.submit_area)?.background = null
-        }
-        settingsSearchView = searchView
-        root.addView(
-            searchView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                40.dpToPx()
-            ).apply {
-                marginStart = 12.dpToPx()
-                topMargin = 8.dpToPx()
-                marginEnd = 12.dpToPx()
-                bottomMargin = 8.dpToPx()
-            }
-        )
+        // 复用 view_search 的属性（高度/边距/主题/无放大镜），不要在这里手抄一份
+        root.addView(inflater.inflate(R.layout.view_search, root, false))
 
         val composeView = ComposeView(ctx).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -172,16 +131,12 @@ class MyFragment : BaseFragment(0),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        titleBarView?.let { setSupportToolbar(it.toolbar) }
-        initSearchView()
-        applySearchBarStyle()
+        view.findViewById<TitleBar>(R.id.title_bar)?.let { setSupportToolbar(it.toolbar) }
+        view.findViewById<SearchView>(R.id.search_view)?.let { searchView ->
+            initSearchView(searchView)
+            applySearchBarStyle(searchView)
+        }
         updateSettingsState()
-    }
-
-    override fun onDestroyView() {
-        titleBarView = null
-        settingsSearchView = null
-        super.onDestroyView()
     }
 
     override fun observeLiveBus() {
@@ -227,8 +182,7 @@ class MyFragment : BaseFragment(0),
         }
     }
 
-    private fun initSearchView() {
-        val searchView = settingsSearchView ?: return
+    private fun initSearchView(searchView: SearchView) {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 applySearchQuery(query)
@@ -250,8 +204,7 @@ class MyFragment : BaseFragment(0),
         searchQueryState.value = query?.trim().orEmpty()
     }
 
-    private fun applySearchBarStyle() {
-        val searchView = settingsSearchView ?: return
+    private fun applySearchBarStyle(searchView: SearchView) {
         searchView.applyUiBodyTypefaceDeep(requireContext().uiTypeface())
         TopBarSearchStyle.apply(searchView)
         // 设置搜索栏直接在页面根布局里，根布局无底色、背后是主题壁纸

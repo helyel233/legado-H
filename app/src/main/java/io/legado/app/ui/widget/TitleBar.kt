@@ -280,6 +280,13 @@ class TitleBar @JvmOverloads constructor(
     private val navigationIconTintMode: Int
     private val fitStatusBar: Boolean
     private val fitNavigationBar: Boolean
+
+    /**
+     * 是否把 toolbar 交给 Activity 的 supportActionBar。
+     *
+     * 只在 [onAttachedToWindow] 读一次：**必须在 addView 之前赋值**，attach 之后再改是静默无效的。
+     * 程序化构造（无 XML）时用它关掉接管，改由 Fragment 的 `setSupportToolbar` 管菜单。
+     */
     var attachToActivity: Boolean
     private val opaque: Boolean
     private val forceDarkText: Boolean

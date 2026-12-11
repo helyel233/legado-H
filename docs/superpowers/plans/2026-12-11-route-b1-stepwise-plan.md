@@ -28,7 +28,8 @@
 - **禁止新增依赖**（含 `androidx.fragment:fragment-compose`）：主壳与各 Tab 一律保留 `FragmentStateAdapter` / `ViewPager2`。
 - **禁止改主壳**：`MainActivity.kt`、`activity_main.xml`、`view_navigation_badge.xml`、`menu/main_bnv.xml` 本轮不动。
 - 玻璃采样源必须是宿主视图的**平级原生兄弟子树**；严禁自身、祖先，或承载玻璃的同一棵 `ComposeView`。
-- 每批交付：一个功能 commit（最多跟一个台账/文档 commit）+ `app-debug.apk` + `versionName` + 外观对等清单 + 行为契约表勾选（spec §5.2 / §9）。验收不过 → `git revert` 该批，不留半成品。
+- 每批交付：一个功能 commit（最多跟一个台账/文档 commit）+ 外观对等清单 + 行为契约表勾选（spec §5.2 / §9）。验收不过 → `git revert` 该批，不留半成品。
+- **不构建 APK**：本仓明文禁止派遣 Antigravity 出 debug 包。需要验收包时向 `human:zego` 提出，由用户指派其它 harness 构建并交付（含 `versionName` `H.dev.<yy.MMddHH>`）。
 - 删除任何 XML/Adapter 前必须全仓 `grep` 确认零引用；台账与所做工作同一提交。
 
 ---
@@ -52,7 +53,8 @@
 **Files:**
 - Delete: `app/src/main/java/io/legado/app/ui/main/bookshelf/style1/books/BooksAdapterGrid.kt`
 - Delete: `app/src/main/java/io/legado/app/ui/main/bookshelf/style1/books/BaseBooksAdapter.kt`
-- Delete: `app/src/main/java/io/legado/app/ui/main/bookshelf/style1/books/BookCollectionCover.kt`
+- Delete: `app/src/main/java/io/legado/app/ui/book/BookMediaBadge.kt`
+- Delete: `app/src/main/java/io/legado/app/ui/main/bookshelf/BookCollectionCover.kt`
 - Delete: `app/src/main/res/layout/item_bookshelf_grid.xml`
 - Delete: `app/src/main/res/layout/item_bookshelf_grid2.xml`
 - Delete: `app/src/main/res/layout/item_bookshelf_collection_grid.xml`
@@ -64,7 +66,7 @@
 
 - [ ] **Step 1: 复核零引用（防误删）**
   ```bash
-  for x in BooksAdapterGrid BaseBooksAdapter BookCollectionCover \
+  for x in BooksAdapterGrid BaseBooksAdapter BookCollectionCover BookMediaBadge \
            item_bookshelf_grid item_bookshelf_grid2 item_bookshelf_collection_grid; do
     echo "--- $x"; grep -rn "$x" app/src/main/java app/src/main/res | grep -v "books/$x.kt"; done
   ```
@@ -96,7 +98,7 @@
   改为 `TitleBar` 的菜单动作或 `ModernActionPopup`；删菜单 XML 后不得留下无入口的帮助页。
 - [ ] **Step 3: 删除 `fragment_my_config.xml` 与 `menu/main_my.xml`，`onCreateView` 返回程序化根**
   `ComposeView` 仍用 `DisposeOnViewTreeLifecycleDestroyed`；主题包裹保持在 `setContent { LegadoComposeTheme { ... } }` 层（`check_compose_theme_coverage.py` 要求）。
-- [ ] **Step 4: 编译 + 单测 + 门禁，交 APK 真机验收**
+- [ ] **Step 4: 编译 + 单测 + 门禁；向用户申请验收包（不自建 APK）后交真机验收**
   验收清单：搜索框输入过滤、清空恢复、帮助页入口、壁纸模式下搜索框玻璃域与迁移前一致、eInk 下无异常底色。
 - [ ] **Step 5: 提交**
   `refactor(my): wipe MyFragment XML shell with programmatic top bar`
@@ -127,7 +129,7 @@
   提供 `refreshVisibleCardSurfaces()` 等价入口供外观/主题变更事件调用（spec §9 第 6 行）。
   保留：模块拖拽排序入口、空态一键配置、榜单 Tab、双排榜、瀑布流、下拉刷新、`HomepageCacheStore` 联动。
 - [ ] **Step 4: 删除 4 个 Adapter、11 个布局 XML 与 `menu_homepage.xml`，编译 + 单测 + 门禁**
-- [ ] **Step 5: 交 APK 真机验收**
+- [ ] **Step 5: 向用户申请验收包（不自建 APK）后交真机验收**
   验收清单：6 类模块渲染一致、分源 Tab 切换与每页常驻、首屏首模块先加载（对比迁移前感知）、下拉刷新、返回后滚动位置、外观对等清单（3 材质 × 亮暗 × eInk × 字号）。
 - [ ] **Step 6: 提交**
   `refactor(homepage): migrate HomepageFragment and all modules to Compose`
@@ -149,7 +151,7 @@
   结构必须是「原生 `ConstraintLayout` 根 → `ViewPager2Container` 与 `MainTopBarView` 为平级兄弟」，并保持 `overlay=true/false` 的 `ConstraintSet` 切换与 `applyStatusBarPadding`；`setBackdropBlur(viewPagerBookshelf)` 继续传**兄弟子树**。
 - [ ] **Step 3: 删除 `fragment_bookshelf1.xml` 与 `menu/main_bookshelf.xml`，编译 + 单测 + 门禁**
   额外跑 `python3 tools/check_glass_governance.py`。
-- [ ] **Step 4: 交 APK 真机验收**
+- [ ] **Step 4: 向用户申请验收包（不自建 APK）后交真机验收**
   验收清单：API≥33 覆盖式顶栏玻璃正常滚动（**无 RenderNode 重入闪退**）、低版本非覆盖式降级、分组/标签过滤、下拉刷新、双击回顶、eInk/壁纸模式。
 - [ ] **Step 5: 提交**
   `refactor(bookshelf): programmatic root shell for BookshelfFragment1`
@@ -169,7 +171,7 @@
   保留 `topBar.setBackdropBlur(flDiscoverBooks)` 的兄弟采样、`layoutMode`（`AppConfig.discoveryPageLayout`）切换、`compressExplore()` 契约（spec §9 第 3 行）。
 - [ ] **Step 3: 解耦 `DiscoverySuiteManageActivity` 对 `ItemFindBookBinding` 的独立预览引用**
 - [ ] **Step 4: 删 4 个布局/1 个菜单 + 2 个 Adapter，编译 + 单测 + 门禁**
-- [ ] **Step 5: 交 APK 真机验收**
+- [ ] **Step 5: 向用户申请验收包（不自建 APK）后交真机验收**
   验收清单：经典/现代切换、三种列表样式、重复点压缩、`DiscoverySuiteManage` 预览不炸、顶栏玻璃、下拉刷新。
 - [ ] **Step 6: 收尾（两批都完成后才做）**
   `view_search.xml` 已同时失去 `fragment_my_config.xml` 与 `fragment_explore.xml` 两个消费者 → 删除，布局再 −1。
@@ -182,6 +184,6 @@
 
 每批交付必须包含四项，缺一项即退回：
 1. 该批 commit hash；
-2. `app-debug.apk` 路径 + `versionName`（`H.dev.<yy.MMddHH>`）；
+2. 验收包由用户指派的 harness 构建交付；Antigravity 只报 `versionName` 与「已申请验收包」；
 3. 外观对等清单（3 材质 × 亮暗 × eInk × 1.3 字号，逐项「一致 / 有意改进 / 待确认」）；
 4. 行为契约表勾选结果（spec §9 中受影响的行）。
