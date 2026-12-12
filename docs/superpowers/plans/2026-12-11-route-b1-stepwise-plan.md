@@ -120,8 +120,20 @@
 - Consumes: `HomepageViewModel`、`HomepageModuleBuilder`、`HomepageLoadScheduler`、`HomepageModuleManageSheet`（已是 Compose）。
 - Produces: `HomepageScreen(uiState, onAction)`：单层 `LazyColumn` 承载模块，模块内横向 `LazyRow`/`HorizontalPager`，分源 Tab 模式用 `HorizontalPager`；`HomepageFragment.onCreateView` 返回程序化根 + `ComposeView`。
 
-- [ ] **Step 1: 补齐 6 类模块与旧 Adapter 的 1:1 映射表（写进本 Task，开工前完成）**
-  逐项列出 `HomepageAdapter` 的 viewType / 卡片样式 → 新 Composable 名与参数；缺失项不得进 Step 3。
+- [x] **Step 1: 补齐 6 类模块与旧 Adapter 的 1:1 映射表（写进本 Task，开工前完成）**
+
+  | `HomepageModuleType` | 旧 Adapter / ViewType | 旧布局 XML | 新 Compose 组件 (`HomepageScreen.kt`) | 交互与布局不变量 |
+  |---|---|---|---|---|
+  | `Banner` | `HomepageBooksAdapter.MODE_BANNER` + 横向 `LinearLayoutManager` | `item_homepage_book_banner.xml` | `HomepageBannerRow` | `LazyRow`，96dp 封面 + `HomepageShelfBadge`，横滑到底自动 `onLoadMore`，无底部按钮 |
+  | `Card` | `HomepageBooksAdapter.MODE_CARD` + 横向 `LinearLayoutManager` | `item_homepage_book_card.xml` | `HomepageCardRow` | `LazyRow`，120dp `GlassSurfaceCard(4.dp)`（封面 + 角标 + 书名 + 简介），横滑到底自动 `onLoadMore` |
+  | `Grid` | `HomepageBooksAdapter.MODE_GRID` + 3 列 `GridLayoutManager` | `item_homepage_book_grid.xml` | `HomepageGridSection(isInfinite = false)` | 外层 `LazyColumn` 内 3 列无嵌套滚动行，首屏限 6 条，点「加载更多」展开全部并 `onLoadMore` |
+  | `InfiniteGrid` | `HomepageBooksAdapter.MODE_GRID` + 3 列 + `InfiniteScrollListener` | `item_homepage_book_grid.xml` | `HomepageGridSection(isInfinite = true)` | 3 列全量展示，外层 `LazyColumn` 滚近末尾自动 `onLoadMore`，无底部按钮 |
+  | `Ranking` | `HomepageBooksAdapter.MODE_RANK` + `llRankCard(16dp)` + 展开 footer | `item_homepage_ranking_row.xml` | `HomepageRankingCard` | `GlassSurfaceCard(16.dp)`，前三名 `accentColor` BoldItalic，5→20 展开/收起；单源显底部加载条、多 Tab 不显 |
+  | `GridRanking` | `HomepageGridRankingPagerAdapter` + `ViewPager2` | `item_homepage_grid_ranking_page/row.xml` | `HomepageGridRankingPager` | `HorizontalPager(contentPadding = PaddingValues(end = 100.dp), pageSpacing = 12.dp)`，每页 5 行 `GlassSurfaceCard(20.dp)`，翻末页自动 `onLoadMore` |
+  | `Waterfall` | `HomepageBooksAdapter.MODE_WATERFALL` + 2 列 `StaggeredGridLayoutManager` | `item_homepage_book_waterfall.xml` | `HomepageWaterfallSection` | 2 列错落双列，每卡 `GlassSurfaceCard(8.dp)`（封面 + 角标 + 书名 + 作者 + 简介）+ 底部加载条 |
+  | `ButtonGroup` | `HomepageAdapter.bindButtons` (`FlexboxLayout`, ≤5 列均分) | 动态 `TextView` | `HomepageButtonGroup` | 按 `numRows`/`actualColumns`（≤5）分行等宽卡片，≥2 个按钮时隐藏模块标题行 |
+  | `RankingTabs`（多分类态） | `HomepageRankingTabAdapter` + `rvTabs` + `ivTabArrow` | `item_homepage_ranking_tab.xml` | `HomepageRankingTabBar` + 复用上述 6 类组件 | ≥2 个 Tab 隐藏静态标题并显右侧跳转箭头；单 Tab 显静态标题、藏 Tab 行 |
+  | 分源 Tab 模式（`layoutMode == 1`） | `TabLayout` + `ViewPager2` + `SourcePagerAdapter` | `fragment_homepage.xml` + `item_homepage_source_page.xml` | `HomepageSourceTabContent` | 顶部 `GlassSurfaceCard(12.dp)` 可滚动 Tab 行 + `HorizontalPager`，切页回传 `updateCurrentTab` |
 - [ ] **Step 2: 抽可见性优先级纯函数 + 单测**
   把「可见模块 id 集合 → `PRIORITY_VISIBLE` / `PRIORITY_PRELOAD`」从 `HomepageViewModel` 里抽成不含 `appCtx` 的纯对象（避开 `AppConfig.<clinit>`），补 JVM 单测（spec §9 第 5 行）。
 - [ ] **Step 3: 实现 `HomepageScreen.kt` 并接入 `HomepageFragment`**
@@ -145,10 +157,11 @@
 - Delete: `app/src/main/res/menu/main_bookshelf.xml`
 - Keep: `app/src/main/res/layout/item_bookshelf_group_tag.xml`（`RoundedTagBarView` 仍依赖，默认保留）
 
-- [ ] **Step 1: 核对 `R.menu.main_bookshelf` 全部菜单项已有 Compose/`ModernActionPopup` 承载**
+- [x] **Step 1: 核对 `R.menu.main_bookshelf` 全部菜单项已有 Compose/`ModernActionPopup` 承载**
   遗漏项先补齐，再删 XML；`BaseBookshelfFragment.onCompatCreateOptionsMenu` 同步去掉 XML 依赖。
-- [ ] **Step 2: 改 `BookshelfFragment1.onCreateView` 为程序化根视图**
+- [x] **Step 2: 改 `BookshelfFragment1.onCreateView` 为程序化根视图**
   结构必须是「原生 `ConstraintLayout` 根 → `ViewPager2Container` 与 `MainTopBarView` 为平级兄弟」，并保持 `overlay=true/false` 的 `ConstraintSet` 切换与 `applyStatusBarPadding`；`setBackdropBlur(viewPagerBookshelf)` 继续传**兄弟子树**。
+  - **已定项（`item_bookshelf_group_tag.xml`）**：维持**默认保留**，因 `RoundedTagBarView.kt:233` 仍直接 inflate 该布局。
 - [ ] **Step 3: 删除 `fragment_bookshelf1.xml` 与 `menu/main_bookshelf.xml`，编译 + 单测 + 门禁**
   额外跑 `python3 tools/check_glass_governance.py`。
 - [ ] **Step 4: 向用户申请验收包（不自建 APK）后交真机验收**
@@ -165,8 +178,13 @@
 - Modify: `app/src/main/java/io/legado/app/ui/main/explore/DiscoverySuiteManageActivity.kt`（解耦 `ItemFindBookBinding` 预览，约 :1330）
 - Delete: `ExploreAdapter.kt`、`ExploreShowWaterfallAdapter.kt`、`fragment_explore.xml`、`item_find_book.xml`、`item_search_waterfall.xml`、`menu/main_explore.xml`
 
-- [ ] **Step 1: 定范围切法（开工前写进本 Task）**
-  明确 `ExploreAdapter` 哪些分支必须搬、哪些随现代发现废弃；现代发现（`DiscoverySuiteHomeScreen` / `ExploreModernListScreen`）零改动。
+- [x] **Step 1: 定范围切法（开工前写进本 Task）**
+  - **B1-4A（本批落地）**：
+    1. 现代发现瀑布流（`AppConfig.discoveryPageLayout == 2`）迁入 `ExploreModernListScreen.kt`（`LazyVerticalStaggeredGrid` 2 列 + `GlassSurfaceCard`），使现代发现 4 种布局（`0/1/2/3`）统一在 Compose 中渲染，移除 `ExploreFragment` 内 `rvDiscoverBooks` 与 `discoverBookAdapter`；`DiscoverySuiteHomeScreen` 零改动。
+    2. `ExploreFragment` 改为 `VMBaseFragment(0)` 程序化 `ConstraintLayout` 根（原生 `TitleBar` + 复用 `R.layout.view_search`（对齐 `MyFragment` `befae9ee9` 单一真相）+ `SwipeRefreshLayout` + 原生兄弟 `flDiscoverBooks` / `MainTopBarView`，保留 `topBar.setBackdropBlur(flDiscoverBooks)` 与 `compressExplore()`），用 `menu.add` 替代 `menu/main_explore.xml`，删除 `fragment_explore.xml` 与 `menu/main_explore.xml`（−1 布局 / −1 菜单；`view_search.xml` 因 `MyFragment`/`ExploreFragment` 共用继续保留）。
+  - **B1-4B（本批已落地）**：
+    1. 经典发现 `ExploreAdapter` 迁至 `ExploreClassicStore.kt`（`ExploreInfoMapStore` / `ExploreKindsCache` / `packExploreKindRows` + 保留 `ExploreBindBatchPolicy` / `shouldRebindGlassBackground` / `exploreKindsInFlightKey` / `normalizeExploreActionScript`）与 `ExploreClassicScreen.kt`（纯 Compose 经典书源展开列表 + 复用 `ExploreClassicKindsGrid` 承接 `url/button/text/toggle/select` 5 类动态 JS 表单与 `ExploreKind.Style` 行布局）；同步替换 `ExploreFragment.showDiscoverKindsDialog()` 与 `DiscoverySuiteManageActivity` 经典预览为纯 Compose（`ClassicDiscoverPreviewGrid`），并更新 `App` / `BookSourceExtensions` / `WebBook` 指向 `ExploreInfoMapStore`；删除 `ExploreAdapter.kt`、`item_find_book.xml`、`item_fillet_selector_single.xml`、`item_fillet_complete_text.xml`（−3 布局，`item_fillet_text.xml` 仍被 `KeyboardToolPop` 复用继续保留；`ExploreSourceCacheTest.kt` 待评审方同步迁移至 `ExploreKindsCache` / `ExploreInfoMapStore`）。
+    2. `ExploreShowWaterfallAdapter.kt` + `item_search_waterfall.xml`：生产代码已 0 引用，仅因 `RecyclerAdapterDiffBatchTest.kt` 直接单测依赖未强删，交由评审方随单测清理一并移除（删后布局再 −1）。
 - [ ] **Step 2: 迁移经典列表与瀑布流到 Compose，接入 `AndroidView`/`ComposeView` 内容层**
   保留 `topBar.setBackdropBlur(flDiscoverBooks)` 的兄弟采样、`layoutMode`（`AppConfig.discoveryPageLayout`）切换、`compressExplore()` 契约（spec §9 第 3 行）。
 - [ ] **Step 3: 解耦 `DiscoverySuiteManageActivity` 对 `ItemFindBookBinding` 的独立预览引用**

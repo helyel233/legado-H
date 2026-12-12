@@ -17,9 +17,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items as lazyColumnItems
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,7 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +58,8 @@ import androidx.lifecycle.Lifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.book.explore.exploreListIntro
+import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.main.bookshelf.compose.BookListCardSurface
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItemStyle
@@ -83,6 +98,25 @@ fun ExploreModernListScreen(
     scrollPosition: DiscoverScrollPosition? = null,
     onScrollPositionChanged: (DiscoverScrollPosition) -> Unit = {}
 ) {
+    if (layoutMode == 2) {
+        ExploreModernWaterfallScreen(
+            books = books,
+            topPaddingPx = topPaddingPx,
+            scrollToTopSignal = scrollToTopSignal,
+            isLoading = isLoading,
+            hasMore = hasMore,
+            isInBookshelf = isInBookshelf,
+            onBookClick = onBookClick,
+            onLoadMore = onLoadMore,
+            onCanScrollBackwardChanged = onCanScrollBackwardChanged,
+            fragment = fragment,
+            lifecycle = lifecycle,
+            modifier = modifier,
+            scrollPosition = scrollPosition,
+            onScrollPositionChanged = onScrollPositionChanged
+        )
+        return
+    }
     if (layoutMode == 3) {
         ExploreModernGridScreen(
             books = books,
@@ -459,4 +493,268 @@ private fun ExploreBookListItem(
         onClick = { onClick(book) },
         onPreview = onPreview
     )
+}
+
+@Composable
+private fun ExploreModernWaterfallScreen(
+    books: List<SearchBook>,
+    topPaddingPx: Int,
+    scrollToTopSignal: Int,
+    isLoading: Boolean,
+    hasMore: Boolean,
+    isInBookshelf: (SearchBook) -> Boolean,
+    onBookClick: (SearchBook) -> Unit,
+    onLoadMore: () -> Unit,
+    onCanScrollBackwardChanged: (Boolean) -> Unit,
+    fragment: Fragment,
+    lifecycle: Lifecycle,
+    modifier: Modifier = Modifier,
+    scrollPosition: DiscoverScrollPosition? = null,
+    onScrollPositionChanged: (DiscoverScrollPosition) -> Unit = {}
+) {
+    val staggeredState = rememberLazyStaggeredGridState()
+    val topPadding = with(LocalDensity.current) { topPaddingPx.toDp() }
+    val bookCount = books.size
+    val shouldLoadMore by remember(bookCount, hasMore, isLoading) {
+        derivedStateOf {
+            val lastVisible = staggeredState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            bookCount > 0 && hasMore && !isLoading && lastVisible >= bookCount - 6
+        }
+    }
+    val canScrollBackward by remember {
+        derivedStateOf {
+            staggeredState.firstVisibleItemIndex > 0 ||
+                staggeredState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    val renderConfig = rememberBookshelfListRenderConfig()
+    val glassSignature = rememberGlassConfigSignature()
+    var previewState by remember { mutableStateOf<SearchBookPreviewState?>(null) }
+
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) onLoadMore()
+    }
+    LaunchedEffect(canScrollBackward) {
+        onCanScrollBackwardChanged(canScrollBackward)
+    }
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) {
+            if (AppConfig.isEInkMode) {
+                staggeredState.scrollToItem(0)
+            } else {
+                staggeredState.animateScrollToItem(0)
+            }
+        }
+    }
+    val restoreTarget = remember { scrollPosition }
+    var restoreConsumed by remember { mutableStateOf(false) }
+    LaunchedEffect(staggeredState) {
+        snapshotFlow {
+            staggeredState.firstVisibleItemIndex to staggeredState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            if (restoreConsumed) {
+                onScrollPositionChanged(DiscoverScrollPosition(index, offset))
+            }
+        }
+    }
+    LaunchedEffect(restoreTarget) {
+        val target = restoreTarget
+        if (target == null || target.firstVisibleItemIndex <= 0) {
+            restoreConsumed = true
+            return@LaunchedEffect
+        }
+        snapshotFlow { staggeredState.layoutInfo.totalItemsCount }
+            .first { it > target.firstVisibleItemIndex }
+        staggeredState.scrollToItem(target.firstVisibleItemIndex, target.firstVisibleItemScrollOffset)
+        restoreConsumed = true
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = topPadding)
+            .clipToBounds()
+    ) {
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            state = staggeredState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                top = 8.dp,
+                end = 12.dp,
+                bottom = 86.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp
+        ) {
+            staggeredItems(
+                items = books,
+                key = { book -> "${book.origin}|${book.bookUrl}" },
+                contentType = { "discover_waterfall_book" }
+            ) { book ->
+                val inShelf = isInBookshelf(book)
+                val onPreview = remember(book) {
+                    { bounds: Rect? ->
+                        previewState = SearchBookPreviewState(book, bounds)
+                    }
+                }
+                ExploreWaterfallBookItem(
+                    book = book,
+                    inBookshelf = inShelf,
+                    renderConfig = renderConfig,
+                    glassSignature = glassSignature,
+                    fragment = fragment,
+                    lifecycle = lifecycle,
+                    onClick = onBookClick,
+                    onPreview = onPreview
+                )
+            }
+            if (isLoading && books.isNotEmpty()) {
+                item(
+                    key = "discover_waterfall_loading_footer",
+                    span = StaggeredGridItemSpan.FullLine
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.dp,
+                            color = renderConfig.palette.accent
+                        )
+                    }
+                }
+            }
+        }
+        SearchBookPreviewOverlay(
+            state = previewState,
+            renderConfig = renderConfig,
+            fragment = fragment,
+            lifecycle = lifecycle,
+            onDismissed = { previewState = null },
+            onOpen = { book ->
+                previewState = null
+                onBookClick(book)
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ExploreWaterfallBookItem(
+    book: SearchBook,
+    inBookshelf: Boolean,
+    renderConfig: BookshelfListRenderConfig,
+    glassSignature: String,
+    fragment: Fragment,
+    lifecycle: Lifecycle,
+    onClick: (SearchBook) -> Unit,
+    onPreview: (Rect?) -> Unit
+) {
+    val context = LocalContext.current
+    val palette = renderConfig.palette
+    var coverBounds by remember(book.bookUrl, book.origin, book.coverUrl) { mutableStateOf<Rect?>(null) }
+    val intro = remember(book.intro, book.latestChapterTitle, context) {
+        book.exploreListIntro(context)
+    }
+    val labels = remember(book.kind, inBookshelf) {
+        buildList {
+            if (inBookshelf) add("在书架")
+            addAll(book.getKindList())
+        }.take(4)
+    }
+    GlassSurfaceCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { onClick(book) },
+                onLongClick = { onPreview(coverBounds) }
+            ),
+        cornerRadius = 8.dp,
+        fillColor = Color(palette.rowColor),
+        contentColor = palette.primaryText,
+        configSignature = glassSignature
+    ) {
+        BookCoverImage(
+            book = book,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.75f),
+            style = CoverImageView.CoverStyle.GRID,
+            loadOnlyWifi = AppConfig.loadCoverOnlyWifi,
+            fragment = fragment,
+            lifecycle = lifecycle,
+            preferThumb = true,
+            fillBounds = true,
+            onBoundsChanged = { coverBounds = it }
+        )
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = book.name,
+                color = palette.primaryText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = palette.titleFontFamily,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (book.author.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.author_show, book.author),
+                    color = palette.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!book.latestChapterTitle.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.lasted_show, book.latestChapterTitle!!),
+                    color = palette.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (intro.isNotBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = intro,
+                    color = palette.secondaryText,
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (labels.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val borderColor = palette.borderColor?.let { Color(it) }
+                        ?: palette.secondaryText.copy(alpha = 0.28f)
+                    labels.forEach { label ->
+                        Text(
+                            text = label,
+                            color = if (label == "在书架") palette.accent else palette.secondaryText,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .border(0.5.dp, borderColor, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

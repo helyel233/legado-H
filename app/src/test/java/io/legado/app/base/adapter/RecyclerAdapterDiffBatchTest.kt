@@ -14,12 +14,9 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.RssStar
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemTextBinding
-import io.legado.app.domain.model.BookShelfState
 import io.legado.app.ui.book.changesource.ChangeChapterTocAdapter
 import io.legado.app.ui.book.explore.ExploreShowBookCallback
 import io.legado.app.ui.book.explore.ExploreShowWaterfallAdapter
-import io.legado.app.ui.main.homepage.HomepageBookItemUi
-import io.legado.app.ui.main.homepage.HomepageBooksAdapter
 import io.legado.app.ui.rss.favorites.RssFavoritesAdapter
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,8 +46,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 2. 对于覆写了只比主键的 `equals()` 的实体（[SearchBook]、[BookChapter]），
  *    修改其可见字段（名称、书架状态、章节标题等）仍能被 `diffItemCallback.areContentsTheSame`
  *    捕获并触发该条目刷新；
- * 3. 未审计的默认子类（`useDiffUtil == false`）与依赖位置序号的 `HomepageBooksAdapter(MODE_RANK)`
- *    保持全量刷新语义不变。
+ * 3. 未审计的默认子类（`useDiffUtil == false`）保持全量刷新语义不变。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, manifest = Config.NONE)
@@ -256,55 +252,7 @@ class RecyclerAdapterDiffBatchTest {
     }
 
     @Test
-    fun `homepageBooksAdapter dispatches targeted item change in card mode when book name changes`() {
-        val adapter = HomepageBooksAdapter(
-            context = context,
-            mode = HomepageBooksAdapter.MODE_CARD,
-            callBack = object : HomepageBooksAdapter.CallBack {
-                override fun onBookClick(book: SearchBook) = Unit
-                override fun onBookLongClick(book: SearchBook) = Unit
-            }
-        )
-        val initial = listOf(
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/1", origin = "s", name = "HP 1")),
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/2", origin = "s", name = "HP 2")),
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/3", origin = "s", name = "HP 3"))
-        )
-        submitAndAwaitDiff(adapter, initial)
-
-        val observer = RecordingObserver()
-        adapter.registerAdapterDataObserver(observer)
-
-        // SearchBook.equals 只看 bookUrl，这里刻意保持 shelfState 和 bookUrl 不变只改 name
-        val updated = listOf(
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/1", origin = "s", name = "HP 1")),
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/2", origin = "s", name = "HP 2 Updated")),
-            HomepageBookItemUi(SearchBook(bookUrl = "https://hp/3", origin = "s", name = "HP 3"))
-        )
-        submitAndAwaitDiff(adapter, updated, observer)
-
-        assertEquals(0, observer.fullResets)
-        assertEquals(listOf(1 to 1), observer.changedRanges)
-        assertEquals("HP 2 Updated", adapter.getItem(1)?.book?.name)
-    }
-
-    @Test
-    fun `homepageBooksAdapter rank mode and unaudited base adapter keep full reset behavior`() {
-        val rankAdapter = HomepageBooksAdapter(
-            context = context,
-            mode = HomepageBooksAdapter.MODE_RANK,
-            callBack = object : HomepageBooksAdapter.CallBack {
-                override fun onBookClick(book: SearchBook) = Unit
-                override fun onBookLongClick(book: SearchBook) = Unit
-            }
-        )
-        val rankObserver = RecordingObserver()
-        rankAdapter.registerAdapterDataObserver(rankObserver)
-        rankAdapter.setItems(
-            listOf(HomepageBookItemUi(SearchBook(bookUrl = "https://hp/1", origin = "s", name = "HP 1")))
-        )
-        assertEquals(1, rankObserver.fullResets)
-
+    fun `unaudited base adapter keeps full reset behavior`() {
         val plainAdapter = object : RecyclerAdapter<String, ItemTextBinding>(context) {
             override fun getViewBinding(parent: ViewGroup): ItemTextBinding {
                 return ItemTextBinding.inflate(inflater, parent, false)

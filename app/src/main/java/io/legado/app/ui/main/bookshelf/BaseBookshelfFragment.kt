@@ -27,7 +27,6 @@ import io.legado.app.ui.book.group.GroupManageDialog
 import io.legado.app.ui.book.import.local.ImportBookActivity
 import io.legado.app.ui.book.import.remote.RemoteBookActivity
 import io.legado.app.ui.book.manage.BookshelfManageActivity
-import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.ui.main.librarysearch.LibrarySearchActivity
@@ -97,7 +96,12 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     abstract fun gotoTop()
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
-        menuInflater.inflate(R.menu.main_bookshelf, menu)
+        bookshelfMenuSpecs.forEachIndexed { index, spec ->
+            menu.add(Menu.NONE, spec.id, index, spec.titleRes).apply {
+                setIcon(spec.iconRes)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+            }
+        }
     }
 
     protected fun installModernBookshelfOverflow(toolbar: Toolbar) {
@@ -115,14 +119,16 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     }
 
     protected fun showModernBookshelfMenu(anchor: View) {
-        modernMenuPopup = ModernActionPopup.showFromMenu(
-            anchor,
-            R.menu.main_bookshelf,
-            modernMenuPopup
-        ) {
-            onCompatOptionsItemSelected(it)
-            true
+        val actions = bookshelfMenuSpecs.map { spec ->
+            ModernActionPopup.Action(title = getString(spec.titleRes)) {
+                handleBookshelfMenuAction(spec.id)
+            }
         }
+        modernMenuPopup = ModernActionPopup.show(
+            anchor,
+            actions,
+            modernMenuPopup
+        )
     }
 
     protected fun dismissBookshelfTransientUi() {
@@ -132,29 +138,32 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
-        when (item.itemId) {
-            R.id.menu_remote -> startActivity<RemoteBookActivity>()
-            R.id.menu_search -> startActivity<SearchActivity>()
-            R.id.menu_update_toc -> activityViewModel.upToc(books, onlyUpdateRead)
-            R.id.menu_bookshelf_layout -> configBookshelf()
-            R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
-            R.id.menu_book_tag_manage -> startActivity<BookshelfTagManageActivity> {
+        handleBookshelfMenuAction(item.itemId)
+    }
+
+    private fun handleBookshelfMenuAction(actionId: Int) {
+        when (actionId) {
+            MENU_ID_REMOTE -> startActivity<RemoteBookActivity>()
+            MENU_ID_UPDATE_TOC -> activityViewModel.upToc(books, onlyUpdateRead)
+            MENU_ID_BOOKSHELF_LAYOUT -> configBookshelf()
+            MENU_ID_GROUP_MANAGE -> showDialogFragment<GroupManageDialog>()
+            MENU_ID_BOOK_TAG_MANAGE -> startActivity<BookshelfTagManageActivity> {
                 putExtra("groupId", groupId)
             }
-            R.id.menu_add_local -> startActivity<ImportBookActivity>()
-            R.id.menu_library_search -> startActivity<LibrarySearchActivity>()
-            R.id.menu_add_url -> showAddBookByUrlAlert()
-            R.id.menu_bookshelf_manage -> startActivity<BookshelfManageActivity> {
-                putExtra("groupId", groupId)
-            }
-
-            R.id.menu_book_collection -> showDialogFragment(BookCollectionSelectDialog())
-
-            R.id.menu_download -> startActivity<CacheActivity> {
+            MENU_ID_ADD_LOCAL -> startActivity<ImportBookActivity>()
+            MENU_ID_LIBRARY_SEARCH -> startActivity<LibrarySearchActivity>()
+            MENU_ID_ADD_URL -> showAddBookByUrlAlert()
+            MENU_ID_BOOKSHELF_MANAGE -> startActivity<BookshelfManageActivity> {
                 putExtra("groupId", groupId)
             }
 
-            R.id.menu_export_bookshelf -> lifecycleScope.launch {
+            MENU_ID_BOOK_COLLECTION -> showDialogFragment(BookCollectionSelectDialog())
+
+            MENU_ID_DOWNLOAD -> startActivity<CacheActivity> {
+                putExtra("groupId", groupId)
+            }
+
+            MENU_ID_EXPORT_BOOKSHELF -> lifecycleScope.launch {
                 val bookUrls = books.map { it.bookUrl }
                 val fullBooks = withContext(IO) {
                     appDb.bookDao.getBooksSafe(bookUrls)
@@ -168,8 +177,8 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                 }
             }
 
-            R.id.menu_import_bookshelf -> importBookshelfAlert(groupId)
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
+            MENU_ID_IMPORT_BOOKSHELF -> importBookshelfAlert(groupId)
+            MENU_ID_LOG -> showDialogFragment<AppLogDialog>()
         }
     }
 
@@ -448,6 +457,46 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                     }
                 }
             )
+        )
+    }
+
+    private data class BookshelfMenuSpec(
+        val id: Int,
+        val iconRes: Int,
+        val titleRes: Int,
+    )
+
+    private companion object {
+        const val MENU_ID_UPDATE_TOC = Menu.FIRST
+        const val MENU_ID_ADD_LOCAL = Menu.FIRST + 1
+        const val MENU_ID_REMOTE = Menu.FIRST + 2
+        const val MENU_ID_ADD_URL = Menu.FIRST + 3
+        const val MENU_ID_BOOKSHELF_MANAGE = Menu.FIRST + 4
+        const val MENU_ID_BOOK_COLLECTION = Menu.FIRST + 5
+        const val MENU_ID_DOWNLOAD = Menu.FIRST + 6
+        const val MENU_ID_GROUP_MANAGE = Menu.FIRST + 7
+        const val MENU_ID_BOOK_TAG_MANAGE = Menu.FIRST + 8
+        const val MENU_ID_BOOKSHELF_LAYOUT = Menu.FIRST + 9
+        const val MENU_ID_EXPORT_BOOKSHELF = Menu.FIRST + 10
+        const val MENU_ID_IMPORT_BOOKSHELF = Menu.FIRST + 11
+        const val MENU_ID_LIBRARY_SEARCH = Menu.FIRST + 12
+        const val MENU_ID_LOG = Menu.FIRST + 13
+
+        val bookshelfMenuSpecs = listOf(
+            BookshelfMenuSpec(MENU_ID_UPDATE_TOC, R.drawable.ic_refresh_black_24dp, R.string.update_toc),
+            BookshelfMenuSpec(MENU_ID_ADD_LOCAL, R.drawable.ic_add, R.string.book_local),
+            BookshelfMenuSpec(MENU_ID_REMOTE, R.drawable.ic_add, R.string.add_remote_book),
+            BookshelfMenuSpec(MENU_ID_ADD_URL, R.drawable.ic_add_online, R.string.add_url),
+            BookshelfMenuSpec(MENU_ID_BOOKSHELF_MANAGE, R.drawable.ic_arrange, R.string.bookshelf_management),
+            BookshelfMenuSpec(MENU_ID_BOOK_COLLECTION, R.drawable.ic_view_quilt, R.string.book_collection),
+            BookshelfMenuSpec(MENU_ID_DOWNLOAD, R.drawable.ic_download_line, R.string.cache_export),
+            BookshelfMenuSpec(MENU_ID_GROUP_MANAGE, R.drawable.ic_groups, R.string.group_manage),
+            BookshelfMenuSpec(MENU_ID_BOOK_TAG_MANAGE, R.drawable.ic_groups, R.string.bookshelf_tag_manage),
+            BookshelfMenuSpec(MENU_ID_BOOKSHELF_LAYOUT, R.drawable.ic_view_quilt, R.string.bookshelf_layout),
+            BookshelfMenuSpec(MENU_ID_EXPORT_BOOKSHELF, R.drawable.ic_export, R.string.export_bookshelf),
+            BookshelfMenuSpec(MENU_ID_IMPORT_BOOKSHELF, R.drawable.ic_import, R.string.import_bookshelf),
+            BookshelfMenuSpec(MENU_ID_LIBRARY_SEARCH, R.drawable.ic_search, R.string.library_search),
+            BookshelfMenuSpec(MENU_ID_LOG, R.drawable.ic_cfg_about, R.string.log),
         )
     }
 

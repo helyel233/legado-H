@@ -2,22 +2,19 @@ package io.legado.app.ui.main.explore
 
 import android.app.Application
 import io.legado.app.data.entities.BookSource
-import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.rule.ExploreKind
+import io.legado.app.data.entities.rule.FlexChildStyle
 import io.legado.app.help.source.getExploreKindsKey
 import io.legado.app.help.source.getExploreKindsVersion
 import io.legado.app.help.source.invalidateExploreKinds
 import io.legado.app.ui.login.SourceLoginJsExtensions
 import io.legado.app.utils.InfoMap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,19 +42,19 @@ class ExploreSourceCacheTest {
 
     @Test
     fun sourceCacheEvictsOldEntriesWhenMoreThanItsBoundAreInserted() {
-        val adapter = ExploreAdapter(RuntimeEnvironment.getApplication(), noOpCallBack())
-        val field = ExploreAdapter::class.java.getDeclaredField("sourceCache").apply {
+        val cache = ExploreKindsCache()
+        val field = ExploreKindsCache::class.java.getDeclaredField("sourceCache").apply {
             isAccessible = true
         }
-        val cache = field.get(adapter)
-        val put = cache.javaClass.getMethod("put", Any::class.java, Any::class.java)
-        val get = cache.javaClass.getMethod("get", Any::class.java)
+        val lru = field.get(cache)
+        val put = lru.javaClass.getMethod("put", Any::class.java, Any::class.java)
+        val get = lru.javaClass.getMethod("get", Any::class.java)
 
         repeat(128) { index ->
-            put.invoke(cache, "source-$index", BookSource(bookSourceUrl = "source-$index"))
+            put.invoke(lru, "source-$index", BookSource(bookSourceUrl = "source-$index"))
         }
 
-        assertNull(get.invoke(cache, "source-0"))
+        assertNull(get.invoke(lru, "source-0"))
     }
 
     @Test
@@ -72,66 +69,62 @@ class ExploreSourceCacheTest {
 
     @Test
     fun evictIfStaleEvictsKindsWhenExploreKindsVersionChangesEvenWithSameLastUpdateTime() {
-        val adapter = ExploreAdapter(RuntimeEnvironment.getApplication(), noOpCallBack())
+        val cache = ExploreKindsCache()
         val url = "https://aggregate.example/site-switch-evict"
         val source = BookSource(bookSourceUrl = url, lastUpdateTime = 123456L)
 
-        val sourceCache = ExploreAdapter::class.java.getDeclaredField("sourceCache")
-            .apply { isAccessible = true }.get(adapter)
-        val sourceKinds = ExploreAdapter::class.java.getDeclaredField("sourceKinds")
-            .apply { isAccessible = true }.get(adapter)
-        @Suppress("UNCHECKED_CAST")
-        val sourceKindsVersions = ExploreAdapter::class.java.getDeclaredField("sourceKindsVersions")
-            .apply { isAccessible = true }.get(adapter) as MutableMap<String, Long>
-
-        sourceCache.javaClass.getMethod("put", Any::class.java, Any::class.java)
-            .invoke(sourceCache, url, source)
-        sourceKinds.javaClass.getMethod("put", Any::class.java, Any::class.java)
-            .invoke(sourceKinds, url, listOf(ExploreKind("旧站点标签", "https://old.example")))
-        sourceKindsVersions[url] = getExploreKindsVersion(url)
-
-        val evictIfStale = ExploreAdapter::class.java.getDeclaredMethod(
-            "evictIfStale",
-            String::class.java,
-            Long::class.javaPrimitiveType
-        ).apply { isAccessible = true }
+        seedKindsCache(cache, url, source, listOf(ExploreKind("旧站点标签", "https://old.example")))
 
         // 版本未变化时不应淘汰
-        evictIfStale.invoke(adapter, url, 123456L)
-        assertNotNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+        cache.evictIfStale(url, 123456L)
+        assertNotNull(cache.getCached(url))
+        assertFalse(cache.isStale(url))
 
         // 源内切换站点触发失效后，即使 lastUpdateTime 未变也必须淘汰缓存
         invalidateExploreKinds(url)
-        evictIfStale.invoke(adapter, url, 123456L)
-        assertNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+        assertTrue(cache.isStale(url))
+        cache.evictIfStale(url, 123456L)
+        assertNull(cache.getCached(url))
     }
 
     @Test
-    fun refreshExpandedIfStaleDetectsStaleExpandedSourceOnlyWhenVersionChanged() {
-        val adapter = ExploreAdapter(RuntimeEnvironment.getApplication(), noOpCallBack())
-        val url = "https://aggregate.example/site-switch-resume"
-        val part = BookSourcePart(bookSourceUrl = url, bookSourceName = "聚合测试源", lastUpdateTime = 100L)
-        adapter.setItems(listOf(part))
+    fun packExploreKindRowsHandlesWrapBeforeBasisOverflowFullRowAndMixedFlow() {
+        val fullRow = ExploreKind(
+            title = "独占行",
+            style = FlexChildStyle(layout_flexBasisPercent = 1.0f)
+        )
+        val half1 = ExploreKind(
+            title = "半行1",
+            style = FlexChildStyle(layout_flexBasisPercent = 0.5f)
+        )
+        val half2 = ExploreKind(
+            title = "半行2",
+            style = FlexChildStyle(layout_flexBasisPercent = 0.5f)
+        )
+        val half3 = ExploreKind(
+            title = "半行3",
+            style = FlexChildStyle(layout_flexBasisPercent = 0.5f)
+        )
+        val wrapped = ExploreKind(
+            title = "强制换行",
+            style = FlexChildStyle(layout_flexBasisPercent = 0.3f, layout_wrapBefore = true)
+        )
+        val plain1 = ExploreKind(title = "自然1")
+        val plain2 = ExploreKind(title = "自然2")
 
-        ExploreAdapter::class.java.getDeclaredField("exIndex").apply {
-            isAccessible = true
-            setInt(adapter, 0)
-        }
-        val sourceKinds = ExploreAdapter::class.java.getDeclaredField("sourceKinds")
-            .apply { isAccessible = true }.get(adapter)
-        @Suppress("UNCHECKED_CAST")
-        val sourceKindsVersions = ExploreAdapter::class.java.getDeclaredField("sourceKindsVersions")
-            .apply { isAccessible = true }.get(adapter) as MutableMap<String, Long>
+        val rows = packExploreKindRows(listOf(fullRow, half1, half2, half3, wrapped, plain1, plain2))
 
-        sourceKinds.javaClass.getMethod("put", Any::class.java, Any::class.java)
-            .invoke(sourceKinds, url, listOf(ExploreKind("旧标签", "https://old.example")))
-        sourceKindsVersions[url] = getExploreKindsVersion(url)
-
-        assertFalse(adapter.refreshExpandedIfStale())
-
-        invalidateExploreKinds(url)
-        assertTrue(adapter.refreshExpandedIfStale())
-        assertNull(sourceKinds.javaClass.getMethod("get", Any::class.java).invoke(sourceKinds, url))
+        assertEquals(5, rows.size)
+        assertEquals(listOf("独占行"), rows[0].items.map { it.title })
+        assertTrue(rows[0].weighted)
+        assertEquals(listOf("半行1", "半行2"), rows[1].items.map { it.title })
+        assertTrue(rows[1].weighted)
+        assertEquals(listOf("半行3"), rows[2].items.map { it.title })
+        assertTrue(rows[2].weighted)
+        assertEquals(listOf("强制换行"), rows[3].items.map { it.title })
+        assertTrue(rows[3].weighted)
+        assertEquals(listOf("自然1", "自然2"), rows[4].items.map { it.title })
+        assertFalse(rows[4].weighted)
     }
 
     @Test
@@ -184,7 +177,7 @@ class ExploreSourceCacheTest {
 
     @Test
     fun normalizeExploreActionScriptStripsSupportedWrappers() {
-        assertEquals("java.refreshExplore()", normalizeExploreActionScript("@js: java.refreshExplore()")) 
+        assertEquals("java.refreshExplore()", normalizeExploreActionScript("@js: java.refreshExplore()"))
         assertEquals("java.refreshExplore()", normalizeExploreActionScript("<js>java.refreshExplore()</js>"))
         assertEquals("java.refreshExplore()", normalizeExploreActionScript("{{java.refreshExplore()}}"))
         assertEquals("java.refreshExplore()", normalizeExploreActionScript("{\\{java.refreshExplore()}}"))
@@ -197,7 +190,7 @@ class ExploreSourceCacheTest {
         val url = "https://aggregate.example/infomap-key"
         val source = BookSource(bookSourceUrl = url)
         val infoMap = InfoMap(url)
-        ExploreAdapter.exploreInfoMapList.put(url, infoMap)
+        ExploreInfoMapStore.exploreInfoMapList.put(url, infoMap)
         try {
             infoMap["平台"] = "A"
             val keyA = source.getExploreKindsKey()
@@ -205,7 +198,7 @@ class ExploreSourceCacheTest {
             val keyB = source.getExploreKindsKey()
             assertFalse(keyA == keyB)
         } finally {
-            ExploreAdapter.exploreInfoMapList.remove(url)
+            ExploreInfoMapStore.exploreInfoMapList.remove(url)
         }
     }
 
@@ -225,13 +218,24 @@ class ExploreSourceCacheTest {
         assertTrue(infoMap.needSave)
     }
 
-    private fun noOpCallBack() = object : ExploreAdapter.CallBack {
-        override val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        override fun scrollTo(pos: Int) = Unit
-        override fun openExplore(sourceUrl: String, title: String, exploreUrl: String?) = Unit
-        override fun editSource(sourceUrl: String) = Unit
-        override fun toTop(source: BookSourcePart) = Unit
-        override fun deleteSource(source: BookSourcePart) = Unit
-        override fun searchBook(bookSource: BookSourcePart) = Unit
+    private fun seedKindsCache(
+        cache: ExploreKindsCache,
+        url: String,
+        source: BookSource,
+        kinds: List<ExploreKind>,
+    ) {
+        val sourceCache = ExploreKindsCache::class.java.getDeclaredField("sourceCache")
+            .apply { isAccessible = true }.get(cache)
+        val sourceKinds = ExploreKindsCache::class.java.getDeclaredField("sourceKinds")
+            .apply { isAccessible = true }.get(cache)
+        @Suppress("UNCHECKED_CAST")
+        val sourceKindsVersions = ExploreKindsCache::class.java.getDeclaredField("sourceKindsVersions")
+            .apply { isAccessible = true }.get(cache) as MutableMap<String, Long>
+
+        sourceCache.javaClass.getMethod("put", Any::class.java, Any::class.java)
+            .invoke(sourceCache, url, source)
+        sourceKinds.javaClass.getMethod("put", Any::class.java, Any::class.java)
+            .invoke(sourceKinds, url, kinds)
+        sourceKindsVersions[url] = getExploreKindsVersion(url)
     }
 }

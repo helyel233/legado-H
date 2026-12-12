@@ -12,14 +12,35 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.DialogFragment
 import android.os.Bundle
 import android.os.Build
@@ -79,11 +100,13 @@ import io.legado.app.data.entities.Cache
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.exception.NoStackTraceException
-import io.legado.app.databinding.ItemFilletCompleteTextBinding
-import io.legado.app.databinding.ItemFilletSelectorSingleBinding
-import io.legado.app.databinding.ItemFilletTextBinding
-import io.legado.app.databinding.ItemFindBookBinding
-import io.legado.app.databinding.FragmentExploreBinding
+import io.legado.app.ui.widget.MainTopBarView
+import io.legado.app.ui.widget.TitleBar
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
 import io.legado.app.help.CoverDisplayResolver
 import io.legado.app.help.CoverThumbnailCache
 import io.legado.app.help.config.AppConfig
@@ -109,7 +132,6 @@ import io.legado.app.lib.theme.filletControlBackground
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.ui.book.explore.ExploreShowActivity
 import io.legado.app.ui.book.explore.ExploreShowBookCallback
-import io.legado.app.ui.book.explore.ExploreShowWaterfallAdapter
 import io.legado.app.ui.book.SearchBookOpenHelper
 import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.book.search.SearchActivity
@@ -190,20 +212,40 @@ import splitties.init.appCtx
 /**
  * 发现页面
  */
-class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explore),
-    ExploreAdapter.CallBack,
+class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
     ExploreShowBookCallback {
 
+    private class ExploreViews(
+        val root: ConstraintLayout,
+        val titleBar: TitleBar,
+        val searchView: SearchView,
+        val swipeRefreshLayout: SwipeRefreshLayout,
+        val llModernDiscovery: FrameLayout,
+        val flDiscoverBooks: FrameLayout,
+        val composeDiscoverBooks: ComposeView,
+        val tvDiscoverEmpty: TextView,
+        val pbDiscoverLoading: ProgressBar,
+        val topBar: MainTopBarView,
+        val rvFind: ComposeView,
+        val composeDiscoverySuite: ComposeView,
+        val tvEmptyMsg: TextView,
+    )
+
     override val viewModel by viewModels<ExploreViewModel>()
-    private val binding by viewBinding(FragmentExploreBinding::bind)
-    private val adapter by lazy { ExploreAdapter(requireContext(), this) }
-    private val linearLayoutManager by lazy { LinearLayoutManager(context) }
-    private var discoverBookAdapter: RecyclerAdapter<SearchBook, *>? = null
+    private var _binding: ExploreViews? = null
+    private val binding: ExploreViews
+        get() = checkNotNull(_binding) { "ExploreFragment views accessed outside view lifecycle" }
+    private val classicKindsCache = ExploreKindsCache()
+    private val classicSources = mutableStateListOf<BookSourcePart>()
+    private val classicExpandedSourceUrlState = mutableStateOf<String?>(null)
+    private val classicRefreshEpochState = mutableIntStateOf(0)
+    private val classicScrollToTopSignal = mutableIntStateOf(0)
+    private val classicPendingRestorePos = mutableStateOf<Int?>(null)
+    private var classicCanScrollBackward = false
+    private var classicCurrentFirstVisible = 0
     private var discoverBookLayoutMode = 0
-    private val searchView: SearchView? by lazy {
-        binding.titleBar.findViewById<SearchView?>(R.id.search_view)
-    }
-    private val diffItemCallBack = ExploreDiffItemCallBack()
+    private val searchView: SearchView?
+        get() = _binding?.searchView
     private val groups = linkedSetOf<String>()
     private var exploreFlowJob: Job? = null
     /** 经典发现页「分组」自绘菜单（ModernActionPopup）的句柄，切模式 / 销毁视图时收起。 */
@@ -322,6 +364,178 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private var classicDiscoveryErrorState: ClassicDiscoverErrorState? = null
     private var modeCrossfadeAnimator: ValueAnimator? = null
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val root = ConstraintLayout(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val titleBar = TitleBar(ctx).apply {
+            id = R.id.title_bar
+            attachToActivity = false
+            setTitle(R.string.discovery)
+        }
+        // 复用 view_search 共享布局（与 MyFragment befae9ee9 保持单一真相，避免手抄主题/间距属性）
+        val searchBar = inflater.inflate(R.layout.view_search, titleBar, false) as SearchView
+        titleBar.addView(searchBar)
+        root.addView(
+            titleBar,
+            ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_PARENT,
+                ConstraintLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+        )
+
+        val flDiscoverBooks = FrameLayout(ctx).apply {
+            clipToPadding = false
+        }
+        val composeDiscoverBooks = ComposeView(ctx).apply {
+            visibility = View.GONE
+        }
+        val tvDiscoverEmpty = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            setPadding(24.dpToPx(), 24.dpToPx(), 24.dpToPx(), 24.dpToPx())
+            setText(R.string.explore_empty)
+            setTextColor(ContextCompat.getColor(ctx, R.color.secondaryText))
+            textSize = 14f
+            visibility = View.GONE
+        }
+        val pbDiscoverLoading = ProgressBar(ctx).apply {
+            visibility = View.GONE
+        }
+        flDiscoverBooks.addView(
+            composeDiscoverBooks,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        flDiscoverBooks.addView(
+            tvDiscoverEmpty,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        flDiscoverBooks.addView(
+            pbDiscoverLoading,
+            FrameLayout.LayoutParams(28.dpToPx(), 28.dpToPx(), Gravity.CENTER)
+        )
+
+        val topBar = MainTopBarView(ctx)
+        // 原生 FrameLayout 下 flDiscoverBooks 与 topBar 为平级兄弟，
+        // 满足 MainTopBarView.setBackdropBlur(flDiscoverBooks) 兄弟子树采样红线。
+        val llModernDiscovery = FrameLayout(ctx).apply {
+            clipChildren = false
+            clipToPadding = false
+            visibility = View.GONE
+            addView(
+                flDiscoverBooks,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ).apply {
+                    marginStart = 8.dpToPx()
+                    marginEnd = 8.dpToPx()
+                }
+            )
+            addView(
+                topBar,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        val rvFind = ComposeView(ctx)
+        val composeDiscoverySuite = ComposeView(ctx).apply {
+            visibility = View.GONE
+        }
+        val tvEmptyMsg = TextView(ctx).apply {
+            setText(R.string.explore_empty)
+            visibility = View.GONE
+        }
+
+        val contentStack = FrameLayout(ctx).apply {
+            addView(
+                llModernDiscovery,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                rvFind,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                composeDiscoverySuite,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                tvEmptyMsg,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                ).apply {
+                    val m = 16.dpToPx()
+                    setMargins(m, m, m, m)
+                }
+            )
+        }
+        val swipeRefreshLayout = SwipeRefreshLayout(ctx).apply {
+            addView(
+                contentStack,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        root.addView(
+            swipeRefreshLayout,
+            ConstraintLayout.LayoutParams(0, 0).apply {
+                topToBottom = titleBar.id
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+        )
+        _binding = ExploreViews(
+            root = root,
+            titleBar = titleBar,
+            searchView = searchBar,
+            swipeRefreshLayout = swipeRefreshLayout,
+            llModernDiscovery = llModernDiscovery,
+            flDiscoverBooks = flDiscoverBooks,
+            composeDiscoverBooks = composeDiscoverBooks,
+            tvDiscoverEmpty = tvDiscoverEmpty,
+            pbDiscoverLoading = pbDiscoverLoading,
+            topBar = topBar,
+            rvFind = rvFind,
+            composeDiscoverySuite = composeDiscoverySuite,
+            tvEmptyMsg = tvEmptyMsg,
+        )
+        return root
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
         discoveryPageMode = AppConfig.discoveryPageMode
@@ -336,7 +550,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             } else if (usingSuiteDiscovery && binding.composeDiscoverySuite.isVisible) {
                 composeSuiteCanScrollBackward
             } else {
-                currentDiscoverScrollTarget()?.canScrollVertically(-1) == true
+                classicCanScrollBackward
             }
         }
         binding.swipeRefreshLayout.setOnRefreshListener {
@@ -349,7 +563,12 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             } else if (usingSuiteDiscovery) {
                 binding.swipeRefreshLayout.isRefreshing = false
             } else {
-                if (!adapter.refreshExpandedIfNoKinds()) {
+                val expandedUrl = classicExpandedSourceUrlState.value
+                if (expandedUrl != null && !classicKindsCache.hasNonEmptyKinds(expandedUrl)) {
+                    classicKindsCache.clearSourceCache(expandedUrl)
+                    classicRefreshEpochState.intValue += 1
+                    binding.swipeRefreshLayout.isRefreshing = false
+                } else {
                     upExploreData(searchView?.query?.toString())
                 }
             }
@@ -360,10 +579,34 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         binding.topBar.doOnLayout {
             updateModernTopBarOverlay()
         }
-        binding.rvFind.clipToPadding = false
-        binding.rvFind.applyMainBottomBarPadding()
-        binding.rvDiscoverBooks.clipToPadding = false
-        binding.rvDiscoverBooks.applyMainBottomBarPadding(withInitialPadding = true)
+        binding.rvFind.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.rvFind.setContent {
+            LegadoComposeTheme {
+                ExploreClassicScreen(
+                    sources = classicSources,
+                    expandedSourceUrl = classicExpandedSourceUrlState.value,
+                    kindsCache = classicKindsCache,
+                    refreshEpoch = classicRefreshEpochState.intValue,
+                    scrollToTopSignal = classicScrollToTopSignal.intValue,
+                    pendingRestorePosition = classicPendingRestorePos.value,
+                    onPendingRestoreConsumed = { classicPendingRestorePos.value = null },
+                    onToggleExpand = { sourcePart ->
+                        classicExpandedSourceUrlState.value =
+                            if (classicExpandedSourceUrlState.value == sourcePart.bookSourceUrl) {
+                                null
+                            } else {
+                                sourcePart.bookSourceUrl
+                            }
+                    },
+                    onOpenExplore = ::openExplore,
+                    onSourceLongClick = ::showClassicSourceActions,
+                    onCanScrollBackwardChanged = { classicCanScrollBackward = it },
+                    onFirstVisibleIndexChanged = { classicCurrentFirstVisible = it },
+                )
+            }
+        }
         binding.composeDiscoverBooks.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
@@ -450,7 +693,10 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         // onCompatOptionsItemSelected 拦截后用 ModernActionPopup 渲染（见 showGroupsMenu），
         // 不再往平台子菜单里塞（平台子菜单样式没有行底色块与描边，正是
         // 「右上菜单选项无背景色框」那轮反馈的经典发现页来源）。
-        menuInflater.inflate(R.menu.main_explore, menu)
+        menu.add(Menu.NONE, MENU_ID_GROUP, 0, R.string.group).apply {
+            setIcon(R.drawable.ic_groups)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
     }
 
     private fun applyDiscoveryMode(loadData: Boolean = true) {
@@ -564,19 +810,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         binding.titleBar.isVisible = binding.titleBar.alpha > 0f
     }
 
-    private fun currentDiscoverScrollTarget(): View? {
-        if (usingModernDiscovery && binding.composeDiscoverBooks.isVisible) {
-            return if (composeDiscoverCanScrollBackward) binding.composeDiscoverBooks else null
-        }
-        if (usingSuiteDiscovery && binding.composeDiscoverySuite.isVisible) {
-            return if (composeSuiteCanScrollBackward) binding.composeDiscoverySuite else null
-        }
-        return when {
-            usingModernDiscovery -> binding.rvDiscoverBooks
-            else -> binding.rvFind
-        }
-    }
-
     private fun scheduleDiscoveryWarmup() {
         discoverWarmupJob?.cancel()
         if (AppConfig.discoveryPageMode != AppConfig.DISCOVERY_PAGE_MODE_MODERN) return
@@ -595,11 +828,13 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     private fun initClassicMode() {
         if (!oldModeInitialized) {
             oldModeInitialized = true
-            //视图重建后把上次离开时的展开源与滚动位置交给 adapter，首个非空列表落地时恢复
-            adapter.setPendingViewRestore(classicExpandedSourceUrl, classicLastScrollPosition)
+            // 视图重建后恢复上次离开时的展开源与滚动位置，首个非空列表落地时消费
+            classicExpandedSourceUrlState.value = classicExpandedSourceUrl
+            if (classicLastScrollPosition >= 0 || classicExpandedSourceUrl != null) {
+                classicPendingRestorePos.value = classicLastScrollPosition.coerceAtLeast(0)
+            }
             classicLastScrollPosition = -1
             initSearchView()
-            initRecyclerView()
             initGroupData()
         }
         if (exploreFlowJob?.isActive != true) {
@@ -1945,15 +2180,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             updateModernTopBarOverlay()
         }
         applyDiscoverBookLayout(force = true)
-        binding.rvDiscoverBooks.setEdgeEffectColor(primaryColor)
-        binding.rvDiscoverBooks.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                super.onScrolled(recyclerView, dx, dy)
-                if (dy > 0 && !recyclerView.canScrollVertically(1)) {
-                    loadDiscoverBooks(reset = false)
-                }
-            }
-        })
         updateModernTopBarOverlay()
     }
 
@@ -1990,13 +2216,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 binding.composeDiscoverBooks.paddingRight,
                 binding.composeDiscoverBooks.paddingBottom
             )
-            binding.rvDiscoverBooks.clipToPadding = true
-            binding.rvDiscoverBooks.setPadding(
-                binding.rvDiscoverBooks.paddingLeft,
-                topSpace,
-                binding.rvDiscoverBooks.paddingRight,
-                binding.rvDiscoverBooks.paddingBottom
-            )
             binding.swipeRefreshLayout.setProgressViewOffset(
                 true,
                 (topSpace - 28.dpToPx()).coerceAtLeast(0),
@@ -2010,35 +2229,16 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         val layoutMode = AppConfig.discoveryPageLayout
         val listStyle = AppConfig.bookshelfListItemStyle
         val fingerprint = "$layoutMode|$listStyle"
-        if (!force && lastModernDiscoverLayoutFingerprint == fingerprint &&
-            (layoutMode != 2 || discoverBookAdapter != null)
-        ) {
+        if (!force && lastModernDiscoverLayoutFingerprint == fingerprint) {
             return
         }
         lastModernDiscoverLayoutFingerprint = fingerprint
         composeDiscoverLayoutMode.intValue = layoutMode
         composeDiscoverListStyle.intValue = listStyle
-        val useComposeList = layoutMode != 2
-        binding.composeDiscoverBooks.isVisible = useComposeList
-        binding.rvDiscoverBooks.isGone = useComposeList
-        applyDiscoverBookContainerMargins(useComposeList)
-        if (useComposeList) {
-            discoverBookLayoutMode = layoutMode
-            discoverBookAdapter = null
-            binding.rvDiscoverBooks.adapter = null
-            syncDiscoverComposeState()
-            return
-        }
-        if (!force && discoverBookLayoutMode == layoutMode && discoverBookAdapter != null) return
         discoverBookLayoutMode = layoutMode
-        binding.rvDiscoverBooks.layoutManager =
-            StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
-        discoverBookAdapter = ExploreShowWaterfallAdapter(requireContext(), this, 2).also { adapter ->
-            binding.rvDiscoverBooks.adapter = adapter
-            if (discoverBooks.isNotEmpty()) {
-                adapter.setItems(discoverBooks.toList())
-            }
-        }
+        binding.composeDiscoverBooks.isVisible = true
+        applyDiscoverBookContainerMargins(useComposeList = true)
+        syncDiscoverComposeState()
     }
 
     private fun applyDiscoverBookContainerMargins(useComposeList: Boolean) {
@@ -2110,7 +2310,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             } else if (clearOnMiss) {
                 discoverBooks.clear()
                 syncDiscoverComposeState(forceBooks = true)
-                discoverBookAdapter?.clearItems()
             }
         }
     }
@@ -2121,7 +2320,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         discoverPage = cache.nextPage.coerceAtLeast(2)
         discoverHasMore = cache.hasMore
         syncDiscoverComposeState(forceBooks = true)
-        discoverBookAdapter?.setItems(discoverBooks.toList())
         binding.tvDiscoverEmpty.gone()
     }
 
@@ -2407,14 +2605,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                             discoverBookshelf.add(it.bookUrl)
                         }
                     composeDiscoverBookshelfVersion.intValue += 1
-                    val bookAdapter = discoverBookAdapter
-                    if ((bookAdapter?.itemCount ?: 0) > 0) {
-                        bookAdapter?.notifyItemRangeChanged(
-                            0,
-                            bookAdapter.itemCount,
-                            bundleOf("isInBookshelf" to null)
-                        )
-                    }
                 }
         }
     }
@@ -2437,184 +2627,106 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     private fun showDiscoverKindsDialog() {
-        val context = context ?: return
         val source = selectedDiscoverSource ?: return
         var dialog: DiscoverKindsDialogFragment? = null
         val screenSize = requireActivity().windowManager.windowSize
         val dialogHeight = (screenSize.heightPixels * DISCOVER_DIALOG_HEIGHT_RATIO).toInt()
-        val itemBinding = ItemFindBookBinding.inflate(layoutInflater, null, false)
-        val flexbox = itemBinding.flexbox
-        val scrollView = NestedScrollView(context).apply {
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            isFillViewport = true
-            addView(
-                itemBinding.root,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-        val refreshLayout = SwipeRefreshLayout(context).apply {
-            setColorSchemeColors(accentColor)
-            setOnChildScrollUpCallback { _, _ ->
-                scrollView.canScrollVertically(-1)
-            }
-            setOnRefreshListener {
-                refreshDiscoverKindsDialog(itemBinding, source, dialog, this, clearCache = true)
-            }
-            addView(
-                scrollView,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-        val dialogContent = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dialogHeight)
-            addView(
-                refreshLayout,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    1f
-                )
-            )
-        }
-        itemBinding.apply {
-            root.setPadding(0, 0, 0, 0)
-            root.background = null
-            llTitle.isClickable = false
-            llTitle.background = UiCorner.opaqueRounded(
-                context.themeMutedColorOrDefault(),
-                UiCorner.actionRadius(context)
-            )
-            tvName.text = source.bookSourceName
-            ivStatus.gone()
-            flexbox.visible()
-            rotateLoading.visible()
-        }
         dialog = DiscoverKindsDialogFragment.create(
-            contentViewProvider = { dialogContent },
-            onReady = {
-                refreshDiscoverKindsDialog(itemBinding, source, dialog, refreshLayout, clearCache = true)
-            },
+            dialogHeightPx = dialogHeight,
             onDismiss = {
                 refreshModernDiscoverIfKindsStale()
-            },
-            dialogHeightPx = dialogHeight
-        )
-        showDialogFragment(dialog)
-    }
+            }
+        ) {
+            val palette = rememberClassicExplorePalette()
+            var refreshTick by remember { mutableIntStateOf(0) }
+            var loading by remember { mutableStateOf(true) }
+            var kinds by remember { mutableStateOf<List<ExploreKind>>(emptyList()) }
 
-    private fun refreshDiscoverKindsDialog(
-        itemBinding: ItemFindBookBinding,
-        source: BookSource,
-        dialog: DialogFragment?,
-        refreshLayout: SwipeRefreshLayout?,
-        clearCache: Boolean
-    ) {
-        itemBinding.rotateLoading.visible()
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = runCatching {
-                withContext(IO) {
-                    if (clearCache) {
+            LaunchedEffect(source.bookSourceUrl, refreshTick) {
+                loading = true
+                val result = runCatching {
+                    withContext(IO) {
                         source.clearExploreKindsCache()
-                    }
-                    source.exploreKinds()
-                }
-            }
-            if (!isAdded || dialog?.dialog?.isShowing != true) return@launch
-            refreshLayout?.isRefreshing = false
-            itemBinding.rotateLoading.gone()
-            result.onSuccess { kinds ->
-                if (kinds.isEmpty()) {
-                    context?.toastOnUi(R.string.explore_empty)
-                    return@onSuccess
-                }
-                renderDiscoverDialogKinds(itemBinding, source, kinds, dialog)
-            }.onFailure {
-                AppLog.put("完整发现刷新失败", it)
-                context?.toastOnUi(UiErrorMapper.messageFor(it).text)
-            }
-        }
-    }
-
-    private fun filterDiscoverDialogItems(items: List<DiscoverTagItem>, key: String): List<DiscoverTagItem> {
-        val query = key.trim()
-        if (query.isBlank()) return items
-        return items.filter { item ->
-            listOfNotNull(
-                item.text,
-                item.group,
-                item.kind.title,
-                item.kind.url,
-                item.kind.action
-            ).any { it.contains(query, ignoreCase = true) }
-        }
-    }
-
-    private fun renderDiscoverDialogKinds(
-        itemBinding: ItemFindBookBinding,
-        source: BookSource,
-        kinds: List<ExploreKind>,
-        dialog: DialogFragment?
-    ) {
-        val flexbox = itemBinding.flexbox
-        val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
-        val reUiCount = AtomicInteger(0)
-        val triggerDialogRefresh = {
-            refreshDiscoverKindsDialog(itemBinding, source, dialog, null, clearCache = true)
-        }
-        val scope = viewLifecycleOwner.lifecycleScope
-        val jsCallback = object : SourceLoginJsExtensions.Callback {
-            override fun upUiData(data: Map<String, Any?>?) = Unit
-            override fun reUiView(deltaUp: Boolean) {
-                reUiCount.incrementAndGet()
-                // 弹窗按钮脚本在 IO 线程执行，提前捕获 scope 并切回主线程，避免视图销毁时访问 viewLifecycleOwner 抛异常
-                scope.launch(Main) {
-                    if (isAdded && dialog?.dialog?.isShowing == true) {
-                        triggerDialogRefresh()
+                        source.exploreKinds()
                     }
                 }
+                loading = false
+                result.onSuccess { loaded ->
+                    kinds = loaded
+                    if (loaded.isEmpty()) {
+                        context?.toastOnUi(R.string.explore_empty)
+                    }
+                }.onFailure {
+                    AppLog.put("完整发现刷新失败", it)
+                    context?.toastOnUi(UiErrorMapper.messageFor(it).text)
+                }
             }
-        }
-        val java = SourceLoginJsExtensions(
-            activity as? AppCompatActivity,
-            source,
-            callback = jsCallback
-        )
-        flexbox.removeAllViews()
-        kinds.forEach { kind ->
-            when (kind.type) {
-                ExploreKind.Type.url -> renderDiscoverDialogUrl(flexbox, source, kind, dialog, infoMap)
-                ExploreKind.Type.button -> renderDiscoverDialogButton(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
-                ExploreKind.Type.toggle -> renderDiscoverDialogToggle(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
-                ExploreKind.Type.select -> renderDiscoverDialogSelect(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
-                ExploreKind.Type.text -> renderDiscoverDialogTextInput(flexbox, source, kind, infoMap, java, reUiCount, triggerDialogRefresh)
-            }
-        }
-    }
 
-    private fun renderDiscoverDialogUrl(
-        flexbox: FlexboxLayout,
-        source: BookSource,
-        kind: ExploreKind,
-        dialog: DialogFragment?,
-        infoMap: InfoMap
-    ) {
-        val tv = createDiscoverDialogTextView(flexbox)
-        flexbox.addView(tv)
-        applyDiscoverKindTextStyle(tv, kind)
-        bindDiscoverDialogKindText(tv, kind, source, infoMap)
-        tv.setOnClickListener {
-            val url = kind.normalizedDiscoverUrl()?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
-            dialog?.dismiss()
-            openDiscoverDialogTagInCurrentPage(source, kind, url)
+            PullToRefreshBox(
+                isRefreshing = loading && kinds.isNotEmpty(),
+                onRefresh = { refreshTick += 1 },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.controlSurface, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = source.bookSourceName,
+                            color = palette.primaryText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (loading && kinds.isEmpty()) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = palette.accent,
+                            )
+                        }
+                    } else {
+                        ExploreClassicKindsGrid(
+                            sourceUrl = source.bookSourceUrl,
+                            source = source,
+                            kinds = kinds,
+                            kindsCache = classicKindsCache,
+                            palette = palette,
+                            glassSig = "dialog",
+                            useGlassCards = false,
+                            onUrlClick = { kind, rawUrl ->
+                                val url = kind.normalizedDiscoverUrl()?.takeIf { it.isNotBlank() }
+                                    ?: rawUrl.takeIf { it.isNotBlank() }
+                                    ?: return@ExploreClassicKindsGrid
+                                dialog?.dismiss()
+                                openDiscoverDialogTagInCurrentPage(source, kind, url)
+                            },
+                            onRequestRefresh = {
+                                refreshTick += 1
+                            },
+                        )
+                    }
+                }
+            }
         }
+        showDialogFragment(dialog)
     }
 
     private fun openDiscoverDialogTagInCurrentPage(
@@ -2649,303 +2761,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    private fun renderDiscoverDialogButton(
-        flexbox: FlexboxLayout,
-        source: BookSource,
-        kind: ExploreKind,
-        infoMap: InfoMap,
-        java: SourceLoginJsExtensions,
-        reUiCount: AtomicInteger,
-        onStateChanged: () -> Unit
-    ) {
-        val tv = createDiscoverDialogTextView(flexbox)
-        flexbox.addView(tv)
-        applyDiscoverKindTextStyle(tv, kind)
-        bindDiscoverDialogKindText(tv, kind, source, infoMap)
-        tv.setOnClickListener {
-            val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
-            viewLifecycleOwner.lifecycleScope.launch(IO) {
-                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
-            }
-        }
-    }
-
-    private fun renderDiscoverDialogToggle(
-        flexbox: FlexboxLayout,
-        source: BookSource,
-        kind: ExploreKind,
-        infoMap: InfoMap,
-        java: SourceLoginJsExtensions,
-        reUiCount: AtomicInteger,
-        onStateChanged: () -> Unit
-    ) {
-        val tv = createDiscoverDialogTextView(flexbox)
-        flexbox.addView(tv)
-        var left = true
-        kind.style().apply {
-            when (layout_justifySelf) {
-                "flex_start" -> tv.gravity = Gravity.START
-                "flex_end" -> tv.gravity = Gravity.END
-                "right" -> left = false
-                else -> tv.gravity = Gravity.CENTER
-            }
-            apply(tv)
-        }
-        val chars = kind.chars?.filterNotNull() ?: listOf("chars", "is null")
-        var newName = kind.title
-        var char = infoMap[kind.title] ?: (kind.default ?: chars.firstOrNull().orEmpty()).also {
-            infoMap[kind.title] = it
-        }
-        fun updateText() {
-            tv.text = if (left) char + newName else newName + char
-        }
-        val viewName = kind.viewName
-        if (viewName != null && viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-            newName = viewName.substring(1, viewName.length - 1)
-        } else if (!viewName.isNullOrBlank()) {
-            viewLifecycleOwner.lifecycleScope.launch {
-                val name = withContext(IO) { evalDiscoverDialogUiJs(viewName, source, infoMap) }
-                if (!name.isNullOrBlank()) {
-                    newName = name
-                    updateText()
-                }
-            }
-        }
-        updateText()
-        tv.setOnClickListener {
-            val currentIndex = chars.indexOf(char)
-            char = chars.getOrNull(currentIndex + 1) ?: chars.firstOrNull().orEmpty()
-            infoMap[kind.title] = char
-            updateText()
-            val action = kind.action?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
-            viewLifecycleOwner.lifecycleScope.launch(IO) {
-                evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
-            }
-        }
-    }
-
-    private fun renderDiscoverDialogSelect(
-        flexbox: FlexboxLayout,
-        source: BookSource,
-        kind: ExploreKind,
-        infoMap: InfoMap,
-        java: SourceLoginJsExtensions,
-        reUiCount: AtomicInteger,
-        onStateChanged: () -> Unit
-    ) {
-        val binding = ItemFilletSelectorSingleBinding.inflate(layoutInflater, flexbox, false)
-        val root = binding.root
-        root.background = requireContext().filletControlBackground()
-        flexbox.addView(root)
-        kind.style().apply {
-            when (layout_justifySelf) {
-                "flex_start" -> root.gravity = Gravity.START
-                "flex_end" -> root.gravity = Gravity.END
-                else -> root.gravity = Gravity.CENTER
-            }
-            apply(root)
-        }
-        bindDiscoverDialogKindText(binding.spName, kind, source, infoMap)
-        val chars = kind.chars?.filterNotNull() ?: listOf("chars", "is null")
-        val adapter = ArrayAdapter(requireContext(), R.layout.item_text_common, chars)
-        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-        binding.spType.adapter = adapter
-        val char = infoMap[kind.title] ?: (kind.default ?: chars.firstOrNull().orEmpty()).also {
-            infoMap[kind.title] = it
-        }
-        val initialIndex = if (chars.isEmpty()) -1 else chars.indexOf(char).coerceIn(0, chars.lastIndex)
-        // 旧值已不在选项里：先对齐到实际显示项，避免下拉显示与 infoMap 长期不一致
-        chars.getOrNull(initialIndex)?.let { shown ->
-            if (shown != char) infoMap[kind.title] = shown
-        }
-        binding.spType.setSelectionSafely(initialIndex)
-        binding.spType.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            var lastSelectedPosition = initialIndex
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position !in chars.indices || position == lastSelectedPosition) return
-                lastSelectedPosition = position
-                infoMap[kind.title] = chars[position]
-                viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    infoMap.saveNow()
-                    val action = kind.action?.takeIf { it.isNotBlank() }
-                    if (action != null) {
-                        evalDiscoverDialogButtonClick(
-                            action,
-                            source,
-                            infoMap,
-                            kind.title,
-                            java,
-                            reUiCount,
-                            onStateChanged,
-                            forceRefresh = true
-                        )
-                    } else {
-                        withContext(Main) {
-                            onStateChanged()
-                        }
-                    }
-                }
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-    }
-
-    private fun renderDiscoverDialogTextInput(
-        flexbox: FlexboxLayout,
-        source: BookSource,
-        kind: ExploreKind,
-        infoMap: InfoMap,
-        java: SourceLoginJsExtensions,
-        reUiCount: AtomicInteger,
-        onStateChanged: () -> Unit
-    ) {
-        val input = ItemFilletCompleteTextBinding.inflate(layoutInflater, flexbox, false).root
-        input.background = requireContext().filletControlBackground()
-        flexbox.addView(input)
-        kind.style().apply {
-            when (layout_justifySelf) {
-                "center" -> input.gravity = Gravity.CENTER
-                "flex_end" -> input.gravity = Gravity.END
-                else -> input.gravity = Gravity.START
-            }
-            apply(input)
-        }
-        bindDiscoverDialogKindHint(input, kind, source, infoMap)
-        input.setText(infoMap[kind.title])
-        var actionJob: Job? = null
-        input.addTextChangedListener(object : TextWatcher {
-            var content: String? = null
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-                content = s?.toString()
-            }
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-
-            override fun afterTextChanged(s: Editable?) {
-                val value = s?.toString().orEmpty()
-                infoMap[kind.title] = value
-                val action = kind.action?.takeIf { it.isNotBlank() } ?: return
-                if (value == content) return
-                actionJob?.cancel()
-                actionJob = viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    delay(600)
-                    evalDiscoverDialogButtonClick(action, source, infoMap, kind.title, java, reUiCount, onStateChanged)
-                    content = value
-                }
-            }
-        })
-    }
-
-    private fun createDiscoverDialogTextView(flexbox: FlexboxLayout): TextView {
-        return ItemFilletTextBinding.inflate(layoutInflater, flexbox, false).root.apply {
-            typeface = requireContext().uiTypeface()
-            background = requireContext().filletControlBackground()
-        }
-    }
-
-    private fun applyDiscoverKindTextStyle(tv: TextView, kind: ExploreKind) {
-        kind.style().apply {
-            when (layout_justifySelf) {
-                "flex_start" -> tv.gravity = Gravity.START
-                "flex_end" -> tv.gravity = Gravity.END
-                else -> tv.gravity = Gravity.CENTER
-            }
-            apply(tv)
-        }
-    }
-
-    private fun bindDiscoverDialogKindText(
-        tv: TextView,
-        kind: ExploreKind,
-        source: BookSource,
-        infoMap: InfoMap
-    ) {
-        val viewName = kind.viewName
-        if (viewName == null) {
-            tv.text = kind.title
-        } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-            tv.text = viewName.substring(1, viewName.length - 1)
-        } else {
-            tv.text = kind.title
-            viewLifecycleOwner.lifecycleScope.launch {
-                val name = withContext(IO) { evalDiscoverDialogUiJs(viewName, source, infoMap) }
-                tv.text = name ?: "err"
-            }
-        }
-    }
-
-    private fun bindDiscoverDialogKindHint(
-        input: AutoCompleteTextView,
-        kind: ExploreKind,
-        source: BookSource,
-        infoMap: InfoMap
-    ) {
-        val viewName = kind.viewName
-        if (viewName == null) {
-            input.hint = kind.title
-        } else if (viewName.length in 3..19 && viewName.first() == '\'' && viewName.last() == '\'') {
-            input.hint = viewName.substring(1, viewName.length - 1)
-        } else {
-            input.hint = kind.title
-            viewLifecycleOwner.lifecycleScope.launch {
-                val name = withContext(IO) { evalDiscoverDialogUiJs(viewName, source, infoMap) }
-                input.hint = name ?: "err"
-            }
-        }
-    }
-
-    private suspend fun evalDiscoverDialogUiJs(
-        jsStr: String,
-        source: BookSource,
-        infoMap: InfoMap
-    ): String? {
-        return try {
-            runScriptWithContext {
-                source.evalJS(jsStr) {
-                    put("infoMap", infoMap)
-                }.toString()
-            }
-        } catch (e: Throwable) {
-            AppLog.put(source.getTag() + " exploreUi err:" + (e.localizedMessage ?: e.toString()), e)
-            null
-        }
-    }
-
-    private suspend fun evalDiscoverDialogButtonClick(
-        jsStr: String,
-        source: BookSource,
-        infoMap: InfoMap,
-        name: String,
-        java: SourceLoginJsExtensions,
-        reUiCount: AtomicInteger? = null,
-        onStateChanged: (() -> Unit)? = null,
-        forceRefresh: Boolean = false
-    ) {
-        val sourceKey = source.bookSourceUrl
-        val beforeVersion = getExploreKindsVersion(sourceKey)
-        val beforeReUi = reUiCount?.get() ?: 0
-        try {
-            runScriptWithContext {
-                source.evalJS(normalizeExploreActionScript(jsStr)) {
-                    put("java", java)
-                    put("infoMap", infoMap)
-                }
-            }
-        } catch (e: Throwable) {
-            AppLog.put("ExploreUI Button $name JavaScript error", e)
-        }
-        if (onStateChanged != null &&
-            (forceRefresh || getExploreKindsVersion(sourceKey) != beforeVersion) &&
-            (reUiCount == null || reUiCount.get() == beforeReUi)
-        ) {
-            withContext(Main) {
-                onStateChanged()
-            }
-        }
-    }
-
-
     private fun selectDiscoverSource(source: BookSourcePart) {
         selectedDiscoverSourcePart = source
         AppConfig.modernDiscoverySourceUrl = source.bookSourceUrl
@@ -2963,7 +2778,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         discoverCurrentUrl = AppConfig.modernDiscoveryTagUrl(source.bookSourceUrl)
         discoverBooks.clear()
         syncDiscoverComposeState()
-        discoverBookAdapter?.clearItems()
         restoreModernDiscoverCacheAsync(
             sourceUrl = source.bookSourceUrl,
             tagUrl = discoverCurrentUrl,
@@ -3645,9 +3459,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
     }
 
     private fun getDiscoverInfoMap(sourceUrl: String): InfoMap {
-        return ExploreAdapter.exploreInfoMapList[sourceUrl] ?: InfoMap(sourceUrl).also {
-            ExploreAdapter.exploreInfoMapList.put(sourceUrl, it)
-        }
+        return ExploreInfoMapStore.getOrCreate(sourceUrl)
     }
 
     private fun clearDiscoverBooksToEmpty(message: String) {
@@ -3662,7 +3474,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         discoverPage = 1
         discoverBooks.clear()
         syncDiscoverComposeState()
-        discoverBookAdapter?.clearItems()
         binding.tvDiscoverEmpty.text = message
         binding.tvDiscoverEmpty.visible()
     }
@@ -3705,7 +3516,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 } else {
                     discoverBooks.clear()
                     syncDiscoverComposeState(forceBooks = true)
-                    discoverBookAdapter?.clearItems()
                 }
                 binding.tvDiscoverEmpty.gone()
             }
@@ -3756,7 +3566,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                         discoverHasMore = false
                     }
                     syncDiscoverComposeState()
-                    discoverBookAdapter?.setItems(discoverBooks.toList())
                     binding.tvDiscoverEmpty.gone()
                     saveModernDiscoverCacheAsync(
                         sourceUrl = sourceUrl,
@@ -3796,19 +3605,37 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    private fun initRecyclerView() {
-        binding.rvFind.setEdgeEffectColor(primaryColor)
-        binding.rvFind.layoutManager = linearLayoutManager
-        binding.rvFind.adapter = adapter
-        adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                super.onItemRangeInserted(positionStart, itemCount)
-                if (positionStart == 0) {
-                    binding.rvFind.scrollToPosition(0)
-                }
+    private fun showClassicSourceActions(source: BookSourcePart, onRefreshKinds: () -> Unit) {
+        val actions = buildList<Pair<String, () -> Unit>> {
+            add(getString(R.string.edit) to {
+                classicKindsCache.clearSourceCache(source.bookSourceUrl)
+                editSource(source.bookSourceUrl)
+            })
+            add(getString(R.string.to_top) to { toTop(source) })
+            if (source.hasLoginUrl) {
+                add(getString(R.string.login) to {
+                    startActivity<SourceLoginActivity> {
+                        putExtra("type", "bookSource")
+                        putExtra("key", source.bookSourceUrl)
+                    }
+                })
             }
-        })
+            add(getString(R.string.search) to { searchBook(source) })
+            add(getString(R.string.refresh) to {
+                classicKindsCache.clearSourceCache(source.bookSourceUrl)
+                onRefreshKinds()
+            })
+            add(getString(R.string.delete) to {
+                classicKindsCache.clearSourceCache(source.bookSourceUrl)
+                deleteSource(source)
+            })
+        }
+        showComposeChoiceListDialog(
+            title = source.bookSourceName,
+            labels = actions.map { it.first },
+        ) { index ->
+            actions.getOrNull(index)?.second?.invoke()
+        }
     }
 
     private fun initGroupData() {
@@ -3863,7 +3690,12 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 }
             }.conflate().flowOn(IO).collect {
                 binding.swipeRefreshLayout.isRefreshing = false
-                adapter.setItems(it, diffItemCallBack)
+                classicSources.clear()
+                classicSources.addAll(it)
+                val expandedUrl = classicExpandedSourceUrlState.value
+                if (expandedUrl != null && it.none { part -> part.bookSourceUrl == expandedUrl }) {
+                    classicExpandedSourceUrlState.value = null
+                }
                 if (it.isNotEmpty()) {
                     classicDiscoveryErrorState = null
                     binding.tvEmptyMsg.gone()
@@ -3918,7 +3750,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     private fun refreshClassicRowTheme() {
         binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
-        adapter.notifyDataSetChanged()
+        classicRefreshEpochState.intValue += 1
     }
 
     private fun usingClassicDiscovery(): Boolean {
@@ -3992,8 +3824,11 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
                 lastExploreNightMode = AppConfig.isNightTheme
                 refreshClassicRowTheme()
             }
-            adapter.upResumed(true)
-            adapter.refreshExpandedIfStale()
+            val expandedUrl = classicExpandedSourceUrlState.value
+            if (expandedUrl != null && classicKindsCache.isStale(expandedUrl)) {
+                classicKindsCache.clearSourceCache(expandedUrl)
+                classicRefreshEpochState.intValue += 1
+            }
         }
     }
 
@@ -4010,9 +3845,10 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
 
     override fun onPause() {
         if (!usingModernDiscovery && !usingSuiteDiscovery) {
-            adapter.upResumed(false)
             searchView?.clearFocus()
-            adapter.onPause()
+            viewLifecycleOwner.lifecycleScope.launch {
+                ExploreInfoMapStore.saveDirtyNow()
+            }
             classicRememberViewPosition()
         }
         if (usingModernDiscovery) {
@@ -4052,6 +3888,8 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         modernModeInitialized = false
         groupsMenuPopup?.dismiss()
         groupsMenuPopup = null
+        _binding?.topBar?.setBackdropBlur(null)
+        _binding = null
         super.onDestroyView()
     }
 
@@ -4077,7 +3915,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         // RSS 等多动作项页面也走同一口径）。取不到时退回工具栏本身，
         // ModernActionPopup 会按锚点矩形贴右上角弹出。
         val toolbar = binding.titleBar.toolbar
-        val anchor = ModernActionPopup.findToolbarItemAnchor(toolbar, R.id.menu_group) ?: toolbar
+        val anchor = ModernActionPopup.findToolbarItemAnchor(toolbar, MENU_ID_GROUP) ?: toolbar
         val actions = groups.map { group ->
             ModernActionPopup.Action(title = group) {
                 searchView?.setQuery("group:$group", true) ?: upExploreData("group:$group")
@@ -4090,29 +3928,25 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         )
     }
 
-    override val scope: CoroutineScope
+    val scope: CoroutineScope
         get() = viewLifecycleOwner.lifecycleScope
 
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         if (usingModernDiscovery || usingSuiteDiscovery) return
-        if (item.itemId == R.id.menu_group) {
+        if (item.itemId == MENU_ID_GROUP) {
             showGroupsMenu()
         }
-    }
-
-    override fun scrollTo(pos: Int) {
-        (binding.rvFind.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0)
     }
 
     /** 记住经典模式的浏览位置与展开源，供视图/Fragment 重建后恢复 */
     private fun classicRememberViewPosition() {
         if (view == null) return
-        classicLastScrollPosition = linearLayoutManager.findFirstVisibleItemPosition()
-        classicExpandedSourceUrl = adapter.expandedSourceUrl
+        classicLastScrollPosition = classicCurrentFirstVisible
+        classicExpandedSourceUrl = classicExpandedSourceUrlState.value
     }
 
-    override fun openExplore(sourceUrl: String, title: String, exploreUrl: String?) {
+    private fun openExplore(sourceUrl: String, title: String, exploreUrl: String?) {
         if (exploreUrl.isNullOrBlank()) return
         startActivity<ExploreShowActivity> {
             putExtra("exploreName", title)
@@ -4121,17 +3955,17 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         }
     }
 
-    override fun editSource(sourceUrl: String) {
+    private fun editSource(sourceUrl: String) {
         startActivity<BookSourceEditActivity> {
             putExtra("sourceUrl", sourceUrl)
         }
     }
 
-    override fun toTop(source: BookSourcePart) {
+    private fun toTop(source: BookSourcePart) {
         viewModel.topSource(source)
     }
 
-    override fun deleteSource(source: BookSourcePart) {
+    private fun deleteSource(source: BookSourcePart) {
         showComposeConfirmDialog(
             title = getString(R.string.draw),
             message = getString(R.string.sure_del) + "\n" + source.bookSourceName,
@@ -4144,7 +3978,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         )
     }
 
-    override fun searchBook(bookSource: BookSourcePart) {
+    private fun searchBook(bookSource: BookSourcePart) {
         SearchActivity.start(requireContext(), bookSource)
     }
 
@@ -4210,14 +4044,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
         if (usingModernDiscovery) {
             if (binding.composeDiscoverBooks.isVisible) {
                 composeDiscoverScrollToTopSignal.intValue++
-                return
-            }
-            if (binding.rvDiscoverBooks.canScrollVertically(-1)) {
-                if (AppConfig.isEInkMode) {
-                    binding.rvDiscoverBooks.scrollToPosition(0)
-                } else {
-                    binding.rvDiscoverBooks.smoothScrollToPosition(0)
-                }
             }
             return
         }
@@ -4225,16 +4051,15 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(R.layout.fragment_explo
             composeSuiteScrollToTopSignal.intValue++
             return
         }
-        if (!adapter.compressExplore()) {
-            if (AppConfig.isEInkMode) {
-                binding.rvFind.scrollToPosition(0)
-            } else {
-                binding.rvFind.smoothScrollToPosition(0)
-            }
+        if (classicExpandedSourceUrlState.value != null) {
+            classicExpandedSourceUrlState.value = null
+        } else {
+            classicScrollToTopSignal.intValue++
         }
     }
 
     private companion object {
+        private const val MENU_ID_GROUP = Menu.FIRST
         private const val DISCOVER_DIALOG_HEIGHT_RATIO = 0.72f
         private const val MAX_SUITE_SELECTOR_SOURCES = 80
         private const val MAX_SUITE_SELECTOR_TARGETS = 160
@@ -4490,11 +4315,8 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
 
     override val dialogSize: AppDialogSize = AppDialogSize.Management
 
-    // 调用方传入的目标高度；窗口保持 WRAP_CONTENT，由内层 AndroidView 高度 + AppSurfaceShell padding 自然撑开
     private var dialogHeightPx = 0
-
-    private var contentViewProvider: (() -> View)? = null
-    private var onReady: (() -> Unit)? = null
+    private var composeContent: (@Composable () -> Unit)? = null
     private var onDismiss: (() -> Unit)? = null
 
     override fun onCreateView(
@@ -4507,7 +4329,7 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
             setContent {
                 LegadoComposeTheme {
                     DismissWhenCallbackMissing(
-                        missing = contentViewProvider == null,
+                        missing = composeContent == null,
                         dismiss = ::dismissAllowingStateLoss
                     )
                     val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
@@ -4515,29 +4337,20 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
                         state = surfaceState,
                         contentPadding = PaddingValues(8.dp)
                     ) {
-                        val provider = contentViewProvider
-                        if (provider != null) {
-                            AndroidView(
-                                factory = {
-                                    provider().also { view ->
-                                        (view.parent as? ViewGroup)?.removeView(view)
-                                    }
-                                },
+                        val content = composeContent
+                        if (content != null) {
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(with(LocalDensity.current) { dialogHeightPx.toDp() })
-                            )
+                            ) {
+                                content()
+                            }
                         }
                     }
                 }
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        onReady?.invoke()
-        onReady = null
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -4548,16 +4361,14 @@ class DiscoverKindsDialogFragment : ComposeDialogFragment() {
 
     companion object {
         fun create(
-            contentViewProvider: () -> View,
-            onReady: () -> Unit,
+            dialogHeightPx: Int,
             onDismiss: (() -> Unit)? = null,
-            dialogHeightPx: Int
+            content: @Composable () -> Unit,
         ): DiscoverKindsDialogFragment {
             return DiscoverKindsDialogFragment().apply {
-                this.contentViewProvider = contentViewProvider
-                this.onReady = onReady
-                this.onDismiss = onDismiss
                 this.dialogHeightPx = dialogHeightPx
+                this.onDismiss = onDismiss
+                this.composeContent = content
             }
         }
     }

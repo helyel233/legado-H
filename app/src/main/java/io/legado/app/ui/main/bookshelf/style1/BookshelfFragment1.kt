@@ -1,7 +1,11 @@
 package io.legado.app.ui.main.bookshelf.style1
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
@@ -17,7 +21,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
-import io.legado.app.databinding.FragmentBookshelf1Binding
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
@@ -31,22 +34,25 @@ import io.legado.app.ui.widget.MainTopBarView
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.compose.ComposeMultiChoiceDialog
+import io.legado.app.ui.widget.recycler.ViewPager2Container
 import io.legado.app.utils.applyStatusBarPadding
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 
 /**
  * 书架界面
  */
-class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
+class BookshelfFragment1 : BaseBookshelfFragment(0) {
 
-    private val binding by viewBinding(FragmentBookshelf1Binding::bind)
+    private var rootLayout: ConstraintLayout? = null
+    private var topBarView: MainTopBarView? = null
+    private var pagerContainer: ViewPager2Container? = null
+    private var pagerView: ViewPager2? = null
     private val adapter by lazy { TabFragmentPageAdapter(this) }
     private val bookGroups = mutableListOf<BookGroup>()
     private val tabRegistry = BookshelfTabRegistry()
@@ -119,6 +125,64 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
         super.onDestroy()
     }
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val topBarId = View.generateViewId()
+        val pagerContainerId = View.generateViewId()
+        val root = ConstraintLayout(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            clipChildren = false
+            clipToPadding = false
+        }
+        val topBar = MainTopBarView(ctx).apply {
+            id = topBarId
+        }
+        val topBarLp = ConstraintLayout.LayoutParams(
+            0,
+            ConstraintLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+        }
+        val vpContainer = ViewPager2Container(ctx).apply {
+            id = pagerContainerId
+        }
+        val pager = ViewPager2(ctx).apply {
+            id = View.generateViewId()
+        }
+        vpContainer.addView(
+            pager,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        val containerLp = ConstraintLayout.LayoutParams(0, 0).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            topToBottom = topBarId
+            topMargin = resources.getDimensionPixelSize(R.dimen.bookshelf_content_margin_top)
+        }
+        // 原生 ConstraintLayout 根下 topBar 与 vpContainer 为平级兄弟，
+        // 满足 MainTopBarView.setBackdropBlur 兄弟子树采样不变量。
+        root.addView(topBar, topBarLp)
+        root.addView(vpContainer, containerLp)
+        rootLayout = root
+        topBarView = topBar
+        pagerContainer = vpContainer
+        pagerView = pager
+        return root
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         if (savedInstanceState != null && savedInstanceState.containsKey(STATE_CURRENT_GROUP_INDEX)) {
             currentGroupIndex = savedInstanceState.getInt(STATE_CURRENT_GROUP_INDEX, 0)
@@ -131,7 +195,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         val indexToSave = if (view != null && bookGroups.isNotEmpty()) {
-            binding.viewPagerBookshelfPager.currentItem
+            pagerView?.currentItem ?: currentGroupIndex
         } else {
             currentGroupIndex
         }
@@ -141,15 +205,20 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     override fun onDestroyView() {
         topOverlayInitialized = false
         view?.removeCallbacks(appearanceRefreshRunnable)
-        binding.viewPagerBookshelfPager.unregisterOnPageChangeCallback(pageChangeCallback)
-        binding.viewPagerBookshelfPager.adapter = null
+        pagerView?.unregisterOnPageChangeCallback(pageChangeCallback)
+        pagerView?.adapter = null
+        topBarView?.setBackdropBlur(null)
+        rootLayout = null
+        topBarView = null
+        pagerContainer = null
+        pagerView = null
         super.onDestroyView()
     }
 
     private val selectedGroup: BookGroup?
         get() {
             val index = if (view != null) {
-                binding.viewPagerBookshelfPager.currentItem
+                pagerView?.currentItem ?: currentGroupIndex
             } else {
                 currentGroupIndex
             }
@@ -173,32 +242,36 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     }
 
     private fun initView() {
-        binding.topBar.applyStatusBarPadding(withInitialPadding = true)
-        (binding.viewPagerBookshelfPager.getChildAt(0) as? RecyclerView)
+        val root = rootLayout ?: return
+        val topBar = topBarView ?: return
+        val vpContainer = pagerContainer ?: return
+        val pager = pagerView ?: return
+        topBar.applyStatusBarPadding(withInitialPadding = true)
+        (pager.getChildAt(0) as? RecyclerView)
             ?.setEdgeEffectColor(primaryColor)
-        binding.topBar.setMode(MainTopBarView.Mode.BOOKSHELF)
-        binding.topBar.moreButton.setOnClickListener {
+        topBar.setMode(MainTopBarView.Mode.BOOKSHELF)
+        topBar.moreButton.setOnClickListener {
             showModernBookshelfMenu(it)
         }
-        binding.topBar.searchButton.setOnClickListener {
+        topBar.searchButton.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), SearchActivity::class.java))
         }
-        binding.topBar.setSearchHint(getString(R.string.search_book_key))
-        binding.topBar.searchEntry.setOnClickListener {
+        topBar.setSearchHint(getString(R.string.search_book_key))
+        topBar.searchEntry.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), SearchActivity::class.java))
         }
-        binding.topBar.setOnHeightChangedListener {
+        topBar.setOnHeightChangedListener {
             updateTopBarOverlay()
         }
-        binding.topBar.titleSelect.setOnClickListener {
+        topBar.titleSelect.setOnClickListener {
             showGroupSwitchMenu(it)
         }
-        binding.topBar.primaryBar.setOnTagClickListener { index ->
+        topBar.primaryBar.setOnTagClickListener { index ->
             selectedBookTag = ""
             switchToGroup(index)
         }
-        binding.topBar.showTags(true)
-        binding.topBar.tagsBar.setOnTagClickListener { index ->
+        topBar.showTags(true)
+        topBar.tagsBar.setOnTagClickListener { index ->
             val tag = bookTags.getOrNull(index).orEmpty()
             if (tag == selectedBookTag) {
                 selectedGroup?.let { group ->
@@ -209,27 +282,27 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
                 }
             } else {
                 selectedBookTag = tag
-                binding.topBar.tagsBar.setSelectedIndex(index, smooth = true)
+                topBar.tagsBar.setSelectedIndex(index, smooth = true)
                 findBooksFragment(groupId)?.setBookTagFilter(tag)
             }
         }
-        binding.topBar.tagsBar.setOnTagLongClickListener { index ->
+        topBar.tagsBar.setOnTagLongClickListener { index ->
             selectedBookTag = bookTags.getOrNull(index).orEmpty()
             findBooksFragment(groupId)?.setBookTagFilter(selectedBookTag)
             true
         }
-        binding.viewPagerBookshelf.disallowParentInterceptDownEvent(false)
-        binding.viewPagerBookshelfPager.offscreenPageLimit = 1
-        binding.viewPagerBookshelfPager.isUserInputEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
-        binding.viewPagerBookshelfPager.adapter = adapter
+        vpContainer.disallowParentInterceptDownEvent(false)
+        pager.offscreenPageLimit = 1
+        pager.isUserInputEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
+        pager.adapter = adapter
         if (currentGroupIndex in bookGroups.indices) {
-            binding.viewPagerBookshelfPager.setCurrentItem(currentGroupIndex, false)
+            pager.setCurrentItem(currentGroupIndex, false)
         }
-        binding.viewPagerBookshelfPager.registerOnPageChangeCallback(pageChangeCallback)
-        binding.topBar.doOnLayout {
+        pager.registerOnPageChangeCallback(pageChangeCallback)
+        topBar.doOnLayout {
             updateTopBarOverlay()
         }
-        binding.root.post {
+        root.post {
             updateTopBarOverlay()
         }
         updateHeaderTitle()
@@ -237,11 +310,13 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
 
     override fun onResume() {
         super.onResume()
-        binding.viewPagerBookshelfPager.isUserInputEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
-        val expectedOverlay = binding.topBar.isOverlayMode() && binding.topBar.supportsBackdropBlur()
-        val expectedSpace = if (expectedOverlay) binding.topBar.height else 0
+        val root = rootLayout ?: return
+        val topBar = topBarView ?: return
+        pagerView?.isUserInputEnabled = AppConfig.bottomBarLayoutMode != "sidebar"
+        val expectedOverlay = topBar.isOverlayMode() && topBar.supportsBackdropBlur()
+        val expectedSpace = if (expectedOverlay) topBar.height else 0
         if (!topOverlayInitialized || topOverlayEnabled != expectedOverlay || topOverlaySpace != expectedSpace) {
-            binding.root.post {
+            root.post {
                 updateTopBarOverlay()
             }
         }
@@ -249,32 +324,37 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
 
     private fun updateTopBarOverlay() {
         if (!isAdded) return
+        val root = rootLayout ?: return
+        val topBar = topBarView ?: return
+        val vpContainer = pagerContainer ?: return
         // 仅 API>=33 走覆盖式(顶栏背景毛玻璃);低版本降级为非覆盖布局,避免透明顶栏透出滚动列表。
-        val overlay = binding.topBar.isOverlayMode() && binding.topBar.supportsBackdropBlur()
+        val overlay = topBar.isOverlayMode() && topBar.supportsBackdropBlur()
         val contentMargin = resources.getDimensionPixelSize(R.dimen.bookshelf_content_margin_top)
-        val newSpace = if (overlay) binding.topBar.height else 0
+        val newSpace = if (overlay) topBar.height else 0
         if (topOverlayEnabled != overlay) {
+            val containerId = vpContainer.id
+            val topBarId = topBar.id
             ConstraintSet().apply {
-                clone(binding.root)
-                clear(R.id.view_pager_bookshelf, ConstraintSet.TOP)
+                clone(root)
+                clear(containerId, ConstraintSet.TOP)
                 if (overlay) {
                     connect(
-                        R.id.view_pager_bookshelf,
+                        containerId,
                         ConstraintSet.TOP,
                         ConstraintSet.PARENT_ID,
                         ConstraintSet.TOP
                     )
-                    setMargin(R.id.view_pager_bookshelf, ConstraintSet.TOP, 0)
+                    setMargin(containerId, ConstraintSet.TOP, 0)
                 } else {
                     connect(
-                        R.id.view_pager_bookshelf,
+                        containerId,
                         ConstraintSet.TOP,
-                        R.id.top_bar,
+                        topBarId,
                         ConstraintSet.BOTTOM
                     )
-                    setMargin(R.id.view_pager_bookshelf, ConstraintSet.TOP, contentMargin)
+                    setMargin(containerId, ConstraintSet.TOP, contentMargin)
                 }
-                applyTo(binding.root)
+                applyTo(root)
             }
         }
         topOverlayEnabled = overlay
@@ -283,18 +363,15 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
         bookGroups.forEach { group ->
             findBooksFragment(group.groupId)?.setTopOverlaySpace(topOverlaySpace, topOverlayEnabled)
         }
-        // 1.25.10 顶栏液态玻璃：采样源取 view_pager_bookshelf —— 与 top_bar 在同一个
-        // ConstraintLayout 下**平级**，是唯一合法的「兄弟子树」形态。
-        // 绝不能传 Activity 的 content_container（那是顶栏的祖先），否则底层库在录制中
-        // 会重入绘制顶栏自身 → RenderNode 重入录制 → hwui abort（1.25.8 同类崩溃）。
-        // 非覆盖式布局（overlay=false）顶栏在内容上方，背后没有内容 → 保持 null。
-        binding.topBar.setBackdropBlur(if (overlay) binding.viewPagerBookshelf else null)
-        binding.topBar.bringToFront()
+        // 1.25.10 顶栏液态玻璃：采样源取平级兄弟 ViewPager2Container —— 与 topBar 在同一个
+        // ConstraintLayout 下平级，满足兄弟子树采样不变量；非覆盖式保持 null。
+        topBar.setBackdropBlur(if (overlay) vpContainer else null)
+        topBar.bringToFront()
     }
 
     private fun scheduleTopBarOverlayUpdate() {
         if (!isAdded) return
-        binding.topBar.post {
+        topBarView?.post {
             updateTopBarOverlay()
         }
     }
@@ -332,8 +409,10 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
             hasPreservedGroupIndex = false
             if (preservedIndex >= 0) {
                 currentGroupIndex = preservedIndex
-                if (binding.viewPagerBookshelfPager.currentItem != preservedIndex) {
-                    binding.viewPagerBookshelfPager.setCurrentItem(preservedIndex, false)
+                pagerView?.let { pager ->
+                    if (pager.currentItem != preservedIndex) {
+                        pager.setCurrentItem(preservedIndex, false)
+                    }
                 }
                 AppConfig.saveTabPosition = preservedIndex
             } else {
@@ -362,12 +441,12 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     }
 
     private fun selectSavedGroup() {
-        if (view == null) return
-        binding.viewPagerBookshelfPager.post {
+        val pager = pagerView ?: return
+        pager.post {
             if (!isAdded || view == null) return@post
             if (bookGroups.isEmpty()) {
-                binding.topBar.setPrimaryItems(emptyList(), -1)
-                binding.topBar.tagsBar.submitItems(emptyList(), -1)
+                topBarView?.setPrimaryItems(emptyList(), -1)
+                topBarView?.tagsBar?.submitItems(emptyList(), -1)
                 updateHeaderTitle()
                 return@post
             }
@@ -385,12 +464,12 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     }
 
     private fun updateHeaderTitle() {
-        binding.topBar.setTitle(selectedGroup?.groupName ?: getString(R.string.bookshelf))
+        topBarView?.setTitle(selectedGroup?.groupName ?: getString(R.string.bookshelf))
         renderGroupSelector()
     }
 
     private fun renderGroupSelector() {
-        binding.topBar.setPrimaryItems(
+        topBarView?.setPrimaryItems(
             bookGroups.map { RoundedTagBarView.Item(it.groupName) },
             currentGroupIndex.coerceIn(-1, bookGroups.lastIndex)
         )
@@ -430,7 +509,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
             selectedBookTag = ""
             findBooksFragment(groupId)?.setBookTagFilter("")
         }
-        binding.topBar.tagsBar.submitItems(
+        topBarView?.tagsBar?.submitItems(
             bookTags.map { tag ->
                 val label = tag.ifBlank { allText }
                 val count = if (tag.isBlank()) books.size
@@ -459,7 +538,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     private fun switchToGroup(index: Int) {
         if (index !in bookGroups.indices) return
         currentGroupIndex = index
-        binding.viewPagerBookshelfPager.setCurrentItem(index, false)
+        pagerView?.setCurrentItem(index, false)
         AppConfig.saveTabPosition = index
         selectedBookTag = ""
         findBooksFragment(groupId)?.setBookTagFilter("")
@@ -542,12 +621,14 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
     private fun refreshAppearanceNow() {
         if (!isAdded || view == null) return
         val ctx = requireContext()
-        (binding.viewPagerBookshelfPager.getChildAt(0) as? RecyclerView)
+        val root = rootLayout ?: return
+        val topBar = topBarView ?: return
+        (pagerView?.getChildAt(0) as? RecyclerView)
             ?.setEdgeEffectColor(primaryColor)
-        binding.topBar.refreshStyle()
-        binding.topBar.titleText.applyUiTitleTypeface(ctx)
-        binding.topBar.applyUiBodyTypefaceDeep(ctx.uiTypeface())
-        binding.root.applyUiBodyTypefaceDeep(ctx.uiTypeface())
+        topBar.refreshStyle()
+        topBar.titleText.applyUiTitleTypeface(ctx)
+        topBar.applyUiBodyTypefaceDeep(ctx.uiTypeface())
+        root.applyUiBodyTypefaceDeep(ctx.uiTypeface())
         updateTopBarOverlay()
         val activeFragments = LinkedHashSet<BooksFragment>()
         bookGroups.forEach { group ->
@@ -566,7 +647,7 @@ class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1) {
         structureVersion++
         fragmentMap.clear()
         selectedBookTag = ""
-        binding.viewPagerBookshelfPager.post {
+        pagerView?.post {
             if (!isAdded || view == null) return@post
             adapter.submitItems(tabRegistry.buildItems(structureVersion, bookGroups))
             if (bookGroups.any { it.groupId == targetGroupId }) {

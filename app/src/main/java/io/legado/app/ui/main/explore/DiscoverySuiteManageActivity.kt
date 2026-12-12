@@ -63,28 +63,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
-import com.google.android.flexbox.FlexboxLayout
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.rule.ExploreKind
-import io.legado.app.databinding.ItemFilletCompleteTextBinding
-import io.legado.app.databinding.ItemFilletSelectorSingleBinding
-import io.legado.app.databinding.ItemFilletTextBinding
-import io.legado.app.databinding.ItemFindBookBinding
 import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
-import io.legado.app.lib.theme.filletControlBackground
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
@@ -1300,240 +1290,55 @@ private fun ClassicDiscoverPreview(
             fontFamily = palette.bodyFontFamily,
             color = palette.primaryText
         )
-        AndroidView(
+        val previewKinds = remember(source.kinds) {
+            source.kinds.filterIndexed { index, kind ->
+                !(index == 0 && kind.isSuiteLeadingBlankPlaceholder())
+            }
+        }
+        val tagsByUrl = remember(source.tags) { source.tags.associateBy { it.tagUrl } }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 260.dp, max = 520.dp),
-            factory = { context -> FrameLayout(context) },
-            update = { container ->
-                renderClassicDiscoverPreview(
-                    container = container,
-                    source = source,
-                    selectedKeys = selectedKeys,
-                    singleSelection = singleSelection,
-                    onSelectedKeysChange = onSelectedKeysChange
-                )
-            }
-        )
-    }
-}
-
-private fun renderClassicDiscoverPreview(
-    container: FrameLayout,
-    source: DiscoverySuiteSourceTagOptions,
-    selectedKeys: Set<String>,
-    singleSelection: Boolean,
-    onSelectedKeysChange: (Set<String>) -> Unit
-) {
-    val context = container.context
-    val inflater = LayoutInflater.from(context)
-    val itemBinding = ItemFindBookBinding.inflate(inflater, container, false)
-    val flexbox = itemBinding.flexbox
-    itemBinding.root.setPadding(0, 0, 0, 0)
-    itemBinding.llTitle.isClickable = false
-    itemBinding.tvName.text = source.sourceName
-    itemBinding.rotateLoading.visibility = View.GONE
-    itemBinding.ivStatus.visibility = View.GONE
-    flexbox.visibility = View.VISIBLE
-    flexbox.removeAllViews()
-    val tagsByUrl = source.tags.associateBy { it.tagUrl }
-    source.kinds.forEachIndexed { index, kind ->
-        if (index == 0 && kind.isSuiteLeadingBlankPlaceholder()) {
-            return@forEachIndexed
-        }
-        when (kind.type) {
-            ExploreKind.Type.url -> {
-                val url = kind.normalizedSuiteDiscoverUrl()
-                if (url.isNullOrBlank()) {
-                    addClassicTextPreview(inflater, flexbox, kind, selected = false, enabled = false)
-                } else {
+                .heightIn(min = 200.dp, max = 520.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            ClassicDiscoverPreviewGrid(
+                sourceName = source.sourceName,
+                kinds = previewKinds,
+                resolveTagTitle = { kind ->
+                    val url = kind.normalizedSuiteDiscoverUrl()
+                    tagsByUrl[url]?.tagTitle ?: kind.suiteDiscoverTagText()
+                },
+                resolveUrl = { kind -> kind.normalizedSuiteDiscoverUrl() },
+                isSelectedUrl = { url ->
+                    val option = tagsByUrl[url] ?: DiscoverySuiteTagOption(
+                        sourceName = source.sourceName,
+                        sourceUrl = source.sourceUrl,
+                        tagTitle = "",
+                        tagUrl = url
+                    )
+                    option.key in selectedKeys
+                },
+                onUrlClick = { kind, url ->
                     val option = tagsByUrl[url] ?: DiscoverySuiteTagOption(
                         sourceName = source.sourceName,
                         sourceUrl = source.sourceUrl,
                         tagTitle = kind.suiteDiscoverTagText(),
                         tagUrl = url
                     )
-                    addClassicUrlTagPreview(
-                        inflater = inflater,
-                        flexbox = flexbox,
-                        kind = kind,
-                        option = option,
-                        selected = option.key in selectedKeys,
-                        onClick = {
-                            onSelectedKeysChange(
-                                if (option.key in selectedKeys) {
-                                    selectedKeys - option.key
-                                } else if (singleSelection) {
-                                    setOf(option.key)
-                                } else {
-                                    selectedKeys + option.key
-                                }
-                            )
+                    onSelectedKeysChange(
+                        if (option.key in selectedKeys) {
+                            selectedKeys - option.key
+                        } else if (singleSelection) {
+                            setOf(option.key)
+                        } else {
+                            selectedKeys + option.key
                         }
                     )
                 }
-            }
-            ExploreKind.Type.select -> addClassicSelectPreview(inflater, flexbox, kind)
-            ExploreKind.Type.text,
-            "password" -> addClassicInputPreview(inflater, flexbox, kind)
-            else -> addClassicTextPreview(inflater, flexbox, kind, selected = false, enabled = false)
+            )
         }
     }
-    val scrollView = NestedScrollView(context).apply {
-        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        isFillViewport = false
-        addView(
-            itemBinding.root,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-    }
-    container.removeAllViews()
-    container.addView(
-        scrollView,
-        FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-    )
-}
-
-private fun addClassicUrlTagPreview(
-    inflater: LayoutInflater,
-    flexbox: FlexboxLayout,
-    kind: ExploreKind,
-    option: DiscoverySuiteTagOption,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val tv = ItemFilletTextBinding.inflate(inflater, flexbox, false).root
-    flexbox.addView(tv)
-    tv.text = if (selected) "✓ ${option.tagTitle}" else option.tagTitle
-    tv.maxLines = 1
-    tv.ellipsize = TextUtils.TruncateAt.END
-    tv.setPadding(14.dpToPx(), 4.dpToPx(), 14.dpToPx(), 4.dpToPx())
-    tv.background = tv.context.filletControlBackground()
-    applyClassicDiscoverFlexStyle(tv, kind)
-    applyClassicDiscoverTagSelectedStyle(tv, selected)
-    tv.setOnClickListener { onClick() }
-}
-
-private fun addClassicTextPreview(
-    inflater: LayoutInflater,
-    flexbox: FlexboxLayout,
-    kind: ExploreKind,
-    selected: Boolean,
-    enabled: Boolean
-) {
-    val tv = ItemFilletTextBinding.inflate(inflater, flexbox, false).root
-    flexbox.addView(tv)
-    tv.text = kind.suiteDiscoverTagText()
-    tv.typeface = flexbox.context.uiTypeface()
-    tv.maxLines = 1
-    tv.ellipsize = TextUtils.TruncateAt.END
-    tv.isEnabled = enabled
-    tv.alpha = if (enabled) 1f else 0.78f
-    tv.background = tv.context.filletControlBackground()
-    applyClassicDiscoverFlexStyle(tv, kind)
-    applyClassicDiscoverTagSelectedStyle(tv, selected)
-}
-
-private fun addClassicSelectPreview(
-    inflater: LayoutInflater,
-    flexbox: FlexboxLayout,
-    kind: ExploreKind
-) {
-    val binding = ItemFilletSelectorSingleBinding.inflate(inflater, flexbox, false)
-    flexbox.addView(binding.root)
-    binding.root.background = binding.root.context.filletControlBackground()
-    binding.spName.text = kind.suiteDiscoverTagText()
-    binding.root.applyUiBodyTypefaceDeep(binding.root.context.uiTypeface())
-    val chars = kind.chars?.filterNotNull().orEmpty()
-    val adapter = ArrayAdapter(binding.root.context, R.layout.item_text_common, chars)
-    adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-    binding.spType.adapter = adapter
-    val selected = chars.indexOf(kind.default).coerceAtLeast(0)
-    if (chars.isNotEmpty()) {
-        binding.spType.setSelection(selected, false)
-    }
-    binding.spType.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = Unit
-        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-    }
-    applyClassicDiscoverFlexStyle(binding.root, kind)
-}
-
-private fun addClassicInputPreview(
-    inflater: LayoutInflater,
-    flexbox: FlexboxLayout,
-    kind: ExploreKind
-) {
-    val input = ItemFilletCompleteTextBinding.inflate(inflater, flexbox, false).root
-    flexbox.addView(input)
-    input.hint = kind.suiteDiscoverTagText()
-    input.setText(kind.default.orEmpty())
-    input.typeface = input.context.uiTypeface()
-    input.isFocusable = false
-    input.isFocusableInTouchMode = false
-    input.background = input.context.filletControlBackground()
-    applyClassicDiscoverFlexStyle(input, kind)
-}
-
-private fun applyClassicDiscoverFlexStyle(view: View, kind: ExploreKind) {
-    val style = kind.style()
-    view.layoutParams = FlexboxLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply {
-        setMargins(3.dpToPx(), 3.dpToPx(), 3.dpToPx(), 3.dpToPx())
-        flexGrow = style.layout_flexGrow
-        flexShrink = style.layout_flexShrink
-        alignSelf = style.alignSelf()
-        flexBasisPercent = style.layout_flexBasisPercent
-        isWrapBefore = style.layout_wrapBefore
-    }
-    when (style.layout_justifySelf) {
-        "flex_start" -> setClassicDiscoverGravity(view, Gravity.START)
-        "flex_end", "right" -> setClassicDiscoverGravity(view, Gravity.END)
-        else -> setClassicDiscoverGravity(view, Gravity.CENTER)
-    }
-}
-
-private fun setClassicDiscoverGravity(view: View, gravity: Int) {
-    when (view) {
-        is TextView -> view.gravity = gravity
-        is LinearLayout -> view.gravity = gravity
-    }
-}
-
-private fun applyClassicDiscoverTagSelectedStyle(tv: TextView, selected: Boolean) {
-    val context = tv.context
-    if (!selected) {
-        // 未选中态与发现页其它圆角控件一致，跟随主题主色调
-        tv.background = context.filletControlBackground()
-        tv.setTextColor(context.primaryTextColor)
-        return
-    }
-    val accent = context.accentColor
-    val bg = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = 16.dpToPx().toFloat()
-        setColor(
-            AndroidColor.argb(
-                34,
-                AndroidColor.red(accent),
-                AndroidColor.green(accent),
-                AndroidColor.blue(accent)
-            )
-        )
-        // 选中态描边统一取主题包「边框线色」，与卡片 / 弹窗 / 底栏同一份口径；
-        // 半透明 accent 只做填充，不用于边界。
-        setStroke(1.dpToPx(), UiCorner.borderLineColor(context))
-    }
-    tv.background = bg
-    tv.setTextColor(accent)
 }
 
 @Composable

@@ -45,7 +45,7 @@ import io.legado.app.help.DefaultData
 import io.legado.app.help.MemoryTrimTier
 import io.legado.app.help.StartupMaintenanceGate
 import io.legado.app.ui.debuglog.DebugFloatingBallManager
-import io.legado.app.ui.main.explore.ExploreAdapter
+import io.legado.app.ui.main.explore.ExploreInfoMapStore
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
@@ -254,7 +254,7 @@ class App : Application() {
             Handler(Looper.getMainLooper()).post { glideTrim() }
         }
         if (tier != MemoryTrimTier.NONE) {
-            ExploreAdapter.trimMemory(aggressive = tier == MemoryTrimTier.AGGRESSIVE)
+            ExploreInfoMapStore.trimMemory(aggressive = tier == MemoryTrimTier.AGGRESSIVE)
         }
     }
 

@@ -452,16 +452,14 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                     if (!eligible) return@forEachIndexed
                     if (!dispatchedModuleIds.add(ui.globalId)) return@forEachIndexed
 
-                    val priority = when {
-                        state.layoutMode == 1 -> if (ui.customSetId == activeSetId) {
-                            HomepageLoadScheduler.PRIORITY_VISIBLE
-                        } else {
-                            HomepageLoadScheduler.PRIORITY_PRELOAD
-                        }
-                        ui.globalId in visibleIds || (visibleIds.isEmpty() && index < 3) ->
-                            HomepageLoadScheduler.PRIORITY_VISIBLE
-                        else -> HomepageLoadScheduler.PRIORITY_PRELOAD
-                    }
+                    val priority = HomepageModulePriority.resolveInitialLoadPriority(
+                        layoutMode = state.layoutMode,
+                        moduleId = ui.globalId,
+                        moduleSetId = ui.customSetId,
+                        activeSetId = activeSetId,
+                        visibleIds = visibleIds,
+                        index = index,
+                    )
                     launch {
                         try {
                             if (loadScheduler.isActive(ui.globalId)) return@launch
@@ -1165,11 +1163,11 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 if (ui.state is ModuleLoadState.Error) {
                     _moduleContentStates.update { it + (ui.globalId to ModuleLoadState.Loading) }
                 }
-                val visiblePriority = if (ui.globalId in _visibleModuleIds.value || index < 3) {
-                    HomepageLoadScheduler.PRIORITY_VISIBLE
-                } else {
-                    HomepageLoadScheduler.PRIORITY_PRELOAD
-                }
+                val visiblePriority = HomepageModulePriority.resolveRefreshPriority(
+                    moduleId = ui.globalId,
+                    visibleIds = _visibleModuleIds.value,
+                    index = index,
+                )
                 loadModule(
                     module = module,
                     priority = visiblePriority,
