@@ -50,6 +50,15 @@ class RotateLoading @JvmOverloads constructor(
             invalidate()
         }
 
+    fun setLoadingWidthPx(widthPx: Int) {
+        thisWidth = widthPx
+        mPaint.strokeWidth = widthPx.toFloat()
+        if (width > 0 && height > 0) {
+            onSizeChanged(width, height, width, height)
+        }
+        invalidate()
+    }
+
     private var speedOfDegree: Int = 0
 
     private var speedOfArc: Float = 0.toFloat()

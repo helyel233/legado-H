@@ -28,6 +28,8 @@
 
     <!-- 设置页 Fragment 容器 id：原 activity_config.xml 已删除，仅保留该 id 供 ConfigActivity 使用 -->
     <item name="configFrameLayout" type="id" />
+    <!-- 通用 Fragment 容器 id：原 activity_source_login.xml 已删除，供 AboutActivity / SourceLoginActivity 使用 -->
+    <item name="fl_fragment" type="id" />
 
     <item name="status_bar_backdrop_view" type="id" />
     <item name="status_bar_inset_base_top_padding" type="id" />

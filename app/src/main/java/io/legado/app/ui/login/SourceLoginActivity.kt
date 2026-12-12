@@ -1,18 +1,33 @@
 package io.legado.app.ui.login
 
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.viewModels
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.databinding.ActivitySourceLoginBinding
+import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 
-class SourceLoginActivity : VMBaseActivity<ActivitySourceLoginBinding, SourceLoginViewModel>() {
+class SourceLoginActivity : VMBaseActivity<ViewBinding, SourceLoginViewModel>() {
 
-    override val binding by viewBinding(ActivitySourceLoginBinding::inflate)
+    override val binding: ViewBinding by lazy {
+        val root = FrameLayout(this).apply {
+            id = R.id.fl_fragment
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(getCompatColor(R.color.transparent50))
+        }
+        object : ViewBinding {
+            override fun getRoot(): View = root
+        }
+    }
     override val viewModel by viewModels<SourceLoginViewModel>()
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {

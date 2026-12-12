@@ -7,7 +7,6 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.appDb
-import io.legado.app.databinding.ActivityTranslucenceBinding
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.autoTask.ImportAutoTaskDialog
@@ -16,7 +15,6 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.ExternalIntentSecurityGuard
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers.IO
@@ -28,10 +26,10 @@ import kotlinx.coroutines.withContext
  * 格式: legado://import/{path}?src={url}
  */
 class OnLineImportActivity :
-    VMBaseActivity<ActivityTranslucenceBinding, OnLineImportViewModel>(),
+    VMBaseActivity<TranslucenceActivityBinding, OnLineImportViewModel>(),
     ParagraphRuleOnlineImportDialog.Callback {
 
-    override val binding by viewBinding(ActivityTranslucenceBinding::inflate)
+    override val binding by lazy { TranslucenceActivityBinding.create(this) }
     override val viewModel by viewModels<OnLineImportViewModel>()
     private val onlineImportDownloader by lazy { OnlineImportDownloader(applicationContext) }
     private var pendingDownload: OnlineImportDownload? = null

@@ -12,11 +12,11 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityTranslucenceBinding
 import io.legado.app.help.IntentData
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
+import io.legado.app.ui.association.TranslucenceActivityBinding
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.SelectImageContract
@@ -27,15 +27,14 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isSameOrSubFileOf
 import io.legado.app.utils.launch
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import splitties.init.appCtx
 import java.io.File
 
 class HandleFileActivity :
-    VMBaseActivity<ActivityTranslucenceBinding, HandleFileViewModel>(),
+    VMBaseActivity<TranslucenceActivityBinding, HandleFileViewModel>(),
     FilePickerDialog.CallBack {
 
-    override val binding by viewBinding(ActivityTranslucenceBinding::inflate)
+    override val binding by lazy { TranslucenceActivityBinding.create(this) }
     override val viewModel by viewModels<HandleFileViewModel>()
     private var mode = 0
 

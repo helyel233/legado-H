@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityTranslucenceBinding
 import io.legado.app.exception.InvalidBooksDirException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.BubblePackageManager
@@ -34,7 +33,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,7 +41,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 class FileAssociationActivity :
-    VMBaseActivity<ActivityTranslucenceBinding, FileAssociationViewModel>() {
+    VMBaseActivity<TranslucenceActivityBinding, FileAssociationViewModel>() {
 
     private val localBookTreeSelect = registerForActivityResult(HandleFileContract()) {
         currentImportUri?.let { uri ->
@@ -58,7 +56,7 @@ class FileAssociationActivity :
         }
     }
 
-    override val binding by viewBinding(ActivityTranslucenceBinding::inflate)
+    override val binding by lazy { TranslucenceActivityBinding.create(this) }
 
     override val viewModel by viewModels<FileAssociationViewModel>()
 
