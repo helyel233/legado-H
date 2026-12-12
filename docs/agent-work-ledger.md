@@ -41,6 +41,7 @@
 | UI-CONV | 全面 UI 组件化收口方案 v4（Wave 1–3） | 搁置 | 未认领 | 2026-12-10 | 方案基线为 3.5.1，仓库已到 3.10.4，需重估后才能开工 | docs/ui-component-convergence-plan.md |
 | RHINO-WIP | `modules/rhino` 存在未提交改动（RhinoContext / RhinoScriptEngine / RhinoEnginePortingTest） | 完成 | human:zego | 2026-12-10 | 提交 788cf74ff；改动来自本会话之外的 Rhino 源码缓存重构（eval/new Function 语法错误补 source context），按用户指示入库；RhinoEnginePortingTest 与全量 2702 例单测通过 | — |
 | UI-B1 | 主界面与四大 Tab 渐进 Compose 收口（B1 路线，**MainActivity 主壳豁免**）：预清 → My → Homepage → Bookshelf1 → Explore，每批独立门禁 + 真机验收 | 进行中 | antigravity:96a17338 | 2026-12-11 | B1-0 9c7f84187（删 4 死文件 + 4 布局 XML，layouts 87→83，2730 例 0 失败）；B1-1 MyFragment 程序化顶栏去壳（删 fragment_my_config.xml + menu/main_my.xml，layouts 83→82 / menus 23→22），dsh:lead 评审修复 befae9ee9（复用 view_search、删两可空字段、补 MyFragmentShellTest、TitleBar.attachToActivity KDoc；全量 2731 例 0 失败）；验收包改由用户指派 harness 构建（Antigravity 不出包）；待 human:zego 真机验收后进入 B1-2 | docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md |
+| TOOL-TEST-CONTRACT | 多 harness 测试分工契约：规范文档 + 可执行 skill + 各 harness 入口接线（「运动员 ≠ 裁判」硬拦截） | 进行中 | dsh:lead | 2026-12-11 | docs/harness-test-contract.md；skill 真源 ~/.skills-manager/skills/harness-test-contract（DSH/Antigravity/WorkBuddy 全局软链）+ 项目 .agents/skills 实体（.dsh/skills 入仓软链；.workbuddy/ 属 .gitignore 忽略目录由全局 deploy 托管）；AGENTS/CLAUDE/GEMINI/.agents/rules/copilot-instructions 5 处已接线并纳入 check_work_ledger 校验；已入库 skills-manager（skill_id 475f1e86，source_type=local）并 deploy 到 deepseek_harness/antigravity/workbuddy；本地已暂存，待用户决定是否提交 | docs/harness-test-contract.md |
 
 <!-- ledger:workitems:end -->
 
@@ -118,6 +119,8 @@
 | 2026-12-11 | dsh:lead | UI-B1 | 新建（B1 方案选定、B2 标「搁置（未选）」；MainActivity 主壳豁免；spec 与计划入库，待 Antigravity 认领） |
 | 2026-12-11 | antigravity:96a17338 | UI-B1 | 待开始 → 进行中（认领 UI-B1，同步完成 B1-0 零代码预清，layouts 87→83） |
 | 2026-12-11 | dsh:lead | UI-B1 | 评审修复 befae9ee9（B1-0/B1-1 五项 + 验收包出包方改口径） |
+| 2026-12-11 | dsh:lead | TOOL-TEST-CONTRACT | 新建（进行中）：落地测试分工契约规范 + 可执行 skill + 5 处入口接线，本地已暂存待提交 |
+| 2026-12-11 | dsh:lead | TOOL-TEST-CONTRACT | 补：skills-manager 入库（475f1e86）+ deploy 到 DSH/Antigravity/WorkBuddy 三 agent；手工软链改由 deploy 托管 |
 
 ## 6. 机器校验
 

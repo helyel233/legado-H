@@ -10,6 +10,12 @@
 - Validate before delivery: `python3 tools/check_work_ledger.py` (checks table structure, source links, **and** that every harness entry file still points at the ledger). After editing the checker itself, also run its unit tests: `python3 tools/test_check_work_ledger.py`.
 - Commit the ledger edit together with the work it describes (at most one trailing docs commit).
 
+## Test Role Contract (athlete ≠ referee)
+
+- **Tests are responsibilities, not a checklist everyone re-runs.** Pipeline: compile → static gates → targeted unit → integration → **full unit (regression)** → E2E/device → benchmark → smoke. Stop at the first red.
+- **Never let the author be the judge.** The party that wrote the code must not sign off its own review/acceptance/release. Hitting any red line (R-1..R-7 in [`docs/harness-test-contract.md`](docs/harness-test-contract.md)) → **STOP, show the §5 conflict prompt, wait for explicit human confirmation**; on override record the exact `[角色合并]` tag required by §6 in the ledger.
+- Full contract: [`docs/harness-test-contract.md`](docs/harness-test-contract.md); cross-project summary in the `harness-test-contract` skill.
+
 ## Build, Static Gates & Delivery
 
 - **Kotlin compile check**: Use `./gradlew :app:compileAppDebugKotlin` (flavor is `app`).

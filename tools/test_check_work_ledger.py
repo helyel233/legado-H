@@ -79,6 +79,12 @@ class CheckWorkLedgerTest(unittest.TestCase):
         self.assertTrue(any("SRC-ESC" in p and "越出仓库根目录" in p for p in problems))
         self.assertTrue(any("SRC-UNTRACKED" in p and "尚未入库" in p for p in problems))
 
+    def test_check_wiring_requires_ledger_and_test_contract(self) -> None:
+        problems: list[str] = []
+        wired = ledger.check_wiring(problems)
+        self.assertEqual(problems, [])
+        self.assertEqual(wired, ledger.WIRING_FILES)
+
 
 if __name__ == "__main__":
     unittest.main()

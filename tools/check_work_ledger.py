@@ -67,7 +67,7 @@ ID_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EMPTY_CELLS = {"", "—", "-", "–", "N/A", "n/a"}
 
-# 各 harness 会自动加载的入口文件；每个都必须仍然指向台账。
+# 各 harness 会自动加载的入口文件；每个都必须仍然指向台账与测试分工契约。
 WIRING_FILES = [
     "AGENTS.md",
     ".agents/rules/work-ledger.md",
@@ -76,6 +76,7 @@ WIRING_FILES = [
     ".github/copilot-instructions.md",
 ]
 WIRING_NEEDLE = "docs/agent-work-ledger.md"
+WIRING_NEEDLES = (WIRING_NEEDLE, "docs/harness-test-contract.md")
 
 
 def norm(cell: str) -> str:
@@ -267,8 +268,9 @@ def check_wiring(problems: list[str]) -> list[str]:
             problems.append(f"接线缺失：`{rel}` 不存在（harness 入口文件被删了？）")
             continue
         content = path.read_text(encoding="utf-8")
-        if WIRING_NEEDLE not in content:
-            problems.append(f"接线断裂：`{rel}` 里找不到 `{WIRING_NEEDLE}` —— 该 harness 不会再读台账")
+        missing = [needle for needle in WIRING_NEEDLES if needle not in content]
+        if missing:
+            problems.append(f"接线断裂：`{rel}` 里找不到 {', '.join(f'`{m}`' for m in missing)}")
             continue
         ok_files.append(rel)
     return ok_files

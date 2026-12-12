@@ -8,5 +8,7 @@
   开工前认领你的工作项并置为 `进行中`，收尾前推进状态并把 commit / PR 写进 `产物 / 证据`。
   认领者写 `copilot:<标识>`。只读不改等于没参与。
 - 私有记忆（各 harness 自带的 memory）跨 harness 不可见，**不能**代替台账。
+- **测试角色纪律（运动员 ≠ 裁判）**：写代码的一方不得给自己做 review/验收/发版签字；命中红线必须停下按模板询问用户并留痕。
+  细则见 [`docs/harness-test-contract.md`](../docs/harness-test-contract.md)（可执行摘要见 `harness-test-contract` skill）。
 
 校验：`python3 tools/check_work_ledger.py`
