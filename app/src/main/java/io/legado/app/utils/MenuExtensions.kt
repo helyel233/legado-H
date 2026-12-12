@@ -7,6 +7,7 @@ import android.content.Context
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.view.menu.MenuItemImpl
@@ -67,12 +68,18 @@ fun Menu.applyOpenTint(context: Context, showIcon: Boolean = true) {
     }
 }
 
+@SuppressLint("RestrictedApi")
 fun Menu.iconItemOnLongClick(id: Int, function: (view: View) -> Unit) {
+    val ctx = (this as? MenuBuilder)?.context ?: return
     findItem(id)?.let { item ->
-        item.setActionView(R.layout.view_action_button)
-        item.actionView?.run {
+        val actionButton = ImageButton(ctx, null, android.R.attr.actionButtonStyle).apply {
+            this.id = R.id.item
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             contentDescription = item.title
-            findViewById<ImageButton>(R.id.item).setImageDrawable(item.icon)
+            setImageDrawable(item.icon)
             setOnLongClickListener {
                 function.invoke(this)
                 true
@@ -81,6 +88,7 @@ fun Menu.iconItemOnLongClick(id: Int, function: (view: View) -> Unit) {
                 performIdentifierAction(id, 0)
             }
         }
+        item.actionView = actionButton
     }
 }
 

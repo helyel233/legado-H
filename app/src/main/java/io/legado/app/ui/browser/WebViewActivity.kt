@@ -31,7 +31,6 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppConst.imagePathKey
-import io.legado.app.databinding.ActivityWebViewBinding
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.http.WebViewSslHelper
 import io.legado.app.help.source.SourceVerificationHelp
@@ -50,7 +49,6 @@ import io.legado.app.utils.openUrl
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -120,7 +118,7 @@ internal class PendingFileChooserCallback<T> {
     }
 }
 
-class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
+class WebViewActivity : VMBaseActivity<WebViewShellBinding, WebViewModel>() {
     companion object {
         // 是否输出日志
         var sessionShowWebLog = false
@@ -130,7 +128,7 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     private lateinit var pooledWebView: PooledWebView
     private lateinit var currentWebView: WebView
 
-    override val binding by viewBinding(ActivityWebViewBinding::inflate)
+    override val binding by lazy { WebViewShellBinding.create(this) }
     override val viewModel by viewModels<WebViewModel>()
     private var customWebViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webPic: String? = null

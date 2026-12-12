@@ -6,18 +6,53 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.viewbinding.ViewBinding
 import com.google.zxing.Result
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
-import io.legado.app.databinding.ActivityQrcodeCaptureBinding
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.QRCodeUtils
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
-class QrCodeActivity : BaseActivity<ActivityQrcodeCaptureBinding>(), ScanResultCallback {
+class QrCodeActivity : BaseActivity<ViewBinding>(), ScanResultCallback {
 
-    override val binding by viewBinding(ActivityQrcodeCaptureBinding::inflate)
+    override val binding: ViewBinding by lazy {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(
+                TitleBar(this@QrCodeActivity).apply {
+                    id = R.id.title_bar
+                    setTitle(R.string.scan_qr_code)
+                    wallpaperGlassOptIn = false
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            addView(
+                FrameLayout(this@QrCodeActivity).apply {
+                    id = R.id.fl_fragment
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        object : ViewBinding {
+            override fun getRoot(): View = root
+        }
+    }
 
     private val selectQrImage = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -30,7 +65,7 @@ class QrCodeActivity : BaseActivity<ActivityQrcodeCaptureBinding>(), ScanResultC
         val fTag = "qrCodeFragment"
         val qrCodeFragment = QrCodeFragment()
         supportFragmentManager.beginTransaction()
-            .replace(R.id.fl_content, qrCodeFragment, fTag)
+            .replace(R.id.fl_fragment, qrCodeFragment, fTag)
             .commit()
     }
 

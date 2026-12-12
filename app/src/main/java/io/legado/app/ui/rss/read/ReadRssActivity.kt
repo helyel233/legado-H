@@ -37,7 +37,7 @@ import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppConst.imagePathKey
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
-import io.legado.app.databinding.ActivityRssReadBinding
+import io.legado.app.ui.browser.WebViewShellBinding
 import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
@@ -72,7 +72,6 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.textArray
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import org.apache.commons.text.StringEscapeUtils
 import org.jsoup.Jsoup
@@ -112,10 +111,10 @@ import androidx.core.graphics.createBitmap
 /**
  * rss阅读界面
  */
-class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>(),
+class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
     RssFavoritesDialog.Callback {
 
-    override val binding by viewBinding(ActivityRssReadBinding::inflate)
+    override val binding by lazy { WebViewShellBinding.create(this) }
     override val viewModel by viewModels<ReadRssViewModel>()
 
     private lateinit var pooledWebView: PooledWebView

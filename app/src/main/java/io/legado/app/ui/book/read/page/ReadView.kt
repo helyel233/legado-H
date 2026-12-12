@@ -63,8 +63,10 @@ import kotlin.math.min
 /**
  * 阅读视图
  */
-class ReadView(context: Context, attrs: AttributeSet) :
-    FrameLayout(context, attrs),
+class ReadView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : FrameLayout(context, attrs),
     DataSource, LayoutProgressListener {
 
     val callBack: CallBack get() = activity as CallBack

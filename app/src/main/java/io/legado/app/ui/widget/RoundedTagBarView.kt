@@ -229,12 +229,31 @@ class RoundedTagBarView @JvmOverloads constructor(
         var normalTextColor: Int = context.primaryTextColor
 
         override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): TagViewHolder {
-            val textView = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_bookshelf_group_tag, parent, false) as TextView
+            val ctx = parent.context
+            val res = ctx.resources
+            val itemHeight = res.getDimensionPixelSize(R.dimen.bookshelf_tag_item_height)
+            val marginH = res.getDimensionPixelSize(R.dimen.bookshelf_tag_item_margin_horizontal)
+            val padH = res.getDimensionPixelSize(R.dimen.bookshelf_tag_item_padding_horizontal)
+            val textView = TextView(ctx).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.WRAP_CONTENT,
+                    itemHeight
+                ).apply {
+                    marginStart = marginH
+                    marginEnd = marginH
+                }
+                gravity = android.view.Gravity.CENTER
+                includeFontPadding = false
+                maxLines = 1
+                isSingleLine = true
+                minWidth = res.getDimensionPixelSize(R.dimen.bookshelf_tag_item_min_width)
+                setPaddingRelative(padH, 0, padH, 0)
+                textSize = 13f
+            }
             textView.background = UiCorner.actionSelector(
                 android.graphics.Color.TRANSPARENT,
                 selectedBackgroundColor,
-                UiCorner.actionRadius(parent.context)
+                UiCorner.actionRadius(ctx)
             )
             textView.setTextColor(
                 ColorStateList(

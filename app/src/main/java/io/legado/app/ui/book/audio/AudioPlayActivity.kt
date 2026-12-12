@@ -20,7 +20,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
-import io.legado.app.databinding.ActivityAudioPlayBinding
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -76,12 +75,12 @@ import splitties.init.appCtx
  */
 @SuppressLint("ObsoleteSdkInt")
 class AudioPlayActivity :
-    VMBaseActivity<ActivityAudioPlayBinding, AudioPlayViewModel>(toolBarTheme = Theme.Dark),
+    VMBaseActivity<AudioPlayViews, AudioPlayViewModel>(toolBarTheme = Theme.Dark),
     ChangeBookSourceDialog.CallBack,
     AudioPlay.CallBack,
     ContentBackdropHost {
 
-    override val binding by viewBinding(ActivityAudioPlayBinding::inflate)
+    override val binding by lazy { AudioPlayViews.create(this) }
 
     /** 本页背景是满屏封面 + 黑色压暗层（`iv_bg` / `vw_bg`），不是主题壁纸。 */
     override val showsWallpaperBehindContent: Boolean get() = false

@@ -2,20 +2,25 @@ package io.legado.app.ui.widget.text
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Build
 import android.util.AttributeSet
-import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView
+import androidx.core.widget.ImageViewCompat
 import io.legado.app.R
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.utils.applyTint
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
 
@@ -60,20 +65,56 @@ class AutoCompleteTextView @JvmOverloads constructor(
         setAdapter(MyAdapter(context, value.toMutableList()))
     }
 
+    private class DropdownRowHolder(
+        val textView: TextView,
+        val ivDelete: ImageView,
+    )
+
     inner class MyAdapter(context: Context, values: List<String>) :
         ArrayAdapter<String>(context, android.R.layout.simple_dropdown_item_1line, values) {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view = convertView ?: LayoutInflater.from(context)
-                .inflate(R.layout.item_1line_text_and_del, parent, false)
-            val textView = view.findViewById<TextView>(R.id.text_view)
-            textView.text = getItem(position)
-            if (!textView.isInEditMode) {
-                textView.typeface = context.uiTypeface()
+            val view: View
+            val holder: DropdownRowHolder
+            if (convertView != null && convertView.tag is DropdownRowHolder) {
+                view = convertView
+                holder = convertView.tag as DropdownRowHolder
+            } else {
+                val textView = TextView(context).apply {
+                    isSingleLine = true
+                    setTextColor(context.primaryTextColor)
+                }
+                val iconSize = 24.dpToPx()
+                val ivDelete = ImageView(context).apply {
+                    contentDescription = context.getString(R.string.delete)
+                    setImageResource(R.drawable.ic_clear_all)
+                    visibility = View.GONE
+                    ImageViewCompat.setImageTintList(
+                        this,
+                        ColorStateList.valueOf(context.primaryTextColor)
+                    )
+                }
+                val pad = 6.dpToPx()
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(pad, pad, pad, pad)
+                    addView(
+                        textView,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    )
+                    addView(ivDelete, LinearLayout.LayoutParams(iconSize, iconSize))
+                }
+                holder = DropdownRowHolder(textView, ivDelete)
+                row.tag = holder
+                view = row
             }
-            val ivDelete = view.findViewById<ImageView>(R.id.iv_delete)
-            if (delCallBack != null) ivDelete.visible() else ivDelete.gone()
-            ivDelete.setOnClickListener {
+            holder.textView.text = getItem(position)
+            if (!holder.textView.isInEditMode) {
+                holder.textView.typeface = context.uiTypeface()
+            }
+            if (delCallBack != null) holder.ivDelete.visible() else holder.ivDelete.gone()
+            holder.ivDelete.setOnClickListener {
                 getItem(position)?.let {
                     remove(it)
                     delCallBack?.invoke(it)

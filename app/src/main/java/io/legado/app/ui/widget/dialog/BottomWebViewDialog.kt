@@ -7,20 +7,24 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.TextUtils
 import android.text.format.DateUtils
 import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -35,6 +39,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.Keep
@@ -42,6 +49,7 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -52,7 +60,11 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.databinding.DialogWebViewBinding
+import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.lib.theme.secondaryTextColor
+import io.legado.app.ui.widget.ReviewLoadingSkeletonView
+import io.legado.app.utils.dpToPx
+import io.legado.app.utils.getCompatColor
 import io.legado.app.help.book.ParagraphRuleJsExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
@@ -138,7 +150,24 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import splitties.init.appCtx
 
-class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view), WebJsExtensions.Callback {
+class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callback {
+
+    private class BottomWebViews(
+        val root: FrameLayout,
+        val nativeSheetSurface: LinearLayout,
+        val reviewHeaderBar: LinearLayout,
+        val reviewHeaderTitle: TextView,
+        val reviewSourceBadge: TextView,
+        val reviewHeaderClose: ImageButton,
+        val reviewHeaderDivider: View,
+        val reviewUpdateBanner: LinearLayout,
+        val reviewUpdateBannerText: TextView,
+        val reviewUpdateBannerAction: TextView,
+        val reviewUpdateBannerDismiss: ImageButton,
+        val webViewContainer: FrameLayout,
+        val reviewLoadingSkeleton: ReviewLoadingSkeletonView,
+        val customWebView: FrameLayout,
+    )
 
     private companion object {
         const val PARAGRAPH_RULE_SOURCE_PREFIX = "paragraph_rule_"
@@ -392,8 +421,8 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     }
 
-    private var currentBinding: DialogWebViewBinding? = null
-    private val binding: DialogWebViewBinding
+    private var currentBinding: BottomWebViews? = null
+    private val binding: BottomWebViews
         get() = checkNotNull(currentBinding) { "Comment dialog view is not available" }
     private var cachedBottomSheet: View? = null
     private var cachedBehavior: BottomSheetBehavior<View>? = null
@@ -779,9 +808,209 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     }
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val selectableBorderless = TypedValue().let { tv ->
+            if (ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)) tv.resourceId else 0
+        }
+        val selectableBg = TypedValue().let { tv ->
+            if (ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) tv.resourceId else 0
+        }
+        val reviewHeaderTitle = TextView(ctx).apply {
+            ellipsize = TextUtils.TruncateAt.END
+            isSingleLine = true
+            setText(R.string.review)
+            setTextColor(ctx.primaryTextColor)
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val reviewSourceBadge = TextView(ctx).apply {
+            setBackgroundResource(R.drawable.shape_review_snapshot_badge)
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = 180.dpToPx()
+            setPaddingRelative(10.dpToPx(), 3.dpToPx(), 10.dpToPx(), 3.dpToPx())
+            isSingleLine = true
+            setTextColor(ctx.accentColor)
+            textSize = 11f
+            visibility = View.GONE
+        }
+        val reviewHeaderClose = ImageButton(ctx).apply {
+            if (selectableBorderless != 0) setBackgroundResource(selectableBorderless) else background = null
+            contentDescription = ctx.getString(R.string.close)
+            val pad = 6.dpToPx()
+            setPadding(pad, pad, pad, pad)
+            setImageResource(R.drawable.ic_baseline_close)
+            ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(ctx.primaryTextColor))
+        }
+        val reviewHeaderBar = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = 44.dpToPx()
+            orientation = LinearLayout.HORIZONTAL
+            setPaddingRelative(14.dpToPx(), 6.dpToPx(), 8.dpToPx(), 6.dpToPx())
+            visibility = View.GONE
+            addView(reviewHeaderTitle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(
+                reviewSourceBadge,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = 8.dpToPx()
+                    marginEnd = 4.dpToPx()
+                }
+            )
+            addView(reviewHeaderClose, LinearLayout.LayoutParams(34.dpToPx(), 34.dpToPx()))
+        }
+        val reviewHeaderDivider = View(ctx).apply {
+            setBackgroundColor(ctx.getCompatColor(R.color.bg_divider_line))
+            visibility = View.GONE
+        }
+        val reviewUpdateBannerText = TextView(ctx).apply {
+            ellipsize = TextUtils.TruncateAt.END
+            isSingleLine = true
+            setText(R.string.review_update_banner_text)
+            setTextColor(ctx.primaryTextColor)
+            textSize = 12f
+        }
+        val reviewUpdateBannerAction = TextView(ctx).apply {
+            setBackgroundResource(R.drawable.shape_review_snapshot_badge)
+            setPaddingRelative(10.dpToPx(), 3.dpToPx(), 10.dpToPx(), 3.dpToPx())
+            setText(R.string.review_update_banner_action)
+            setTextColor(ctx.accentColor)
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val reviewUpdateBannerDismiss = ImageButton(ctx).apply {
+            if (selectableBorderless != 0) setBackgroundResource(selectableBorderless) else background = null
+            contentDescription = ctx.getString(R.string.close)
+            val pad = 6.dpToPx()
+            setPadding(pad, pad, pad, pad)
+            setImageResource(R.drawable.ic_baseline_close)
+            ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(ctx.secondaryTextColor))
+        }
+        val reviewUpdateBanner = LinearLayout(ctx).apply {
+            setBackgroundColor(Color.parseColor("#1A0A84FF"))
+            isClickable = true
+            isFocusable = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && selectableBg != 0) {
+                foreground = ContextCompat.getDrawable(ctx, selectableBg)
+            }
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            setPaddingRelative(14.dpToPx(), 7.dpToPx(), 8.dpToPx(), 7.dpToPx())
+            visibility = View.GONE
+            addView(reviewUpdateBannerText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(
+                reviewUpdateBannerAction,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = 8.dpToPx()
+                }
+            )
+            addView(
+                reviewUpdateBannerDismiss,
+                LinearLayout.LayoutParams(28.dpToPx(), 28.dpToPx()).apply {
+                    marginStart = 4.dpToPx()
+                }
+            )
+        }
+        val webViewContainer = FrameLayout(ctx)
+        val reviewLoadingSkeleton = ReviewLoadingSkeletonView(ctx).apply {
+            visibility = View.GONE
+        }
+        val contentHost = FrameLayout(ctx).apply {
+            addView(
+                webViewContainer,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                reviewLoadingSkeleton,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val nativeSheetSurface = LinearLayout(ctx).apply {
+            setBackgroundColor(ctx.getCompatColor(R.color.dialog_surface))
+            isClickable = true
+            isFocusable = true
+            orientation = LinearLayout.VERTICAL
+            addView(
+                reviewHeaderBar,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            addView(
+                reviewHeaderDivider,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (0.5f * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                )
+            )
+            addView(
+                reviewUpdateBanner,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            addView(contentHost, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        val customWebView = FrameLayout(ctx)
+        val root = FrameLayout(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            addView(
+                nativeSheetSurface,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.BOTTOM
+                )
+            )
+            addView(
+                customWebView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        currentBinding = BottomWebViews(
+            root = root,
+            nativeSheetSurface = nativeSheetSurface,
+            reviewHeaderBar = reviewHeaderBar,
+            reviewHeaderTitle = reviewHeaderTitle,
+            reviewSourceBadge = reviewSourceBadge,
+            reviewHeaderClose = reviewHeaderClose,
+            reviewHeaderDivider = reviewHeaderDivider,
+            reviewUpdateBanner = reviewUpdateBanner,
+            reviewUpdateBannerText = reviewUpdateBannerText,
+            reviewUpdateBannerAction = reviewUpdateBannerAction,
+            reviewUpdateBannerDismiss = reviewUpdateBannerDismiss,
+            webViewContainer = webViewContainer,
+            reviewLoadingSkeleton = reviewLoadingSkeleton,
+            customWebView = customWebView,
+        )
+        return root
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        currentBinding = DialogWebViewBinding.bind(view)
         // A Fragment can recreate its view without another onAttach. Each view
         // must acquire its own lease, and invalidate it before returning to a pool.
         pooledWebView = webViewSession?.acquire(requireContext()) ?: WebViewPool.acquire(requireContext())

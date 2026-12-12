@@ -25,7 +25,6 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.help.CacheManager
 import io.legado.app.constant.PreferKey
-import io.legado.app.databinding.ActivityCodeEditBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.dialogs.SelectItem
@@ -40,10 +39,9 @@ import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class CodeEditActivity :
-    VMBaseActivity<ActivityCodeEditBinding, CodeEditViewModel>(),
+    VMBaseActivity<CodeEditViews, CodeEditViewModel>(),
     KeyboardToolPop.CallBack, ChangeThemeDialog.CallBack, SettingsDialog.CallBack {
     companion object {
         private var isInitialized = false
@@ -51,7 +49,7 @@ class CodeEditActivity :
         private var replaceText = ""
         private var isRegex = true
     }
-    override val binding by viewBinding(ActivityCodeEditBinding::inflate)
+    override val binding by lazy { CodeEditViews.create(this) }
     override val viewModel by viewModels<CodeEditViewModel>()
     private val softKeyboardTool by lazy {
         KeyboardToolPop(this, lifecycleScope, binding.root, this)

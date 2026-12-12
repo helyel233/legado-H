@@ -1,33 +1,36 @@
 package io.legado.app.ui.widget.keyboard
 
+import android.animation.AnimatorInflater
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
+import android.text.TextUtils
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.widget.PopupWindow
+import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.KeyboardAssist
-import io.legado.app.databinding.ItemFilletTextBinding
-import io.legado.app.databinding.PopupKeyboardToolBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.lib.theme.filletControlBackground
+import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.utils.activity
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.windowSize
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +38,6 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import splitties.systemservices.layoutInflater
 import splitties.systemservices.windowManager
 import kotlin.math.abs
 
@@ -53,14 +55,54 @@ class KeyboardToolPop(
 
     private val helpChar = "❓"
 
-    private val binding = PopupKeyboardToolBinding.inflate(LayoutInflater.from(context))
+    class FilletTextBinding(val textView: TextView) : ViewBinding {
+        override fun getRoot(): TextView = textView
+    }
+
+    private fun createFilletTextBinding(): FilletTextBinding {
+        val margin = 3.dpToPx()
+        val padH = 12.dpToPx()
+        val padV = 4.dpToPx()
+        val tv = TextView(context).apply {
+            layoutParams = ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(margin, margin, margin, margin)
+            }
+            background = context.filletControlBackground()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                stateListAnimator = AnimatorInflater.loadStateListAnimator(
+                    context,
+                    R.animator.button_scale_animator
+                )
+            }
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            setPadding(padH, padV, padH, padV)
+            maxLines = 1
+            setTextColor(context.primaryTextColor)
+            textSize = 14f
+        }
+        return FilletTextBinding(tv)
+    }
+
+    private val recyclerView = RecyclerView(context).apply {
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        val pad = 5.dpToPx()
+        setPadding(pad, pad, pad, pad)
+        layoutManager = GridLayoutManager(context, AppConfig.showBoardLine, RecyclerView.HORIZONTAL, false)
+    }
     private val adapter = Adapter(context)
     private var mIsSoftKeyBoardShowing = false
     var initialPadding = 0
     private var attachedDecorView: View? = null
 
     init {
-        contentView = binding.root
+        contentView = recyclerView
 
         isTouchable = true
         isOutsideTouchable = false
@@ -112,12 +154,11 @@ class KeyboardToolPop(
 
     @SuppressLint("SetTextI18n")
     private fun initRecyclerView() {
-        (binding.recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
-        binding.recyclerView.setBackgroundColor(context.themeCardColorOrDefault())
-        binding.recyclerView.adapter = adapter
+        (recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
+        recyclerView.setBackgroundColor(context.themeCardColorOrDefault())
+        recyclerView.adapter = adapter
         adapter.addHeaderView {
-            ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                root.background = context.filletControlBackground()
+            createFilletTextBinding().apply {
                 textView.text = helpChar
                 root.setOnClickListener {
                     helpAlert()
@@ -127,8 +168,7 @@ class KeyboardToolPop(
         // 安卓6以上支持撤销重做
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             adapter.addHeaderView {
-                ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                    root.background = context.filletControlBackground()
+                createFilletTextBinding().apply {
                     textView.text = "↩\uFE0F"
                     root.setOnClickListener {
                         callBack.onUndoClicked()
@@ -136,8 +176,7 @@ class KeyboardToolPop(
                 }
             }
             adapter.addHeaderView {
-                ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                    root.background = context.filletControlBackground()
+                createFilletTextBinding().apply {
                     textView.text = "↪\uFE0F"
                     root.setOnClickListener {
                         callBack.onRedoClicked()
@@ -180,12 +219,12 @@ class KeyboardToolPop(
     }
 
     override fun requestLayout() {
-        (binding.recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
-        binding.recyclerView.layoutManager?.requestLayout()
+        (recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
+        recyclerView.layoutManager?.requestLayout()
     }
 
     inner class Adapter(context: Context) :
-        RecyclerAdapter<KeyboardAssist, ItemFilletTextBinding>(context) {
+        RecyclerAdapter<KeyboardAssist, FilletTextBinding>(context) {
 
         private val itemClickListener = View.OnClickListener { view ->
             val holder = view.tag as? ItemViewHolder
@@ -199,15 +238,13 @@ class KeyboardToolPop(
             }
         }
 
-        override fun getViewBinding(parent: ViewGroup): ItemFilletTextBinding {
-            return ItemFilletTextBinding.inflate(inflater, parent, false).apply {
-                root.background = context.filletControlBackground()
-            }
+        override fun getViewBinding(parent: ViewGroup): FilletTextBinding {
+            return createFilletTextBinding()
         }
 
         override fun convert(
             holder: ItemViewHolder,
-            binding: ItemFilletTextBinding,
+            binding: FilletTextBinding,
             item: KeyboardAssist,
             payloads: MutableList<Any>
         ) {
@@ -217,7 +254,7 @@ class KeyboardToolPop(
             }
         }
 
-        override fun registerListener(holder: ItemViewHolder, binding: ItemFilletTextBinding) {
+        override fun registerListener(holder: ItemViewHolder, binding: FilletTextBinding) {
             holder.itemView.tag = holder
             holder.itemView.setOnClickListener(itemClickListener)
         }

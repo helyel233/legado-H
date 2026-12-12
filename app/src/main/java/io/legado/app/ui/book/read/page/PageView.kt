@@ -37,7 +37,7 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppConst.timeFormat
 import io.legado.app.data.entities.Bookmark
-import io.legado.app.databinding.ViewBookPageBinding
+import io.legado.app.ui.book.read.BookPageViews
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.config.AdvancedTitleConfig
 import io.legado.app.help.config.LottieDerivedResourceCache
@@ -79,7 +79,7 @@ import org.json.JSONObject
  */
 class PageView(context: Context) : FrameLayout(context) {
 
-    private val binding = ViewBookPageBinding.inflate(LayoutInflater.from(context), this, true)
+    private val binding = BookPageViews.attachTo(this)
     private val readBookActivity get() = activity as? ReadBookActivity
     private var battery = 100
     private var tvTitle: BatteryView? = null

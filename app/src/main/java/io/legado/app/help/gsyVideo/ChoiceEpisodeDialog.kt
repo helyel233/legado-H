@@ -3,16 +3,20 @@ package io.legado.app.help.gsyVideo
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
-import android.widget.TextView
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
 import io.legado.app.R
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.utils.dpToPx
 import splitties.init.appCtx
 
 class ChoiceEpisodeDialog(private val mContext: Context) : Dialog(
@@ -48,10 +52,49 @@ class ChoiceEpisodeDialog(private val mContext: Context) : Dialog(
     ) {
         this.onItemClickListener = onItemClickListener
         this.data = data
-        val inflater = LayoutInflater.from(mContext)
-        val view: View = inflater.inflate(R.layout.switch_episode_video_dialog, null)
-        view.findViewById<TextView>(R.id.listCount).text = appCtx.getString(R.string.misc_episodes, data.size)
-        listView = view.findViewById(R.id.switch_dialog_list)
+        val titleView = TextView(mContext).apply {
+            gravity = Gravity.CENTER
+            minEms = 2
+            text = appCtx.getString(R.string.misc_episodes, data.size)
+            setTextColor(Color.parseColor("#88ffffff"))
+        }
+        val lv = ListView(mContext).apply {
+            background = null
+            cacheColorHint = Color.TRANSPARENT
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = 4.dpToPx()
+            selector = ColorDrawable(Color.TRANSPARENT)
+        }
+        listView = lv
+        val margin8 = 8.dpToPx()
+        val view = LinearLayout(mContext).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#80121212"))
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, margin8)
+            addView(
+                titleView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(margin8, margin8, margin8, margin8)
+                }
+            )
+            addView(
+                lv,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                ).apply {
+                    marginStart = margin8
+                    marginEnd = 16.dpToPx()
+                }
+            )
+        }
         setContentView(view)
         adapter = SwitchVideoAdapter(mContext, data) { item -> item.title }
         listView!!.setAdapter(adapter)

@@ -9,8 +9,10 @@ import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,36 +26,54 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.RequiresApi
+import androidx.appcompat.widget.AppCompatImageView
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.widget.ImageViewCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import io.legado.app.R
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.DialogSelectionWebSearchBinding
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.text
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
+import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.book.read.config.ReaderSheetStyle
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.net.URL
 
-class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_selection_web_search) {
+class SelectionWebSearchDialog() : BottomSheetDialogFragment() {
+
+    private class SearchDialogViews(
+        val root: LinearLayout,
+        val sheetSurface: LinearLayout,
+        val searchBar: LinearLayout,
+        val btnBack: AppCompatImageView,
+        val editQuery: EditText,
+        val btnMore: AppCompatImageView,
+        val engineScroll: HorizontalScrollView,
+        val engineContainer: LinearLayout,
+        val progressBar: ProgressBar,
+        val webViewContainer: FrameLayout,
+    )
 
     constructor(query: String) : this() {
         arguments = Bundle().apply {
@@ -61,7 +81,114 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         }
     }
 
-    private val binding by viewBinding(DialogSelectionWebSearchBinding::bind)
+    private var _binding: SearchDialogViews? = null
+    private val binding: SearchDialogViews
+        get() = checkNotNull(_binding) { "SelectionWebSearchDialog views accessed outside view lifecycle" }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val ctx = requireContext()
+        val primaryTint = ColorStateList.valueOf(ctx.primaryTextColor)
+        val btnSize = 40.dpToPx()
+        val btnPad = 9.dpToPx()
+        val btnBack = AppCompatImageView(ctx).apply {
+            setBackgroundResource(R.drawable.bg_more_icon_button_clear)
+            contentDescription = ctx.getString(R.string.back)
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            setImageResource(R.drawable.ic_arrow_back)
+            ImageViewCompat.setImageTintList(this, primaryTint)
+        }
+        val editQuery = EditText(ctx).apply {
+            setBackgroundResource(R.drawable.bg_textfield_search)
+            setHint(R.string.search)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            inputType = InputType.TYPE_CLASS_TEXT
+            maxLines = 1
+            isSingleLine = true
+            val padH = 14.dpToPx()
+            setPaddingRelative(padH, 0, padH, 0)
+            setTextColor(ctx.primaryTextColor)
+            setHintTextColor(ctx.secondaryTextColor)
+            textSize = 15f
+        }
+        val btnMore = AppCompatImageView(ctx).apply {
+            setBackgroundResource(R.drawable.bg_more_icon_button_clear)
+            contentDescription = ctx.getString(R.string.more_menu)
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            setImageResource(R.drawable.ic_more_vert)
+            ImageViewCompat.setImageTintList(this, primaryTint)
+        }
+        val barPad = 10.dpToPx()
+        val queryMargin = 6.dpToPx()
+        val searchBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(barPad, 0, barPad, 0)
+            addView(btnBack, LinearLayout.LayoutParams(btnSize, btnSize))
+            addView(
+                editQuery,
+                LinearLayout.LayoutParams(0, btnSize, 1f).apply {
+                    marginStart = queryMargin
+                    marginEnd = queryMargin
+                }
+            )
+            addView(btnMore, LinearLayout.LayoutParams(btnSize, btnSize))
+        }
+        val engineContainer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val enginePad = 12.dpToPx()
+        val engineScroll = HorizontalScrollView(ctx).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isHorizontalScrollBarEnabled = false
+            setPaddingRelative(enginePad, 0, enginePad, 0)
+            addView(
+                engineContainer,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            visibility = View.GONE
+        }
+        val webViewContainer = FrameLayout(ctx)
+        val sheetSurface = LinearLayout(ctx).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            isClickable = true
+            isFocusable = true
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8.dpToPx(), 0, 0)
+            addView(searchBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 52.dpToPx()))
+            addView(engineScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+            addView(progressBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2.dpToPx()))
+            addView(webViewContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        _binding = SearchDialogViews(
+            root = sheetSurface,
+            sheetSurface = sheetSurface,
+            searchBar = searchBar,
+            btnBack = btnBack,
+            editQuery = editQuery,
+            btnMore = btnMore,
+            engineScroll = engineScroll,
+            engineContainer = engineContainer,
+            progressBar = progressBar,
+            webViewContainer = webViewContainer,
+        )
+        return sheetSurface
+    }
     private lateinit var pooledWebView: PooledWebView
     private lateinit var webView: WebView
     private var currentEngineId: String = ""
@@ -127,14 +254,16 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         prepareWebView()
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                val progressBar = _binding?.progressBar ?: return
                 pendingShowAfterLoad = true
                 hideWebViewWhileLoading()
-                binding.progressBar.visible()
-                binding.progressBar.progress = 8
+                progressBar.visible()
+                progressBar.progress = 8
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                binding.progressBar.gone()
+                val progressBar = _binding?.progressBar ?: return
+                progressBar.gone()
                 injectHideCssRepeated()
                 showWebViewAfterCss()
                 updateSheetDragState()
@@ -151,7 +280,7 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    binding.progressBar.gone()
+                    _binding?.progressBar?.gone()
                     AppLog.putDebug(
                         "Selection web search load error " +
                             "url=${request.url} " +
@@ -170,7 +299,7 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
                 failingUrl: String?
             ) {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                    binding.progressBar.gone()
+                    _binding?.progressBar?.gone()
                     AppLog.putDebug(
                         "Selection web search load error " +
                             "url=$failingUrl " +
@@ -206,14 +335,15 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                binding.progressBar.progress = newProgress
+                val progressBar = _binding?.progressBar ?: return
+                progressBar.progress = newProgress
                 if (newProgress >= 100) {
-                    binding.progressBar.gone()
+                    progressBar.gone()
                     showWebViewAfterCss()
                 } else {
                     pendingShowAfterLoad = true
                     hideWebViewWhileLoading()
-                    binding.progressBar.visible()
+                    progressBar.visible()
                 }
             }
         }
@@ -635,9 +765,12 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment(R.layout.dialog_sel
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             webView.setOnScrollChangeListener(null)
         }
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = null
         webView.stopLoading()
-        binding.webViewContainer.removeView(webView)
+        _binding?.webViewContainer?.removeView(webView)
         WebViewPool.release(pooledWebView)
+        _binding = null
         super.onDestroyView()
     }
 

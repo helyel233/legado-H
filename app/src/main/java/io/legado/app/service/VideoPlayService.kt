@@ -19,10 +19,10 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnTouchListener
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -74,10 +74,23 @@ class VideoPlayService : BaseService() {
     private val mediaSessionCompat by lazy {
         MediaSessionCompat(this, "videoPlayService")
     }
-    private val floatingView by lazy {
-        LayoutInflater.from(this).inflate(R.layout.floating_video_player, FrameLayout(this), false)
+    private val playerView by lazy { FloatingPlayer(this) }
+    private val floatingView: View by lazy {
+        FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            addView(
+                playerView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER
+                )
+            )
+        }
     }
-    private val playerView by lazy { floatingView.findViewById<FloatingPlayer>(R.id.floatingPlayerView) }
     private var isNew = true
     private var upNotificationJob: Coroutine<*>? = null
     private var animator: SpringAnimation? = null

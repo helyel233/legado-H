@@ -16,8 +16,8 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import io.legado.app.R
-import io.legado.app.databinding.ViewMangaMenuBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.book.manga.MangaMenuViews
 import io.legado.app.help.source.getSourceType
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -49,7 +49,7 @@ class MangaMenu @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : FrameLayout(context, attrs) {
-    private val binding = ViewMangaMenuBinding.inflate(LayoutInflater.from(context), this, true)
+    private val binding = MangaMenuViews.attachTo(this)
     private val callBack: CallBack get() = activity as CallBack
     var canShowMenu: Boolean = false
     private val menuTopIn: Animation by lazy {

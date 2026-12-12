@@ -30,9 +30,20 @@
     <item name="configFrameLayout" type="id" />
     <!-- 通用 Fragment 容器 id：原 activity_source_login.xml 已删除，供 AboutActivity / SourceLoginActivity 使用 -->
     <item name="fl_fragment" type="id" />
+    <!-- 顶栏与菜单动作按钮 id：原 view_title_bar*.xml / view_action_button.xml 已删除 -->
+    <item name="title_bar" type="id" />
+    <item name="toolbar" type="id" />
+    <item name="item" type="id" />
 
     <item name="status_bar_backdrop_view" type="id" />
     <item name="status_bar_inset_base_top_padding" type="id" />
     <item name="status_bar_inset_attach_listener" type="id" />
+
+    <!-- 听书暗底与漫画玻璃采样源 id：原 activity_audio_play.xml / activity_manga.xml 已删除 -->
+    <item name="vw_bg" type="id" />
+    <item name="webtoon_frame" type="id" />
+    <!-- 阅读页正文采样源与选区左光标 id：原 activity_book_read.xml 已删除 -->
+    <item name="read_view" type="id" />
+    <item name="cursor_left" type="id" />
 
 </resources>

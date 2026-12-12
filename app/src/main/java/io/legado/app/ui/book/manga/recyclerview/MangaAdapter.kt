@@ -20,8 +20,8 @@ import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter.Companion.TYPE_FOOTER_VIEW
-import io.legado.app.databinding.ItemBookMangaEdgeBinding
-import io.legado.app.databinding.ItemBookMangaPageBinding
+import io.legado.app.ui.book.manga.MangaEdgeItemViews
+import io.legado.app.ui.book.manga.MangaPageItemViews
 import io.legado.app.help.glide.progress.ProgressManager
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadManga
@@ -81,8 +81,8 @@ class MangaAdapter(private val context: Context) :
         mDiffer.submitList(contents, runnable)
     }
 
-    inner class PageViewHolder(binding: ItemBookMangaPageBinding) :
-        MangaVH<ItemBookMangaPageBinding>(binding, context) {
+    inner class PageViewHolder(binding: MangaPageItemViews) :
+        MangaVH<MangaPageItemViews>(binding, context) {
 
         init {
             initComponent(
@@ -128,7 +128,7 @@ class MangaAdapter(private val context: Context) :
         }
     }
 
-    inner class PageMoreViewHolder(val binding: ItemBookMangaEdgeBinding) :
+    inner class PageMoreViewHolder(val binding: MangaEdgeItemViews) :
         RecyclerView.ViewHolder(binding.root) {
         fun onBind(item: ReaderLoading) {
             val message = item.mMessage
@@ -158,11 +158,11 @@ class MangaAdapter(private val context: Context) :
             }
 
             viewType == LOADING_VIEW -> {
-                PageMoreViewHolder(ItemBookMangaEdgeBinding.inflate(inflater, parent, false))
+                PageMoreViewHolder(MangaEdgeItemViews.create(parent.context))
             }
 
             viewType == CONTENT_VIEW -> {
-                PageViewHolder(ItemBookMangaPageBinding.inflate(inflater, parent, false))
+                PageViewHolder(MangaPageItemViews.create(parent.context))
             }
 
             else -> error("Unknown view type!")

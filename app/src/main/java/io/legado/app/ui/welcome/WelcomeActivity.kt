@@ -3,12 +3,14 @@ package io.legado.app.ui.welcome
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
-import io.legado.app.databinding.ActivityWelcomeBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.backgroundColor
@@ -19,14 +21,23 @@ import io.legado.app.utils.fullScreen
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.setStatusBarColorAuto
 import io.legado.app.utils.startActivity
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = false) {
+open class WelcomeActivity : BaseActivity<ViewBinding>(imageBg = false) {
 
-    override val binding by viewBinding(ActivityWelcomeBinding::inflate)
+    override val binding: ViewBinding by lazy {
+        val root = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        object : ViewBinding {
+            override fun getRoot(): View = root
+        }
+    }
 
     override fun initTheme() {
         setTheme(R.style.AppTheme_Welcome)
@@ -39,9 +50,6 @@ open class WelcomeActivity : BaseActivity<ActivityWelcomeBinding>(imageBg = fals
         } else {
             startMainActivity()
         }
-        binding.tvLegado.visibility = View.GONE
-        binding.ivBook.visibility = View.GONE
-        binding.tvGzh.visibility = View.GONE
     }
 
     override fun setupSystemBar() {

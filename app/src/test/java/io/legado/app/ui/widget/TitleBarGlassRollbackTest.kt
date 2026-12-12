@@ -162,6 +162,19 @@ class TitleBarGlassRollbackTest {
     }
 
     @Test
+    fun `update original surface before glass overwrites snapshot until glass is applied`() {
+        val opaqueBackground = ColorDrawable(Color.BLUE)
+        ledger.updateOriginalSurfaceBeforeGlass(opaqueBackground, 4f)
+        assertSame(opaqueBackground, ledger.originalBackground)
+        assertEquals(4f, ledger.originalElevation, 0f)
+
+        ledger.markApplied("liquid")
+        ledger.updateOriginalSurfaceBeforeGlass(glassBackground, 0.1f)
+        assertSame("已铺玻璃后不得覆写原始快照", opaqueBackground, ledger.originalBackground)
+        assertEquals(4f, ledger.originalElevation, 0f)
+    }
+
+    @Test
     fun `consume applied reports release exactly once`() {
         ledger.markApplied("liquid")
         assertTrue("第一次判否必须真的回退", ledger.consumeApplied())

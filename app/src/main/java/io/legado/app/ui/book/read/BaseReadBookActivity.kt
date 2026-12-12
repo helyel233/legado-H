@@ -18,7 +18,6 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst.charsets
 import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
-import io.legado.app.databinding.ActivityBookReadBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ReadBookConfig
@@ -71,7 +70,7 @@ internal data class PopupAnchorRect(
  * 阅读界面
  */
 abstract class BaseReadBookActivity :
-    VMBaseActivity<ActivityBookReadBinding, ReadBookViewModel>(imageBg = false) {
+    VMBaseActivity<ReadBookViews, ReadBookViewModel>(imageBg = false) {
 
     // 阅读器正文用 PageView 的 vwStatusBar + 自身的 systemUiVisibility / e2e 逻辑
     // 完整管理状态栏（含玻璃菜单、朗读全面板两种沉浸态），跳过全局 inset + backdrop，
@@ -79,7 +78,7 @@ abstract class BaseReadBookActivity :
     override val applyGlobalStatusBarInsetEnabled: Boolean
         get() = false
 
-    override val binding by viewBinding(ActivityBookReadBinding::inflate)
+    override val binding by lazy { ReadBookViews.create(this) }
     override val viewModel by viewModels<ReadBookViewModel>()
     protected val menuLayoutIsVisible
         get() = bottomDialog > 0 || binding.readMenu.isVisible || binding.searchMenu.bottomMenuVisible

@@ -29,8 +29,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
-import io.legado.app.databinding.ActivityMangaBinding
-import io.legado.app.databinding.ViewLoadMoreBinding
+import androidx.viewbinding.ViewBinding
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
@@ -79,7 +78,7 @@ import java.text.DecimalFormat
 import kotlin.math.ceil
 import splitties.init.appCtx
 
-class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewModel>(),
+class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
     ReadManga.Callback, ChangeBookSourceDialog.CallBack, MangaMenu.CallBack,
     MangaColorFilterDialog.Callback, ScrollTimer.ScrollCallback, MangaEpaperDialog.Callback {
 
@@ -162,7 +161,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 ReadManga.loadOrUpContent()
             }
         }
-    override val binding by viewBinding(ActivityMangaBinding::inflate)
+    override val binding by lazy { ReadMangaViews.create(this) }
     override val viewModel by viewModels<ReadMangaViewModel>()
     private val loadingViewVisible get() = binding.flLoading.isVisible
     private val df by lazy {
@@ -230,7 +229,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         // 共用同一视图，RV 布局第二个尾槽时其 itemView 仍 attach 会崩溃
         if (mAdapter.getFooterCount() == 0) {
             mAdapter.addFooterView {
-                ViewLoadMoreBinding.bind(loadMoreView)
+                object : ViewBinding {
+                    override fun getRoot(): android.view.View = loadMoreView
+                }
             }
         }
         loadMoreView.setOnClickListener {

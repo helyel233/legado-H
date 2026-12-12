@@ -2,20 +2,54 @@ package io.legado.app.ui.widget
 
 import android.content.Context
 import android.os.Build
+import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.PopupWindow
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.flexbox.FlexDirection
+import com.google.android.flexbox.FlexWrap
+import com.google.android.flexbox.FlexboxLayoutManager
+import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.databinding.ItemTextBinding
-import io.legado.app.databinding.PopupActionBinding
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.utils.dpToPx
-import splitties.systemservices.layoutInflater
 
 class PopupAction(private val context: Context) :
     PopupWindow(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) {
 
-    val binding = PopupActionBinding.inflate(context.layoutInflater)
+    class Views(
+        val root: LinearLayout,
+        val recyclerView: RecyclerView,
+    )
+
+    val binding: Views = run {
+        val rv = RecyclerView(context).apply {
+            layoutManager = FlexboxLayoutManager(context, FlexDirection.ROW, FlexWrap.WRAP)
+        }
+        val pad = 6.dpToPx()
+        val root = LinearLayout(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setBackgroundResource(R.drawable.bg_popup_action_modern)
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            addView(
+                rv,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.CENTER
+                }
+            )
+        }
+        Views(root, rv)
+    }
     val adapter by lazy {
         Adapter(context).apply {
             setHasStableIds(true)

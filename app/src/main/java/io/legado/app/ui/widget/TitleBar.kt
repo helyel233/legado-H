@@ -209,6 +209,14 @@ internal class TitleBarGlassLedger {
         originalSurfaceCaptured = true
     }
 
+    /** 仅在尚未铺过玻璃时覆写原始快照（供 [TitleBar.setOpaqueMode] 切换背景后更新）。 */
+    fun updateOriginalSurfaceBeforeGlass(background: Drawable?, elevationPx: Float) {
+        if (appliedSignature != null) return
+        originalBackground = background
+        originalElevation = elevationPx
+        originalSurfaceCaptured = true
+    }
+
     fun markApplied(signature: String) {
         appliedSignature = signature
     }
@@ -250,7 +258,8 @@ internal fun restoreTitleBarSurface(view: View, ledger: TitleBarGlassLedger): Bo
 @Suppress("unused", "MemberVisibilityCanBePrivate")
 class TitleBar @JvmOverloads constructor(
     context: Context,
-    attrs: AttributeSet? = null
+    attrs: AttributeSet? = null,
+    darkTheme: Boolean = false
 ) : AppBarLayout(context, attrs) {
 
     val toolbar: Toolbar
@@ -288,7 +297,7 @@ class TitleBar @JvmOverloads constructor(
      * 程序化构造（无 XML）时用它关掉接管，改由 Fragment 的 `setSupportToolbar` 管菜单。
      */
     var attachToActivity: Boolean
-    private val opaque: Boolean
+    private var opaque: Boolean
     private val forceDarkText: Boolean
 
     /**
@@ -300,7 +309,7 @@ class TitleBar @JvmOverloads constructor(
      * 与 `opaque` 同一个「布局显式声明」的先例，语义相反：`opaque` 说「顶栏不透明」，
      * `wallpaperGlass=false` 说「别给我套玻璃」。
      */
-    val wallpaperGlassOptIn: Boolean
+    var wallpaperGlassOptIn: Boolean
 
     /** 「原样快照 + 已铺标记」，降级回退的唯一状态来源（见 [TitleBarGlassLedger]）。 */
     private val glassLedger = TitleBarGlassLedger()
@@ -342,7 +351,7 @@ class TitleBar @JvmOverloads constructor(
         fitNavigationBar = a.getBoolean(R.styleable.TitleBar_fitNavigationBar, false)
         opaque = a.getBoolean(R.styleable.TitleBar_opaque, false)
         wallpaperGlassOptIn = a.getBoolean(R.styleable.TitleBar_wallpaperGlass, true)
-        val themeMode = a.getInt(R.styleable.TitleBar_themeMode, 0)
+        val themeMode = if (darkTheme) 1 else a.getInt(R.styleable.TitleBar_themeMode, 0)
         forceDarkText = themeMode == 1
 
         val navigationIcon = a.getDrawable(R.styleable.TitleBar_navigationIcon)
@@ -351,11 +360,26 @@ class TitleBar @JvmOverloads constructor(
         val titleText = a.getString(R.styleable.TitleBar_title)
         val subtitleText = a.getString(R.styleable.TitleBar_subtitle)
 
-        when (themeMode) {
-            1 -> inflate(context, R.layout.view_title_bar_dark, this)
-            else -> inflate(context, R.layout.view_title_bar, this)
+        val toolbarContext = when (themeMode) {
+            1 -> androidx.appcompat.view.ContextThemeWrapper(context, R.style.AppTheme_AppBarOverlay_Dark)
+            else -> {
+                val tv = android.util.TypedValue()
+                if (context.theme.resolveAttribute(androidx.appcompat.R.attr.actionBarStyle, tv, true) && tv.resourceId != 0) {
+                    androidx.appcompat.view.ContextThemeWrapper(context, tv.resourceId)
+                } else {
+                    context
+                }
+            }
         }
-        toolbar = findViewById(R.id.toolbar)
+        toolbar = Toolbar(toolbarContext).apply {
+            id = R.id.toolbar
+            setTitleTextAppearance(toolbarContext, R.style.ToolbarTitle)
+            popupTheme = R.style.AppTheme_PopupOverlay
+        }
+        addView(
+            toolbar,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        )
 
         toolbar.apply {
             navigationIcon?.let {
@@ -480,6 +504,21 @@ class TitleBar @JvmOverloads constructor(
             glassLedger.captureOriginalSurface(background, elevation)
         }
         a.recycle()
+    }
+
+    fun setOpaqueMode(value: Boolean) {
+        if (opaque == value) return
+        opaque = value
+        if (isInEditMode) return
+        if (AppConfig.isEInkMode) {
+            setBackgroundResource(R.drawable.bg_eink_border_bottom)
+        } else if (!opaque && context.transparentNavBar) {
+            setBackgroundColor(Color.TRANSPARENT)
+        } else {
+            setBackgroundColor(context.primaryColor)
+            elevation = context.elevation
+        }
+        glassLedger.updateOriginalSurfaceBeforeGlass(background, elevation)
     }
 
     override fun onAttachedToWindow() {

@@ -12,36 +12,56 @@ import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
-import android.widget.ImageView
+import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.annotation.RequiresApi
+import androidx.appcompat.widget.AppCompatImageButton
+import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
-import io.legado.app.databinding.ActivityImageCropBinding
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallResponse
 import io.legado.app.help.http.imageHttpClient as okHttpClient
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.ui.widget.ImageCropOverlayView
+import io.legado.app.ui.widget.image.PhotoView
 import io.legado.app.utils.ImageProcessUtils
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.setNavigationBarColorAuto
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-class ImageCropActivity : BaseActivity<ActivityImageCropBinding>(
+class ImageCropActivity : BaseActivity<ImageCropActivity.CropViews>(
     transparent = true,
     imageBg = false
 ) {
+
+    class CropViews(
+        private val rootView: FrameLayout,
+        val photoView: PhotoView,
+        val cropOverlay: ImageCropOverlayView,
+        val actionBar: LinearLayout,
+        val btnCancel: AppCompatImageButton,
+        val btnConfirm: AppCompatImageButton,
+    ) : ViewBinding {
+        override fun getRoot(): FrameLayout = rootView
+    }
 
     companion object {
         const val EXTRA_URI = "uri"
@@ -59,7 +79,81 @@ class ImageCropActivity : BaseActivity<ActivityImageCropBinding>(
         const val EXTRA_RESULT_CROP_BOTTOM = "resultCropBottom"
     }
 
-    override val binding by viewBinding(ActivityImageCropBinding::inflate)
+    override val binding: CropViews by lazy {
+        val bgDark = Color.parseColor("#FF111111")
+        val photoView = PhotoView(this).apply {
+            setBackgroundColor(bgDark)
+        }
+        val cropOverlay = ImageCropOverlayView(this)
+        val btnSize = 44.dpToPx()
+        val btnPad = 10.dpToPx()
+        val whiteTint = ColorStateList.valueOf(Color.WHITE)
+        val btnCancel = AppCompatImageButton(this).apply {
+            setBackgroundResource(R.drawable.bg_image_crop_toolbar)
+            contentDescription = getString(R.string.cancel)
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            setImageResource(R.drawable.ic_baseline_close)
+            ImageViewCompat.setImageTintList(this, whiteTint)
+        }
+        val hintText = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setText(R.string.image_crop_hint)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
+        val btnConfirm = AppCompatImageButton(this).apply {
+            setBackgroundResource(R.drawable.bg_image_crop_toolbar)
+            contentDescription = getString(R.string.confirm)
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            setImageResource(R.drawable.ic_check)
+            ImageViewCompat.setImageTintList(this, whiteTint)
+        }
+        val marginH = 16.dpToPx()
+        val actionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(marginH, 0, marginH, 0)
+            addView(btnCancel, LinearLayout.LayoutParams(btnSize, btnSize))
+            addView(
+                hintText,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = marginH
+                    marginEnd = marginH
+                }
+            )
+            addView(btnConfirm, LinearLayout.LayoutParams(btnSize, btnSize))
+        }
+        val root = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(bgDark)
+            addView(
+                photoView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                cropOverlay,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                actionBar,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    64.dpToPx(),
+                    Gravity.BOTTOM
+                )
+            )
+        }
+        CropViews(root, photoView, cropOverlay, actionBar, btnCancel, btnConfirm)
+    }
 
     private var sourceBitmap: Bitmap? = null
     private var aspectWidth = 1

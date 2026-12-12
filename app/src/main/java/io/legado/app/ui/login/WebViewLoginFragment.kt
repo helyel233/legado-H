@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -19,27 +21,43 @@ import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.AppConst
 import io.legado.app.data.entities.BaseSource
-import io.legado.app.databinding.FragmentWebViewLoginBinding
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.webView.PooledWebView
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.browser.WebViewShellBinding
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.gone
 import io.legado.app.utils.longSnackbar
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.snackbar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import androidx.core.net.toUri
 import io.legado.app.help.webView.WebViewPool
 
-class WebViewLoginFragment : BaseFragment(R.layout.fragment_web_view_login) {
+class WebViewLoginFragment : BaseFragment(0) {
 
-    private val binding by viewBinding(FragmentWebViewLoginBinding::bind)
+    private var _binding: WebViewShellBinding? = null
+    private val binding: WebViewShellBinding
+        get() = checkNotNull(_binding) { "WebViewLoginFragment views accessed outside view lifecycle" }
     private val viewModel by activityViewModels<SourceLoginViewModel>()
     private var pooledWebView: PooledWebView? = null
     private var currentWebView: WebView? = null
 
     private var checking = false
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val views = WebViewShellBinding.create(
+            context = requireContext(),
+            attachToActivity = false,
+            titleRes = R.string.login,
+            withFullscreenOverlay = false,
+        )
+        _binding = views
+        return views.root
+    }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
@@ -120,7 +138,7 @@ class WebViewLoginFragment : BaseFragment(R.layout.fragment_web_view_login) {
                     }
 
                     else -> {
-                        binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
+                        _binding?.root?.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
                             context?.openUrl(url)
                         }
                         return true
@@ -140,12 +158,19 @@ class WebViewLoginFragment : BaseFragment(R.layout.fragment_web_view_login) {
 
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 super.onProgressChanged(view, newProgress)
-                binding.progressBar.setDurProgress(newProgress)
-                binding.progressBar.gone(newProgress == 100)
+                _binding?.progressBar?.let {
+                    it.setDurProgress(newProgress)
+                    it.gone(newProgress == 100)
+                }
             }
 
         }
         loadUrl(source)
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     private fun loadUrl(source: BaseSource) {

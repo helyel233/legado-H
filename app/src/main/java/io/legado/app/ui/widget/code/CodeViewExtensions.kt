@@ -3,8 +3,14 @@
 package io.legado.app.ui.widget.code
 
 import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.TextView
 import io.legado.app.R
+import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.utils.dpToPx
 import splitties.init.appCtx
 import splitties.resources.color
 import java.util.regex.Pattern
@@ -31,5 +37,17 @@ fun CodeView.addJsPattern() {
 }
 
 fun Context.arrayAdapter(keywords: Array<String>): ArrayAdapter<String> {
-    return ArrayAdapter(this, R.layout.item_1line_text_and_del, R.id.text_view, keywords)
+    return object : ArrayAdapter<String>(this, 0, keywords) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val tv = (convertView as? TextView) ?: TextView(context).apply {
+                val pad = 6.dpToPx()
+                setPadding(pad, pad, pad, pad)
+                gravity = Gravity.CENTER_VERTICAL
+                isSingleLine = true
+                setTextColor(context.primaryTextColor)
+            }
+            tv.text = getItem(position)
+            return tv
+        }
+    }
 }

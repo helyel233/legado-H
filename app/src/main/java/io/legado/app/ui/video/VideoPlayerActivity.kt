@@ -37,7 +37,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.RssSource
-import io.legado.app.databinding.ActivityVideoPlayerBinding
 import io.legado.app.help.GlideImageGetter
 import io.legado.app.help.TextViewTagHandler
 import io.legado.app.help.book.addType
@@ -87,7 +86,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toggleSystemBar
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import io.noties.markwon.Markwon
 import io.noties.markwon.ext.tables.TablePlugin
@@ -97,7 +95,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlayerViewModel>(),
+class VideoPlayerActivity : VMBaseActivity<VideoPlayerViews, VideoPlayerViewModel>(),
     SettingsDialog.CallBack,
     RssFavoritesDialog.Callback,
     ChangeBookSourceDialog.CallBack {
@@ -106,7 +104,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         const val EXTRA_PREPARE_BOOK_INFO = "prepareBookInfo"
     }
 
-    override val binding by viewBinding(ActivityVideoPlayerBinding::inflate)
+    override val binding by lazy { VideoPlayerViews.create(this) }
 
     /** 视频画面铺满窗口，背后没有壁纸：本页弹窗保持主题实底表面。 */
     override val showsWallpaperBehindContent: Boolean get() = false
@@ -118,8 +116,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     private var initIntroView = false
     private val introTextView by lazy {
         initIntroView = true
-        val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.view_book_intro, binding.tvIntroContainer, false) as ScrollTextView
+        val view = VideoPlayerViews.createBookIntroView(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
             view.revealOnFocusHint = false
         }
