@@ -1,5 +1,24 @@
 # 更新日志
 
+## 3.10.7 版（2026-12-13）
+
+XML→程序化视图迁移的自审缺陷修复：漫画重试按钮崩溃与圆角双倍、听书歌词留白、原生控件统一 AppCompat、硬编码文案入资源。**仅修复 → patch + 1。**
+
+### 修复
+
+- **漫画页**：程序化重试按钮由 `MaterialButton` 改为 `AppCompatButton` + `GradientDrawable` 背景，不再依赖 Material 主题；`setRadius(2.dpToPx())` 的双倍 dp 改为 `setRadius(2)`（`AccentBgTextView` 内部已按 dp 换算）
+- **听书页**：歌词视图补 16dp 左右留白并对齐父容器；`ivCache` 由可空收紧为非空
+- **控件统一**：阅读页搜索弹窗、代码编辑（`SwitchCompat` / `AppCompatButton`）、底部评论弹窗（`AppCompatImageButton`）、选词搜索（`AppCompatEditText`）统一换 AppCompat 实现
+- **文案入资源**：阅读搜索菜单「上个结果 / 下个结果 / 结果 / 退出」与漫画「重新加载」抽入 `strings.xml`（中英同步，新增 4 条）
+- 清理 10 处未使用 import
+
+### 发版证据（最小安全网）
+
+- `./gradlew :app:compileAppDebugKotlin` → RC=0
+- 6 项静态门禁全绿（settings-mapping / r58 / glass / compose-theme 196/196 / night-key 62 / ui-component 棘轮）
+- `./gradlew :app:testAppDebugUnitTest` → **411 个测试类、2715 例、0 失败、0 错误、0 跳过**
+- 工作台账 UI-B1K 已记录用户授权自审（命中 R-1/R-7）与本次发版复核证据
+
 ## 3.10.6 版（2026-12-11）
 
 RSS 经典宫格对齐历史交互并修复源图标加载。**仅修复 → patch + 1。**
