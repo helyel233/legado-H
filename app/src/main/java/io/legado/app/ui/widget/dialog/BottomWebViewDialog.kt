@@ -47,6 +47,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.widget.ImageViewCompat
@@ -838,7 +839,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callb
             textSize = 11f
             visibility = View.GONE
         }
-        val reviewHeaderClose = ImageButton(ctx).apply {
+        val reviewHeaderClose = AppCompatImageButton(ctx).apply {
             if (selectableBorderless != 0) setBackgroundResource(selectableBorderless) else background = null
             contentDescription = ctx.getString(R.string.close)
             val pad = 6.dpToPx()
@@ -884,7 +885,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callb
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
         }
-        val reviewUpdateBannerDismiss = ImageButton(ctx).apply {
+        val reviewUpdateBannerDismiss = AppCompatImageButton(ctx).apply {
             if (selectableBorderless != 0) setBackgroundResource(selectableBorderless) else background = null
             contentDescription = ctx.getString(R.string.close)
             val pad = 6.dpToPx()

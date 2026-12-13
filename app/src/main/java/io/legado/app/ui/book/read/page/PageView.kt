@@ -12,7 +12,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.ViewGroup
 import com.airbnb.lottie.ImageAssetDelegate
 import android.widget.FrameLayout

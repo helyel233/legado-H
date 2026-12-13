@@ -1,6 +1,5 @@
 package io.legado.app.ui.code
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -9,8 +8,9 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
-import android.widget.Switch
 import android.widget.TextView
+import androidx.appcompat.widget.AppCompatButton
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.viewbinding.ViewBinding
 import com.google.android.material.textfield.TextInputEditText
@@ -31,8 +31,7 @@ class CodeEditViews private constructor(
     val editText: CodeEditor,
     val searchGroup: LinearLayout,
     val tvSearchResult: TextView,
-    @SuppressLint("UseSwitchCompatOrMaterialCode")
-    val switchRegex: Switch,
+    val switchRegex: SwitchCompat,
     val etFind: TextInputEditText,
     val btnCloseFind: ImageView,
     val replaceGroup: LinearLayout,
@@ -47,7 +46,6 @@ class CodeEditViews private constructor(
     override fun getRoot(): LinearLayout = rootView
 
     companion object {
-        @SuppressLint("UseSwitchCompatOrMaterialCode")
         fun create(context: Context): CodeEditViews {
             val primaryColor = context.primaryTextColor
             val titleBar = TitleBar(context).apply {
@@ -67,7 +65,7 @@ class CodeEditViews private constructor(
                 text = "0"
                 textSize = 14f
             }
-            val switchRegex = Switch(context).apply {
+            val switchRegex = SwitchCompat(context).apply {
                 isChecked = true
                 setText(R.string.regex)
             }
@@ -167,7 +165,7 @@ class CodeEditViews private constructor(
             }
 
             fun makeBarButton(textRes: Int, enabled: Boolean = true, selectorColor: Boolean = false): Button =
-                Button(context, null, android.R.attr.buttonBarButtonStyle).apply {
+                AppCompatButton(context, null, android.R.attr.buttonBarButtonStyle).apply {
                     setText(textRes)
                     if (selectorColor) {
                         setTextColor(ContextCompat.getColorStateList(context, R.color.selector_btn_text_color))

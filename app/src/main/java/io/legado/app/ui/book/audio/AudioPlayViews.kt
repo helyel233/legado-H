@@ -51,7 +51,7 @@ class AudioPlayViews private constructor(
     val fabPlayStop: FloatingActionButton,
     val progressLoading: ThemeProgressBar,
     val ivSkipNext: ImageButton,
-    val ivCache: ImageButton?,
+    val ivCache: ImageButton,
     val ivChapter: ImageButton,
 ) : ViewBinding {
 
@@ -305,6 +305,8 @@ class AudioPlayViews private constructor(
                             bottomToTop = tvSubTitle.id
                             startToEnd = ivCover.id
                             endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                            marginStart = pad16
+                            marginEnd = pad16
                         }
                     )
                 } else {
@@ -319,9 +321,13 @@ class AudioPlayViews private constructor(
                     )
                     addView(
                         lyricViewX,
-                        ConstraintLayout.LayoutParams(ConstraintLayout.LayoutParams.MATCH_PARENT, 0).apply {
+                        ConstraintLayout.LayoutParams(0, 0).apply {
                             topToBottom = ivCover.id
                             bottomToTop = tvSubTitle.id
+                            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                            marginStart = pad16
+                            marginEnd = pad16
                         }
                     )
                 }

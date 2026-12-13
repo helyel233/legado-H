@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,10 +16,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.viewbinding.ViewBinding
-import com.google.android.material.button.MaterialButton
 import io.legado.app.R
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.view.ThemeSeekBar
@@ -103,7 +104,7 @@ class ReadMangaViews private constructor(
                 setTextColor(context.primaryTextColor)
             }
             val tvRetry = AccentTextView(context, null).apply {
-                text = "重新加载"
+                setText(R.string.reload)
                 textSize = 18f
             }
             val retryMargin = 16.dpToPx()
@@ -237,7 +238,7 @@ class MangaMenuViews private constructor(
 
             val tvSourceAction = AccentBgTextView(context).apply {
                 id = View.generateViewId()
-                setRadius(2.dpToPx())
+                setRadius(2)
                 gravity = Gravity.CENTER
                 maxWidth = 120.dpToPx()
                 val padH = 6.dpToPx()
@@ -493,13 +494,18 @@ class MangaPageItemViews private constructor(
                 indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
                 progressTintList = ColorStateList.valueOf(Color.WHITE)
             }
-            val retry = MaterialButton(context).apply {
-                text = "重新加载"
+            val retry = AppCompatButton(context).apply {
+                setText(R.string.reload)
                 setTextColor(Color.WHITE)
                 textSize = 18f
                 visibility = View.GONE
-                backgroundTintList = ColorStateList.valueOf(Color.WHITE)
-                cornerRadius = 10.dpToPx()
+                val padH = 20.dpToPx()
+                val padV = 10.dpToPx()
+                setPadding(padH, padV, padH, padV)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#33FFFFFF"))
+                    cornerRadius = 10.dpToPx().toFloat()
+                }
             }
             val progress = TextView(context).apply {
                 text = "0%"

@@ -50,7 +50,6 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.toDurationTime
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
@@ -256,7 +255,7 @@ class AudioPlayActivity :
     }
 
     private fun initListener() {
-        binding.ivCache?.setOnClickListener {
+        binding.ivCache.setOnClickListener {
             AudioPlay.book?.let {
                 showAudioCacheRangeDialog(it)
             }

@@ -689,8 +689,8 @@ class SearchMenuViews private constructor(
                     compatPressedTranslationZ = 0f
                 }
 
-            val fabLeft = makeNavFab("上个结果", rotated = true)
-            val fabRight = makeNavFab("下个结果", rotated = false)
+            val fabLeft = makeNavFab(context.getString(R.string.search_prev_result), rotated = true)
+            val fabRight = makeNavFab(context.getString(R.string.search_next_result), rotated = false)
 
             fun makeArrowIcon(iconRes: Int, descRes: Int): AppCompatImageView =
                 AppCompatImageView(context).apply {
@@ -769,12 +769,18 @@ class SearchMenuViews private constructor(
                 return Triple(container, icon, label)
             }
 
-            val (llSearchResults, ivSearchResults, tvSearchResults) = makeActionButton(R.drawable.ic_toc, "结果")
+            val (llSearchResults, ivSearchResults, tvSearchResults) = makeActionButton(
+                R.drawable.ic_toc,
+                context.getString(R.string.search_results_short)
+            )
             val (llMainMenu, ivMainMenu, tvMainMenu) = makeActionButton(
                 R.drawable.ic_menu,
                 context.getString(R.string.main_menu)
             )
-            val (llSearchExit, ivSearchExit, tvSearchExit) = makeActionButton(R.drawable.ic_auto_page_stop, "退出")
+            val (llSearchExit, ivSearchExit, tvSearchExit) = makeActionButton(
+                R.drawable.ic_auto_page_stop,
+                context.getString(R.string.exit)
+            )
 
             fun makeSpacer(weight: Float): View = View(context).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

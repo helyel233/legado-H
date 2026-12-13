@@ -179,7 +179,6 @@ import io.legado.app.utils.setSelectionSafely
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.visible
-import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.windowSize
 import io.legado.app.ui.widget.text.AccentTextView
 import kotlinx.coroutines.CoroutineScope

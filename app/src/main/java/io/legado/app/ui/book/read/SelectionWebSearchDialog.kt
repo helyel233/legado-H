@@ -33,6 +33,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.RequiresApi
+import androidx.appcompat.widget.AppCompatEditText
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.ImageViewCompat
@@ -101,7 +102,7 @@ class SelectionWebSearchDialog() : BottomSheetDialogFragment() {
             setImageResource(R.drawable.ic_arrow_back)
             ImageViewCompat.setImageTintList(this, primaryTint)
         }
-        val editQuery = EditText(ctx).apply {
+        val editQuery = AppCompatEditText(ctx).apply {
             setBackgroundResource(R.drawable.bg_textfield_search)
             setHint(R.string.search)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
