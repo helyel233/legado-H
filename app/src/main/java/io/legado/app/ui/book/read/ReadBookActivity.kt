@@ -55,7 +55,6 @@ import io.legado.app.constant.Status
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.data.entities.BookIllustration
 import io.legado.app.data.entities.BookParagraphRule
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
@@ -86,7 +85,6 @@ import io.legado.app.help.book.removeType
 import io.legado.app.help.book.update
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.illustration.AudioBlockPlayer
-import io.legado.app.help.illustration.IllustrationAnchor
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ReadTipConfig
@@ -161,15 +159,14 @@ import io.legado.app.ui.book.read.config.ReaderTemplateDialog
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_COLOR
 import io.legado.app.ui.book.read.config.TipConfigDialog.Companion.TIP_DIVIDER_COLOR
 import io.legado.app.ui.book.read.page.ContentTextView
+import io.legado.app.ui.book.read.page.PageView
 import io.legado.app.ui.book.read.page.ReadView
 import io.legado.app.ui.book.read.page.LottieImageBitmapCache
 import io.legado.app.ui.book.read.page.delegate.ScrollPageDelegate
 import io.legado.app.ui.book.read.page.entities.PageDirection
-import io.legado.app.ui.book.read.page.entities.ReviewButton
 import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.help.review.ReviewSnapshotStore
-import io.legado.app.help.review.SyntheticParaContent
-import io.legado.app.help.review.SyntheticReviewEntry
+import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.book.read.page.provider.LayoutProgressListener
@@ -449,15 +446,32 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var commentBrowserOpening = false
     @Volatile
     private var commentBrowserShowing = false
-    private var selectedReviewButton: ReviewButton? = null
-    private var selectedSyntheticPara: SyntheticParaContent? = null
-
-    /**
-     * 跨段选区时段评实际会打开哪一段（首段）；单段选区为 null。
-     * 菜单里据此显示「段评·第 N 段」，避免用户以为打开的是末段评论。
-     */
-    private var selectedReviewCrossParaNum: Int? = null
-    private var illustrationAnchor: IllustrationAnchor? = null
+    private val selectionAuxHelper: ReadBookSelectionAuxHelper by lazy {
+        ReadBookSelectionAuxHelper(
+            object : ReadBookSelectionAuxHelper.Host {
+                override val isEpubCoreActive: Boolean get() = epubCoreActive
+                override val selectedText: String get() = this@ReadBookActivity.selectedText
+                override val hasBook: Boolean get() = ReadBook.book != null
+                override val currentTextChapter: TextChapter? get() = ReadBook.curTextChapter
+                override val curPage: PageView get() = binding.readView.curPage
+                override val hasImageProvider: Boolean get() = AppConfig.aiCurrentImageProvider != null
+                override fun showToast(resId: Int) = toastOnUi(resId)
+                override fun showSelectionImageDialog(
+                    prompt: String,
+                    paragraphIndex: Int,
+                    paragraphText: String
+                ) {
+                    showDialogFragment(
+                        ReadSelectionImageDialog(
+                            prompt = prompt,
+                            paragraphIndex = paragraphIndex,
+                            paragraphText = paragraphText
+                        )
+                    )
+                }
+            }
+        )
+    }
     val textActionMenu: TextActionMenu by lazy {
         TextActionMenu(this, this)
     }
@@ -508,11 +522,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         val config: EpubCoreLayoutConfig,
         val ownsSession: Boolean,
         val textPosition: Int? = null
-    )
-
-    private data class SelectedParagraphForImage(
-        val contentIndex: Int,
-        val text: String
     )
 
     private var epubCoreActive = false
@@ -1549,9 +1558,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 取消文字选择
      */
     override fun onCancelSelect() = binding.run {
-        selectedReviewButton = null
-        selectedSyntheticPara = null
-        selectedReviewCrossParaNum = null
+        selectionAuxHelper.clearSelectionState(clearIllustration = false)
         activeSelectionCursor = null
         if (epubCoreActive) {
             clearEpubSelectionUi()
@@ -1585,13 +1592,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 显示文本操作菜单
      */
     override fun showTextActionMenu() {
-        illustrationAnchor = computeIllustrationAnchor()
-        val reviewEntry = findSelectedReviewEntry()
-        selectedReviewButton = reviewEntry?.button
-        selectedSyntheticPara = reviewEntry?.syntheticPara
-        selectedReviewCrossParaNum = reviewEntry
-            ?.takeIf { it.spansParagraphs }
-            ?.paraNum
+        selectionAuxHelper.refreshForNativeSelection()
         val navigationBarHeight =
             if (!ReadBookConfig.hideNavigationBar && navigationBarGravity == Gravity.BOTTOM)
                 binding.navigationBar.height else 0
@@ -1627,10 +1628,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         startBottomY: Float = bottomY,
         endBottomY: Float = bottomY
     ) = binding.run {
-        selectedReviewButton = null
-        selectedSyntheticPara = null
-        selectedReviewCrossParaNum = null
-        illustrationAnchor = null
+        selectionAuxHelper.clearSelectionState(clearIllustration = true)
         val navigationBarHeight =
             if (!ReadBookConfig.hideNavigationBar && navigationBarGravity == Gravity.BOTTOM)
                 binding.navigationBar.height else 0
@@ -1668,60 +1666,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         )
     }
 
-    private data class SelectedReviewEntry(
-        val button: ReviewButton,
-        val syntheticPara: SyntheticParaContent?,
-        /** 段评实际走的是哪一段（跨段选区取首段） */
-        val paraNum: Int,
-        /** 选区是否跨了多段：跨段时菜单里要标出看的是哪一段 */
-        val spansParagraphs: Boolean,
-    )
-
-    /**
-     * 段评菜单只对应选区起始段落；跨段选区沿用“取第一段”语义。
-     * 优先用书源注入的评论泡（含零评论收纳泡）；完全没有泡的段落由
-     * [SyntheticReviewEntry.resolve] 借同章锚点泡合成入口，走同一条 click 链路。
-     */
-    private fun findSelectedReviewEntry(): SelectedReviewEntry? {
-        val chapter = ReadBook.curTextChapter ?: return null
-        val pageView = binding.readView.curPage
-        val startPos = pageView.selectStartPos
-        val endPos = pageView.selectEndPos
-        if (!startPos.isSelected() || !endPos.isSelected()) return null
-        val startPage = pageView.relativePage(startPos.relativePagePos)
-        val endPage = pageView.relativePage(endPos.relativePagePos)
-        val startParaNum = startPage.getLine(startPos.lineIndex).paragraphNum
-        val endParaNum = endPage.getLine(endPos.lineIndex).paragraphNum
-        if (startParaNum <= 0 || endParaNum <= 0) return null
-        val targetNum = minOf(startParaNum, endParaNum)
-        val spansParagraphs = startParaNum != endParaNum
-        chapter.paragraphs
-            .getOrNull(targetNum - 1)
-            ?.hiddenReviewButtons
-            ?.firstOrNull { button -> BookImgClick.hasAction(button.src, button.click) }
-            ?.let { button ->
-                // 收纳泡自带原始 src（快照即本段），同样回填段落原文，
-                // 修复零评论段发评时页面用评论内容充当 para_content 的错文
-                val syntheticPara = SyntheticReviewEntry.parsePara(button.click)?.let { para ->
-                    SyntheticReviewEntry.paragraphContent(chapter, targetNum)?.let { content ->
-                        SyntheticParaContent(para, content)
-                    }
-                }
-                return SelectedReviewEntry(button, syntheticPara, targetNum, spansParagraphs)
-            }
-        val synthesized = SyntheticReviewEntry.resolve(chapter, targetNum) ?: return null
-        return SelectedReviewEntry(
-            synthesized.button,
-            SyntheticParaContent(
-                synthesized.para,
-                synthesized.paraContent,
-                snapshotFallbackAllowed = false,
-            ),
-            targetNum,
-            spansParagraphs,
-        )
-    }
-
     /**
      * 当前选择的文本
      */
@@ -1731,44 +1675,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         } else {
             binding.readView.getSelectText()
         }
-
-    private fun computeIllustrationAnchor(): IllustrationAnchor? {
-        val book = ReadBook.book ?: return null
-        val chapter = ReadBook.curTextChapter ?: return null
-        val pageView = binding.readView.curPage
-        val startPos = pageView.selectStartPos
-        val endPos = pageView.selectEndPos
-        if (!startPos.isSelected() || !endPos.isSelected()) return null
-        val startPage = pageView.relativePage(startPos.relativePagePos)
-        val endPage = pageView.relativePage(endPos.relativePagePos)
-        val startParaNum = startPage.getLine(startPos.lineIndex).paragraphNum
-        val endParaNum = endPage.getLine(endPos.lineIndex).paragraphNum
-        if (startParaNum <= 0 || endParaNum <= 0) return null
-        val chapterParagraphs = chapter.paragraphs
-        val lastParaNum = chapterParagraphs.lastOrNull()?.num ?: return null
-        val frontNum = minOf(startParaNum, endParaNum)
-        if (frontNum == lastParaNum) {
-            // 第一段已是章末：插入该章末尾
-            val paragraph = chapterParagraphs.getOrNull(frontNum - 1) ?: return null
-            return IllustrationAnchor(
-                anchorType = BookIllustration.ANCHOR_CHAPTER_END,
-                anchorPos = -1,
-                frontParagraph = paragraph.text,
-                backParagraph = ""
-            )
-        }
-        val frontParagraph = chapterParagraphs.getOrNull(frontNum - 1) ?: return null
-        val backParagraph = chapterParagraphs.getOrNull(frontNum) ?: return null
-        val anchorPos = frontParagraph.lastLine.chapterPosition +
-            frontParagraph.lastLine.charSize +
-            if (frontParagraph.isParagraphEnd) 1 else 0
-        return IllustrationAnchor(
-            anchorType = BookIllustration.ANCHOR_BETWEEN_PARAGRAPHS,
-            anchorPos = anchorPos,
-            frontParagraph = frontParagraph.text,
-            backParagraph = backParagraph.text
-        )
-    }
 
     /**
      * 文本选择菜单操作
@@ -1786,7 +1692,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             R.id.menu_illustration -> {
-                illustrationAnchor?.let { anchor ->
+                selectionAuxHelper.illustrationAnchor?.let { anchor ->
                     val dialog = IllustrationEditDialog(anchor)
                     dialog.setOnInserted {
                         ReadBook.loadContent(resetPageOffset = true)
@@ -1797,7 +1703,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             R.id.menu_review -> {
-                selectedReviewButton?.let { button ->
+                selectionAuxHelper.selectedReviewButton?.let { button ->
                     if (button.click.isNullOrBlank()) {
                         oldClickImg(button.src)
                     } else {
@@ -1807,7 +1713,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                             it.index == ReadBook.durChapterIndex &&
                                 it.bookUrl == ReadBook.book?.bookUrl
                         }
-                        val syntheticPara = selectedSyntheticPara
+                        val syntheticPara = selectionAuxHelper.selectedSyntheticPara
                         val openedBySnapshot = syntheticPara == null &&
                             hotChapter != null &&
                             BookImgClick.tryOpenCachedSnapshotImmediately(
@@ -1888,7 +1794,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 return true
             }
             R.id.menu_generate_image -> {
-                generateImageBySelection()
+                selectionAuxHelper.generateImageBySelection()
                 return true
             }
             R.id.menu_share_image -> {
@@ -1932,53 +1838,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         val prompt = selectedText.trim()
         if (prompt.isEmpty()) return
         openReadAiPanel(prompt)
-    }
-
-    private fun generateImageBySelection() {
-        if (epubCoreActive) {
-            toastOnUi(R.string.ai_image_insert_failed)
-            return
-        }
-        if (AppConfig.aiCurrentImageProvider == null) {
-            toastOnUi(R.string.ai_missing_config)
-            return
-        }
-        val paragraph = currentSelectedParagraphForImage()
-        if (paragraph == null) {
-            toastOnUi(R.string.ai_image_no_selection)
-            return
-        }
-        val prompt = selectedText.trim().ifBlank { paragraph.text.trim() }
-        if (prompt.isBlank()) {
-            toastOnUi(R.string.ai_image_no_selection)
-            return
-        }
-        showDialogFragment(
-            ReadSelectionImageDialog(
-                prompt = prompt,
-                paragraphIndex = paragraph.contentIndex,
-                paragraphText = paragraph.text
-            )
-        )
-    }
-
-
-    private fun currentSelectedParagraphForImage(): SelectedParagraphForImage? {
-        val textChapter = ReadBook.curTextChapter ?: return null
-        val selectStartPos = binding.readView.curPage.selectStartPos
-        if (!selectStartPos.isSelected()) return null
-        val page = binding.readView.curPage.selectedStartPage() ?: return null
-        val line = page.getLine(selectStartPos.lineIndex)
-        if (line.paragraphNum <= 0 || line.isTitle) return null
-        val paragraphs = textChapter.getParagraphs(pageSplit = false)
-        val paragraph = paragraphs.firstOrNull { it.realNum == line.paragraphNum }
-            ?: return null
-        if (paragraph.firstLine.isTitle) return null
-        val contentIndex = paragraph.sourceIndex.takeIf { it >= 0 } ?: return null
-        return SelectedParagraphForImage(
-            contentIndex = contentIndex,
-            text = paragraph.text
-        )
     }
 
     override fun openReadAssistant() {
@@ -5432,16 +5291,16 @@ class ReadBookActivity : BaseReadBookActivity(),
         ReadMenuButtonConfig.supportsReplaceRules(it.isEpub, it.usesDirectReader)
     } == true
 
-    override fun supportsReview(): Boolean = selectedReviewButton != null
+    override fun supportsReview(): Boolean = selectionAuxHelper.supportsReview
 
     /**
      * 跨段选区时在段评菜单项后面标出目标段位（如「段评·第 12 段」）。
      * 选中文字跨段时段评只走首段，不标出来用户会以为是末段或整段评论。
      */
-    override fun reviewMenuTargetSuffix(): String? = selectedReviewCrossParaNum
+    override fun reviewMenuTargetSuffix(): String? = selectionAuxHelper.selectedReviewCrossParaNum
         ?.let { getString(R.string.review_menu_target_suffix, it) }
 
-    override fun supportsIllustration(): Boolean = illustrationAnchor != null
+    override fun supportsIllustration(): Boolean = selectionAuxHelper.supportsIllustration
 
     override fun epubCoreChapterTitle(): String? {
         val book = ReadBook.book?.takeIf { it.usesDirectReader } ?: return null
