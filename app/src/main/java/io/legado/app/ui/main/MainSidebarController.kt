@@ -294,7 +294,10 @@ internal class MainSidebarController(
         updateSideNavigationItems()
     }
 
-    fun clearSideNavigationBackground(cancelLoading: Boolean = true) = binding.run {
+    fun clearSideNavigationBackground(
+        cancelLoading: Boolean = true,
+        refreshSurface: Boolean = true,
+    ) = binding.run {
         if (cancelLoading) {
             sideNavigationBackgroundJob?.cancel()
             sideNavigationBackgroundJob = null
@@ -305,7 +308,12 @@ internal class MainSidebarController(
         sideNavigationBackground.isVisible = false
         sideNavigationBackgroundBitmap?.takeIf { !it.isRecycled }?.recycle()
         sideNavigationBackgroundBitmap = null
-        applySideNavigationSurface()
+        if (refreshSurface) applySideNavigationSurface()
+    }
+
+    fun onDestroy() {
+        deactivateSideNavigationGlass(refreshSurface = false)
+        clearSideNavigationBackground(refreshSurface = false)
     }
 
     fun applySideNavigationBackground() = binding.run {
@@ -562,7 +570,7 @@ internal class MainSidebarController(
     }
 
     /** 回到实底面板：解绑采样源并隐藏玻璃与补偿层。 */
-    fun deactivateSideNavigationGlass() {
+    fun deactivateSideNavigationGlass(refreshSurface: Boolean = true) {
         val wasActive = sideNavigationGlassActive
         sideNavigationGlassActive = false
         sideNavigationGlassView?.apply {
@@ -579,7 +587,7 @@ internal class MainSidebarController(
             alpha = 0f
             visibility = View.GONE
         }
-        if (wasActive) applySideNavigationSurface()
+        if (wasActive && refreshSurface) applySideNavigationSurface()
     }
 
     /**

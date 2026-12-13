@@ -11,44 +11,16 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.DialogFragment
 import android.os.Bundle
 import android.os.Build
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
-import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.PopupWindow
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.AutoCompleteTextView
@@ -77,7 +49,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.request.RequestOptions
@@ -99,10 +70,6 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.ui.widget.MainTopBarView
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.content.ContextCompat
 import io.legado.app.help.CoverDisplayResolver
 import io.legado.app.help.CoverThumbnailCache
 import io.legado.app.help.config.AppConfig
@@ -201,22 +168,6 @@ import splitties.init.appCtx
  */
 class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
     ExploreShowBookCallback {
-
-    private class ExploreViews(
-        val root: ConstraintLayout,
-        val titleBar: TitleBar,
-        val searchView: SearchView,
-        val swipeRefreshLayout: SwipeRefreshLayout,
-        val llModernDiscovery: FrameLayout,
-        val flDiscoverBooks: FrameLayout,
-        val composeDiscoverBooks: ComposeView,
-        val tvDiscoverEmpty: TextView,
-        val pbDiscoverLoading: ProgressBar,
-        val topBar: MainTopBarView,
-        val rvFind: ComposeView,
-        val composeDiscoverySuite: ComposeView,
-        val tvEmptyMsg: TextView,
-    )
 
     override val viewModel by viewModels<ExploreViewModel>()
     private var _binding: ExploreViews? = null
@@ -356,171 +307,9 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        val ctx = requireContext()
-        val root = ConstraintLayout(ctx).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        val titleBar = TitleBar(ctx).apply {
-            id = R.id.title_bar
-            attachToActivity = false
-            setTitle(R.string.discovery)
-        }
-        // 复用 view_search 共享布局（与 MyFragment befae9ee9 保持单一真相，避免手抄主题/间距属性）
-        val searchBar = inflater.inflate(R.layout.view_search, titleBar, false) as SearchView
-        titleBar.addView(searchBar)
-        root.addView(
-            titleBar,
-            ConstraintLayout.LayoutParams(
-                ConstraintLayout.LayoutParams.MATCH_PARENT,
-                ConstraintLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
-            }
-        )
-
-        val flDiscoverBooks = FrameLayout(ctx).apply {
-            clipToPadding = false
-        }
-        val composeDiscoverBooks = ComposeView(ctx).apply {
-            visibility = View.GONE
-        }
-        val tvDiscoverEmpty = TextView(ctx).apply {
-            gravity = Gravity.CENTER
-            setPadding(24.dpToPx(), 24.dpToPx(), 24.dpToPx(), 24.dpToPx())
-            setText(R.string.explore_empty)
-            setTextColor(ContextCompat.getColor(ctx, R.color.secondaryText))
-            textSize = 14f
-            visibility = View.GONE
-        }
-        val pbDiscoverLoading = ProgressBar(ctx).apply {
-            visibility = View.GONE
-        }
-        flDiscoverBooks.addView(
-            composeDiscoverBooks,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        flDiscoverBooks.addView(
-            tvDiscoverEmpty,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-        )
-        flDiscoverBooks.addView(
-            pbDiscoverLoading,
-            FrameLayout.LayoutParams(28.dpToPx(), 28.dpToPx(), Gravity.CENTER)
-        )
-
-        val topBar = MainTopBarView(ctx)
-        // 原生 FrameLayout 下 flDiscoverBooks 与 topBar 为平级兄弟，
-        // 满足 MainTopBarView.setBackdropBlur(flDiscoverBooks) 兄弟子树采样红线。
-        val llModernDiscovery = FrameLayout(ctx).apply {
-            clipChildren = false
-            clipToPadding = false
-            visibility = View.GONE
-            addView(
-                flDiscoverBooks,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                ).apply {
-                    marginStart = 8.dpToPx()
-                    marginEnd = 8.dpToPx()
-                }
-            )
-            addView(
-                topBar,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-
-        val rvFind = ComposeView(ctx)
-        val composeDiscoverySuite = ComposeView(ctx).apply {
-            visibility = View.GONE
-        }
-        val tvEmptyMsg = TextView(ctx).apply {
-            setText(R.string.explore_empty)
-            visibility = View.GONE
-        }
-
-        val contentStack = FrameLayout(ctx).apply {
-            addView(
-                llModernDiscovery,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-            addView(
-                rvFind,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-            addView(
-                composeDiscoverySuite,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-            addView(
-                tvEmptyMsg,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER
-                ).apply {
-                    val m = 16.dpToPx()
-                    setMargins(m, m, m, m)
-                }
-            )
-        }
-        val swipeRefreshLayout = SwipeRefreshLayout(ctx).apply {
-            addView(
-                contentStack,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-        root.addView(
-            swipeRefreshLayout,
-            ConstraintLayout.LayoutParams(0, 0).apply {
-                topToBottom = titleBar.id
-                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
-                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
-                endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
-            }
-        )
-        _binding = ExploreViews(
-            root = root,
-            titleBar = titleBar,
-            searchView = searchBar,
-            swipeRefreshLayout = swipeRefreshLayout,
-            llModernDiscovery = llModernDiscovery,
-            flDiscoverBooks = flDiscoverBooks,
-            composeDiscoverBooks = composeDiscoverBooks,
-            tvDiscoverEmpty = tvDiscoverEmpty,
-            pbDiscoverLoading = pbDiscoverLoading,
-            topBar = topBar,
-            rvFind = rvFind,
-            composeDiscoverySuite = composeDiscoverySuite,
-            tvEmptyMsg = tvEmptyMsg,
-        )
-        return root
+        val views = ExploreViews.inflate(inflater, requireContext())
+        _binding = views
+        return views.root
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
@@ -2614,7 +2403,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     private fun showDiscoverKindsDialog() {
         val source = selectedDiscoverSource ?: return
         var dialog: DiscoverKindsDialogFragment? = null
@@ -2626,92 +2414,14 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
                 refreshModernDiscoverIfKindsStale()
             }
         ) {
-            val palette = rememberClassicExplorePalette()
-            var refreshTick by remember { mutableIntStateOf(0) }
-            var loading by remember { mutableStateOf(true) }
-            var kinds by remember { mutableStateOf<List<ExploreKind>>(emptyList()) }
-
-            LaunchedEffect(source.bookSourceUrl, refreshTick) {
-                loading = true
-                val result = runCatching {
-                    withContext(IO) {
-                        source.clearExploreKindsCache()
-                        source.exploreKinds()
-                    }
+            DiscoverKindsDialogContent(
+                source = source,
+                kindsCache = classicKindsCache,
+                onUrlSelected = { kind, url ->
+                    dialog?.dismiss()
+                    openDiscoverDialogTagInCurrentPage(source, kind, url)
                 }
-                loading = false
-                result.onSuccess { loaded ->
-                    kinds = loaded
-                    if (loaded.isEmpty()) {
-                        context?.toastOnUi(R.string.explore_empty)
-                    }
-                }.onFailure {
-                    AppLog.put("完整发现刷新失败", it)
-                    context?.toastOnUi(UiErrorMapper.messageFor(it).text)
-                }
-            }
-
-            PullToRefreshBox(
-                isRefreshing = loading && kinds.isNotEmpty(),
-                onRefresh = { refreshTick += 1 },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(palette.controlSurface, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            text = source.bookSourceName,
-                            color = palette.primaryText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (loading && kinds.isEmpty()) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = palette.accent,
-                            )
-                        }
-                    } else {
-                        ExploreClassicKindsGrid(
-                            sourceUrl = source.bookSourceUrl,
-                            source = source,
-                            kinds = kinds,
-                            kindsCache = classicKindsCache,
-                            palette = palette,
-                            glassSig = "dialog",
-                            useGlassCards = false,
-                            onUrlClick = { kind, rawUrl ->
-                                val url = kind.normalizedDiscoverUrl()?.takeIf { it.isNotBlank() }
-                                    ?: rawUrl.takeIf { it.isNotBlank() }
-                                    ?: return@ExploreClassicKindsGrid
-                                dialog?.dismiss()
-                                openDiscoverDialogTagInCurrentPage(source, kind, url)
-                            },
-                            onRequestRefresh = {
-                                refreshTick += 1
-                            },
-                        )
-                    }
-                }
-            }
+            )
         }
         showDialogFragment(dialog)
     }
@@ -2731,7 +2441,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
             it.role == DiscoverTagItem.Role.UrlTag && it.kind.url == url
         } ?: DiscoverTagItem(
             kind = kind.copy(url = url),
-            text = resolveDiscoverTagText(kind).limitDiscoverText(6),
+            text = ExploreDiscoverTagPolicy.resolveTagText(kind).limitDiscoverText(6),
             role = DiscoverTagItem.Role.UrlTag,
             group = null
         )
@@ -2855,202 +2565,24 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
         )
     }
 
-    private suspend fun buildDiscoverTagItems(
+    private fun buildDiscoverTagItems(
         source: BookSource,
         kinds: List<ExploreKind>
     ): List<DiscoverTagItem> {
-        val blocked = blockedButtonActions[source.bookSourceUrl]
-        var currentGroup: String? = null
-        val result = mutableListOf<DiscoverTagItem>()
-        kinds.forEachIndexed { index, kind ->
-            if (index == 0 && isDiscoverLeadingBlankPlaceholder(kind)) {
-                return@forEachIndexed
-            }
-
-            val action = kind.action?.takeIf { it.isNotBlank() }
-            val url = kind.normalizedDiscoverUrl()
-            if (isDiscoverModernIgnoredControl(kind, currentGroup, url, action)) {
-                return@forEachIndexed
-            }
-            val isSelect = kind.type == ExploreKind.Type.select
-            val isActionControl = kind.type == ExploreKind.Type.button ||
-                kind.type == ExploreKind.Type.toggle ||
-                isDiscoverInputKind(kind)
-
-            if (action.isNullOrBlank() && isDiscoverMajorGroupKind(kind)) {
-                currentGroup = resolveDiscoverGroupTitle(kind)
-                return@forEachIndexed
-            }
-
-            if (isSelect) {
-                result += DiscoverTagItem(
-                    kind = kind.copy(type = ExploreKind.Type.select),
-                    text = resolveDiscoverTagText(kind).limitDiscoverText(6),
-                    role = DiscoverTagItem.Role.GlobalSelect,
-                    group = null
-                )
-                return@forEachIndexed
-            }
-
-            if (action.isNullOrBlank() && isDiscoverDecorativeGroupKind(kind)) {
-                currentGroup = resolveDiscoverGroupTitle(kind)
-                return@forEachIndexed
-            }
-
-            if (!url.isNullOrBlank() && isDiscoverScriptButtonUrl(url)) {
-                result += DiscoverTagItem(
-                    kind = kind.copy(type = ExploreKind.Type.button, action = url),
-                    text = resolveDiscoverTagText(kind).limitDiscoverText(6),
-                    role = DiscoverTagItem.Role.ScriptUrl,
-                    group = null
-                )
-                return@forEachIndexed
-            }
-
-            if (!action.isNullOrBlank() && isActionControl) {
-                if (blocked?.contains(action) == true) return@forEachIndexed
-                val role = if (kind.type == ExploreKind.Type.toggle) {
-                    DiscoverTagItem.Role.Toggle
-                } else {
-                    DiscoverTagItem.Role.ActionButton
-                }
-                result += DiscoverTagItem(
-                    kind = kind.copy(type = ExploreKind.Type.button),
-                    text = resolveDiscoverControlText(kind).limitDiscoverText(8),
-                    role = role,
-                    group = currentGroup
-                )
-                return@forEachIndexed
-            }
-
-            if (!url.isNullOrBlank()) {
-                result += DiscoverTagItem(
-                    kind = kind.copy(url = url),
-                    text = resolveDiscoverTagText(kind).limitDiscoverText(6),
-                    role = DiscoverTagItem.Role.UrlTag,
-                    group = currentGroup
-                )
-                return@forEachIndexed
-            }
-        }
-        val hasMajorGroup = result.any { !it.group.isNullOrBlank() }
-        val normalized = if (hasMajorGroup) {
-            result
-        } else {
-            result.map { it.copy(group = getString(R.string.discover_group_other)) }
-        }
-        return normalized.distinctBy {
-            "${it.group}|${it.role}|${it.kind.type}|${it.kind.title}|${it.kind.url}|${it.kind.action}|${it.kind.default}|${it.kind.viewName}|${it.kind.chars?.joinToString("\u001f")}"
-        }
-    }
-
-    private fun isDiscoverMajorGroupKind(kind: ExploreKind): Boolean {
-        if (!kind.normalizedDiscoverUrl().isNullOrBlank()) return false
-        if (!kind.action.isNullOrBlank()) return false
-        if (!isDiscoverFullWidthKind(kind)) return false
-        if (kind.type == ExploreKind.Type.toggle) return true
-        return kind.action.isNullOrBlank()
-    }
-
-    private fun isDiscoverInputKind(kind: ExploreKind): Boolean {
-        return kind.type == ExploreKind.Type.text || kind.type == "password"
-    }
-
-    private fun isDiscoverModernIgnoredControl(
-        kind: ExploreKind,
-        currentGroup: String?,
-        url: String?,
-        action: String?
-    ): Boolean {
-        if (!url.isNullOrBlank()) return false
-        val text = resolveDiscoverTagText(kind).trim()
-        val compact = text
-            .replace(Regex("[\\p{So}\\p{Sk}\\uFE0F\\s]+"), "")
-            .trim()
-        if (compact.isBlank() || compact == "※" || compact.equals("null", ignoreCase = true)) {
-            return true
-        }
-        if (isDiscoverInputKind(kind)) {
-            return true
-        }
-        val actionValue = action.orEmpty()
-        val viewName = kind.viewName.orEmpty()
-        val isTopSearchControl = currentGroup.isNullOrBlank() && (
-            compact.contains("搜索") ||
-                viewName.contains("搜索") ||
-                actionValue.contains("toSearch", ignoreCase = true)
-            )
-        return isTopSearchControl
-    }
-
-    private fun isDiscoverFullWidthKind(kind: ExploreKind): Boolean {
-        val style = kind.style()
-        return style.layout_flexBasisPercent >= 0.95f ||
-            (style.layout_flexGrow >= 1f && style.layout_flexBasisPercent < 0f)
-    }
-
-    private fun isDiscoverLeadingBlankPlaceholder(kind: ExploreKind): Boolean {
-        if (!isDiscoverFullWidthKind(kind)) return false
-        if (!kind.normalizedDiscoverUrl().isNullOrBlank()) return false
-        if (!kind.action.isNullOrBlank()) return false
-        val text = resolveDiscoverTagText(kind).trim()
-        if (text.isNotBlank() && text != ExploreKind.Type.button) return false
-        return kind.type == ExploreKind.Type.button || kind.action.isNullOrBlank()
-    }
-
-    private fun isDiscoverDecorativeGroupKind(kind: ExploreKind): Boolean {
-        if (!kind.normalizedDiscoverUrl().isNullOrBlank()) return false
-        val text = resolveDiscoverTagText(kind).trim()
-        if (text.isBlank()) return false
-        if (isDiscoverFullWidthKind(kind)) return true
-        val compact = text.replace("\\s+".toRegex(), "")
-        val hasDecoration = compact.count { it == '◎' || it == '●' || it == '○' || it == '◆' || it == '◇' || it == '=' || it == '-' } >= 2
-        return hasDecoration || compact.endsWith("分类") || compact.endsWith("排行") || compact.endsWith("排行榜")
-    }
-
-    private fun isDiscoverScriptButtonUrl(url: String): Boolean {
-        val value = url.trim()
-        if (value.startsWith("@js:", ignoreCase = true) || value.startsWith("<js>", ignoreCase = true)) {
-            return false
-        }
-        if (value.contains("page", ignoreCase = true) || value.contains("{{") || value.contains("{\\{")) {
-            return false
-        }
-        return value.contains("java.startBrowser", ignoreCase = true) ||
-            value.contains("java.longToast", ignoreCase = true) ||
-            value.contains("java.toast", ignoreCase = true) ||
-            value.contains("java.open", ignoreCase = true) ||
-            value.contains("source.setVariable", ignoreCase = true)
-    }
-
-    private fun resolveDiscoverGroupTitle(kind: ExploreKind): String {
-        val raw = resolveDiscoverTagText(kind).trim()
-        if (raw.isBlank()) return getString(R.string.discovery)
-        val normalized = raw
-            .replace(Regex("[\\p{So}\\p{Sk}\\uFE0F]+"), " ")
-            .replace(Regex("[\\uFF1A:|/\\\\]+"), " ")
-            .replace(Regex("\\s{2,}"), " ")
-            .trim()
-        return normalized.ifBlank { raw }
-    }
-
-    private fun resolveDiscoverTagText(kind: ExploreKind): String {
-        val viewName = kind.viewName
-        if (!viewName.isNullOrBlank()
-            && viewName.length in 3..28
-            && viewName.first() == '\''
-            && viewName.last() == '\''
-        ) {
-            return viewName.substring(1, viewName.length - 1)
-        }
-        return kind.title.ifBlank { kind.type }
+        return ExploreDiscoverTagPolicy.buildTagItems(
+            kinds = kinds,
+            blockedActions = blockedButtonActions[source.bookSourceUrl],
+            defaultGroupTitle = getString(R.string.discover_group_other),
+            defaultDiscoveryTitle = getString(R.string.discovery),
+            resolveControlText = ::resolveDiscoverControlText
+        )
     }
 
     private fun resolveDiscoverControlText(kind: ExploreKind): String {
         if (kind.type != ExploreKind.Type.toggle) {
-            return resolveDiscoverTagText(kind)
+            return ExploreDiscoverTagPolicy.resolveTagText(kind)
         }
-        val source = selectedDiscoverSource ?: return resolveDiscoverTagText(kind)
+        val source = selectedDiscoverSource ?: return ExploreDiscoverTagPolicy.resolveTagText(kind)
         val key = kind.title
         val value = if (key.isBlank()) {
             kind.default ?: kind.chars?.firstOrNull().orEmpty()
@@ -3060,13 +2592,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
                 infoMap[key] = it
             }
         }
-        return resolveDiscoverToggleText(kind, value)
-    }
-
-    private fun ExploreKind.normalizedDiscoverUrl(): String? {
-        return url?.trim()?.takeIf {
-            it.isNotBlank() && !it.equals("null", ignoreCase = true)
-        }
+        return ExploreDiscoverTagPolicy.resolveToggleText(kind, value)
     }
 
     private fun applyDiscoverTagFilterAndSelect(
@@ -4007,7 +3533,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
         val currentIndex = chars.indexOf(current).takeIf { it >= 0 } ?: 0
         val next = chars.getOrNull(currentIndex + 1) ?: chars.first()
         infoMap[key] = next
-        val updated = item.copy(text = resolveDiscoverToggleText(item.kind, next).limitDiscoverText(8))
+        val updated = item.copy(text = ExploreDiscoverTagPolicy.resolveToggleText(item.kind, next).limitDiscoverText(8))
         if (index in discoverTagItems.indices) {
             discoverTagItems[index] = updated
             binding.topBar.tagsBar.submitItems(
@@ -4016,15 +3542,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
             )
         }
         handleDiscoverButtonTag(updated)
-    }
-
-    private fun resolveDiscoverToggleText(kind: ExploreKind, value: String): String {
-        val label = resolveDiscoverTagText(kind)
-        return when {
-            label.isBlank() -> value
-            value.isBlank() -> label
-            else -> "$value$label"
-        }
     }
 
     fun compressExplore() {

@@ -53,7 +53,7 @@ internal class MainBottomBarController(
         val cornerRadiusPx: Float
         val indicatorCornerRadiusPx: Float
         fun scheduleLiquidGlassSetup(delayMillis: Long)
-        fun onIconsSynced()
+        fun onIconsSynced(includeSidebar: Boolean)
     }
 
     private val context: Context
@@ -195,8 +195,9 @@ internal class MainBottomBarController(
     private fun setupLiquidGlassInternal(selectedItemId: Int, pagePosition: Int) {
         binding.run {
             val standardMode = host.layoutMode == MainBottomBarPolicy.LayoutMode.STANDARD
-            val bottomPillRadius = measuredPillRadius(bottomNavigationGlass, host.cornerRadiusPx)
-            val searchPillRadius = measuredPillRadius(searchButtonContainer, host.cornerRadiusPx)
+            val cornerRadiusPx = host.cornerRadiusPx
+            val bottomPillRadius = measuredPillRadius(bottomNavigationGlass, cornerRadiusPx)
+            val searchPillRadius = measuredPillRadius(searchButtonContainer, cornerRadiusPx)
             val indicatorPillRadius = measuredPillRadius(
                 bottomNavigationIndicatorContainer,
                 host.indicatorCornerRadiusPx
@@ -206,7 +207,9 @@ internal class MainBottomBarController(
                 bottomNavigationGlassView.bind(null)
                 bottomNavigationGlassView.visibility = View.GONE
                 bottomNavigationIndicatorContainer.visibility = View.GONE
+                bottomNavigationIndicatorGlassView.bind(null)
                 bottomNavigationIndicatorGlassView.visibility = View.GONE
+                searchButtonGlassView.bind(null)
                 searchButtonGlassView.visibility = View.GONE
                 bottomNavigationWallpaper.isVisible = false
                 bottomNavigationShellOverlay.visibility = View.VISIBLE
@@ -244,8 +247,9 @@ internal class MainBottomBarController(
                 exploreGlassMode = host.exploreGlassMode
             )
             if (standardMode) {
-                val topRadius = standardBottomBarTopRadius
+                val topRadius = if (bottomScope.isCustomOverride) bottomScope.panelRadiusPx.coerceAtLeast(0f) else 0f
                 val wallpaper = resolveStandardBottomWallpaperFile(AppConfig.isNightTheme)
+                val borderColor = bottomBarBorderColor(bottomScope)
                 applyStandardBottomContainerOutline(standardMode = true, topRadius = topRadius)
                 bottomNavigationIndicatorGlassView.bind(null)
                 bottomNavigationIndicatorGlassView.visibility = View.GONE
@@ -266,7 +270,7 @@ internal class MainBottomBarController(
                             fillColor = GlassMaterialPreset.clearSurfaceColor(context.bottomBackground),
                             topRadius = topRadius
                         )
-                        applyStandardBottomTopDivider(visible = true, color = bottomBarBorderColor())
+                        applyStandardBottomTopDivider(visible = true, color = borderColor)
                     }
                     GlassMaterialPreset.GLASS, GlassMaterialPreset.FROSTED -> {
                         if (wallpaper != null) {
@@ -283,7 +287,7 @@ internal class MainBottomBarController(
                             )
                             applyStandardBottomTopDivider(
                                 visible = true,
-                                color = bottomBarBorderColor() ?: GlassMaterialPreset.solidShellStroke(
+                                color = borderColor ?: GlassMaterialPreset.solidShellStroke(
                                     lightBase = AppColorUtils.isColorLight(context.bottomBackground)
                                 )
                             )
@@ -301,7 +305,7 @@ internal class MainBottomBarController(
                             )
                             applyStandardBottomTopDivider(
                                 visible = true,
-                                color = bottomBarBorderColor() ?: AppColorUtils.withAlpha(
+                                color = borderColor ?: AppColorUtils.withAlpha(
                                     surfaceColor,
                                     material.shell.stroke.coerceAtMost(GlassMaterialPreset.MAX_STROKE_ALPHA)
                                 )
@@ -342,7 +346,7 @@ internal class MainBottomBarController(
                         )
                         applyStandardBottomTopDivider(
                             visible = true,
-                            color = bottomBarBorderColor() ?: GlassMaterialPreset.solidShellStroke(
+                            color = borderColor ?: GlassMaterialPreset.solidShellStroke(
                                 lightBase = AppColorUtils.isColorLight(context.bottomBackground)
                             )
                         )
@@ -359,34 +363,38 @@ internal class MainBottomBarController(
                 // 会把 0 折射/0 模糊钳回非零下限，且壳层 alpha=0 →「纯透明 + 折射、无主题色」。
                 bottomNavigationGlassView.bind(null)
                 bottomNavigationGlassView.visibility = View.GONE
+                bottomNavigationIndicatorGlassView.bind(null)
                 bottomNavigationIndicatorGlassView.visibility = View.GONE
+                searchButtonGlassView.bind(null)
                 searchButtonGlassView.visibility = View.GONE
                 bottomNavigationShellOverlay.isVisible = true
-                searchButtonShellOverlay.isVisible = !standardMode
+                searchButtonShellOverlay.isVisible = true
                 bottomNavigationIndicatorContainer.isVisible = true
                 bottomNavigationIndicatorContainer.alpha = 1f
                 bottomNavigationIndicatorContainer.scaleX = 1f
                 bottomNavigationIndicatorContainer.scaleY = 1f
                 bottomNavigationShellOverlay.background = if (clearMode) {
-                    createClearBottomShellDrawable(cornerRadius = bottomPillRadius, oval = false)
+                    createClearBottomShellDrawable(cornerRadius = bottomPillRadius, oval = false, scope = bottomScope)
                 } else {
                     createSolidBottomShellDrawable(
                         cornerRadius = bottomPillRadius,
                         oval = false,
-                        forceOpaque = true
+                        forceOpaque = true,
+                        scope = bottomScope
                     )
                 }
                 searchButtonShellOverlay.background = if (clearMode) {
-                    createClearBottomShellDrawable(cornerRadius = searchPillRadius, oval = true)
+                    createClearBottomShellDrawable(cornerRadius = searchPillRadius, oval = true, scope = bottomScope)
                 } else {
                     createSolidBottomShellDrawable(
                         cornerRadius = searchPillRadius,
                         oval = true,
-                        forceOpaque = true
+                        forceOpaque = true,
+                        scope = bottomScope
                     )
                 }
                 bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
-                if (!standardMode) searchButton.setBackgroundColor(Color.TRANSPARENT)
+                searchButton.setBackgroundColor(Color.TRANSPARENT)
                 syncSearchButtonTint()
                 bottomNavigationIndicatorOverlay.background = if (clearMode) {
                     createClearBottomIndicatorDrawable(indicatorPillRadius)
@@ -405,13 +413,13 @@ internal class MainBottomBarController(
             bottomNavigationIndicatorContainer.scaleX = 0.82f
             bottomNavigationIndicatorContainer.scaleY = 0.82f
             bottomNavigationShellOverlay.isVisible = true
-            searchButtonShellOverlay.isVisible = !standardMode
+            searchButtonShellOverlay.isVisible = true
             bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
-            if (!standardMode) searchButton.setBackgroundResource(R.drawable.bg_main_search_button)
+            searchButton.setBackgroundResource(R.drawable.bg_main_search_button)
             syncSearchButtonTint()
             bottomNavigationGlassView.visibility = View.VISIBLE
             bottomNavigationIndicatorGlassView.visibility = View.VISIBLE
-            searchButtonGlassView.visibility = if (standardMode) View.GONE else View.VISIBLE
+            searchButtonGlassView.visibility = View.VISIBLE
             // 三档材质的唯一参数来源；发现页「跟随底栏材质」复用同一份预设。
             val material = GlassMaterialPreset.current(effectMode)
             val blurRadius = material.blurDp.dpToPx()
@@ -423,19 +431,22 @@ internal class MainBottomBarController(
                 material = material,
                 cornerRadius = bottomPillRadius,
                 oval = false,
-                selected = false
+                selected = false,
+                scope = bottomScope
             )
             searchButtonShellOverlay.background = createLiquidGlassShellDrawable(
                 material = material,
                 cornerRadius = searchPillRadius,
                 oval = true,
-                selected = false
+                selected = false,
+                scope = bottomScope
             )
             bottomNavigationIndicatorOverlay.background = createLiquidGlassShellDrawable(
                 material = material,
                 cornerRadius = indicatorPillRadius,
                 oval = false,
-                selected = true
+                selected = true,
+                scope = bottomScope
             )
             if (!liquidGlassReady || !contentContainer.isLaidOut || !bottomControls.isLaidOut) {
                 contentContainer.doOnPreDraw {
@@ -456,20 +467,18 @@ internal class MainBottomBarController(
                 touchEffectEnabled = true,
                 pixelSafePill = true
             )
-            if (!standardMode) {
-                setupLiquidGlassView(
-                    liquidGlassView = searchButtonGlassView,
-                    cornerRadius = searchPillRadius,
-                    refractionHeight = refractionHeight,
-                    refractionOffset = refractionOffset,
-                    blurRadius = blurRadius,
-                    dispersion = (dispersion + 0.04f).coerceAtMost(1f),
-                    tintAlpha = tintAlpha,
-                    elasticEnabled = true,
-                    touchEffectEnabled = true,
-                    pixelSafePill = false
-                )
-            }
+            setupLiquidGlassView(
+                liquidGlassView = searchButtonGlassView,
+                cornerRadius = searchPillRadius,
+                refractionHeight = refractionHeight,
+                refractionOffset = refractionOffset,
+                blurRadius = blurRadius,
+                dispersion = (dispersion + 0.04f).coerceAtMost(1f),
+                tintAlpha = tintAlpha,
+                elasticEnabled = true,
+                touchEffectEnabled = true,
+                pixelSafePill = false
+            )
             setupLiquidGlassView(
                 liquidGlassView = bottomNavigationIndicatorGlassView,
                 cornerRadius = indicatorPillRadius,
@@ -514,10 +523,10 @@ internal class MainBottomBarController(
         } else {
             bottomNavigationView.restoreThemeIconTint()
         }
-        syncSearchButtonTint()
+        syncSearchButtonTint(includeSidebar = true)
     }
 
-    private fun syncSearchButtonTint() = binding.run {
+    private fun syncSearchButtonTint(includeSidebar: Boolean = false) = binding.run {
         val hasCustomSearchIcon = NavigationBarIconConfig.hasCurrentSingleIcon(NavigationBarIconConfig.EXTRA_SEARCH)
         val drawable = searchSingleDrawable()
         searchButtonIcon.setImageDrawable(drawable.copyForImageView())
@@ -525,7 +534,7 @@ internal class MainBottomBarController(
         val tint = if (hasCustomSearchIcon) null else bottomNavigationView.createThemeColorStateList()
         searchButtonIcon.imageTintList = tint
         sideSearchButton.imageTintList = tint
-        host.onIconsSynced()
+        host.onIconsSynced(includeSidebar)
     }
 
     private fun searchSingleDrawable(): Drawable? {
@@ -545,11 +554,12 @@ internal class MainBottomBarController(
         cornerRadius: Float,
         oval: Boolean,
         forceOpaque: Boolean = false,
+        scope: ResolvedScopeTokens = currentBottomScopeTokens(),
     ): GradientDrawable {
         val config = NavigationBarIconConfig.currentEntry(AppConfig.isNightTheme).config
         // 实底档没有着色器/模糊，底色又与发现页行背景逐值相同；未设置全局描边时必须
         // 补一条对比色兜边，否则底栏浮在同色行上会完全失去轮廓（真机反馈）。
-        val borderColor = bottomBarBorderColor() ?: GlassMaterialPreset.solidShellStroke(
+        val borderColor = bottomBarBorderColor(scope) ?: GlassMaterialPreset.solidShellStroke(
             lightBase = AppColorUtils.isColorLight(context.bottomBackground)
         )
         return GlassMaterialPreset.createSolidShellDrawable(
@@ -575,9 +585,10 @@ internal class MainBottomBarController(
     private fun createClearBottomShellDrawable(
         cornerRadius: Float,
         oval: Boolean,
+        scope: ResolvedScopeTokens = currentBottomScopeTokens(),
     ): GradientDrawable = GlassMaterialPreset.createSolidShellDrawable(
         fillColor = GlassMaterialPreset.clearSurfaceColor(context.bottomBackground),
-        borderColor = bottomBarBorderColor(),
+        borderColor = bottomBarBorderColor(scope),
         cornerRadiusPx = cornerRadius,
         oval = oval,
         strokeWidthPx = 1.dpToPx()
@@ -723,6 +734,7 @@ internal class MainBottomBarController(
         cornerRadius: Float,
         oval: Boolean,
         selected: Boolean,
+        scope: ResolvedScopeTokens = currentBottomScopeTokens(),
     ): GradientDrawable {
         val baseColor = context.bottomBackground
         val isLight = AppColorUtils.isColorLight(baseColor)
@@ -752,7 +764,7 @@ internal class MainBottomBarController(
             }
             setStroke(
                 1.dpToPx(),
-                bottomBarBorderColor() ?: AppColorUtils.withAlpha(
+                bottomBarBorderColor(scope) ?: AppColorUtils.withAlpha(
                     surfaceColor, withBoost(shell.stroke, GlassMaterialPreset.MAX_STROKE_ALPHA)
                 )
             )
@@ -763,9 +775,8 @@ internal class MainBottomBarController(
      * 描边统一色：取主题包「边框线色」（[UiCorner.borderLineColor]，跟随强调色或选色），
      * 与卡片 / 弹窗 / 栏位 / 按钮共用同一份口径，不再单独读底栏包或全局描边键。
      */
-    private fun bottomBarBorderColor(): Int? {
+    private fun bottomBarBorderColor(scope: ResolvedScopeTokens = currentBottomScopeTokens()): Int? {
         val raw = UiCorner.borderLineColor(appCtx) ?: return null
-        val scope = currentBottomScopeTokens()
         return if (!host.isEInk && scope.isCustomOverride) {
             AppColorUtils.withAlpha(raw, scope.borderAlphaFraction)
         } else {

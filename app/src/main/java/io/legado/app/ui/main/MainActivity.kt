@@ -305,8 +305,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                     this@MainActivity.scheduleLiquidGlassSetup(delayMillis)
                 }
 
-                override fun onIconsSynced() {
-                    sidebarController.updateSideNavigationItems()
+                override fun onIconsSynced(includeSidebar: Boolean) {
+                    if (includeSidebar) sidebarController.updateSideNavigationItems()
                     aiFloatingBall?.let { bottomBarController.syncAiFloatingBallIcon(it) }
                 }
             }
@@ -1574,7 +1574,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         clearLiquidGlassCallbacks()
         resetLiquidGlassBindingState()
         bottomBarController.cancelIndicatorAnimation()
-        sidebarController.clearSideNavigationBackground()
+        sidebarController.onDestroy()
         super.onDestroy()
         Coroutine.async(Coroutine.defaultScope) {
             BookHelp.clearInvalidCache()

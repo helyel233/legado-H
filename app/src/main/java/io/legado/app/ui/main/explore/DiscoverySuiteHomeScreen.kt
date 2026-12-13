@@ -935,25 +935,25 @@ private fun DiscoverySuiteRankedListWidget(
     if (targets.isEmpty()) return
     var selectedTargetIndex by remember(widget.id, targets) { mutableStateOf(0) }
     val selectedTarget = targets[selectedTargetIndex.coerceIn(0, targets.lastIndex)]
-    val selectedBooks = rankedBooks[selectedTarget.deckKey()].orEmpty()
-    val pages = remember(selectedTarget.deckKey(), selectedBooks) {
+    val selectedBooks = rankedBooks[selectedTarget.suiteDeckKey()].orEmpty()
+    val pages = remember(selectedTarget.suiteDeckKey(), selectedBooks) {
         selectedBooks
             .chunked(RANKED_LIST_PAGE_BOOK_COUNT)
             .ifEmpty { listOf(emptyList()) }
     }
     val pagerState = rememberPagerState(pageCount = { pages.size })
-    LaunchedEffect(selectedTarget.deckKey()) {
+    LaunchedEffect(selectedTarget.suiteDeckKey()) {
         if (pagerState.currentPage != 0) {
             pagerState.scrollToPage(0)
         }
     }
-    val shouldLoadMore by remember(selectedTarget.deckKey(), pages.size, selectedBooks.size) {
+    val shouldLoadMore by remember(selectedTarget.suiteDeckKey(), pages.size, selectedBooks.size) {
         derivedStateOf {
             selectedBooks.isNotEmpty() &&
                 pagerState.currentPage >= pages.lastIndex - 2
         }
     }
-    LaunchedEffect(selectedTarget.deckKey(), shouldLoadMore, pages.size, selectedBooks.size) {
+    LaunchedEffect(selectedTarget.suiteDeckKey(), shouldLoadMore, pages.size, selectedBooks.size) {
         if (shouldLoadMore) {
             onLoadMore(selectedTarget)
         }
@@ -982,7 +982,7 @@ private fun DiscoverySuiteRankedListWidget(
             ) {
                 itemsIndexed(
                     items = targets,
-                    key = { _, target -> target.deckKey() }
+                    key = { _, target -> target.suiteDeckKey() }
                 ) { index, target ->
                     val selected = index == selectedTargetIndex
                     Column(
@@ -1442,8 +1442,4 @@ private fun DiscoverySuiteWidget.displayTitle(context: Context): String {
         return context.getString(R.string.discovery_suite_widget_type_waterfall_books)
     }
     return title
-}
-
-private fun DiscoverySuiteWidgetTarget.deckKey(): String {
-    return "$sourceUrl\n$tagUrl"
 }
