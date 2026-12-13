@@ -2433,16 +2433,16 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callb
         private fun shouldOverrideUrlLoading(url: Uri): Boolean {
             val page = lease.currentPage() ?: return true
             if (!ownsPage(lease, page)) return true
-            return when (url.scheme) {
-                "http", "https" -> false
-                "legado", "yuedu" -> {
+            return when (BottomWebViewPolicy.decideUrlLoad(url.scheme)) {
+                BottomWebViewPolicy.UrlLoadAction.OPEN_IN_APP -> false
+                BottomWebViewPolicy.UrlLoadAction.IMPORT_LEGADO_URI -> {
                     startActivity<OnLineImportActivity> {
                         data = url
                     }
                     true
                 }
 
-                else -> {
+                BottomWebViewPolicy.UrlLoadAction.ASK_EXTERNAL -> {
                     binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
                         if (ownsPage(lease, page)) activity?.openUrl(url)
                     }
@@ -2469,9 +2469,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(), WebJsExtensions.Callb
             if (!ownsLease(lease) || view !== currentWebView) return cancelledResponse()
             val url = request.url.toString()
             // 离线纯文降级渲染（仅使用快照/快照兜底）：仅允许 data: 内联内容，拦截外部 http/https 资源
-            if (offlineMode &&
-                (request.url.scheme == "http" || request.url.scheme == "https")
-            ) {
+            if (BottomWebViewPolicy.shouldBlockOfflineRequest(request.url.scheme, offlineMode)) {
                 return cancelledResponse()
             }
             if (request.isForMainFrame) {

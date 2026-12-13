@@ -4,7 +4,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteBlobTooBigException
@@ -15,7 +14,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -148,13 +144,7 @@ import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.SourceSelectDialog
 import io.legado.app.ui.widget.applyGlassDomain
 import io.legado.app.ui.widget.shouldEnableTopBarBackdrop
-import io.legado.app.ui.widget.compose.AppDialogSize
-import io.legado.app.ui.widget.compose.AppSurfaceDomain
-import io.legado.app.ui.widget.compose.AppSurfaceShell
-import io.legado.app.ui.widget.compose.ComposeDialogFragment
-import io.legado.app.ui.widget.compose.DismissWhenCallbackMissing
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
-import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -187,7 +177,6 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -198,7 +187,6 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
@@ -1310,7 +1298,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
             val state = suiteRankedPagingState(widget, target)
             state.nextPage = 2
             state.exhausted = books.isEmpty()
-            result[target.deckKey()] = books
+            result[target.suiteDeckKey()] = books
         }
         entries
             .flatMap { it.second }
@@ -1337,7 +1325,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
                 attempts++
                 val target = targets[deck.targetIndex % targets.size]
                 deck.targetIndex += 1
-                val targetKey = target.deckKey()
+                val targetKey = target.suiteDeckKey()
                 val page = deck.nextPageByTarget[targetKey] ?: 1
                 deck.nextPageByTarget[targetKey] = if (page >= RANDOM_SUITE_MAX_PAGE) 1 else page + 1
                 val source = appDb.bookSourceDao.getBookSource(target.sourceUrl) ?: continue
@@ -1657,7 +1645,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
                 state.loading = false
                 return@launch
             }
-            val targetKey = target.deckKey()
+            val targetKey = target.suiteDeckKey()
             val currentMap = composeSuiteRankedWidgetBooks[widget.id].orEmpty()
             val currentBooks = currentMap[targetKey].orEmpty()
             val mergedBooks = (currentBooks + books).distinctBy { it.suiteDeckKey() }
@@ -4089,45 +4077,6 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
 
 }
 
-private data class SuiteRandomDeck(
-    val signature: String,
-    val mutex: Mutex = Mutex(),
-    val queue: ArrayDeque<SearchBook> = ArrayDeque(),
-    val seenKeys: LinkedHashSet<String> = linkedSetOf(),
-    val nextPageByTarget: MutableMap<String, Int> = linkedMapOf(),
-    var targetIndex: Int = 0,
-    // Main 线程读、IO 线程写，加 @Volatile 保证可见性，避免重复预取。
-    @Volatile var prefetching: Boolean = false
-)
-
-private data class SuitePreparedBatch(
-    val signature: String,
-    val books: List<SearchBook>
-)
-
-private data class SuiteDeckPageRequest(
-    val tagUrl: String,
-    val page: Int,
-    val source: BookSource,
-    val seed: Int
-)
-
-private data class SuiteHorizontalPagingState(
-    val signature: String,
-    // nextPage/loading/exhausted 会被 Main(loadMore) 与 IO(首页加载) 访问，加 @Volatile 保证可见性。
-    @Volatile var nextPage: Int = 2,
-    @Volatile var loading: Boolean = false,
-    @Volatile var exhausted: Boolean = false
-)
-
-private data class SuiteRankedPagingState(
-    val signature: String,
-    // nextPage/loading/exhausted 会被 Main(loadMore) 与 IO(首页加载) 访问，加 @Volatile 保证可见性。
-    @Volatile var nextPage: Int = 2,
-    @Volatile var loading: Boolean = false,
-    @Volatile var exhausted: Boolean = false
-)
-
 private data class ClassicDiscoverErrorState(
     val message: String,
     val showManageButton: Boolean,
@@ -4143,94 +4092,6 @@ private data class ModernDiscoverResultCache(
     val savedAt: Long = 0L
 )
 
-private data class DiscoverySuitePageSnapshot(
-    val suiteId: String,
-    val signature: String,
-    val widgetBooks: Map<String, List<SearchBook>>,
-    val rankedWidgetBooks: Map<String, Map<String, List<SearchBook>>>,
-    val widgetSignatures: Map<String, String>
-)
-
-private fun DiscoverySuitePageSnapshot.compactForCache(): DiscoverySuitePageSnapshot {
-    val incompleteWidgetIds = hashSetOf<String>()
-    val compactWidgetBooks = linkedMapOf<String, List<SearchBook>>()
-    widgetBooks.forEach { (widgetId, books) ->
-        val compactBooks = books.mapNotNull(DiscoveryCachePolicy::compact)
-        if (compactBooks.size != books.size) incompleteWidgetIds += widgetId
-        if (compactBooks.isNotEmpty()) compactWidgetBooks[widgetId] = compactBooks
-    }
-    val compactRankedWidgetBooks = linkedMapOf<String, Map<String, List<SearchBook>>>()
-    rankedWidgetBooks.forEach { (widgetId, rankedBooks) ->
-        val compactRankedBooks = linkedMapOf<String, List<SearchBook>>()
-        rankedBooks.forEach { (rank, books) ->
-            val compactBooks = books.mapNotNull(DiscoveryCachePolicy::compact)
-            if (compactBooks.size != books.size) incompleteWidgetIds += widgetId
-            if (compactBooks.isNotEmpty()) compactRankedBooks[rank] = compactBooks
-        }
-        if (compactRankedBooks.isNotEmpty()) {
-            compactRankedWidgetBooks[widgetId] = compactRankedBooks
-        }
-    }
-    return copy(
-        widgetBooks = compactWidgetBooks,
-        rankedWidgetBooks = compactRankedWidgetBooks,
-        widgetSignatures = widgetSignatures.filterKeys { it !in incompleteWidgetIds }
-    )
-}
-
-private fun DiscoverySuitePageSnapshot.hasBooks(): Boolean {
-    return widgetBooks.isNotEmpty() || rankedWidgetBooks.isNotEmpty()
-}
-
-private object DiscoverySuitePageSnapshotStore {
-    private const val MAX_SNAPSHOTS = 2
-    private val snapshots = object : LinkedHashMap<String, DiscoverySuitePageSnapshot>(
-        MAX_SNAPSHOTS,
-        0.75f,
-        true
-    ) {
-        override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, DiscoverySuitePageSnapshot>
-        ): Boolean {
-            return size > MAX_SNAPSHOTS
-        }
-    }
-
-    @Synchronized
-    fun get(suiteId: String, signature: String): DiscoverySuitePageSnapshot? {
-        return snapshots[suiteId]?.takeIf { it.signature == signature }
-    }
-
-    @Synchronized
-    fun put(snapshot: DiscoverySuitePageSnapshot) {
-        if (snapshot.suiteId.isBlank()) return
-        snapshots[snapshot.suiteId] = snapshot
-    }
-
-}
-
-private object DiscoveryCacheWriteScope {
-    private val scope = CoroutineScope(SupervisorJob() + IO)
-    private var suiteSaveJob: Job? = null
-    private var suiteSaveVersion = 0L
-
-    @Synchronized
-    fun launchLatest(block: suspend CoroutineScope.(Long) -> Unit) {
-        val saveVersion = ++suiteSaveVersion
-        suiteSaveJob?.cancel()
-        suiteSaveJob = scope.launch { block(saveVersion) }
-    }
-
-    @Synchronized
-    fun isLatest(saveVersion: Long): Boolean = suiteSaveVersion == saveVersion
-}
-
-private const val DISCOVERY_SUITE_SNAPSHOT_RANDOM_LIMIT = 36
-private const val DISCOVERY_SUITE_SNAPSHOT_HORIZONTAL_LIMIT = 72
-private const val DISCOVERY_SUITE_SNAPSHOT_WATERFALL_LIMIT = 24
-private const val DISCOVERY_SUITE_SNAPSHOT_RANKED_TOTAL_LIMIT = 72
-private const val RANKED_SUITE_SNAPSHOT_BOOK_LIMIT = 24
-private const val DISCOVERY_SUITE_SNAPSHOT_WIDGET_LIMIT = 20
 private const val DISCOVERY_MODERN_CACHE_BOOK_LIMIT = 80
 private const val DISCOVERY_CACHE_TTL_MS = 72L * 60L * 60L * 1000L
 private const val DISCOVERY_CLASSIC_FLOW_COALESCE_DELAY_MS = 120L
@@ -4244,131 +4105,3 @@ private var classicLastScrollPosition = -1
 private var classicExpandedSourceUrl: String? = null
 private const val DISCOVERY_MODERN_CACHE_PREFIX = "discovery_modern_result_"
 private const val DISCOVERY_SUITE_CACHE_PREFIX = "discovery_suite_snapshot_"
-
-private fun String.limitDiscoverText(max: Int): String {
-    return if (length <= max) this else "${take(max.coerceAtLeast(2) - 1)}..."
-}
-
-private fun DiscoverySuiteWidget.validRandomTargets(): List<DiscoverySuiteWidgetTarget> {
-    return targets.filter { it.sourceUrl.isNotBlank() && it.tagUrl.isNotBlank() }
-}
-
-private fun DiscoverySuite.cacheSignature(): String {
-    return widgets.joinToString(separator = "\u001D") { widget ->
-        "${widget.order}\u001C${widget.cacheSignature()}"
-    }
-}
-
-private fun DiscoverySuiteWidget.cacheSignature(): String {
-    return listOf(
-        id,
-        type,
-        displayLimit.toString(),
-        validRandomTargets().joinToString(separator = "\u001C") { it.deckKey() }
-    ).joinToString(separator = "\u001D")
-}
-
-private fun DiscoverySuiteWidget.snapshotBookLimit(): Int {
-    return when (type) {
-        DiscoverySuiteWidgetType.HorizontalBooks.value -> DISCOVERY_SUITE_SNAPSHOT_HORIZONTAL_LIMIT
-        DiscoverySuiteWidgetType.WaterfallBooks.value -> DISCOVERY_SUITE_SNAPSHOT_WATERFALL_LIMIT
-        DiscoverySuiteWidgetType.RankedList.value -> DISCOVERY_SUITE_SNAPSHOT_RANKED_TOTAL_LIMIT
-        else -> DISCOVERY_SUITE_SNAPSHOT_RANDOM_LIMIT
-    }
-}
-
-private fun DiscoverySuiteWidget.deckSignature(): String {
-    return validRandomTargets().joinToString("|") { it.deckKey() } + "|$displayLimit|$type"
-}
-
-private fun DiscoverySuiteWidget.horizontalPagingSignature(): String {
-    return validRandomTargets().firstOrNull()?.deckKey().orEmpty() + "|$type"
-}
-
-private fun DiscoverySuiteWidget.rankedPagingKey(target: DiscoverySuiteWidgetTarget): String {
-    return "$id\n${target.deckKey()}"
-}
-
-private fun DiscoverySuiteWidget.rankedPagingSignature(target: DiscoverySuiteWidgetTarget): String {
-    return "${target.deckKey()}|$type|$displayLimit"
-}
-
-private fun DiscoverySuiteWidgetTarget.deckKey(): String {
-    return "$sourceUrl\n$tagUrl"
-}
-
-private fun DiscoverySuiteWidget.isSuiteButtonOnlyWidget(): Boolean {
-    return type == DiscoverySuiteWidgetType.TagBar.value ||
-        type == DiscoverySuiteWidgetType.RankButtons.value
-}
-
-private fun SearchBook.suiteDeckKey(): String {
-    return when {
-        bookUrl.isNotBlank() -> "$origin|$bookUrl"
-        author.isNotBlank() -> "$origin|$name|$author"
-        else -> "$origin|$name"
-    }
-}
-
-class DiscoverKindsDialogFragment : ComposeDialogFragment() {
-
-    override val dialogSize: AppDialogSize = AppDialogSize.Management
-
-    private var dialogHeightPx = 0
-    private var composeContent: (@Composable () -> Unit)? = null
-    private var onDismiss: (() -> Unit)? = null
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        return ComposeView(requireContext()).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                LegadoComposeTheme {
-                    DismissWhenCallbackMissing(
-                        missing = composeContent == null,
-                        dismiss = ::dismissAllowingStateLoss
-                    )
-                    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
-                    AppSurfaceShell(
-                        state = surfaceState,
-                        contentPadding = PaddingValues(8.dp)
-                    ) {
-                        val content = composeContent
-                        if (content != null) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(with(LocalDensity.current) { dialogHeightPx.toDp() })
-                            ) {
-                                content()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        onDismiss?.invoke()
-        onDismiss = null
-    }
-
-    companion object {
-        fun create(
-            dialogHeightPx: Int,
-            onDismiss: (() -> Unit)? = null,
-            content: @Composable () -> Unit,
-        ): DiscoverKindsDialogFragment {
-            return DiscoverKindsDialogFragment().apply {
-                this.dialogHeightPx = dialogHeightPx
-                this.onDismiss = onDismiss
-                this.composeContent = content
-            }
-        }
-    }
-}
