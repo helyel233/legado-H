@@ -106,6 +106,7 @@ jobs:
           python3 tools/check_night_key_pairs.py
           python3 tools/check_ui_layout_tokens.py --baseline tools/ui_layout_baseline.json
           python3 tools/check_ui_component_governance.py
+          python3 tools/check_file_size.py
 
       # lint 目前只是报告，不拦人：这个仓库存量告警不少，先让结果跑出来看看，
       # 等告警清到可控范围再改成阻塞。
