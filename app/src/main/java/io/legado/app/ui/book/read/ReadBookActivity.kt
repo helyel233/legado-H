@@ -194,7 +194,6 @@ import io.legado.app.ui.book.read.epub.EpubDirectRenderFailurePolicy
 import io.legado.app.ui.book.read.epub.EpubDirectWebViewBudgetPolicy
 import io.legado.app.ui.book.read.epub.EpubPageTurnResult
 import io.legado.app.ui.book.read.epub.EpubPerformanceBudget
-import io.legado.app.ui.book.read.epub.EpubPerformanceMode
 import io.legado.app.ui.book.read.epub.EpubLayoutReadyActionGate
 import io.legado.app.ui.book.read.epub.EpubTocNavigationPolicy
 import io.legado.app.ui.book.searchContent.SearchContentActivity
@@ -502,12 +501,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         NetworkChangedListener(this)
     }
     private var justInitData: Boolean = false
-    private data class EpubCoreNavigationRequest(
-        val chapterIndex: Int,
-        val resetPageOffset: Boolean,
-        val boundaryTransition: Boolean = false,
-        val targetFragmentId: String? = null
-    )
 
     private data class EpubDirectLoadResult(
         val session: EpubDirectSession,
@@ -521,29 +514,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         val contentIndex: Int,
         val text: String
     )
-
-    private enum class EpubCoreNavigationMode {
-        Sequential,
-        ExplicitReplace
-    }
-
-    private enum class EpubCoreScheduleMode(
-        val key: String,
-        val titleRes: Int
-    ) {
-        Smart(EpubPerformanceMode.Smart.key, R.string.epub_core_schedule_mode_smart),
-        PowerSave(EpubPerformanceMode.PowerSave.key, R.string.epub_core_schedule_mode_power_save),
-        Balanced(EpubPerformanceMode.Balanced.key, R.string.epub_core_schedule_mode_balanced),
-        Smooth(EpubPerformanceMode.Smooth.key, R.string.epub_core_schedule_mode_smooth),
-        Extreme(EpubPerformanceMode.Extreme.key, R.string.epub_core_schedule_mode_extreme);
-
-        companion object {
-            fun fromKey(key: String?): EpubCoreScheduleMode {
-                val normalized = EpubPerformanceMode.fromKey(key).key
-                return values().firstOrNull { it.key == normalized } ?: Smart
-            }
-        }
-    }
 
     private var epubCoreActive = false
     private var epubAnnotationBackCheckPending = false
@@ -684,41 +654,47 @@ class ReadBookActivity : BaseReadBookActivity(),
                     EpubDirectAutoPager.Position(position.chapterIndex, position.pageIndex)
                 )
                 val expectedChapterIndex = epubCoreLoadingChapterIndex
-                if (isEpubCoreMode() &&
-                    epubDirectCallbackRequestSeq == 0L &&
-                    !epubCoreLoading &&
-                    position.chapterIndex == epubCoreCommittedChapterIndex
-                ) {
-                    syncEpubCoreProgress(position.pageIndex, position.pageCount)
-                    consumePendingDirectReadAloudProgress(position.chapterIndex)
-                    scheduleDirectEpubPrefetch(position.chapterIndex, epubCoreRequestSeq)
-                    return
-                }
-                if (!isEpubCoreMode() ||
-                    epubDirectCallbackRequestSeq == 0L ||
-                    epubDirectCallbackRequestSeq != epubCoreRequestSeq ||
-                    position.chapterIndex != expectedChapterIndex
-                ) {
-                    AppLog.putDebug(
-                        "EPUB direct ready ignored: actual=${position.chapterIndex}, " +
-                            "expected=$expectedChapterIndex, callback=$epubDirectCallbackRequestSeq, " +
-                            "request=$epubCoreRequestSeq"
+                when (
+                    EpubCoreNavigationPolicy.classifyDirectReady(
+                        isEpubCoreMode = isEpubCoreMode(),
+                        callbackSeq = epubDirectCallbackRequestSeq,
+                        requestSeq = epubCoreRequestSeq,
+                        isLoading = epubCoreLoading,
+                        actualChapter = position.chapterIndex,
+                        expectedChapter = expectedChapterIndex,
+                        committedChapter = epubCoreCommittedChapterIndex
                     )
-                    return
+                ) {
+                    EpubCoreNavigationPolicy.DirectReadyAction.PAGE_TURN_CONTINUATION -> {
+                        syncEpubCoreProgress(position.pageIndex, position.pageCount)
+                        consumePendingDirectReadAloudProgress(position.chapterIndex)
+                        scheduleDirectEpubPrefetch(position.chapterIndex, epubCoreRequestSeq)
+                    }
+
+                    EpubCoreNavigationPolicy.DirectReadyAction.IGNORE -> {
+                        AppLog.putDebug(
+                            "EPUB direct ready ignored: actual=${position.chapterIndex}, " +
+                                "expected=$expectedChapterIndex, callback=$epubDirectCallbackRequestSeq, " +
+                                "request=$epubCoreRequestSeq"
+                        )
+                    }
+
+                    EpubCoreNavigationPolicy.DirectReadyAction.COMMIT -> {
+                        epubCoreSuppressProgressSync = true
+                        commitEpubCoreDisplayedChapter(
+                            chapterIndex = position.chapterIndex,
+                            chapterPageIndex = position.pageIndex,
+                            requestSeq = epubCoreRequestSeq,
+                            schedulePrefetch = false
+                        )
+                        contentLoadFinish()
+                        epubDirectOnFinish?.invoke()
+                        epubDirectOnFinish = null
+                        epubDirectCallbackRequestSeq = 0L
+                        consumePendingDirectReadAloudProgress(position.chapterIndex)
+                        scheduleDirectEpubPrefetch(position.chapterIndex, epubCoreRequestSeq)
+                    }
                 }
-                epubCoreSuppressProgressSync = true
-                commitEpubCoreDisplayedChapter(
-                    chapterIndex = position.chapterIndex,
-                    chapterPageIndex = position.pageIndex,
-                    requestSeq = epubCoreRequestSeq,
-                    schedulePrefetch = false
-                )
-                contentLoadFinish()
-                epubDirectOnFinish?.invoke()
-                epubDirectOnFinish = null
-                epubDirectCallbackRequestSeq = 0L
-                consumePendingDirectReadAloudProgress(position.chapterIndex)
-                scheduleDirectEpubPrefetch(position.chapterIndex, epubCoreRequestSeq)
             }
 
             override fun onDirectRenderError(message: String, throwable: Throwable?) {
