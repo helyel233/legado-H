@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.10.8 版（2026-12-13）
+
+巨型文件解耦（路线 G1）第五波：探索页与外观工作台拆分。**仅重构 → patch + 1。**
+
+### 重构
+
+- **探索页**：`ExploreFragment` 4107→3624 行，视图壳抽为 `ExploreViews`（保留 `MainTopBarView.setBackdropBlur` 兄弟子树玻璃采样），发现分类弹窗内容移入 `DiscoverKindsDialogFragment`，纯标签解析抽为 `ExploreDiscoverTagPolicy`（新增单测）
+- **外观工作台**：`AppearanceKitActivity` 2938→1508 行，拆为 `AppearanceKitPolicy`（纯 JVM：封面文件名清洗 / 资源扩展名 / 字体标签 / 包元信息摘要，新增单测）、`AppearanceStudioPreviewCard`、`AppearanceStudioScreen`；主题仍由 Activity 的 `setContent { LegadoComposeTheme { ... } }` 包裹
+- `tools/file_size_baseline.json` 进一步压实，`check_file_size` 门禁 1712 文件 / 58 基线 / 0 违规
+
+### 发版证据（最小安全网）
+
+- `./gradlew :app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（含新增 `check_file_size`）
+- `./gradlew :app:testAppDebugUnitTest` → **420 个测试类、2754 例、0 失败、0 错误、0 跳过**
+- 工作台账 G1-W5C / G1-W5D 已记录发版复核证据
+
 ## 3.10.7 版（2026-12-13）
 
 XML→程序化视图迁移的自审缺陷修复：漫画重试按钮崩溃与圆角双倍、听书歌词留白、原生控件统一 AppCompat、硬编码文案入资源。**仅修复 → patch + 1。**
