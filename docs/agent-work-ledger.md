@@ -52,6 +52,7 @@
 | UI-B1I | 听书与漫画页面去 XML（6 布局：`activity_audio_play` 竖横 / `activity_manga` / `view_manga_menu` / `item_book_manga_edge` / `item_book_manga_page`） | 待评审 | antigravity:96a17338 | 2026-12-12 | 工作区将听书竖横 2 布局与漫画 4 布局改为程序化构建（`ids.xml` 补 `vw_bg`/`webtoon_frame`，`ThemeProgressBar` 补 `@JvmOverloads`，`TitleBar` 增 `darkTheme` 构造参，新增 `MangaViews.kt` 替代 `activity_manga`/`view_manga_menu`/`item_book_manga_edge`/`item_book_manga_page` 并保持 `webtoon_frame` 兄弟采样玻璃契约，新增 `AudioPlayViews.kt` 覆盖听书竖横双布局），删 6 个布局 XML 且清零 `layout-land/`（全量 layouts 21→15，menus 保持 15）；已通过离线 `:app:compileAppDebugKotlin` 与 5 项 Python 门禁，工作区待评审、单测与提交；dsh:lead 独立复核通过并入库 fa6b01c04（--no-build-cache 重编 4m23s 真执行；先删 test-results 后全量 2715 例 0 失败 / 0 跳过；6 项门禁全绿；38 布局按名零引用、202 个 id 无悬空）；待 human:zego 真机验收| docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md |
 
 | UI-B1J | 阅读核心三布局去 XML（`activity_book_read` / `view_book_page` / `view_search_menu`，抵达全仓 12 布局硬底线） | 待评审 | antigravity:96a17338 | 2026-12-12 | 工作区将阅读页根视图、单页视图与页内搜索菜单改为程序化构建（`ids.xml` 补 `read_view`/`cursor_left`，`ReadView` 补 `@JvmOverloads`，新增 `ReadBookViews.kt` 承载 `ReadBookViews` / `BookPageViews` / `SearchMenuViews`，保持 Z 序、`R.id.read_view` 兄弟采样玻璃契约、Lottie 硬件渲染与 `advancedTitleOverlay` 裁切遮挡），删 `activity_book_read.xml`、`view_book_page.xml`、`view_search_menu.xml`（全量 layouts 15→12 抵达硬底线，menus 保持 15）；已通过离线 `:app:compileAppDebugKotlin` 与 5 项 Python 门禁，工作区待评审、单测与提交；dsh:lead 独立复核通过并入库 fa6b01c04（--no-build-cache 重编 4m23s 真执行；先删 test-results 后全量 2715 例 0 失败 / 0 跳过；6 项门禁全绿；38 布局按名零引用、202 个 id 无悬空）；待 human:zego 真机验收| docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md |
+| UI-B1K | XML 迁移自审缺陷修复（`MangaViews` 替换 `MaterialButton` 崩溃与 `setRadius` 双倍 dp、`AudioPlayViews` 补歌词 16dp 留白与 `ivCache` 非空、原生控件切 `AppCompat*`、抽 4 处硬编码文案入 `strings.xml`、清 10 处未用 import） | 待评审 | antigravity:96a17338 | 2026-12-13 | [角色合并] 2026-12-13 用户明确授权 antigravity:96a17338 自审（命中 R-1/R-7，已告知风险）；工作区已修复审查 #1/#2/#4/#5/#7 及 #8 生产安全项（未改测试代码：#3 构造冒烟单测与 #8 钉测的 3 个旧 Adapter 留给测试/评审方处理）；已通过离线 `:app:compileAppDebugKotlin` 与 5 项 Python 门禁，工作区待独立评审、单测与提交；dsh:lead 发版安全网复核通过并入库 445169d84：--no-build-cache 前重跑 compileAppDebugKotlin RC=0、6 项门禁全绿、全量单测 2715 例 0 失败 0 错误 0 跳过（411 个测试类 XML） | docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md |
 
 <!-- ledger:workitems:end -->
 
@@ -143,6 +144,8 @@
 | 2026-12-12 | antigravity:96a17338 | UI-B1I | 新建并推进至待评审（听书竖横 2 布局 + 漫画 4 布局程序化迁移，清零 `layout-land/`，全量 layouts 21→15；离线编译与 5 项门禁全绿） |
 | 2026-12-12 | antigravity:96a17338 | UI-B1J | 新建并推进至待评审（阅读核心 3 布局 `activity_book_read`/`view_book_page`/`view_search_menu` 程序化迁移，全量 layouts 15→12 抵达全仓硬底线；离线编译与 5 项门禁全绿） |
 | 2026-12-12 | dsh:lead | UI-B1F..B1J | 第五波复核并入库 fa6b01c04：38 布局去 XML（50→12，layout-land 清零），独立重编 4m23s + 全量 2715 例 0 失败 + 6 门禁全绿；待 human:zego 真机验收 |
+| 2026-12-13 | antigravity:96a17338 | UI-B1K | [角色合并] 2026-12-13 用户明确授权 antigravity:96a17338 自审（命中 R-1/R-7，已告知风险）；按用户指令修复自审缺陷（#1/#2/#4/#5/#7 及 #8 生产安全清理），工作区待编译/门禁复核与评审提交 |
+| 2026-12-13 | dsh:lead | UI-B1K | 发版安全网复核并入库 445169d84：编译 RC=0 + 6 门禁全绿 + 全量 2715 例 0 失败；状态保持待评审（独立评审仍需另一 harness） |
 
 ## 6. 机器校验
 
