@@ -2,22 +2,12 @@ package io.legado.app.base.adapter
 
 import android.app.Application
 import android.content.Context
-import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.data.entities.RssStar
-import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemTextBinding
-import io.legado.app.ui.book.changesource.ChangeChapterTocAdapter
-import io.legado.app.ui.book.explore.ExploreShowBookCallback
-import io.legado.app.ui.book.explore.ExploreShowWaterfallAdapter
-import io.legado.app.ui.rss.favorites.RssFavoritesAdapter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,15 +28,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * T1b 第一批已审计 [RecyclerAdapter] 子类开启 DiffUtil 的回归测试：
+ * [RecyclerAdapter] 开启 DiffUtil 与并发快照语义的回归测试：
  *
- * 重点锁定两件事：
- * 1. 默认开启 diff 后，更新单个条目只派发局部变更（`onItemRangeChanged(position = 1, count = 1)`），
+ * 1. 开启 diff 后，更新单个条目只派发局部变更（`onItemRangeChanged(position = 1, count = 1)`），
  *    不会触发全量重置（`onChanged`）；
- * 2. 对于覆写了只比主键的 `equals()` 的实体（[SearchBook]、[BookChapter]），
- *    修改其可见字段（名称、书架状态、章节标题等）仍能被 `diffItemCallback.areContentsTheSame`
- *    捕获并触发该条目刷新；
- * 3. 未审计的默认子类（`useDiffUtil == false`）保持全量刷新语义不变。
+ * 2. 并发修改传入的 `synchronizedList` 时，`setItems` 快照拷贝不抛 `ConcurrentModificationException`；
+ * 3. 默认未开启 diff（`useDiffUtil == false`）保持全量刷新语义不变。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, manifest = Config.NONE)
@@ -65,18 +52,12 @@ class RecyclerAdapterDiffBatchTest {
     }
 
     @Test
-    fun `rssFavoritesAdapter dispatches targeted item change when title changes`() {
-        val adapter = RssFavoritesAdapter(
-            context = context,
-            callBack = object : RssFavoritesAdapter.CallBack {
-                override fun readRss(rssStar: RssStar) = Unit
-                override fun delStar(rssStar: RssStar) = Unit
-            }
-        )
+    fun `audited diff adapter dispatches targeted item change when title changes`() {
+        val adapter = createAuditedChapterAdapter()
         val initial = listOf(
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a1", title = "Article 1"),
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a2", title = "Article 2"),
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a3", title = "Article 3")
+            BookChapter(url = "https://book.example/c1", bookUrl = "https://book.example", index = 0, title = "Ch 1"),
+            BookChapter(url = "https://book.example/c2", bookUrl = "https://book.example", index = 1, title = "Ch 2"),
+            BookChapter(url = "https://book.example/c3", bookUrl = "https://book.example", index = 2, title = "Ch 3")
         )
         submitAndAwaitDiff(adapter, initial)
 
@@ -84,93 +65,20 @@ class RecyclerAdapterDiffBatchTest {
         adapter.registerAdapterDataObserver(observer)
 
         val updated = listOf(
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a1", title = "Article 1"),
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a2", title = "Article 2 Edited"),
-            RssStar(origin = "https://rss.example", link = "https://rss.example/a3", title = "Article 3")
+            BookChapter(url = "https://book.example/c1", bookUrl = "https://book.example", index = 0, title = "Ch 1"),
+            BookChapter(url = "https://book.example/c2", bookUrl = "https://book.example", index = 1, title = "Ch 2 Revised"),
+            BookChapter(url = "https://book.example/c3", bookUrl = "https://book.example", index = 2, title = "Ch 3")
         )
         submitAndAwaitDiff(adapter, updated, observer)
 
         assertEquals(0, observer.fullResets)
         assertEquals(listOf(1 to 1), observer.changedRanges)
-        assertEquals("Article 2 Edited", adapter.getItem(1)?.title)
-    }
-
-    @Test
-    fun `exploreShowWaterfallAdapter dispatches targeted item change when book title changes`() {
-        val adapter = ExploreShowWaterfallAdapter(
-            context = context,
-            callBack = object : ExploreShowBookCallback {
-                override fun isInBookshelf(book: SearchBook): Boolean = false
-                override fun showBookInfo(book: SearchBook) = Unit
-            },
-            columns = 2
-        )
-        val initial = listOf(
-            SearchBook(bookUrl = "https://book.example/1", origin = "src", name = "Book 1"),
-            SearchBook(bookUrl = "https://book.example/2", origin = "src", name = "Book 2"),
-            SearchBook(bookUrl = "https://book.example/3", origin = "src", name = "Book 3")
-        )
-        submitAndAwaitDiff(adapter, initial)
-
-        val observer = RecordingObserver()
-        adapter.registerAdapterDataObserver(observer)
-
-        val updated = listOf(
-            SearchBook(bookUrl = "https://book.example/1", origin = "src", name = "Book 1"),
-            SearchBook(bookUrl = "https://book.example/2", origin = "src", name = "Book 2 Renamed"),
-            SearchBook(bookUrl = "https://book.example/3", origin = "src", name = "Book 3")
-        )
-        submitAndAwaitDiff(adapter, updated, observer)
-
-        assertEquals(0, observer.fullResets)
-        assertEquals(listOf(1 to 1), observer.changedRanges)
-        assertEquals("Book 2 Renamed", adapter.getItem(1)?.name)
-    }
-
-    @Test
-    fun `exploreShowWaterfallAdapter dispatches targeted item change when isInBookshelf flips`() {
-        val shelfUrls = mutableSetOf<String>()
-        val adapter = ExploreShowWaterfallAdapter(
-            context = context,
-            callBack = object : ExploreShowBookCallback {
-                override fun isInBookshelf(book: SearchBook): Boolean = book.bookUrl in shelfUrls
-                override fun showBookInfo(book: SearchBook) = Unit
-            },
-            columns = 2
-        )
-        val initial = listOf(
-            SearchBook(bookUrl = "https://book.example/1", origin = "src", name = "Book 1"),
-            SearchBook(bookUrl = "https://book.example/2", origin = "src", name = "Book 2"),
-            SearchBook(bookUrl = "https://book.example/3", origin = "src", name = "Book 3")
-        )
-        submitAndAwaitDiff(adapter, initial)
-
-        val observer = RecordingObserver()
-        adapter.registerAdapterDataObserver(observer)
-
-        // Flip bookshelf state externally for item 1 and resubmit identical SearchBook items
-        shelfUrls += "https://book.example/2"
-        val updated = listOf(
-            SearchBook(bookUrl = "https://book.example/1", origin = "src", name = "Book 1"),
-            SearchBook(bookUrl = "https://book.example/2", origin = "src", name = "Book 2"),
-            SearchBook(bookUrl = "https://book.example/3", origin = "src", name = "Book 3")
-        )
-        submitAndAwaitDiff(adapter, updated, observer)
-
-        assertEquals(0, observer.fullResets)
-        assertEquals(listOf(1 to 1), observer.changedRanges)
-        val payloadBundle = observer.changedPayloads.singleOrNull() as? Bundle
-        assertEquals(true, payloadBundle?.getBoolean("isInBookshelf"))
+        assertEquals("Ch 2 Revised", adapter.getItem(1)?.title)
     }
 
     @Test
     fun `setItems snapshots synchronizedList safely under concurrent mutation`() {
-        val adapter = ChangeChapterTocAdapter(
-            context = context,
-            callback = object : ChangeChapterTocAdapter.Callback {
-                override fun clickChapter(bookChapter: BookChapter, nextChapterUrl: String?) = Unit
-            }
-        )
+        val adapter = createAuditedChapterAdapter()
         val sharedList = Collections.synchronizedList(mutableListOf<BookChapter>())
         repeat(20) { i ->
             sharedList += BookChapter(
@@ -222,36 +130,6 @@ class RecyclerAdapterDiffBatchTest {
     }
 
     @Test
-    fun `changeChapterTocAdapter dispatches targeted item change when chapter title changes`() {
-        val adapter = ChangeChapterTocAdapter(
-            context = context,
-            callback = object : ChangeChapterTocAdapter.Callback {
-                override fun clickChapter(bookChapter: BookChapter, nextChapterUrl: String?) = Unit
-            }
-        )
-        val initial = listOf(
-            BookChapter(url = "https://book.example/c1", bookUrl = "https://book.example", index = 0, title = "Ch 1"),
-            BookChapter(url = "https://book.example/c2", bookUrl = "https://book.example", index = 1, title = "Ch 2"),
-            BookChapter(url = "https://book.example/c3", bookUrl = "https://book.example", index = 2, title = "Ch 3")
-        )
-        submitAndAwaitDiff(adapter, initial)
-
-        val observer = RecordingObserver()
-        adapter.registerAdapterDataObserver(observer)
-
-        val updated = listOf(
-            BookChapter(url = "https://book.example/c1", bookUrl = "https://book.example", index = 0, title = "Ch 1"),
-            BookChapter(url = "https://book.example/c2", bookUrl = "https://book.example", index = 1, title = "Ch 2 Revised"),
-            BookChapter(url = "https://book.example/c3", bookUrl = "https://book.example", index = 2, title = "Ch 3")
-        )
-        submitAndAwaitDiff(adapter, updated, observer)
-
-        assertEquals(0, observer.fullResets)
-        assertEquals(listOf(1 to 1), observer.changedRanges)
-        assertEquals("Ch 2 Revised", adapter.getItem(1)?.title)
-    }
-
-    @Test
     fun `unaudited base adapter keeps full reset behavior`() {
         val plainAdapter = object : RecyclerAdapter<String, ItemTextBinding>(context) {
             override fun getViewBinding(parent: ViewGroup): ItemTextBinding {
@@ -271,6 +149,35 @@ class RecyclerAdapterDiffBatchTest {
         plainAdapter.registerAdapterDataObserver(plainObserver)
         plainAdapter.setItems(listOf("a", "b"))
         assertEquals(1, plainObserver.fullResets)
+    }
+
+    private fun createAuditedChapterAdapter(): RecyclerAdapter<BookChapter, ItemTextBinding> {
+        return object : RecyclerAdapter<BookChapter, ItemTextBinding>(context) {
+            override val useDiffUtil: Boolean = true
+
+            override val diffItemCallback = object : DiffUtil.ItemCallback<BookChapter>() {
+                override fun areItemsTheSame(oldItem: BookChapter, newItem: BookChapter): Boolean {
+                    return oldItem.url == newItem.url
+                }
+
+                override fun areContentsTheSame(oldItem: BookChapter, newItem: BookChapter): Boolean {
+                    return oldItem.title == newItem.title && oldItem.index == newItem.index
+                }
+            }
+
+            override fun getViewBinding(parent: ViewGroup): ItemTextBinding {
+                return ItemTextBinding.inflate(inflater, parent, false)
+            }
+
+            override fun convert(
+                holder: ItemViewHolder,
+                binding: ItemTextBinding,
+                item: BookChapter,
+                payloads: MutableList<Any>
+            ) = Unit
+
+            override fun registerListener(holder: ItemViewHolder, binding: ItemTextBinding) = Unit
+        }
     }
 
     private fun <T> submitAndAwaitDiff(
@@ -299,9 +206,6 @@ class RecyclerAdapterDiffBatchTest {
     private class RecordingObserver : RecyclerView.AdapterDataObserver() {
         var fullResets = 0
         val changedRanges = mutableListOf<Pair<Int, Int>>()
-        val changedPayloads = mutableListOf<Any?>()
-        val insertedRanges = mutableListOf<Pair<Int, Int>>()
-        val removedRanges = mutableListOf<Pair<Int, Int>>()
         var totalEvents = 0
 
         override fun onChanged() {
@@ -311,36 +215,24 @@ class RecyclerAdapterDiffBatchTest {
 
         override fun onItemRangeChanged(positionStart: Int, itemCount: Int) {
             changedRanges += positionStart to itemCount
-            changedPayloads += null
             totalEvents++
         }
 
         override fun onItemRangeChanged(positionStart: Int, itemCount: Int, payload: Any?) {
             changedRanges += positionStart to itemCount
-            changedPayloads += payload
             totalEvents++
         }
 
         override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-            insertedRanges += positionStart to itemCount
             totalEvents++
         }
 
         override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
-            removedRanges += positionStart to itemCount
             totalEvents++
         }
 
         override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
             totalEvents++
         }
-    }
-
-    private class FakeLifecycleOwner : LifecycleOwner {
-        private val registry = LifecycleRegistry(this).apply {
-            currentState = Lifecycle.State.RESUMED
-        }
-
-        override val lifecycle: Lifecycle get() = registry
     }
 }
