@@ -1,6 +1,7 @@
 # 主界面与四大 Tab 收口设计（路线 B1：渐进低风险优先，主壳豁免）
 
-> 本文件是 `docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md` 的设计依据。
+> 本文件是路线 B1 的设计依据；实施计划（route-b1-stepwise-plan）已随 UI-B1..UI-B1K 全部落地而清理归档，
+> 提交记录见 `docs/agent-work-ledger.md` 的 UI-B1 系列。
 > 并列候选 `docs/superpowers/plans/2026-12-11-route-b2-shell-first-plan.md` 已搁置（未选），
 > 理由见本文 §2 与 §8。落地实施由 Antigravity 认领，真机验收人是 `human:zego`。
 

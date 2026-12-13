@@ -1,7 +1,7 @@
 # 路线 B2 实施方案：主壳先行统一 Compose 宿主，再逐 Tab 填装（**未选，已搁置**）
 
 > **状态：搁置（未选）— 2026-12-11。** 本方案与 B1 并列评估后未采用，保留供未来复核。
-> 选定路线为 B1：`docs/superpowers/plans/2026-12-11-route-b1-stepwise-plan.md`，
+> 选定路线为 B1（实施计划已随 B1 全部落地归档），
 > 设计依据见 `docs/superpowers/specs/2026-12-11-route-b1-main-shell-convergence-design.md`。
 > **否决理由（核对结论，勿再重复评估）**：
 > ① 相对 B1 的净增量仅 2 布局 + 1 菜单（`activity_main.xml`、`view_navigation_badge.xml`、`menu/main_bnv.xml`）；
@@ -19,7 +19,7 @@
 
 **Tech Stack:** Kotlin, Jetpack Compose, `HorizontalPager`, `AndroidFragment`, AGSL Liquid Glass (`StableLiquidGlassView` / `MainTopBarView`), Gradle `--offline`.
 
-**Spec:** 待定（本方案与 `2026-12-11-route-b1-stepwise-plan.md` 并列供评估；选定后再沉淀正式 Spec 并登记 `docs/agent-work-ledger.md`）。
+**Spec:** 待定（本方案已搁置、未采选；若未来重启，需重新沉淀正式 Spec 并登记 `docs/agent-work-ledger.md`）。
 
 ## Global Constraints
 
