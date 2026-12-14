@@ -67,6 +67,7 @@
 | G2-RESTORE | `Restore.kt` 纯策略抽离（约净减 204 行，下调基线；含 `RESTORE_INSERT_BATCH_SIZE` 与约 28 处限定调用） | 搁置 | 未认领 | 2026-12-14 | 等真机验收窗口；任务单见 `docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md` | docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md |
 
 | G2-RISK | 健壮性与安全兜底修复批次：凭据链路失败兜底、缓存线程安全、小组件与 ZIP 边界、取消异常透传、TLS 严格默认 | 完成 | dsh:lead | 2026-12-14 | 工作区 15 个文件由发版者代为复核并提交（原改动无台账登记）：`64815a1de` 凭据链路（WebDAV 三分支兜底、S3 本地 AiSecretCipher 加解密、Restore 解密失败保留原值、strictSourceTls 默认 true）+ `f5cdeffe8` 运行时（书源锁 ConcurrentHashMap、探索/RSS 缓存仅成功写入、小组件 goAsync、AndroidZipFile EOCD 上限、悬浮球 WeakReference、弹幕 WeakReference+https+超时、取消异常透传）；安全网：编译 RC=0、8 项门禁全绿、全量单测 420 类 2754 例 0 失败 | — |
+| G3-PERF | G3 性能方案 v2 修订（观测优先：W0 取现有基线 → W1 刷新率去重 → W2 补二级页打点 → W3 背景图零 stat（条件）→ W4 Tab 保活（条件）；删除 G3B 全条与 G3C-W2） | 待评审 | dsh:lead | 2026-12-14 | 逐符号实测核对 v1 后重写 `docs/superpowers/plans/2026-12-14-g3-performance-optimization.md`（268→246 行）。核出 5 处事实错误：①release APK 已含 `assets/dexopt/baseline.prof`(17140B)+`.profm`（`outputs/apk/app/release/baselineProfiles/` 为产物），故 G3C-W2 前提不成立；②`HomepageViewModel` 7 处 `rssSourceDao.getByKey` 全部在 `withContext(Dispatchers.IO)` 内单次索引查询、非 N+1，且 `RssSourceDao.getRssSources(vararg)` 已有 `IN (:sourceUrls)`；③玻璃 `invalidate` 本就必要（`currentLiquidGlassSampleSignature` 含 `pagePosition`），且非玻璃模式已被 `isLiquidOrFrostedGlassActive()` 早退；④G3B-W2 撞 2026-12-14 冻结令（`ReadBookActivity.kt` 等 6 文件）；⑤v1 引用的 `docs/WORK_LEDGER.md` 不存在。同时剔除 v1 的 2 个新策略类（`ThemeBgCachePolicy`/`ThemeTokenCache` 改 3 行改动挂既有 `ThemeUiSignatureCache` 失效源）、`WelcomeActivity` 轻量基类（无 `TitleBar` 子树）、`check_baseline_profile.py`；补齐缺的 `compileAppDebugKotlin` + 9 项门禁与 5 个贴线文件（`ThemeConfig` 1411 / `MainActivity` 1849 / `BookInfoActivity` 1566 / `HomepageViewModel` 1784 / `ExploreFragment` 3624，实际==基线）。仅文档修订，未改任何源码；待用户拍板后按 W0 开工 | docs/superpowers/plans/2026-12-14-g3-performance-optimization.md |
 <!-- ledger:workitems:end -->
 
 > `来源` 必须填**已入库**的仓库相对路径（或 `—`）。未跟踪的文档在别的 harness 全新 clone 上并不存在，
@@ -184,6 +185,7 @@
 | 2026-12-14 | dsh:lead | G2-CLEAN | 待评审 → 完成（五提交 5bf7782fd/85a87008f/e3e8a76ff/ce01c3239/5a1e2547c；8 项复核全过；全量单测 420 类/2754 例/0 失败/0 错误/0 跳过） |
 | 2026-12-14 | antigravity:ead6f6ff | G2-ARCH | 新建并推进至待评审（归档 3 份未通过 G2 候选计划至 `docs/superpowers/plans/archive/`，新建 `2026-12-14-g2-restore-policy-extraction.md`，待 `dsh:lead` 评审） |
 | 2026-12-14 | antigravity:ead6f6ff | G2-RESTORE | 新建并登记为搁置（等真机验收窗口；任务单见 `docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md`） |
+| 2026-12-14 | dsh:lead | G3-PERF | 新建并推进至待评审（v1 逐符号实测后重写为 v2：剔除 2 条前提不成立的线路、1 条撞冻结令的波次与 3 处过度设计，改为 W0 取基线 → W1 刷新率去重 → W2 补打点 → W3/W4 条件触发；待用户拍板后开工） |
 
 ## 6. 机器校验
 
