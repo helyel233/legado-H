@@ -344,6 +344,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                         },
                                         modifier = Modifier
                                             .width(96.dp)
+                                            // ui-token-ignore: 96x68 Glide 封面缩略图，比例固定，非文本控件
                                             .height(68.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                     )

@@ -470,6 +470,7 @@ private fun ReadRecordRecentBookRow(
         Box(
             modifier = Modifier
                 .width(3.dp)
+                // ui-token-ignore: 3x38 强调色装饰竖条，非文本控件
                 .height(38.dp)
                 .background(Color(context.accentColor))
         )
@@ -581,6 +582,7 @@ private fun ReadRecordRankRow(
             snapshot = item.snapshot,
             modifier = Modifier
                 .width(54.dp)
+                // ui-token-ignore: 54x72 书籍封面图，比例固定，非文本控件
                 .height(72.dp)
                 .graphicsLayer { this.alpha = alpha },
             style = CoverImageView.CoverStyle.COMPACT

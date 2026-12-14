@@ -499,6 +499,7 @@ private fun RssArticleItemCard(
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .width(96.dp)
+                            // ui-token-ignore: 96x68 封面缩略图，比例固定，非文本控件
                             .height(68.dp)
                             .clip(RoundedCornerShape(8.dp))
                     )

@@ -1126,7 +1126,7 @@ private fun AiCompanionDrawerItem(
         Box(
             modifier = Modifier
                 .width(3.dp)
-                .height(38.dp)
+                .height(38.dp) // ui-token-ignore: 3x38 会话选中指示竖条，纯装饰元素，非文本控件
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (selected) style.colors.accent.copy(alpha = 0.72f) else Color.Transparent)
         )

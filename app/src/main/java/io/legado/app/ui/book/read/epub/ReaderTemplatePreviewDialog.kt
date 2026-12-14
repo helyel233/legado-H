@@ -153,6 +153,7 @@ class ReaderTemplatePreviewDialog : ComposeDialogFragment() {
                 modifier = Modifier.fillMaxWidth().weight(1f)
             )
             // Reserve a constant status height: an error must not resize the viewport and restart pagination.
+            // ui-token-ignore: 预览状态区恒定高度用于分页稳定性，不可改用 heightIn
             Box(modifier = Modifier.fillMaxWidth().height(58.dp).verticalScroll(rememberScrollState())) {
                 val position = position
                 Text(
