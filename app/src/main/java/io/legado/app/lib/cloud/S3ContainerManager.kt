@@ -1,7 +1,9 @@
 package io.legado.app.lib.cloud
 
 import cn.hutool.crypto.symmetric.AES
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
+import io.legado.app.help.ai.AiSecretCipher
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.SecurePrefs
 import io.legado.app.utils.GSON
@@ -27,7 +29,7 @@ object S3ContainerManager {
     fun containers(): List<S3Container> = synchronized(lock) {
         val configured = GSON.fromJsonObject<List<S3Container>>(appCtx.getPrefString(PreferKey.s3Containers))
             .getOrDefault(emptyList())
-            .map { it.normalized() }
+            .map { decryptLocalSecrets(it).normalized() }
             .filter { it.id.isNotBlank() }
         if (configured.isNotEmpty()) return@synchronized configured
         legacyContainer()?.let { legacy ->
@@ -173,24 +175,42 @@ object S3ContainerManager {
     }
 
     fun restoreEncryptedBackupJson(raw: String, aes: AES): String {
-        val items = GSON.fromJsonObject<List<S3Container>>(raw).getOrNull() ?: return raw
+        val items = GSON.fromJsonObject<List<S3Container>>(raw).getOrNull() ?: return ""
         return GSON.toJson(items.map { item ->
-            item.copy(
-                secretKey = decryptFromBackup(aes, item.secretKey),
-                sessionToken = item.sessionToken?.let { decryptFromBackup(aes, it) }
+            encryptLocalSecrets(
+                item.copy(
+                    secretKey = decryptFromBackup(aes, item.secretKey),
+                    sessionToken = item.sessionToken?.let { decryptFromBackup(aes, it) }
+                )
             )
         })
     }
 
     private fun encryptForBackup(aes: AES, value: String): String {
         if (value.isBlank()) return value
-        return aes.runCatching { encryptBase64(value) }.getOrDefault(value)
+        return aes.runCatching { encryptBase64(value) }.getOrElse {
+            AppLog.put("备份加密 S3 凭据失败，已清空该字段\n${it.localizedMessage}", it)
+            ""
+        }
     }
 
     private fun decryptFromBackup(aes: AES, value: String): String {
         if (value.isBlank()) return value
-        return aes.runCatching { decryptStr(value) }.getOrDefault(value)
+        return aes.runCatching { decryptStr(value) }.getOrElse {
+            AppLog.put("恢复解密 S3 凭据失败，已清空该字段\n${it.localizedMessage}", it)
+            ""
+        }
     }
+
+    private fun encryptLocalSecrets(container: S3Container): S3Container = container.copy(
+        secretKey = AiSecretCipher.encrypt(container.secretKey),
+        sessionToken = container.sessionToken?.let { AiSecretCipher.encrypt(it) }
+    )
+
+    private fun decryptLocalSecrets(container: S3Container): S3Container = container.copy(
+        secretKey = AiSecretCipher.decrypt(container.secretKey),
+        sessionToken = container.sessionToken?.let { AiSecretCipher.decrypt(it) }
+    )
 
     fun label(container: S3Container?): String {
         return container?.name?.takeIf { it.isNotBlank() }
@@ -199,7 +219,7 @@ object S3ContainerManager {
     }
 
     private fun saveContainersLocked(containers: List<S3Container>) {
-        appCtx.putPrefString(PreferKey.s3Containers, GSON.toJson(containers))
+        appCtx.putPrefString(PreferKey.s3Containers, GSON.toJson(containers.map(::encryptLocalSecrets)))
     }
 
     private fun selections(): Map<String, String> {

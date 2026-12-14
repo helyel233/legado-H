@@ -1,6 +1,7 @@
 package io.legado.app.lib.cloud
 
 import android.net.Uri
+import io.legado.app.constant.AppLog
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.syncHttpClient as okHttpClient
@@ -57,9 +58,18 @@ class S3CloudStorageBackend(
     }
 
     override suspend fun exists(path: String): Boolean {
-        return runCatching {
-            request("HEAD", path, requireContainer().toConfig()).use { it.isSuccessful }
-        }.getOrDefault(false)
+        return withContext(IO) {
+            request("HEAD", path, requireContainer().toConfig()).use { response ->
+                when {
+                    response.isSuccessful -> true
+                    response.code == 404 -> false
+                    else -> {
+                        checkResult(response)
+                        false
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun upload(path: String, localPath: String, contentType: String) {
@@ -388,8 +398,14 @@ class S3CloudStorageBackend(
                 val (items, nextToken) = fetchPage(token)
                 result += items
                 page++
-                if (nextToken.isNullOrBlank() || !seenTokens.add(nextToken)) break
+                if (nextToken.isNullOrBlank() || !seenTokens.add(nextToken)) {
+                    token = null
+                    break
+                }
                 token = nextToken
+            }
+            if (!token.isNullOrBlank()) {
+                runCatching { AppLog.put("S3 列举对象超过最大页数上限($maxPages)，结果已截断") }
             }
             return result
         }

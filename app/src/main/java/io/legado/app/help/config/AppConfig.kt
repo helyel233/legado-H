@@ -78,7 +78,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val isCronet = appCtx.getPrefBoolean(PreferKey.cronet)
     var strictSourceTls: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.strictSourceTls, false)
+        get() = appCtx.getPrefBoolean(PreferKey.strictSourceTls, true)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.strictSourceTls, value)
         }

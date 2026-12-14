@@ -104,22 +104,32 @@ object AppWebDav {
     }
 
     suspend fun upConfig() {
-        kotlin.runCatching {
+        val account = appCtx.getPrefString(PreferKey.webDavAccount)
+        val password = SecurePrefs.read(PreferKey.webDavPassword)
+        if (account.isNullOrEmpty() || password.isNullOrEmpty()) {
             authorization = null
             defaultBookWebDav = null
             ensuredDirs.clear()
-            val account = appCtx.getPrefString(PreferKey.webDavAccount)
-            val password = SecurePrefs.read(PreferKey.webDavPassword)
-            if (!account.isNullOrEmpty() && !password.isNullOrEmpty()) {
-                val mAuthorization = Authorization(account, password)
-                checkAuthorization(mAuthorization)
-                if (WebDav(rootWebDavUrl, mAuthorization).makeAsDir()) {
-                    ensuredDirs.add(rootWebDavUrl)
-                }
-                val rootBooksUrl = "${rootWebDavUrl}books/"
-                defaultBookWebDav = RemoteBookWebDav(rootBooksUrl, mAuthorization)
-                authorization = mAuthorization
+            return
+        }
+        val mAuthorization = Authorization(account, password)
+        try {
+            checkAuthorization(mAuthorization)
+            ensuredDirs.clear()
+            if (WebDav(rootWebDavUrl, mAuthorization).makeAsDir()) {
+                ensuredDirs.add(rootWebDavUrl)
             }
+            val rootBooksUrl = "${rootWebDavUrl}books/"
+            defaultBookWebDav = RemoteBookWebDav(rootBooksUrl, mAuthorization)
+            authorization = mAuthorization
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: WebDavException) {
+            authorization = null
+            defaultBookWebDav = null
+            ensuredDirs.clear()
+        } catch (e: Throwable) {
+            AppLog.put("刷新 WebDAV 配置失败，保留既有凭证\n${e.localizedMessage}", e)
         }
     }
 

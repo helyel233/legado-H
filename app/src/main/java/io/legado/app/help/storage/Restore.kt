@@ -718,15 +718,14 @@ object Restore {
                             }
                         }
 
-                        PreferKey.s3Containers -> {
-                            edit.putString(key, S3ContainerManager.restoreEncryptedBackupJson(value.toString(), aes))
+                        PreferKey.s3Containers -> S3ContainerManager.restoreEncryptedBackupJson(value.toString(), aes).takeIf { it.isNotEmpty() }?.let {
+                            edit.putString(key, it)
                             configRestoredKeys.add(key)
                         }
-
                         PreferKey.aiProviderList, PreferKey.aiImageProviderList, PreferKey.aiMcpServerList -> {
                             val rawJson = value?.toString().orEmpty()
-                            if (rawJson.isNotEmpty()) {
-                                edit.putString(key, decodeAiSecretsFromBackup(key, rawJson, aes))
+                            if (rawJson.isNotEmpty()) decodeAiSecretsFromBackup(key, rawJson, aes).takeIf { it.isNotEmpty() }?.let {
+                                edit.putString(key, it)
                                 configRestoredKeys.add(key)
                             }
                         }
@@ -1597,8 +1596,8 @@ object Restore {
                 else -> rawJson
             }
         }.getOrElse {
-            AppLog.put("恢复解密 AI 凭据失败($key)，保留原值\n${it.localizedMessage}", it)
-            rawJson
+            AppLog.put("恢复解密 AI 凭据失败($key)，已跳过\n${it.localizedMessage}", it)
+            ""
         }
     }
 
