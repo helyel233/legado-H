@@ -482,18 +482,40 @@ abstract class BaseActivity<VB : ViewBinding>(
     @SuppressLint("ObsoleteSdkInt")
     open fun applyPreferredRefreshRate() {
         val layoutParams = window.attributes
+        val currentModeId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            layoutParams.preferredDisplayModeId
+        } else {
+            0
+        }
+        val currentRefreshRate = layoutParams.preferredRefreshRate
+        val targetModeId: Int
+        val targetRefreshRate: Float
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val display = currentDisplay()
             val targetMode = resolvePreferredDisplayMode(display)
-            layoutParams.preferredDisplayModeId = targetMode?.modeId ?: 0
-            layoutParams.preferredRefreshRate = when {
+            targetModeId = targetMode?.modeId ?: 0
+            targetRefreshRate = when {
                 targetMode != null -> targetMode.refreshRate
                 AppConfig.useHighRefreshRate -> 0f
                 else -> 60f
             }
         } else {
-            layoutParams.preferredRefreshRate = if (AppConfig.useHighRefreshRate) 0f else 60f
+            targetModeId = 0
+            targetRefreshRate = if (AppConfig.useHighRefreshRate) 0f else 60f
         }
+        if (!PreferredRefreshRatePolicy.shouldApply(
+                targetModeId = targetModeId,
+                targetRefreshRate = targetRefreshRate,
+                currentModeId = currentModeId,
+                currentRefreshRate = currentRefreshRate
+            )
+        ) {
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            layoutParams.preferredDisplayModeId = targetModeId
+        }
+        layoutParams.preferredRefreshRate = targetRefreshRate
         window.attributes = layoutParams
     }
 

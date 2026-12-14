@@ -105,8 +105,7 @@ object ThemeConfig {
         override fun sizeOf(key: String, value: BgCacheEntry): Int = value.sizeKb
     }
     private val inFlightBgLoads = ConcurrentHashMap<String, CompletableDeferred<BgCacheEntry?>>()
-    private var usableBgImageCacheKey: String? = null
-    private var usableBgImageCacheValue: Boolean = false
+    @Volatile private var usableBgCache: Pair<String, Boolean>? = null
     const val configFileName = "themeConfig.json"
     const val PANEL_BG_CROP = "crop"
     const val PANEL_BG_FIT = "fit"
@@ -126,8 +125,7 @@ object ThemeConfig {
     private var needClearImg = true
 
     fun clearUsableBgImageCache() {
-        usableBgImageCacheKey = null
-        usableBgImageCacheValue = false
+        usableBgCache = null
     }
 
     fun getTheme() = when {
@@ -353,21 +351,16 @@ object ThemeConfig {
             else -> return false
         }
         val path = context.getPrefString(preferenceKey)?.takeIf { it.isNotBlank() } ?: return false
-        if (path.startsWith("http", ignoreCase = true)) {
-            val file = File(FileUtils.getPath(context.externalFiles, preferenceKey, getUrlToFile(path)))
-            val cacheKey = "$preferenceKey|$path|${file.length()}|${file.lastModified()}"
-            if (usableBgImageCacheKey == cacheKey) return usableBgImageCacheValue
-            return isUsableThemeImage(file).also {
-                usableBgImageCacheKey = cacheKey
-                usableBgImageCacheValue = it
-            }
-        }
+        // shortcut: relies on clearUsableBgImageCache() instead of file stat(); restore mtime if external overwrites matter
         val cacheKey = "$preferenceKey|$path"
-        if (usableBgImageCacheKey == cacheKey) return usableBgImageCacheValue
-        return isReadableThemeFile(path).also {
-            usableBgImageCacheKey = cacheKey
-            usableBgImageCacheValue = it
+        usableBgCache?.let { (cachedKey, cachedValue) -> if (cachedKey == cacheKey) return cachedValue }
+        val usable = if (path.startsWith("http", ignoreCase = true)) {
+            isUsableThemeImage(File(FileUtils.getPath(context.externalFiles, preferenceKey, getUrlToFile(path))))
+        } else {
+            isReadableThemeFile(path)
         }
+        usableBgCache = cacheKey to usable
+        return usable
     }
 
     fun getFallbackBackgroundColor(context: Context): Int {
