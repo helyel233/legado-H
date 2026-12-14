@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """UI 组件收口治理棘轮门禁（零依赖）。
 
-对照 docs/ui-component-convergence-plan.md §3.1，锁住 12 类裸 Material3 / 旧弹窗 /
-旧 XML Activity 存量：
+对应台账 UI-CONV 收口方案（已结项，结项依据见 docs/agent-work-ledger.md），锁住 12 类
+裸 Material3 / 旧弹窗 / 旧 XML Activity 存量：
 - 默认模式（--baseline）：任意签名命中次数只许持平或下降，新增即失败；
 - --write-baseline：生成或更新命中级基线 JSON（<相对路径>::<规则ID>::<片段>）；
 - --strict：全仓清零后启用，任何未豁免命中均返回 1；

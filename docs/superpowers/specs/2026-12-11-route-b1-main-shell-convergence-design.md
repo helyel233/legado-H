@@ -78,7 +78,7 @@ python3 tools/check_r58_resources.py            # 仅当改动 strings.xml
 python3 tools/check_night_key_pairs.py          # 新增颜色/键对时必跑
 ```
 
-### 5.2 外观对等清单（`docs/ui-component-convergence-plan.md §7.2-3` 既定要求，本路线必交）
+### 5.2 外观对等清单（UI-CONV 收口方案既定的验收要求，本路线必交）
 
 每批交一张勾选表：**3 材质（实底 / 玻璃 / CLEAR）× 亮/暗 × eInk / 非 eInk × 常规字号 / 1.3 字号**，
 逐项标注「与迁移前一致 / 有意改进 / 待确认」。没有这张表不算完成。
