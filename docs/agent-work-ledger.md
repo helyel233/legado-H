@@ -66,6 +66,7 @@
 | G2-ARCH | 归档 3 份评估未通过的 G2 候选计划并挂起 Restore 小任务单（G2-ARCH-1） | 待评审 | antigravity:ead6f6ff | 2026-12-14 | 已将 3 份候选计划移入 `docs/superpowers/plans/archive/` 并补头部警示，新建 `docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md`（仅符号名无行号），随 G2-ARCH-1 提交交 `dsh:lead` 评审 | docs/superpowers/plans/2026-12-14-g2-cleanup-and-risk-scan.md |
 | G2-RESTORE | `Restore.kt` 纯策略抽离（约净减 204 行，下调基线；含 `RESTORE_INSERT_BATCH_SIZE` 与约 28 处限定调用） | 搁置 | 未认领 | 2026-12-14 | 等真机验收窗口；任务单见 `docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md` | docs/superpowers/plans/2026-12-14-g2-restore-policy-extraction.md |
 
+| G2-RISK | 健壮性与安全兜底修复批次：凭据链路失败兜底、缓存线程安全、小组件与 ZIP 边界、取消异常透传、TLS 严格默认 | 完成 | dsh:lead | 2026-12-14 | 工作区 15 个文件由发版者代为复核并提交（原改动无台账登记）：`64815a1de` 凭据链路（WebDAV 三分支兜底、S3 本地 AiSecretCipher 加解密、Restore 解密失败保留原值、strictSourceTls 默认 true）+ `f5cdeffe8` 运行时（书源锁 ConcurrentHashMap、探索/RSS 缓存仅成功写入、小组件 goAsync、AndroidZipFile EOCD 上限、悬浮球 WeakReference、弹幕 WeakReference+https+超时、取消异常透传）；安全网：编译 RC=0、8 项门禁全绿、全量单测 420 类 2754 例 0 失败 | — |
 <!-- ledger:workitems:end -->
 
 > `来源` 必须填**已入库**的仓库相对路径（或 `—`）。未跟踪的文档在别的 harness 全新 clone 上并不存在，
@@ -177,6 +178,7 @@
 | 2026-12-13 | dsh:lead | G1-W0..W5D | 收尾整理：9 个工作项代码均已入库并通过发版安全网（编译 + 8 门禁 + 全量 2754 例 0 失败），状态保持「待评审」，仅缺第三方独立评审（R-1/R-2）；评审安排见 G1 计划文档 |
 | 2026-12-14 | dsh:lead | G1-W0..W5D | 待评审 → 完成：用户 2026-12-14 明确授权合并角色，按 §6 留痕 [角色合并]；9 项代码均已在库（ddad339f2/1c113ee54/2ba48d3a8/e48cbfb88/449df3c18/bde4a6286）并通过发版安全网（编译 + 8 门禁 + 全量 2754 例 0 失败） |
 | 2026-12-14 | dsh:lead | UI-CONV | 搁置 → 完成（用户确认方案 A）：Wave 0/1 原语全部落地，Wave 2/3 按 on-touch 收口（布局 163→9、XML 弹窗 0、alert 0、裸 M3 原语 0、主题 200/200）；余 6 条为白名单/第三方限制受棘轮锁定；验收缺口（视觉矩阵/截图基线未做）如实标注；方案文档归档删除，两处引用同步改写 |
+| 2026-12-14 | dsh:lead | G2-RISK | 新建并完成：15 文件健壮性修复批次代为提交（64815a1de / f5cdeffe8），编译 + 8 门禁 + 全量 2754 例 0 失败 |
 | 2026-12-14 | antigravity:ead6f6ff | G2-CLEAN | 新建并登记为进行中（开始执行 G2-CLEAN-1..5） |
 | 2026-12-14 | antigravity:ead6f6ff | G2-CLEAN | 进行中 → 待评审（G2-CLEAN-1..5 五提交 5bf7782fd / 85a87008f / e3e8a76ff / ce01c3239 / 5a1e2547c 落地，静态门禁全绿，基线终值 55 签名 / 63 条；全量单测待用户二次确认或由 dsh:lead 复核） |
 | 2026-12-14 | dsh:lead | G2-CLEAN | 待评审 → 完成（五提交 5bf7782fd/85a87008f/e3e8a76ff/ce01c3239/5a1e2547c；8 项复核全过；全量单测 420 类/2754 例/0 失败/0 错误/0 跳过） |
