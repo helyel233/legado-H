@@ -97,6 +97,7 @@ jobs:
       - name: Work ledger check
         run: |
           python3 tools/test_check_work_ledger.py
+          python3 tools/test_check_ui_layout_tokens.py
           python3 tools/check_work_ledger.py
 
       # 玻璃/位运算治理门禁、日夜双键唯一注册表、UI 空间契约、UI 组件收口棘轮门禁、Compose 主题覆盖门禁与文件行数棘轮门禁
