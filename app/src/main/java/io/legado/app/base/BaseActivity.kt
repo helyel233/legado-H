@@ -11,6 +11,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
@@ -187,6 +188,8 @@ abstract class BaseActivity<VB : ViewBinding>(
 
     @SuppressLint("ObsoleteSdkInt")
     override fun onCreate(savedInstanceState: Bundle?) {
+        val perfOpenMetric = resolvePerfOpenMetricName()
+        val perfOpenStartNanos = if (perfOpenMetric != null) System.nanoTime() else 0L
         window.decorView.disableAutoFill()
         initTheme()
         super.onCreate(savedInstanceState)
@@ -227,6 +230,40 @@ abstract class BaseActivity<VB : ViewBinding>(
         observeLiveBus()
         onActivityCreated(savedInstanceState)
         WindowSnapshotTransitionController.attachAndRevealPendingIfAny(this)
+        if (perfOpenMetric != null) {
+            attachPerfOpenFirstFrameHook(perfOpenMetric, perfOpenStartNanos)
+        }
+    }
+
+    internal fun resolvePerfOpenMetricName(): String? = when (javaClass.simpleName) {
+        "BookInfoActivity" -> UiPerfMetrics.METRIC_BOOK_INFO_OPEN
+        "SearchActivity" -> UiPerfMetrics.METRIC_SEARCH_OPEN
+        "ConfigActivity" -> UiPerfMetrics.METRIC_CONFIG_OPEN
+        else -> null
+    }
+
+    private fun attachPerfOpenFirstFrameHook(metric: String, startNanos: Long) {
+        if (isFinishing) return
+        val decorView = window.decorView
+        val observer = decorView.viewTreeObserver
+        if (!observer.isAlive) return
+        observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            private var recorded = false
+            override fun onPreDraw(): Boolean {
+                val currentObserver = decorView.viewTreeObserver
+                if (currentObserver.isAlive) {
+                    currentObserver.removeOnPreDrawListener(this)
+                } else if (observer.isAlive) {
+                    observer.removeOnPreDrawListener(this)
+                }
+                if (!recorded) {
+                    recorded = true
+                    val elapsedMs = (System.nanoTime() - startNanos).coerceAtLeast(0L) / 1_000_000.0
+                    UiPerfMetrics.record(metric, elapsedMs, javaClass.simpleName)
+                }
+                return true
+            }
+        })
     }
 
     override fun onResume() {

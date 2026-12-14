@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
+import io.legado.app.help.UiPerfMetrics
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.pkg.SurfaceScopeOverride
@@ -262,14 +263,17 @@ object ThemeTokenCompiler {
 
     fun compileFromContext(
         context: Context,
-        palette: ThemeUiPalette = context.themeUiPaletteCached(),
-        hasUsableWallpaper: Boolean = ThemeConfig.hasUsableBgImage(context),
-        glassSignature: String = ExploreGlassBackdrop.configSignature(context)
-    ): ResolvedThemeTokens {
+        palette: ThemeUiPalette? = null,
+        hasUsableWallpaper: Boolean? = null,
+        glassSignature: String? = null
+    ): ResolvedThemeTokens = UiPerfMetrics.trace(UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE) {
+        val resolvedPalette = palette ?: context.themeUiPaletteCached()
+        val resolvedHasUsableWallpaper = hasUsableWallpaper ?: ThemeConfig.hasUsableBgImage(context)
+        val resolvedGlassSignature = glassSignature ?: ExploreGlassBackdrop.configSignature(context)
         val env = AppearanceEnv(
             isNight = AppConfig.isNightTheme,
             isEInk = AppConfig.isEInkMode,
-            hasUsableWallpaper = hasUsableWallpaper,
+            hasUsableWallpaper = resolvedHasUsableWallpaper,
             hardwareBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         )
         val storedMode = context.getPrefString(PreferKey.exploreGlassEffectMode, "").orEmpty()
@@ -294,21 +298,21 @@ object ThemeTokenCompiler {
             .coerceIn(0, 250) / 10f
         val rawScopes = if (useLegacyTokenPipeline) emptyMap() else readScopeOverridesFromPrefs(context)
 
-        val bottomBar = if (palette.hasCustomCardColor || palette.hasCustomMutedColor) {
-            palette.mutedColor
+        val bottomBar = if (resolvedPalette.hasCustomCardColor || resolvedPalette.hasCustomMutedColor) {
+            resolvedPalette.mutedColor
         } else {
             context.bottomBackground
         }
 
-        return compileRaw(
+        compileRaw(
             env = env,
             primaryArgb = context.primaryColor,
             accentArgb = context.accentColor,
             backgroundArgb = context.backgroundColor,
             bottomBarArgb = bottomBar,
-            cardArgb = palette.cardColor,
-            mutedArgb = palette.mutedColor,
-            dividerArgb = palette.dividerColor,
+            cardArgb = resolvedPalette.cardColor,
+            mutedArgb = resolvedPalette.mutedColor,
+            dividerArgb = resolvedPalette.dividerColor,
             borderArgb = UiCorner.panelBorderColor(context),
             primaryTextArgb = context.primaryTextColor,
             secondaryTextArgb = context.secondaryTextColor,
@@ -320,8 +324,8 @@ object ThemeTokenCompiler {
             glassMode = mode,
             glassLevel = level,
             glassStrokeColorArgb = strokeColor,
-            glassSignature = glassSignature,
-            paletteSignature = palette.signature,
+            glassSignature = resolvedGlassSignature,
+            paletteSignature = resolvedPalette.signature,
             density = density,
             densityScale = densityScale,
             globalAlphaPercent = AppConfig.uiLayoutAlpha,

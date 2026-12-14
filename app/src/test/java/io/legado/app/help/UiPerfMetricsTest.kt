@@ -40,4 +40,22 @@ class UiPerfMetricsTest {
         tracker.clear()
         assertNull(tracker.snapshot("bg_apply"))
     }
+
+    @Test
+    fun g3PerfMetricConstantsAreDistinctAndTraceable() {
+        val metrics = listOf(
+            UiPerfMetrics.METRIC_BOOK_INFO_OPEN,
+            UiPerfMetrics.METRIC_SEARCH_OPEN,
+            UiPerfMetrics.METRIC_CONFIG_OPEN,
+            UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE
+        )
+        assertEquals(metrics.size, metrics.toSet().size)
+        metrics.forEach { assertTrue(it.isNotBlank()) }
+
+        val value = UiPerfMetrics.trace(UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE) { 42 }
+        assertEquals(42, value)
+        val summary = UiPerfMetrics.snapshot(UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE)
+        assertNotNull(summary)
+        assertTrue(summary!!.count >= 1L)
+    }
 }

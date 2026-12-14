@@ -170,6 +170,10 @@ object UiPerfMetrics {
     const val METRIC_LIQUID_GLASS_SETUP = "liquid_glass_setup"
     const val METRIC_CHAPTER_LOAD = "reader_chapter_load"
     const val METRIC_CHAPTER_LAYOUT = "reader_chapter_layout"
+    const val METRIC_BOOK_INFO_OPEN = "book_info_open_ms"
+    const val METRIC_SEARCH_OPEN = "search_open_ms"
+    const val METRIC_CONFIG_OPEN = "config_open_ms"
+    const val METRIC_THEME_TOKEN_COMPILE = "theme_token_compile_ms"
 
     private const val TAG = "UiPerfMetrics"
     private val tracker = UiPerfTracker()
