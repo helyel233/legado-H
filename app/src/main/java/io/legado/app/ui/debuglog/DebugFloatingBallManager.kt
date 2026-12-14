@@ -22,6 +22,7 @@ import io.legado.app.ui.about.DebugLogDialog
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.utils.showDialogFragment
 import splitties.init.appCtx
+import java.lang.ref.WeakReference
 
 /**
  * 调试悬浮球管理器（移植自辞晨版 legados）。
@@ -35,6 +36,7 @@ object DebugFloatingBallManager {
     private var isShowing = false
     private var isAttaching = false
     private var currentActivity: Activity? = null
+    private var resumedActivity: WeakReference<Activity>? = null
     private var floatingBallView: ComposeView? = null
     private var showToken = 0
     private var registered = false
@@ -46,12 +48,16 @@ object DebugFloatingBallManager {
         (appCtx as Application).registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityResumed(activity: Activity) {
+                    resumedActivity = WeakReference(activity)
                     if (AppConfig.debugLogFloatingBall && !isShowing && !isAttaching) {
                         show(activity)
                     }
                 }
 
                 override fun onActivityPaused(activity: Activity) {
+                    if (resumedActivity?.get() === activity) {
+                        resumedActivity = null
+                    }
                     if (currentActivity === activity) {
                         hide()
                         currentActivity = null
@@ -59,6 +65,9 @@ object DebugFloatingBallManager {
                 }
 
                 override fun onActivityDestroyed(activity: Activity) {
+                    if (resumedActivity?.get() === activity) {
+                        resumedActivity = null
+                    }
                     if (currentActivity === activity) {
                         showToken++
                         hide()
@@ -84,7 +93,7 @@ object DebugFloatingBallManager {
     /** 设置开关变化时立即生效。 */
     fun updateFloatingBallState(enabled: Boolean) {
         if (enabled) {
-            currentActivity?.let { activity ->
+            (currentActivity ?: resumedActivity?.get())?.let { activity ->
                 if (!activity.isFinishing && !activity.isDestroyed) {
                     show(activity)
                 }

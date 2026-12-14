@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import io.legado.app.R
+import io.legado.app.constant.AppLog
 import io.legado.app.ui.about.ReadRecordActivity
 import io.legado.app.ui.about.ReadRecordWidgetStore
 import io.legado.app.ui.main.MainActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,14 +22,21 @@ import kotlinx.coroutines.launch
 class ReadRankWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        updateWidgets(context, manager, appWidgetIds)
+        updateWidgets(context.applicationContext, manager, appWidgetIds, goAsync())
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
         if (intent.action == ACTION_UPDATE) {
-            updateAll(context, force = true)
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val ids = manager.getAppWidgetIds(ComponentName(appContext, ReadRankWidgetProvider::class.java))
+            if (ids.isNotEmpty()) {
+                lastRefreshTime = System.currentTimeMillis()
+                updateWidgets(appContext, manager, ids, goAsync())
+            }
+            return
         }
+        super.onReceive(context, intent)
     }
 
     companion object {
@@ -46,10 +55,23 @@ class ReadRankWidgetProvider : AppWidgetProvider() {
             if (ids.isNotEmpty()) updateWidgets(appContext, manager, ids)
         }
 
-        private fun updateWidgets(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        private fun updateWidgets(
+            context: Context,
+            manager: AppWidgetManager,
+            appWidgetIds: IntArray,
+            pendingResult: PendingResult? = null
+        ) {
             scope.launch {
-                val views = buildRemoteViews(context)
-                appWidgetIds.forEach { id -> manager.updateAppWidget(id, views) }
+                try {
+                    val views = buildRemoteViews(context)
+                    appWidgetIds.forEach { id -> manager.updateAppWidget(id, views) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AppLog.put("更新阅读排行小组件失败\n${e.localizedMessage}", e)
+                } finally {
+                    pendingResult?.finish()
+                }
             }
         }
 

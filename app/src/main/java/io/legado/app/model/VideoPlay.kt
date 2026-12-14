@@ -193,6 +193,7 @@ object VideoPlay : CoroutineScope by MainScope(){
      */
     fun startPlay(player: StandardGSYVideoPlayer) {
         if (source == null) return
+        stopLoading()
         danmakuStr = null
         danmakuFile = null
         val player = player.getCurrentPlayer()
@@ -210,6 +211,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                     chapter = null
                 )
                 withContext(Main) {
+                    if (!player.isAttachedToWindow) return@withContext
                     player.mapHeadData = analyzeUrl.headerMap
                     val url = analyzeUrl.url
                     player.setUp(url, false, File(appCtx.externalCache, "exoplayer"), videoTitle)
@@ -240,6 +242,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                         ruleData = rssArticle
                     )
                     withContext(Main) {
+                        if (!player.isAttachedToWindow) return@withContext
                         player.mapHeadData = analyzeUrl.headerMap
                         player.setUp(
                             analyzeUrl.url,
@@ -276,6 +279,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                         )
                         val playUrl = analyzeUrl.url
                         withContext(Main) {
+                            if (!player.isAttachedToWindow) return@withContext
                             player.mapHeadData = analyzeUrl.headerMap
                             player.setUp(playUrl, false, File(appCtx.externalCache, "exoplayer"), rssArticle.title)
                             if (autoPlay) {
@@ -339,6 +343,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                 ).headerMap
             }.getOrDefault(emptyMap())
             withContext(Main) {
+                if (!player.isAttachedToWindow) return@withContext
                 videoUrl = cachedUrl
                 when (val danmaku = chapter.getDanmaku()) {
                     is String -> danmakuStr = danmaku
@@ -363,6 +368,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                 is File -> danmakuFile = danmaku
             }
             withContext(Main) {
+                if (!player.isAttachedToWindow) return@withContext
                 player.mapHeadData = cached.headers.toMutableMap()
                 player.setUp(cached.playUrl, false, ExoPlayerHelper.videoBookCacheDir(book), chapter.title)
                 if (autoPlay) {
@@ -410,6 +416,7 @@ object VideoPlay : CoroutineScope by MainScope(){
                 )
                 pruneExpiredPlayLinks()
                 withContext(Main) {
+                    if (!player.isAttachedToWindow) return@withContext
                     player.mapHeadData = analyzeUrl.headerMap
                     player.setUp(playUrl, false, ExoPlayerHelper.videoBookCacheDir(book), chapter.title)
                     if (autoPlay) {
@@ -499,6 +506,7 @@ object VideoPlay : CoroutineScope by MainScope(){
      * 页面销毁了记得调用是否所有的video
      */
     fun releaseAllVideos() {
+        stopLoading()
         if (videoManager.listener() != null) {
             videoManager.listener().onCompletion()
         }

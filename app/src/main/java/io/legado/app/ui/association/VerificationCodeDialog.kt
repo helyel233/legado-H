@@ -1,6 +1,7 @@
 package io.legado.app.ui.association
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -221,8 +222,12 @@ class VerificationCodeDialog() : ComposeDialogFragment() {
                     dataSource: DataSource,
                     isFirstResource: Boolean
                 ): Boolean {
-                    val bitmap = resource.copy(resource.config!!, true)
-                    ImageProvider.put(url, bitmap)
+                    val targetConfig = resource.config?.takeIf {
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || it != Bitmap.Config.HARDWARE
+                    } ?: Bitmap.Config.ARGB_8888
+                    runCatching { resource.copy(targetConfig, true) }.getOrNull()?.let {
+                        ImageProvider.put(url, it)
+                    }
                     return false
                 }
             })

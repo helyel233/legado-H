@@ -14,6 +14,7 @@ import master.flame.danmaku.danmaku.model.android.BaseCacheStuffer
 import master.flame.danmaku.danmaku.util.IOUtils
 import java.io.IOException
 import java.io.InputStream
+import java.lang.ref.WeakReference
 import java.net.MalformedURLException
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -25,7 +26,8 @@ import kotlinx.coroutines.launch
 import io.legado.app.R
 import splitties.init.appCtx
 
-class DanmakuAdapter(private val mDanmakuView: IDanmakuView?) : BaseCacheStuffer.Proxy() {
+class DanmakuAdapter(danmakuView: IDanmakuView?) : BaseCacheStuffer.Proxy() {
+    private val danmakuViewRef = WeakReference(danmakuView)
     private var mDrawable: Drawable? = null
 
     companion object {
@@ -34,7 +36,9 @@ class DanmakuAdapter(private val mDanmakuView: IDanmakuView?) : BaseCacheStuffer
         private val loadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val drawableCache = LruCache<String, Drawable>(8)
         private val loadingUrls: MutableSet<String> = ConcurrentHashMap.newKeySet()
-        private const val EMOJI_URL = "http://www.bilibili.com/favicon.ico"
+        private const val EMOJI_URL = "https://www.bilibili.com/favicon.ico"
+        private const val CONNECT_TIMEOUT_MS = 5_000
+        private const val READ_TIMEOUT_MS = 5_000
     }
 
     override fun prepareDrawing(danmaku: BaseDanmaku, fromWorkerThread: Boolean) {
@@ -44,14 +48,14 @@ class DanmakuAdapter(private val mDanmakuView: IDanmakuView?) : BaseCacheStuffer
                 // 已有缓存 drawable 时直接复用，不再重复起线程
                 drawable.setBounds(0, 0, 100, 100)
                 danmaku.text = createSpannable(drawable)
-                mDanmakuView?.invalidateDanmaku(danmaku, false)
+                danmakuViewRef.get()?.invalidateDanmaku(danmaku, false)
                 return
             }
             drawableCache.get(EMOJI_URL)?.let { cached ->
                 mDrawable = cached
                 cached.setBounds(0, 0, 100, 100)
                 danmaku.text = createSpannable(cached)
-                mDanmakuView?.invalidateDanmaku(danmaku, false)
+                danmakuViewRef.get()?.invalidateDanmaku(danmaku, false)
                 return
             }
             if (!loadingUrls.add(EMOJI_URL)) return
@@ -62,7 +66,10 @@ class DanmakuAdapter(private val mDanmakuView: IDanmakuView?) : BaseCacheStuffer
                     var loaded: Drawable? = null
                     var inputStream: InputStream? = null
                     try {
-                        val urlConnection = URL(EMOJI_URL).openConnection()
+                        val urlConnection = URL(EMOJI_URL).openConnection().apply {
+                            connectTimeout = CONNECT_TIMEOUT_MS
+                            readTimeout = READ_TIMEOUT_MS
+                        }
                         inputStream = urlConnection.getInputStream()
                         loaded = BitmapDrawable.createFromStream(inputStream, "bitmap")
                     } catch (e: MalformedURLException) {
@@ -78,7 +85,7 @@ class DanmakuAdapter(private val mDanmakuView: IDanmakuView?) : BaseCacheStuffer
                         loaded.setBounds(0, 0, 100, 100)
                         val spannable = createSpannable(loaded)
                         danmaku.text = spannable
-                        mDanmakuView?.invalidateDanmaku(danmaku, false)
+                        danmakuViewRef.get()?.invalidateDanmaku(danmaku, false)
                     }
                 } finally {
                     loadingUrls.remove(EMOJI_URL)

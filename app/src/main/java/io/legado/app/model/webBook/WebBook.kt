@@ -19,6 +19,7 @@ import io.legado.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.analyzeRule.RuleData
 import io.legado.app.ui.main.explore.ExploreInfoMapStore.exploreInfoMapList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ object WebBook {
                 }
             }
         }.getOrElse { throwable ->
+            if (throwable is CancellationException) throw throwable
             if (!checkJs.isNullOrBlank()) {
                 val errResponse = analyzeUrl.getErrStrResponse(throwable)
                 try {
@@ -154,6 +156,7 @@ object WebBook {
                 }
             }
         }.getOrElse { throwable ->
+            if (throwable is CancellationException) throw throwable
             if (!checkJs.isNullOrBlank()) {
                 val errResponse = analyzeUrl.getErrStrResponse(throwable)
                 try {
@@ -230,6 +233,7 @@ object WebBook {
                     }
                 }
             }.getOrElse { throwable ->
+                if (throwable is CancellationException) throw throwable
                 if (!checkJs.isNullOrBlank()) {
                     val errResponse = analyzeUrl.getErrStrResponse(throwable)
                     try {
@@ -340,6 +344,7 @@ object WebBook {
                         }
                     }
                 }.getOrElse { throwable ->
+                    if (throwable is CancellationException) throw throwable
                     if (!checkJs.isNullOrBlank()) {
                         val errResponse = analyzeUrl.getErrStrResponse(throwable)
                         try {
@@ -448,6 +453,7 @@ object WebBook {
                     }
                 }
             }.getOrElse { throwable ->
+                if (throwable is CancellationException) throw throwable
                 if (!checkJs.isNullOrBlank()) {
                     val errResponse = analyzeUrl.getErrStrResponse(throwable)
                     try {

@@ -188,24 +188,30 @@ public class AndroidZipFile implements ZipConstants {
      * @throws ZipException if the central directory is malformed
      */
     private void readEntries() throws ZipException, IOException {
-        /* Search for the End Of Central Directory.  When a zip comment is
-         * present the directory may start earlier.
-         * FIXME: This searches the whole file in a very slow manner if the
-         * file isn't a zip file.
-         */
-        //long pos = raf.length() - ENDHDR;
-        long pos = PfdHelper.length(pfd) - ENDHDR;
-        byte[] ebs = new byte[CENHDR];
-
-        do {
-            if (pos < 0)
-                throw new ZipException
-                        ("central directory not found, probably not a zip file: " + name);
-            //raf.seek(pos--);
-            seek(pfd, pos--);
+        // ZIP 规范规定 EOCD 注释最长 65535 字节，只需一次性读取文件尾至多 ENDHDR + 0xFFFF 字节倒扫。
+        long fileLen = PfdHelper.length(pfd);
+        if (fileLen < ENDHDR) {
+            throw new ZipException
+                    ("central directory not found, probably not a zip file: " + name);
         }
-        //while (readLeInt(raf, ebs) != ENDSIG);
-        while (readLeInt(pfd, ebs) != ENDSIG);
+        long searchStart = Math.max(0L, fileLen - ENDHDR - 0xFFFFL);
+        int tailLen = (int) (fileLen - searchStart);
+        byte[] tail = new byte[tailLen];
+        seek(pfd, searchStart);
+        PfdHelper.readFully(pfd, tail, 0, tailLen);
+        int found = -1;
+        for (int i = tailLen - ENDHDR; i >= 0; i--) {
+            if (readLeInt(tail, i) == ENDSIG) {
+                found = i;
+                break;
+            }
+        }
+        if (found < 0) {
+            throw new ZipException
+                    ("central directory not found, probably not a zip file: " + name);
+        }
+        byte[] ebs = new byte[CENHDR];
+        seek(pfd, searchStart + found + 4);
 
         if (PfdHelper.skipBytes(pfd, ENDTOT - ENDNRD) != ENDTOT - ENDNRD)
             throw new EOFException(name);

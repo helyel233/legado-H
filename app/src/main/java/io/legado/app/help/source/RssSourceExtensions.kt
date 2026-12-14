@@ -6,6 +6,7 @@ import io.legado.app.utils.ACache
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.NetworkUtils
 import com.script.rhino.runScriptWithContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,10 +48,16 @@ suspend fun RssSource.sortUrls(): List<Pair<String, String>> {
                     str = aCache.getAsString(sortUrlsKey)
                     if (str.isNullOrBlank()) {
                         val jsStr = sortUrl?.extractJsFromRule().orEmpty()
-                        str = runScriptWithContext {
-                            evalJS(jsStr).toString()
+                        val evaluated = runScriptWithContext {
+                            evalJS(jsStr)?.toString()?.trim().orEmpty()
                         }
-                        aCache.put(sortUrlsKey, str)
+                        val isValid = evaluated.isNotBlank() &&
+                            !evaluated.equals("null", ignoreCase = true) &&
+                            !evaluated.equals("undefined", ignoreCase = true)
+                        str = if (isValid) evaluated else ""
+                        if (isValid) {
+                            aCache.put(sortUrlsKey, evaluated)
+                        }
                     }
                 }
                 str?.split("(&&|\n)+".toRegex())?.forEach { sort ->
@@ -65,6 +72,7 @@ suspend fun RssSource.sortUrls(): List<Pair<String, String>> {
                     add(Pair("", sourceUrl))
                 }
             }.onFailure {
+                if (it is CancellationException) throw it
                 // 旧写法完全静默：JS 执行失败/规则畸形时用户看到「分类全丢但当成默认分类」
                 AppLog.put("获取订阅分类失败\n${it.localizedMessage}", it)
             }

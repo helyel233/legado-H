@@ -15,6 +15,7 @@ import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.isJsonArray
 import io.legado.app.utils.printOnDebug
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong
  * 采用md5作为key可以在分类修改后自动重新计算,不需要手动刷新
  */
 
-private val mutexMap by lazy { hashMapOf<String, Mutex>() }
+private val mutexMap by lazy { ConcurrentHashMap<String, Mutex>() }
 private val exploreKindsMap by lazy { ConcurrentHashMap<String, List<ExploreKind>>() }
 private val exploreKindsVersions by lazy { ConcurrentHashMap<String, AtomicLong>() }
 private val exploreKindsKeysBySource by lazy { ConcurrentHashMap<String, MutableSet<String>>() }
@@ -100,12 +101,13 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
     if (exploreUrl.isNullOrBlank()) {
         return emptyList()
     }
-    val mutex = mutexMap[bookSourceUrl] ?: Mutex().apply { mutexMap[bookSourceUrl] = this }
+    val mutex = mutexMap.computeIfAbsent(bookSourceUrl) { Mutex() }
     mutex.withLock {
         val lockedKey = getExploreKindsKey()
         exploreKindsMap[lockedKey]?.let { return it }
         trackExploreKindsKey(bookSourceUrl, lockedKey)
         val kinds = arrayListOf<ExploreKind>()
+        var failed = false
         withContext(Dispatchers.IO) {
             kotlin.runCatching {
                 val ruleStr = when {
@@ -168,13 +170,17 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
                     }
                 }
             }.onFailure {
+                if (it is CancellationException) throw it
+                failed = true
                 kinds.add(ExploreKind("ERROR:${it.localizedMessage}", it.stackTraceToString()))
                 it.printOnDebug()
             }
         }
-        val finalKey = getExploreKindsKey()
-        trackExploreKindsKey(bookSourceUrl, finalKey)
-        exploreKindsMap[finalKey] = kinds
+        if (!failed) {
+            val finalKey = getExploreKindsKey()
+            trackExploreKindsKey(bookSourceUrl, finalKey)
+            exploreKindsMap[finalKey] = kinds
+        }
         return kinds
     }
 }
