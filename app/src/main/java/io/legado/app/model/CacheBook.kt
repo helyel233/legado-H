@@ -284,6 +284,10 @@ object CacheBook {
             onDownloadSet.remove(chapter.index)
             successDownloadSet.add(chapter.primaryStr())
             errorDownloadMap.remove(chapter.primaryStr())
+            if (ReadBook.book?.bookUrl == book.bookUrl) {
+                ReadBook.downloadedChapters.add(chapter.index)
+                ReadBook.downloadFailChapters.remove(chapter.index)
+            }
             coordinatorLease?.let {
                 CacheBodyWorkerRegistry.onChapterSuccess(it, chapter.index)
             }
@@ -431,15 +435,11 @@ object CacheBook {
                 LibraryCloudSync.tryActiveCloud(book, chapter)?.let { content ->
                     BookHelp.saveText(book, chapter, content)
                     onSuccess(chapter)
-                    ReadBook.downloadedChapters.add(chapter.index)
-                    ReadBook.downloadFailChapters.remove(chapter.index)
                     return content
                 }
                 val content = fetchChapterContent(chapter)
                 AppLog.put("chapter content fetched: ${book.name} #${chapter.index}, length=${content.length}")
                 onSuccess(chapter)
-                ReadBook.downloadedChapters.add(chapter.index)
-                ReadBook.downloadFailChapters.remove(chapter.index)
                 return content
             } catch (e: Exception) {
                 if (e is CancellationException) {
@@ -451,8 +451,6 @@ object CacheBook {
                 LibraryCloudSync.tryCloudFallback(book, chapter)?.let { content ->
                     BookHelp.saveText(book, chapter, content)
                     onSuccess(chapter)
-                    ReadBook.downloadedChapters.add(chapter.index)
-                    ReadBook.downloadFailChapters.remove(chapter.index)
                     return content
                 }
                 onError(chapter, e)
@@ -494,8 +492,6 @@ object CacheBook {
                     if (content != null) {
                         BookHelp.saveText(book, chapter, content)
                         onSuccess(chapter)
-                        ReadBook.downloadedChapters.add(chapter.index)
-                        ReadBook.downloadFailChapters.remove(chapter.index)
                         downloadFinish(chapter, content, resetPageOffset)
                     } else {
                         downloadFromSource(scope, chapter, semaphore, resetPageOffset)
@@ -536,8 +532,6 @@ object CacheBook {
             }.onSuccess { content ->
                 AppLog.put("chapter content fetched: ${book.name} #${chapter.index}, length=${content.length}")
                 onSuccess(chapter)
-                ReadBook.downloadedChapters.add(chapter.index)
-                ReadBook.downloadFailChapters.remove(chapter.index)
                 downloadFinish(chapter, content, resetPageOffset)
             }.onError {
                 AppLog.put("chapter content fetch failed: ${book.name} #${chapter.index}\n${it.localizedMessage}", it)
@@ -546,8 +540,6 @@ object CacheBook {
                 if (cloudContent != null) {
                     BookHelp.saveText(book, chapter, cloudContent)
                     onSuccess(chapter)
-                    ReadBook.downloadedChapters.add(chapter.index)
-                    ReadBook.downloadFailChapters.remove(chapter.index)
                     downloadFinish(chapter, cloudContent, resetPageOffset)
                 } else {
                     onError(chapter, sourceError)
