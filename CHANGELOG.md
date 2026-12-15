@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.10.10 版（2026-12-15）
+
+G3 性能优化 W2/W3：主题编译走签名缓存并随主题变更联动失效；主界面 Tab 保活上限 2、低内存回落 1。**仅优化 → patch + 1。**
+
+### 优化
+
+- **主题编译缓存（G3-W2）**：`ThemeTokenCompiler.compileFromContext` 复用 `ThemeUiSignatureCache` 签名缓存——新增纯 JVM `CompileCacheKey`（调色板签名 / 壁纸可用性 / 玻璃签名 / 日夜 / eInk / 密度）与 `AtomicLong` 代际防并发写脏；命中直接返回解析结果，未命中才读 `scopeOverrides`。`ThemeUiSignatureCache.invalidate()` 内联动 `ThemeTokenCompiler.invalidateCache()`，同时覆盖单键 SP 监听与 `PrefBatchTransaction` 批事务退出，不新增第二套 SP 监听器
+- **Tab 保活策略（G3-W3）**：新增纯 JVM `MainTabRetentionPolicy`——`offscreenPageLimit` 由固定 1 改为按 Tab 数取 `tabCount - 1` 并夹在 1..2，`onTrimMemory` 低内存时回落到 1；迁出 Tab 位置解析辅助逻辑（`MainActivity` 1849→1847，净 -2 行）
+
+### 测试与证据
+
+- 新增 `ThemeTokenCompilerTest` 缓存用例与 `MainTabRetentionPolicyTest`
+- `./gradlew :app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（`check_file_size` 1714 文件 / 58 基线 / 0 违规）
+- `./gradlew :app:testAppDebugUnitTest` → **422 个测试类、2764 例、0 失败、0 错误、0 跳过**
+- 工作台账 G3-W2 / G3-W3 已补入库提交号（`4886df3bd` / `e538e2d8e`）与复核证据，状态保持待评审
+
 ## 3.10.9 版（2026-12-14）
 
 凭据链路与运行时健壮性兜底批次：备份/存储失败不再清空凭证、缓存写入不再竞态、组件更新失败可见。**含行为变更（TLS 严格默认）→ patch + 1。**
