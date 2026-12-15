@@ -1,5 +1,28 @@
 # 更新日志
 
+## 3.10.11 版（2026-12-15）
+
+健壮性兜底修复第二批：云备份换机资产匹配、凭据链路加固、更新检查超时、空 cookie 与重定向边角。**仅修复 → patch + 1。**
+
+### 修复
+
+- **云备份资产匹配**：主包名没有设备后缀（`onlyLatestBackup` 的 `backup.zip`）时，换机后按「任意设备后缀」再匹配一次，字体/封面/主题等分层资源不再被静默跳过；同名 `backup.zip` 取最新、列表按时间倒序去重
+- **旧明文 AI key 清理**：迁移到 provider 后移除 `aiApiKey` 偏好，Backup 也不再导出该键
+- **Restore 回滚**：文件回滚后让进程单例重读磁盘（ThemeConfig / CoverHtmlTemplateConfig / ReadBookConfig）
+- **S3 容器**：显式空列表 `[]` 表示用户已删光，不再回退 legacy 容器
+- **S3 上传签名**：SHA-256 改流式 `HashingSink`，导出大书时不再把整个 body 读进内存
+- **更新检查超时**：`runCatching` 移到 `withTimeoutOrNull` 外层（原先超时被吞、提示变成英文异常文案）；检查超时 8s→15s、GitHub 查新 15s→20s
+- **Cookie 回归**：WebView 拿不到 cookie（null/空白）时不覆盖 OkHttp 持久 cookie，也不清掉已存登录态
+- **探索分类缓存键**：RSS 源的探索种类 key 纳入源变量 / 登录信息 / 线路，与 `BookSource.getExploreKindsKey` 同口径
+- **重定向章节链接**：`BookChapterList` / `BookInfo` 以实际 URL（redirectUrl）为基准更新 tocUrl 与章节链接
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（`check_file_size` 1715 文件 / 58 基线 / 0 违规）
+- `:app:testAppDebugUnitTest` → **426 个测试类、2778 例、0 失败、0 错误、0 跳过**
+- 新增 `AppUpdateTimeoutTest`；工作台账新增 G2-RISK2 并记录两个提交（`ca2ce52e9` / `c688b6376`）
+
 ## 3.10.10 版（2026-12-15）
 
 G3 性能优化 W2/W3：主题编译走签名缓存并随主题变更联动失效；主界面 Tab 保活上限 2、低内存回落 1。**仅优化 → patch + 1。**
