@@ -336,6 +336,39 @@ class ThemeTokenCompilerTest {
         }
     }
 
+    @Test
+    fun compileCache_hitsInvalidatesAndRejectsStaleGenerationWrite() {
+        ThemeTokenCompiler.invalidateCache()
+        val key = ThemeTokenCompiler.CompileCacheKey(
+            paletteSignature = "p-cache",
+            hasUsableWallpaper = true,
+            glassSignature = "glass|68",
+            isNight = false,
+            isEInk = false,
+            density = 3f
+        )
+        val env = AppearanceEnv(isNight = false, isEInk = false, hasUsableWallpaper = true, hardwareBlurSupported = true)
+        var computeCount = 0
+        val first = ThemeTokenCompiler.getOrCompileCached(key) {
+            computeCount += 1
+            compileSample(env, accentArgb = 0xFF1E88E5.toInt(), glassMode = GlassMaterialPreset.GLASS)
+        }
+        val second = ThemeTokenCompiler.getOrCompileCached(key) {
+            computeCount += 1
+            compileSample(env, accentArgb = 0xFFE53935.toInt(), glassMode = GlassMaterialPreset.SOLID)
+        }
+        assertEquals(1, computeCount)
+        assertEquals(first, second)
+
+        val staleGen = ThemeTokenCompiler.currentCacheGeneration()
+        ThemeTokenCompiler.invalidateCache()
+        assertNull(ThemeTokenCompiler.getCached(key))
+
+        val staleTokens = compileSample(env, accentArgb = 0xFF000000.toInt(), glassMode = GlassMaterialPreset.SOLID)
+        ThemeTokenCompiler.putCached(key, staleGen, staleTokens)
+        assertNull(ThemeTokenCompiler.getCached(key))
+    }
+
     private fun compileSample(
         env: AppearanceEnv,
         accentArgb: Int,

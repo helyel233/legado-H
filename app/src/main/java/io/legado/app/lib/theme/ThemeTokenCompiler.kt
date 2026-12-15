@@ -23,6 +23,7 @@ import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.getPrefString
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 运行时主题 Token 编译器。
@@ -40,6 +41,52 @@ object ThemeTokenCompiler {
     private const val ARGB_EINK_SECONDARY = 0xFF444444.toInt()
 
     private val VALID_MATERIAL_MODES = GlassMaterialPreset.modes
+
+    internal data class CompileCacheKey(
+        val paletteSignature: String,
+        val hasUsableWallpaper: Boolean,
+        val glassSignature: String,
+        val isNight: Boolean,
+        val isEInk: Boolean,
+        val density: Float
+    )
+
+    private val cacheLock = Any()
+    private val cacheGeneration = AtomicLong(0L)
+
+    @Volatile
+    private var cachedEntry: Pair<CompileCacheKey, ResolvedThemeTokens>? = null
+
+    fun invalidateCache() {
+        synchronized(cacheLock) {
+            cacheGeneration.incrementAndGet()
+            cachedEntry = null
+        }
+    }
+
+    internal fun getCached(key: CompileCacheKey): ResolvedThemeTokens? =
+        cachedEntry?.takeIf { it.first == key }?.second
+
+    internal fun currentCacheGeneration(): Long = cacheGeneration.get()
+
+    internal fun putCached(key: CompileCacheKey, generation: Long, tokens: ResolvedThemeTokens) {
+        synchronized(cacheLock) {
+            if (cacheGeneration.get() == generation) {
+                cachedEntry = key to tokens
+            }
+        }
+    }
+
+    internal inline fun getOrCompileCached(
+        key: CompileCacheKey,
+        compute: () -> ResolvedThemeTokens
+    ): ResolvedThemeTokens {
+        getCached(key)?.let { return it }
+        val gen = currentCacheGeneration()
+        val computed = compute()
+        putCached(key, gen, computed)
+        return computed
+    }
 
     fun compileRaw(
         env: AppearanceEnv,
@@ -267,75 +314,88 @@ object ThemeTokenCompiler {
         hasUsableWallpaper: Boolean? = null,
         glassSignature: String? = null
     ): ResolvedThemeTokens = UiPerfMetrics.trace(UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE) {
+        ensureThemeUiSignatureListeners(context)
         val resolvedPalette = palette ?: context.themeUiPaletteCached()
         val resolvedHasUsableWallpaper = hasUsableWallpaper ?: ThemeConfig.hasUsableBgImage(context)
         val resolvedGlassSignature = glassSignature ?: ExploreGlassBackdrop.configSignature(context)
-        val env = AppearanceEnv(
-            isNight = AppConfig.isNightTheme,
-            isEInk = AppConfig.isEInkMode,
-            hasUsableWallpaper = resolvedHasUsableWallpaper,
-            hardwareBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        )
-        val storedMode = context.getPrefString(PreferKey.exploreGlassEffectMode, "").orEmpty()
-        val legacyEnabled = context.getPrefBoolean(PreferKey.exploreGlassEnabled, true)
-        val mode = resolveExploreGlassMode(storedMode, legacyEnabled)
-        val frostedLevel = context.getPrefInt(PreferKey.frostedGlassLevel, AppConfig.frostedGlassLevel)
-        val liquidLevel = context.getPrefInt(PreferKey.liquidGlassLevel, AppConfig.liquidGlassLevel)
-        val level = GlassMaterialPreset.levelFor(mode, frostedLevel, liquidLevel).coerceIn(0, 100)
-        val strokeRaw = context.getPrefString(PreferKey.glassStrokeColor, "").orEmpty()
-        val strokeColor = resolveGlassStrokeColor(strokeRaw)
-
+        val isNight = AppConfig.isNightTheme
+        val isEInk = AppConfig.isEInkMode
         val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
-        val panelRadiusPx = UiCorner.panelRadius(context)
-        val actionRadiusPx = UiCorner.actionRadius(context)
-        val densityScale = context.getPrefString(PreferKey.uiDensityScale, "1.0")
-            ?.toFloatOrNull()
-            ?.coerceIn(0.8f, 1.3f) ?: 1f
-        val useLegacyTokenPipeline = context.getPrefBoolean(PreferKey.useLegacyTokenPipeline, false)
-        val shadowDp = context.getPrefInt(ThemeRuntimeKeys.themeCardShadow(env.isNight), 0)
-            .coerceIn(0, 24)
-        val blurDp = context.getPrefInt(ThemeRuntimeKeys.themeCardBackgroundBlur(env.isNight), 0)
-            .coerceIn(0, 250) / 10f
-        val rawScopes = if (useLegacyTokenPipeline) emptyMap() else readScopeOverridesFromPrefs(context)
-
-        val bottomBar = if (resolvedPalette.hasCustomCardColor || resolvedPalette.hasCustomMutedColor) {
-            resolvedPalette.mutedColor
-        } else {
-            context.bottomBackground
-        }
-
-        compileRaw(
-            env = env,
-            primaryArgb = context.primaryColor,
-            accentArgb = context.accentColor,
-            backgroundArgb = context.backgroundColor,
-            bottomBarArgb = bottomBar,
-            cardArgb = resolvedPalette.cardColor,
-            mutedArgb = resolvedPalette.mutedColor,
-            dividerArgb = resolvedPalette.dividerColor,
-            borderArgb = UiCorner.panelBorderColor(context),
-            primaryTextArgb = context.primaryTextColor,
-            secondaryTextArgb = context.secondaryTextColor,
-            titleTextArgb = context.titleTextColor,
-            dangerArgb = ContextCompat.getColor(context, R.color.md_red_500),
-            panelRadiusDp = panelRadiusPx / density,
-            actionRadiusDp = actionRadiusPx / density,
-            panelRadiusPx = panelRadiusPx,
-            glassMode = mode,
-            glassLevel = level,
-            glassStrokeColorArgb = strokeColor,
-            glassSignature = resolvedGlassSignature,
+        val cacheKey = CompileCacheKey(
             paletteSignature = resolvedPalette.signature,
-            density = density,
-            densityScale = densityScale,
-            globalAlphaPercent = AppConfig.uiLayoutAlpha,
-            dialogAlphaPercent = AppConfig.dialogAlpha,
-            globalShadowDp = shadowDp,
-            globalBlurRadiusDp = blurDp,
-            borderAlphaPercent = UiCorner.panelBorderAlpha(context),
-            rawScopeOverrides = rawScopes,
-            useLegacyTokenPipeline = useLegacyTokenPipeline
+            hasUsableWallpaper = resolvedHasUsableWallpaper,
+            glassSignature = resolvedGlassSignature,
+            isNight = isNight,
+            isEInk = isEInk,
+            density = density
         )
+        getOrCompileCached(cacheKey) {
+            val env = AppearanceEnv(
+                isNight = isNight,
+                isEInk = isEInk,
+                hasUsableWallpaper = resolvedHasUsableWallpaper,
+                hardwareBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            )
+            val storedMode = context.getPrefString(PreferKey.exploreGlassEffectMode, "").orEmpty()
+            val legacyEnabled = context.getPrefBoolean(PreferKey.exploreGlassEnabled, true)
+            val mode = resolveExploreGlassMode(storedMode, legacyEnabled)
+            val frostedLevel = context.getPrefInt(PreferKey.frostedGlassLevel, AppConfig.frostedGlassLevel)
+            val liquidLevel = context.getPrefInt(PreferKey.liquidGlassLevel, AppConfig.liquidGlassLevel)
+            val level = GlassMaterialPreset.levelFor(mode, frostedLevel, liquidLevel).coerceIn(0, 100)
+            val strokeRaw = context.getPrefString(PreferKey.glassStrokeColor, "").orEmpty()
+            val strokeColor = resolveGlassStrokeColor(strokeRaw)
+
+            val panelRadiusPx = UiCorner.panelRadius(context)
+            val actionRadiusPx = UiCorner.actionRadius(context)
+            val densityScale = context.getPrefString(PreferKey.uiDensityScale, "1.0")
+                ?.toFloatOrNull()
+                ?.coerceIn(0.8f, 1.3f) ?: 1f
+            val useLegacyTokenPipeline = context.getPrefBoolean(PreferKey.useLegacyTokenPipeline, false)
+            val shadowDp = context.getPrefInt(ThemeRuntimeKeys.themeCardShadow(env.isNight), 0)
+                .coerceIn(0, 24)
+            val blurDp = context.getPrefInt(ThemeRuntimeKeys.themeCardBackgroundBlur(env.isNight), 0)
+                .coerceIn(0, 250) / 10f
+            val rawScopes = if (useLegacyTokenPipeline) emptyMap() else readScopeOverridesFromPrefs(context)
+
+            val bottomBar = if (resolvedPalette.hasCustomCardColor || resolvedPalette.hasCustomMutedColor) {
+                resolvedPalette.mutedColor
+            } else {
+                context.bottomBackground
+            }
+
+            compileRaw(
+                env = env,
+                primaryArgb = context.primaryColor,
+                accentArgb = context.accentColor,
+                backgroundArgb = context.backgroundColor,
+                bottomBarArgb = bottomBar,
+                cardArgb = resolvedPalette.cardColor,
+                mutedArgb = resolvedPalette.mutedColor,
+                dividerArgb = resolvedPalette.dividerColor,
+                borderArgb = UiCorner.panelBorderColor(context),
+                primaryTextArgb = context.primaryTextColor,
+                secondaryTextArgb = context.secondaryTextColor,
+                titleTextArgb = context.titleTextColor,
+                dangerArgb = ContextCompat.getColor(context, R.color.md_red_500),
+                panelRadiusDp = panelRadiusPx / density,
+                actionRadiusDp = actionRadiusPx / density,
+                panelRadiusPx = panelRadiusPx,
+                glassMode = mode,
+                glassLevel = level,
+                glassStrokeColorArgb = strokeColor,
+                glassSignature = resolvedGlassSignature,
+                paletteSignature = resolvedPalette.signature,
+                density = density,
+                densityScale = densityScale,
+                globalAlphaPercent = AppConfig.uiLayoutAlpha,
+                dialogAlphaPercent = AppConfig.dialogAlpha,
+                globalShadowDp = shadowDp,
+                globalBlurRadiusDp = blurDp,
+                borderAlphaPercent = UiCorner.panelBorderAlpha(context),
+                rawScopeOverrides = rawScopes,
+                useLegacyTokenPipeline = useLegacyTokenPipeline
+            )
+        }
     }
 }
 

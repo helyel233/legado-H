@@ -203,6 +203,7 @@ private object ThemeUiSignatureCache {
         synchronized(this) {
             signature = null
             palette = null
+            ThemeTokenCompiler.invalidateCache()
         }
     }
 
@@ -226,6 +227,10 @@ fun Context.themeUiSignatureCached(): String {
             ThemeUiSignatureCache.store(it, night)
         }
     }
+}
+
+internal fun ensureThemeUiSignatureListeners(context: Context) {
+    ThemeUiSignatureCache.ensureListeners(context)
 }
 
 internal fun currentThemeUiBatchRevision(): Int = ThemeUiSignatureCache.batchRevision
