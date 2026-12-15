@@ -45,7 +45,7 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
     ): Coroutine<AppUpdate.UpdateInfo> {
         return Coroutine.async(scope) {
             checkNow()
-        }.timeout(10000)
+        }.timeout(20_000)
     }
 
     suspend fun checkNow(): AppUpdate.UpdateInfo {

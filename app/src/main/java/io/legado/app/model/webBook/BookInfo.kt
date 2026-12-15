@@ -155,8 +155,8 @@ object BookInfo {
         if (!book.isWebFile) {
             Debug.log(bookSource.bookSourceUrl, "┌获取目录链接")
             book.tocUrl = analyzeRule.getString(infoRule.tocUrl, isUrl = true)
-            if (book.tocUrl.isEmpty()) book.tocUrl = baseUrl
-            if (book.tocUrl == baseUrl) {
+            if (book.tocUrl.isEmpty()) book.tocUrl = redirectUrl
+            if (book.tocUrl == redirectUrl) {
                 book.tocHtml = body
             }
             Debug.log(bookSource.bookSourceUrl, "└${book.tocUrl}")

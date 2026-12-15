@@ -132,27 +132,38 @@ object AppUpdate {
         }
     }
 
+
+    /**
+     * runCatching 必须在 withTimeoutOrNull 外层：放在里面会把 TimeoutCancellationException
+     * 也吞成失败结果，withTimeoutOrNull 永远返回不了 null，超时提示变成英文异常文案。
+     */
+    internal suspend fun <T> runWithUpdateTimeout(
+        timeoutMs: Long,
+        timeoutMessage: String,
+        block: suspend () -> T
+    ): Result<T> = runCatching {
+        withTimeoutOrNull(timeoutMs) { block() } ?: throw NoStackTraceException(timeoutMessage)
+    }
+
     private object PreferredAppUpdate : AppUpdateInterface {
         override fun check(scope: CoroutineScope): Coroutine<UpdateInfo> {
             return Coroutine.async(scope) {
                 checkNow()
-            }.timeout(15000)
+            }.timeout(20_000)
         }
 
         private suspend fun checkNow(): UpdateInfo = coroutineScope {
+            // runCatching 必须在 withTimeoutOrNull 外层：放在里面会把 TimeoutCancellationException
+            // 也吞成失败结果，withTimeoutOrNull 永远返回不了 null，超时提示变成英文异常文案。
             val officialDeferred = async {
-                withTimeoutOrNull(8_000) {
-                    runCatching { checkOfficialNow() }
-                } ?: Result.failure(NoStackTraceException("正式版更新检查超时"))
+                runWithUpdateTimeout(15_000, "正式版更新检查超时") { checkOfficialNow() }
             }
             if (!AppUpdateConfig.internalBetaConfigured) {
                 return@coroutineScope officialDeferred.await().getOrThrow()
             }
 
             val internalBetaDeferred = async {
-                withTimeoutOrNull(8_000) {
-                    runCatching { AppUpdateInternal.checkNow() }
-                } ?: Result.failure(NoStackTraceException("内测版更新检查超时"))
+                runWithUpdateTimeout(15_000, "内测版更新检查超时") { AppUpdateInternal.checkNow() }
             }
 
             val internalBetaResult = internalBetaDeferred.await()

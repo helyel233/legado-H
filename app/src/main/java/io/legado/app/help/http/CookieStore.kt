@@ -24,6 +24,8 @@ object CookieStore : CookieManagerInterface {
      *保存cookie到数据库，会自动识别url的二级域名
      */
     override fun setCookie(url: String, cookie: String?) {
+        // 空值不是「删除 cookie」的信号：有的调用方拿不到 cookie 时会传 null，不能借此清掉已存的登录态
+        if (cookie.isNullOrBlank()) return
         try {
             val domain = NetworkUtils.getSubDomain(url)
             CacheManager.putMemory("${domain}_cookie", cookie ?: "")

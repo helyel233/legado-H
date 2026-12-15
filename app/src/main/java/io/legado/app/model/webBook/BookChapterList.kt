@@ -163,7 +163,7 @@ object BookChapterList {
                             break
                         }
                         chapterData = analyzeChapterList(
-                            book, nextUrl, nextUrl,
+                            book, nextUrl, res?.url ?: nextUrl,
                             nextBody, tocRule, listRule, bookSource,
                             isFromBookInfo = isFromBookInfo
                         )

@@ -249,8 +249,9 @@ object HttpCaptureHelper {
             return json
         }
         val replayTimeout = config.replayTimeoutMs.coerceIn(2_000L, 30_000L)
-        val replayResult = withTimeoutOrNull(replayTimeout) {
-            runCatching {
+        var replayTimedOut = false
+        val replayResult = runCatching {
+            withTimeoutOrNull(replayTimeout) {
                 val headers = buildReplayHeaders(item, config)
                 json.put("effectiveHeaders", JSONObject(headers.first))
                 json.put("headerSources", JSONObject(headers.second))
@@ -279,18 +280,19 @@ object HttpCaptureHelper {
                 emptyReason(response.code(), body, response.raw.header("Content-Type")).let {
                     if (it != null) json.put("emptyReason", it)
                 }
-            }
+            }.also { if (it == null) replayTimedOut = true }
         }
-        if (replayResult == null) {
+        if (replayTimedOut) {
             json.put("replayed", true)
             json.put("replayStatus", "timeout")
             json.put("emptyReason", "request_timeout")
         } else {
-            replayResult.onFailure {
+            replayResult.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 json.put("replayed", true)
                 json.put("replayStatus", "network_error")
                 json.put("emptyReason", "response_body_read_error")
-                json.put("error", it.localizedMessage ?: it.javaClass.simpleName)
+                json.put("error", e.localizedMessage ?: e.javaClass.simpleName)
             }
         }
         return json

@@ -217,7 +217,8 @@ class BackstageWebView(
         tag?.let {
             Coroutine.async(Coroutine.defaultScope, executeContext = IO) {
                 val cookie = CookieManager.getInstance().getCookie(url)
-                CookieStore.setCookie(it, cookie)
+                // WebView 仓里没有该站 cookie（null）不代表用户退出登录，不能拿空值覆盖 OkHttp 的持久 cookie
+                if (!cookie.isNullOrBlank()) CookieStore.setCookie(it, cookie)
             }
         }
     }

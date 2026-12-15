@@ -1,6 +1,7 @@
 package io.legado.app.help.source
 
 import io.legado.app.constant.AppLog
+import io.legado.app.help.CacheManager
 import io.legado.app.data.entities.RssSource
 import io.legado.app.utils.ACache
 import io.legado.app.utils.MD5Utils
@@ -33,7 +34,14 @@ fun String.extractJsFromRule(): String? {
 }
 
 private fun RssSource.getSortUrlsKey(): String {
-    return MD5Utils.md5Encode(sourceUrl + sortUrl)
+    // 与 BookSource.getExploreKindsKey 同口径：登录信息/源变量/线路变了，JS 生成的分类要重算
+    val sourceState = listOf(
+        MD5Utils.md5Encode16(getVariable()),
+        CacheManager.get("userInfo_$sourceUrl")?.let { MD5Utils.md5Encode16(it) }.orEmpty(),
+        get("hostIndex"),
+        get("host")
+    ).joinToString("|")
+    return MD5Utils.md5Encode(sourceUrl + sortUrl + sourceState)
 }
 
 suspend fun RssSource.sortUrls(): List<Pair<String, String>> {
