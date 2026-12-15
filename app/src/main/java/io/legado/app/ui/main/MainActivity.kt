@@ -162,6 +162,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
     private val fragmentMap = hashMapOf<Int, Fragment>()
     private var bottomMenuCount = MainBottomNavConfig.visibleItems().size
+    private var lowMemoryTabRetention = false
+    private var tabPagerReady = false
     private val EXIT_INTERVAL = 2000L
     private val realPositions = arrayOf(idHomepage, idBookshelf, idExplore, idRss, idReadRecord, idMy)
     private val adapter by lazy {
@@ -481,14 +483,16 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
     override fun onResume() {
         super.onResume()
+        if (lowMemoryTabRetention) {
+            lowMemoryTabRetention = false
+            if (tabPagerReady && binding.viewPagerMain.adapter != null) applyTabOffscreenPageLimit(false)
+        }
         if (pendingLocalNetworkRequest) {
             pendingLocalNetworkRequest = false
             // 这里本身就是前台，直接申请：此时 lifecycle 未必已派发 ON_RESUME
             LocalNetworkAccess.request(this, onGranted = { })
         }
-        if (clipboardImportEnabled) {
-            scheduleShibbolethImport(500L)
-        }
+        if (clipboardImportEnabled) scheduleShibbolethImport(500L)
         val themeChanged = refreshMainThemeBackground()
         val navChanged = refreshBottomNavigationConfig()
         if (!bottomBarController.liquidGlassReady) {
@@ -608,11 +612,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             ?.let { binding.viewPagerMain.setCurrentItem(it, smoothScroll) }
     }
 
-    private fun bookshelfPosition(): Int {
-        return realPositions.take(bottomMenuCount).indexOf(idBookshelf)
-            .takeIf { it >= 0 }
-            ?: 0
-    }
+    private fun bookshelfPosition(): Int =
+        MainTabRetentionPolicy.resolveBookshelfPosition(realPositions, bottomMenuCount, idBookshelf)
 
     override fun onNavigationItemReselected(item: MenuItem) {
         when (item.itemId) {
@@ -641,10 +642,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val initialPage = resolveHomePagePosition()
         pagePosition = initialPage
         (viewPagerMain.getChildAt(0) as? RecyclerView)?.setEdgeEffectColor(primaryColor)
-        // 只保留相邻页常驻：启动不再一次性实例化全部 Tab 的 Fragment（降内存与首帧耗时）。
-        // 非相邻 Tab 切换时按需重建，各 Fragment 的数据重载路径均已带脏检查。
-        viewPagerMain.offscreenPageLimit = 1
+        applyTabOffscreenPageLimit(lowMemoryTabRetention)
         viewPagerMain.adapter = adapter
+        tabPagerReady = true
         viewPagerMain.setCurrentItem(initialPage, false)
         viewPagerMain.registerOnPageChangeCallback(pageChangeCallback)
         bottomNavigationView.setOnNavigationItemSelectedListener(this@MainActivity)
@@ -1671,6 +1671,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val preservedPos = previousFragmentId?.let { newIds.indexOf(it) }?.takeIf { it >= 0 }
         pagePosition = (preservedPos ?: pagePosition).coerceIn(0, (bottomMenuCount - 1).coerceAtLeast(0))
         if (binding.viewPagerMain.adapter != null) {
+            applyTabOffscreenPageLimit(lowMemoryTabRetention)
             if (binding.viewPagerMain.currentItem != pagePosition) {
                 binding.viewPagerMain.setCurrentItem(pagePosition, false)
             }
@@ -1738,28 +1739,27 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         return true
     }
 
-    private fun resolveHomePagePosition(): Int {
-        val visiblePositions = realPositions.take(bottomMenuCount)
-        val fallback = bookshelfPosition()
-        val target = when (AppConfig.defaultHomePage) {
-            "homepage" -> visiblePositions.indexOf(idHomepage).takeIf { it >= 0 }
-            "explore" -> visiblePositions.indexOf(idExplore).takeIf { it >= 0 }
-                ?: visiblePositions.indexOf(resolveDiscoveryNavTarget()).takeIf { it >= 0 }
-            "rss" -> visiblePositions.indexOf(idRss).takeIf { it >= 0 }
-                ?: visiblePositions.indexOf(resolveDiscoveryNavTarget()).takeIf { it >= 0 }
-            "my" -> visiblePositions.indexOf(idMy).takeIf { it >= 0 }
-            else -> fallback
-        }
-        return target ?: fallback
+    private fun applyTabOffscreenPageLimit(lowMemory: Boolean) {
+        val target = MainTabRetentionPolicy.resolveOffscreenLimit(bottomMenuCount, lowMemory)
+        if (binding.viewPagerMain.offscreenPageLimit != target) binding.viewPagerMain.offscreenPageLimit = target
     }
 
-    private fun getFragmentId(position: Int): Int {
-        val id = realPositions[position]
-        if (id == idBookshelf) {
-            return if (AppConfig.bookGroupStyle == 1) idBookshelf2 else idBookshelf1
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!isDestroyed && MainTabRetentionPolicy.isLowMemoryTrimLevel(level)) {
+            lowMemoryTabRetention = true
+            if (tabPagerReady && binding.viewPagerMain.adapter != null) applyTabOffscreenPageLimit(true)
         }
-        return id
     }
+
+    private fun resolveHomePagePosition(): Int = MainTabRetentionPolicy.resolveHomePagePosition(
+        AppConfig.defaultHomePage, realPositions.take(bottomMenuCount), bookshelfPosition(),
+        resolveDiscoveryNavTarget(), idHomepage, idExplore, idRss, idMy
+    )
+
+    private fun getFragmentId(position: Int): Int = MainTabRetentionPolicy.resolveTabFragmentId(
+        realPositions[position], AppConfig.bookGroupStyle, idBookshelf, idBookshelf1, idBookshelf2
+    )
 
     private inner class PageChangeCallback : ViewPager2.OnPageChangeCallback() {
 
