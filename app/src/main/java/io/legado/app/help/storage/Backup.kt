@@ -209,6 +209,10 @@ object Backup {
     }
 
     fun autoBack(context: Context) {
+        if (!shouldBackup()) {
+            AppLog.put("自动备份跳过: 今日已备份")
+            return
+        }
         val appContext = context.applicationContext ?: context
         Coroutine.async(Coroutine.defaultScope) {
             if (shouldBackup()) {
@@ -225,8 +229,6 @@ object Backup {
                     mainSucceeded = backup(appContext, targetPath)
                 } else {
                     AppLog.put("自动备份跳过: 今日已备份")
-                    AppLog.put("Auto backup skipped: already backed up today")
-                    LogUtils.d(TAG, "auto backup skipped by interval")
                 }
             }
             if (mainSucceeded && AppConfig.backupAssetsSeparately) {

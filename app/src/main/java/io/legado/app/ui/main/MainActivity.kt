@@ -62,6 +62,7 @@ import io.legado.app.lib.theme.ResolvedScopeTokens
 import io.legado.app.lib.theme.ThemeTokenCompiler
 import io.legado.app.lib.theme.WindowSnapshotTransitionController
 import io.legado.app.help.storage.Backup
+import io.legado.app.help.storage.mainBackupSyncGate
 import io.legado.app.ui.widget.compose.ComposeTextInputDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.lib.theme.applyUiBodyTypefaceDeep
@@ -1514,9 +1515,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
      * 备份同步
      */
     private fun backupSync() {
-        if (!AppConfig.autoCheckNewBackup) {
-            return
-        }
+        if (!AppConfig.autoCheckNewBackup || !mainBackupSyncGate.tryAcquire()) return
         lifecycleScope.launch {
             val lastBackupFile =
                 withContext(IO) { AppCloudStorage.lastBackup().getOrNull() } ?: return@launch
@@ -1576,10 +1575,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         bottomBarController.cancelIndicatorAnimation()
         sidebarController.onDestroy()
         super.onDestroy()
-        Coroutine.async(Coroutine.defaultScope) {
-            BookHelp.clearInvalidCache()
+        if (isFinishing) {
+            Coroutine.async(Coroutine.defaultScope) { BookHelp.clearInvalidCache() }
+            Backup.autoBack(this)
         }
-        Backup.autoBack(this)
     }
 
     /**
