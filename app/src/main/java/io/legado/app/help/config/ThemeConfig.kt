@@ -339,7 +339,7 @@ object ThemeConfig {
         UiPerfMetrics.record(
             UiPerfMetrics.METRIC_BG_DECODE_IO,
             elapsedMs,
-            "blur=${spec.blurRadius}"
+            "blur=${spec.blurRadius}|${spec.widthPixels}x${spec.heightPixels}"
         )
         return entry
     }

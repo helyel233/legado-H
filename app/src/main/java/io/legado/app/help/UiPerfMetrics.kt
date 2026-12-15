@@ -174,6 +174,7 @@ object UiPerfMetrics {
     const val METRIC_SEARCH_OPEN = "search_open_ms"
     const val METRIC_CONFIG_OPEN = "config_open_ms"
     const val METRIC_THEME_TOKEN_COMPILE = "theme_token_compile_ms"
+    const val THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS = 2.0
 
     private const val TAG = "UiPerfMetrics"
     private val tracker = UiPerfTracker()
@@ -217,8 +218,12 @@ object UiPerfMetrics {
         if (start <= 0L) return
         recreateStartNanos = 0L
         val elapsedMs = (System.nanoTime() - start).coerceAtLeast(0L) / 1_000_000.0
-        tracker.markEnd("${METRIC_ACTIVITY_RECREATE}_$tag", METRIC_ACTIVITY_RECREATE, tag)
-            ?: record(METRIC_ACTIVITY_RECREATE, elapsedMs, tag)
+        val elapsedRecorded = tracker.markEnd("${METRIC_ACTIVITY_RECREATE}_$tag", METRIC_ACTIVITY_RECREATE, tag)
+        if (elapsedRecorded != null) {
+            logMetric(METRIC_ACTIVITY_RECREATE, elapsedRecorded, tag)
+        } else {
+            record(METRIC_ACTIVITY_RECREATE, elapsedMs, tag)
+        }
     }
 
     fun markStart(key: String) {
@@ -250,7 +255,18 @@ object UiPerfMetrics {
 
     fun dumpSummary(): String = tracker.dumpSummary()
 
+    internal fun perfOpenMetricNameFor(activitySimpleName: String): String? = when (activitySimpleName) {
+        "BookInfoActivity", "BookInfoComposeActivity" -> METRIC_BOOK_INFO_OPEN
+        "SearchActivity" -> METRIC_SEARCH_OPEN
+        "ConfigActivity" -> METRIC_CONFIG_OPEN
+        else -> null
+    }
+
+    internal fun shouldLogPerfMetric(metric: String, durationMs: Double): Boolean =
+        metric != METRIC_THEME_TOKEN_COMPILE || durationMs >= THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS
+
     private fun logMetric(metric: String, durationMs: Double, tag: String?) {
+        if (!shouldLogPerfMetric(metric, durationMs)) return
         val recordLog = runCatching { AppConfig.recordLog }.getOrDefault(false)
         if (!recordLog) return
         val msg = if (tag.isNullOrBlank()) {

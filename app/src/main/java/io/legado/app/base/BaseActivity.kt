@@ -53,7 +53,6 @@ import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.setNavigationBarColorAuto
 import io.legado.app.utils.setStatusBarColorAuto
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.windowSize
 
 abstract class BaseActivity<VB : ViewBinding>(
     val fullScreen: Boolean = true,
@@ -235,12 +234,8 @@ abstract class BaseActivity<VB : ViewBinding>(
         }
     }
 
-    internal fun resolvePerfOpenMetricName(): String? = when (javaClass.simpleName) {
-        "BookInfoActivity" -> UiPerfMetrics.METRIC_BOOK_INFO_OPEN
-        "SearchActivity" -> UiPerfMetrics.METRIC_SEARCH_OPEN
-        "ConfigActivity" -> UiPerfMetrics.METRIC_CONFIG_OPEN
-        else -> null
-    }
+    internal fun resolvePerfOpenMetricName(): String? =
+        UiPerfMetrics.perfOpenMetricNameFor(javaClass.simpleName)
 
     private fun attachPerfOpenFirstFrameHook(metric: String, startNanos: Long) {
         if (isFinishing) return
@@ -408,8 +403,7 @@ abstract class BaseActivity<VB : ViewBinding>(
             applyWindowBackgroundColor()
             return
         }
-        val metrics = windowManager.windowSize
-        val spec = ThemeConfig.resolveBgImageSpec(this, metrics)
+        val spec = ThemeConfig.resolveBgImageSpec(this, resources.displayMetrics)
         if (spec == null) {
             bgImageLoadJob?.cancel()
             bgImageLoadJob = null
@@ -441,7 +435,7 @@ abstract class BaseActivity<VB : ViewBinding>(
             try {
                 val drawable = ThemeConfig.loadBgDrawableAsync(this@BaseActivity, spec)
                 if (isFinishing || isDestroyed) return@launch
-                val currentSpec = ThemeConfig.resolveBgImageSpec(this@BaseActivity, windowManager.windowSize)
+                val currentSpec = ThemeConfig.resolveBgImageSpec(this@BaseActivity, resources.displayMetrics)
                 if (currentSpec?.cacheKey != spec.cacheKey) return@launch
                 if (drawable != null) {
                     ViewCompat.setBackgroundTintList(window.decorView, null)
