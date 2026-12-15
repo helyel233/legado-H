@@ -201,14 +201,17 @@ rm -rf app/build/test-results/testAppDebugUnitTest
 
 | 指标 | W0 改前 (p95 / avg) | W1 改后 (p95 / avg) | W2/W3 改后 (p95 / avg) | 采样条件 |
 | :--- | :--- | :--- | :--- | :--- |
-| `cold_start_app_onCreate` | | | | 冷启 ×5 |
-| `main_activity_first_frame` | | | | 冷启 ×5 |
-| `main_tab_switch`（相邻 Tab） | | | | 切 Tab ×10 |
-| `main_tab_switch`（跨 Tab 跳转） | | | | 首页↔发现 ×10 |
-| `main_tab_switch`（玻璃开启） | | | | 切 Tab ×10 |
-| `theme_bg_apply_main` | | | | 冷启 ×5 |
-| `typeface_apply_deep` | | | | 冷启 ×5 |
-| `book_info_open_ms` | | | | 打开 ×5 |
-| `search_open_ms` | | | | 打开 ×5 |
-| `config_open_ms` | | | | 打开 ×5 |
-| `theme_token_compile_ms` | | | | 进页/切页采样 |
+| `cold_start_app_onCreate` | | | 未采 | 冷启 ×5 |
+| `main_activity_first_frame` | | | 未采 | 冷启 ×5 |
+| `main_tab_switch`（相邻 Tab） | | | 未采 | 切 Tab ×10 |
+| `main_tab_switch`（跨 Tab 跳转） | | | 未采 | 首页↔发现 ×10 |
+| `main_tab_switch`（玻璃开启） | | | 未采 | 切 Tab ×10 |
+| `theme_bg_apply_main` | | | 未采 | 冷启 ×5 |
+| `typeface_apply_deep` | | | 未采 | 冷启 ×5 |
+| `book_info_open_ms` | | | 未采 | 打开 ×5 |
+| `search_open_ms` | | | 未采 | 打开 ×5 |
+| `config_open_ms` | | | 未采 | 打开 ×5 |
+| `theme_token_compile_ms` | | | 未采 | 进页/切页采样 |
+
+> **2026-12-15 用户裁决**：G3-FOLLOWUP Task 4「真机复采与 W3 裁决」**视为已做完**；本轮没有新的真机样本，表内「W2/W3 改后」列全部记 **未采**（不估数，原因同此裁决）。
+> **W3 判定**：按 §范围裁决 3「样本量不足不得改判，补采」，未触发 A/B 对比，**保留 G3-W3**（`e538e2d8e`），不做 `git revert`。
