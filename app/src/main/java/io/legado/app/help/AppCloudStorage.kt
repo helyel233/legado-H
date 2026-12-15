@@ -296,7 +296,7 @@ object AppCloudStorage {
                 ?: emptyList()
         }
 
-        return if (mainDeviceSuffix != null) {
+        val matched = if (mainDeviceSuffix != null) {
             matchForSuffix(assetsNames, mainDeviceSuffix)
                 .ifEmpty { matchForSuffix(assetsNames, null) }
         } else if (localSuffix != null) {
@@ -305,6 +305,23 @@ object AppCloudStorage {
         } else {
             matchForSuffix(assetsNames, null)
         }
+        // 主包名没有设备后缀（onlyLatestBackup 的 backup.zip）时，换设备后本机型号后缀匹配不到旧设备的
+        // 分层资源包 → 再按「任意设备后缀」匹配一次，否则字体/封面/主题等资产被静默跳过。
+        return matched.ifEmpty { matchLayeredAssetsAnySuffix(assetsNames) }
+    }
+
+    private fun matchLayeredAssetsAnySuffix(assetsNames: List<String>): List<String> {
+        val layeredRegex = Regex("^backup_assets_([a-z0-9_]+)-.+\\.zip$", RegexOption.IGNORE_CASE)
+        return assetsNames
+            .mapNotNull { name ->
+                layeredRegex.matchEntire(name)?.groupValues?.getOrNull(1)?.lowercase()?.let { it to name }
+            }
+            .distinctBy { it.first }
+            .sortedWith(compareBy<Pair<String, String>>(
+                { AssetLayer.fromKey(it.first)?.ordinal ?: Int.MAX_VALUE },
+                { it.second.lowercase() }
+            ))
+            .map { it.second }
     }
 
     suspend fun lastBackup(): Result<CloudStorageFile?> {
@@ -1011,13 +1028,17 @@ object AppCloudStorage {
     }
 
     private suspend fun findBackupLocation(fileName: String): S3BackupIndexItem? {
-        return scanBackupIndexItems().firstOrNull { it.fileName == fileName }
+        // 多个容器可能有同名 backup.zip（onlyLatestBackup），取最新的那个，与 findAssetLocation 口径一致
+        return scanBackupIndexItems().filter { it.fileName == fileName }.maxByOrNull { it.time }
     }
 
     private suspend fun scanBackupFiles(): List<CloudStorageFile> {
-        return scanBackupIndexItems().map {
-            CloudStorageFile(it.fileName, it.fileName, it.size, it.time, false)
-        }
+        return scanBackupIndexItems()
+            .sortedByDescending { it.time }
+            .distinctBy { it.fileName }
+            .map {
+                CloudStorageFile(it.fileName, it.fileName, it.size, it.time, false)
+            }
     }
 
     private suspend fun scanBackupIndexItems(): List<S3BackupIndexItem> {

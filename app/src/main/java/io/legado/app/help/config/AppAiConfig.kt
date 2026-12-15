@@ -1589,9 +1589,7 @@ object AppAiConfig {
             AiModelConfig(providerId = provider.id, modelId = modelId)
         }
         persistAiProviders(listOf(provider))
-        if (models.isNotEmpty()) {
-            persistAiModels(models)
-        }
+        if (models.isNotEmpty()) persistAiModels(models)
         appCtx.putPrefString(PreferKey.aiCurrentProviderId, provider.id)
         val legacyCurrentModel = appCtx.getPrefString(PreferKey.aiCurrentModel)?.trim().orEmpty()
         val currentModel = models.firstOrNull { it.modelId == legacyCurrentModel } ?: models.firstOrNull()
@@ -1601,6 +1599,8 @@ object AppAiConfig {
         } else {
             appCtx.putPrefString(PreferKey.aiCurrentModelId, currentModel.id)
         }
+        // 旧版明文 API key 已迁进 provider；删掉明文偏好，别让它继续留在默认 SP / 备份里
+        appCtx.removePref(PreferKey.aiApiKey)
     }
 
     private fun resolveAiProviderName(baseUrl: String): String {

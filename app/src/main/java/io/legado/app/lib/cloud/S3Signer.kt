@@ -3,6 +3,9 @@ package io.legado.app.lib.cloud
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okio.Buffer
+import okio.buffer
+import okio.HashingSink
+import okio.blackholeSink
 import java.io.File
 import java.io.FileInputStream
 import java.net.URLEncoder
@@ -65,9 +68,12 @@ object S3Signer {
     fun payloadHash(request: Request): String {
         val body = request.body ?: return sha256Hex(ByteArray(0))
         return runCatching {
-            val buffer = Buffer()
-            body.writeTo(buffer)
-            sha256Hex(buffer.readByteArray())
+            // 流式算 SHA-256：Uri 上传（ExportBookService 导出大书）走这里，不能把整个 body 读进内存
+            val hashingSink = HashingSink.sha256(blackholeSink())
+            val bufferedSink = hashingSink.buffer()
+            body.writeTo(bufferedSink)
+            bufferedSink.close()
+            hashingSink.hash.hex()
         }.getOrElse {
             "UNSIGNED-PAYLOAD"
         }

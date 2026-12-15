@@ -482,6 +482,8 @@ object Backup {
             if (BackupConfig.keyIsNotIgnore(key)) {
                 when (key) {
                     in SecurePrefs.migrateKeys -> Unit
+                    // 旧版明文 API key（已迁进 aiProviderList）；不随备份导出
+                    PreferKey.aiApiKey -> Unit
 
                     PreferKey.s3Containers -> {
                         // 未设备份密码时省略含 S3 密钥的容器配置，避免明文或空密码导出

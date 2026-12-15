@@ -27,11 +27,14 @@ object S3ContainerManager {
     private val lock = Any()
 
     fun containers(): List<S3Container> = synchronized(lock) {
-        val configured = GSON.fromJsonObject<List<S3Container>>(appCtx.getPrefString(PreferKey.s3Containers))
+        val raw = appCtx.getPrefString(PreferKey.s3Containers)
+        val configured = GSON.fromJsonObject<List<S3Container>>(raw)
             .getOrDefault(emptyList())
             .map { decryptLocalSecrets(it).normalized() }
             .filter { it.id.isNotBlank() }
         if (configured.isNotEmpty()) return@synchronized configured
+        // 只有从未写过 s3Containers 的旧版用户才回退 legacy；显式空列表 "[]" 表示用户已删光，不能复活
+        if (!raw.isNullOrBlank()) return@synchronized emptyList()
         legacyContainer()?.let { legacy ->
             saveContainersLocked(listOf(legacy))
             return@synchronized listOf(legacy)

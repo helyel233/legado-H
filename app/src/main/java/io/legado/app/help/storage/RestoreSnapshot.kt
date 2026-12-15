@@ -30,6 +30,13 @@ import java.util.UUID
  */
 internal object RestoreSnapshot {
 
+    /** Phase 1 把备份配置读进了进程单例；文件回滚后要让这些单例重读回滚后的磁盘文件。 */
+    fun reloadConfigsAfterRollback() {
+        runCatching { ThemeConfig.upConfig() }
+        runCatching { CoverHtmlTemplateConfig.reload() }
+        runCatching { ReadBookConfig.initConfigs(); ReadBookConfig.initShareConfig() }
+    }
+
     private const val SNAPSHOT_DIR_PREFIX = ".restore_snapshot-"
 
     class Snapshot internal constructor(

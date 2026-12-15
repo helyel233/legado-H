@@ -425,7 +425,7 @@ object Restore {
                     io.legado.app.help.config.pkg.UnifiedPackageRepository.invalidateCache()
                 } catch (e: Throwable) {
                     if (fileRollbackSafe) {
-                        snapshot.rollback(appCtx.getString(R.string.misc_restore_failed_2, e.localizedMessage))
+                        snapshot.rollback(appCtx.getString(R.string.misc_restore_failed_2, e.localizedMessage)); RestoreSnapshot.reloadConfigsAfterRollback()
                     } else {
                         AppLog.put("数据库已提交但后续恢复步骤失败，跳过文件回滚：${e.localizedMessage}", e)
                         if (e !is CancellationException) {

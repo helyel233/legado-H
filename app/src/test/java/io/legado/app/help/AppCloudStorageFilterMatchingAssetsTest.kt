@@ -104,6 +104,18 @@ class AppCloudStorageFilterMatchingAssetsTest {
     }
 
     @Test
+    fun noSuffixMainBackupMatchesLayeredAssetsFromOtherDevice() {
+        assertEquals(
+            listOf("backup_assets_fonts-PhoneB.zip", "backup_assets_ui-PhoneB.zip"),
+            AppCloudStorage.filterMatchingAssets(
+                assetsNames = listOf("backup_assets_ui-PhoneB.zip", "backup_assets_fonts-PhoneB.zip"),
+                mainBackupName = "backup.zip",
+                localAssetsFileName = localName
+            )
+        )
+    }
+
+    @Test
     fun nothingMatchesReturnsEmpty() {
         assertEquals(
             emptyList<String>(),
