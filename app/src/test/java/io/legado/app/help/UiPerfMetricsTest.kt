@@ -49,7 +49,8 @@ class UiPerfMetricsTest {
             UiPerfMetrics.METRIC_BOOK_INFO_OPEN,
             UiPerfMetrics.METRIC_SEARCH_OPEN,
             UiPerfMetrics.METRIC_CONFIG_OPEN,
-            UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE
+            UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE,
+            UiPerfMetrics.METRIC_TXT_TOC_PARSE
         )
         assertEquals(metrics.size, metrics.toSet().size)
         metrics.forEach { assertTrue(it.isNotBlank()) }
@@ -59,6 +60,11 @@ class UiPerfMetricsTest {
         val summary = UiPerfMetrics.snapshot(UiPerfMetrics.METRIC_THEME_TOKEN_COMPILE)
         assertNotNull(summary)
         assertTrue(summary!!.count >= 1L)
+
+        UiPerfMetrics.record(UiPerfMetrics.METRIC_TXT_TOC_PARSE, 12.5, "UTF-8|1024KB|42ch")
+        val tocSummary = UiPerfMetrics.snapshot(UiPerfMetrics.METRIC_TXT_TOC_PARSE)
+        assertNotNull(tocSummary)
+        assertEquals("UTF-8|1024KB|42ch", tocSummary!!.lastTag)
     }
 
     @Test

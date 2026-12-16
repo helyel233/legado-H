@@ -174,6 +174,7 @@ object UiPerfMetrics {
     const val METRIC_SEARCH_OPEN = "search_open_ms"
     const val METRIC_CONFIG_OPEN = "config_open_ms"
     const val METRIC_THEME_TOKEN_COMPILE = "theme_token_compile_ms"
+    const val METRIC_TXT_TOC_PARSE = "txt_toc_parse_ms"
     const val THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS = 2.0
 
     private const val TAG = "UiPerfMetrics"
