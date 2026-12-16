@@ -29,6 +29,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
@@ -225,6 +226,7 @@ import io.legado.app.utils.StartActivityContract
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.dismissDialogFragment
+import io.legado.app.utils.fullScreen
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.hexString
@@ -950,10 +952,26 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onWindowFocusChanged(hasFocus)
         upSystemUiVisibility()
         if (hasFocus) {
+            binding.readView.upStatusBar()
             binding.readMenu.upBrightnessState()
         } else if (!menuLayoutIsVisible) {
             ReadBook.cancelPreDownloadTask()
         }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            setupSystemBar()
+            syncMultiWindowSystemBars(isInMultiWindowMode)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        syncMultiWindowSystemBars(isInMultiWindowMode)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -968,10 +986,29 @@ class ReadBookActivity : BaseReadBookActivity(),
         lastReaderNightMode = readerNightMode
         upSystemUiVisibility()
         binding.readView.upStatusBar()
+        postUpStatusBar()
         if (epubCoreActive) {
             refreshEpubCoreAfterConfigurationChange()
         } else if (readerNightModeChanged) {
             binding.readView.refreshVisualStyle()
+        }
+    }
+
+    private fun syncMultiWindowSystemBars(isInMultiWindowMode: Boolean) {
+        if (!isInMultiWindowMode && fullScreen) {
+            fullScreen()
+        }
+        upSystemUiVisibility()
+        binding.readView.upStatusBar(isInMultiWindowMode)
+        postUpStatusBar()
+    }
+
+    private fun postUpStatusBar() {
+        // 厂商小窗展开动画结束前 WindowInsets 可能仍停留在小窗尺寸，下一帧再同步一次
+        binding.readView.post {
+            if (!isFinishing && !isDestroyed) {
+                binding.readView.upStatusBar()
+            }
         }
     }
 
@@ -1046,6 +1083,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
         }
         upSystemUiVisibility()
+        binding.readView.upStatusBar()
         registerReceiver(timeBatteryReceiver, timeBatteryReceiver.filter)
         binding.readView.upTime()
         updateEpubReaderChromeData()

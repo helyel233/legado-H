@@ -150,6 +150,33 @@ fun String.normalizeFileName(): String {
 }
 
 /**
+ * 文件名非法字符 → 全角同形字符（导出书籍时用）。
+ * `/`、`\` 会被当目录分隔符，其余字符在部分文件系统/SAF 上直接创建失败；
+ * 换全角既保留可读性，也不会像统一换成 `_` 那样让 A/B 与 A_B 撞名。
+ * 控制字符（换行、制表符等）替换为空格。
+ */
+private val fileNameCharMap: Map<Char, Char> = mapOf(
+    '/' to '／',
+    '\\' to '＼',
+    ':' to '：',
+    '*' to '＊',
+    '?' to '？',
+    '"' to '＂',
+    '<' to '＜',
+    '>' to '＞',
+    '|' to '｜',
+)
+
+fun String.toSafeFileName(): String = buildString(length) {
+    for (c in this@toSafeFileName) {
+        when {
+            c < ' ' -> append(' ')
+            else -> append(fileNameCharMap[c] ?: c)
+        }
+    }
+}
+
+/**
  * 将ip字符串转为InetAddress
  */
 fun String.parseIpsFromString(): List<InetAddress>? =

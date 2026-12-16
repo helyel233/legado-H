@@ -59,7 +59,6 @@ import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.widget.BatteryView
 import io.legado.app.utils.activity
 import io.legado.app.utils.applyNavigationBarPadding
-import io.legado.app.utils.applyStatusBarPadding
 import io.legado.app.utils.decodeBase64DataUrlBytes
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
@@ -67,6 +66,7 @@ import io.legado.app.utils.SvgUtils
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.setTextIfNotEqual
 import splitties.views.backgroundColor
+import splitties.views.topPadding
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.Date
@@ -93,6 +93,7 @@ class PageView(context: Context) : FrameLayout(context) {
     private var tvTimeBattery: BatteryView? = null
     private var tvTimeBatteryP: BatteryView? = null
     private var isMainView = false
+    private var lastWindowInsets: WindowInsetsCompat? = null
     /** Bumped when page-turn screenshot pixels may change (content / tip / lottie). */
     var snapRevision: Long = 1L
         private set
@@ -250,8 +251,12 @@ class PageView(context: Context) : FrameLayout(context) {
             // Avoid clipToOutline/SOFTWARE Lottie at inflate: every book pays this cost and
             // HarmonyOS mid-range devices can fail to draw the first frame (black screen).
             binding.advancedTitleOverlay.elevation = 0f
+            binding.vwRoot.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
+                lastWindowInsets = windowInsets
+                applyWindowInsets(windowInsets)
+                windowInsets
+            }
             upStyle()
-            binding.vwStatusBar.applyStatusBarPadding()
             binding.vwNavigationBar.applyNavigationBarPadding()
         }
     }
@@ -317,7 +322,6 @@ class PageView(context: Context) : FrameLayout(context) {
             vwBottomDivider.backgroundColor = tipDividerColor
             upStatusBar()
             upNavigationBar()
-            upPaddingDisplayCutouts()
             llHeader.setPadding(
                 it.headerPaddingLeft.dpToPx(),
                 it.headerPaddingTop.dpToPx(),
@@ -345,37 +349,67 @@ class PageView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * 显示状态栏时隐藏header
+     * 同步顶部系统栏占位与刘海屏避让。
+     *
+     * @param isInMultiWindow 显式指定多窗口状态；为 null 时从宿主 Activity 读取
      */
-    fun upStatusBar() = with(binding.vwStatusBar) {
-//        setPadding(paddingLeft, context.statusBarHeight, paddingRight, paddingBottom)
-        isGone = ReadBook.book?.isEpub == true ||
-            ReadBookConfig.hideStatusBar ||
-            readBookActivity?.isInMultiWindow == true
+    fun upStatusBar(isInMultiWindow: Boolean? = null) {
+        val multiWindow = isInMultiWindow ?: (readBookActivity?.isInMultiWindow == true)
+        val dispatchedInsets = lastWindowInsets
+        if (dispatchedInsets != null) {
+            applyWindowInsets(dispatchedInsets, multiWindow)
+        } else {
+            binding.vwStatusBar.isGone = ReadBook.book?.isEpub == true ||
+                ReadBookConfig.hideStatusBar || multiWindow
+            if (!ReadBookConfig.isNineBgImg && !AppConfig.paddingDisplayCutouts) {
+                binding.vwRoot.setPadding(0, 0, 0, 0)
+            }
+        }
+        if (binding.vwRoot.isAttachedToWindow) {
+            ViewCompat.requestApplyInsets(binding.vwRoot)
+        }
     }
 
     fun upNavigationBar() {
         binding.vwNavigationBar.isGone = ReadBook.book?.isEpub == true || ReadBookConfig.hideNavigationBar
     }
 
-    fun upPaddingDisplayCutouts() {
+    /**
+     * 在常显的 vwRoot 上统一消费顶部系统栏（含小窗 captionBar）与刘海屏安全区，
+     * 避免 vwStatusBar 隐藏后漏收 Insets 以及父子视图 Insets 分发时序竞态。
+     */
+    private fun applyWindowInsets(
+        windowInsets: WindowInsetsCompat,
+        isInMultiWindow: Boolean = readBookActivity?.isInMultiWindow == true,
+    ) {
+        val topSystemBarHeight = if (ReadBook.book?.isEpub == true) 0 else resolveTopSystemBarHeight(
+            hideStatusBar = ReadBookConfig.hideStatusBar,
+            isInMultiWindow = isInMultiWindow,
+            statusBarTop = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top,
+            statusBarTopIgnoringVisibility =
+                windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars()).top,
+            captionBarTop = windowInsets.getInsets(WindowInsetsCompat.Type.captionBar()).top,
+        )
+        val statusBarGone = topSystemBarHeight <= 0
+        val targetTopPadding = topSystemBarHeight.coerceAtLeast(0)
+        if (binding.vwStatusBar.paddingTop != targetTopPadding) {
+            binding.vwStatusBar.topPadding = targetTopPadding
+        }
+        if (binding.vwStatusBar.isGone != statusBarGone) {
+            binding.vwStatusBar.isGone = statusBarGone
+        }
         if (ReadBookConfig.isNineBgImg) {
-            ViewCompat.setOnApplyWindowInsetsListener(binding.vwRoot, null)
             return
         }
         if (AppConfig.paddingDisplayCutouts) {
-            binding.vwRoot.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
-                binding.vwRoot.setPadding(
-                    insets.left,
-                    if (binding.vwStatusBar.isGone) insets.top else 0,
-                    insets.right,
-                    insets.bottom
-                )
-                windowInsets
-            }
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            binding.vwRoot.setPadding(
+                cutout.left,
+                resolveCutoutTopPadding(cutout.top, topSystemBarHeight),
+                cutout.right,
+                cutout.bottom,
+            )
         } else {
-            ViewCompat.setOnApplyWindowInsetsListener(binding.vwRoot, null)
             binding.vwRoot.setPadding(0, 0, 0, 0)
         }
     }
@@ -1198,3 +1232,35 @@ class PageView(context: Context) : FrameLayout(context) {
         const val MAX_COMMITTED_TITLES = 6
     }
 }
+
+/**
+ * 计算阅读页顶部系统栏占位高度，统一处理全屏状态栏、悬浮小窗 captionBar 与恢复全屏过渡期。
+ */
+internal fun resolveTopSystemBarHeight(
+    hideStatusBar: Boolean,
+    isInMultiWindow: Boolean,
+    statusBarTop: Int,
+    statusBarTopIgnoringVisibility: Int,
+    captionBarTop: Int,
+): Int {
+    val caption = captionBarTop.coerceAtLeast(0)
+    if (hideStatusBar && !isInMultiWindow) {
+        return caption
+    }
+    val visibleTop = maxOf(statusBarTop.coerceAtLeast(0), caption)
+    if (visibleTop > 0) {
+        return visibleTop
+    }
+    if (!isInMultiWindow) {
+        return statusBarTopIgnoringVisibility.coerceAtLeast(0)
+    }
+    return 0
+}
+
+/**
+ * 扣除顶部系统栏已占位高度后，返回刘海屏仍需补充的顶部内边距。
+ */
+internal fun resolveCutoutTopPadding(
+    cutoutTop: Int,
+    topSystemBarHeight: Int,
+): Int = (cutoutTop.coerceAtLeast(0) - topSystemBarHeight.coerceAtLeast(0)).coerceAtLeast(0)

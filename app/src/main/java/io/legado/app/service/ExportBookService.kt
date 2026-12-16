@@ -43,6 +43,7 @@ import io.legado.app.utils.openOutputStream
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.readBytes
 import io.legado.app.utils.servicePendingIntent
+import io.legado.app.utils.toSafeFileName
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.writeFile
 import kotlinx.coroutines.Dispatchers.IO
@@ -69,6 +70,7 @@ import me.ag2s.epublib.util.ResourceUtil
 import splitties.init.appCtx
 import splitties.systemservices.notificationManager
 import java.nio.charset.Charset
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
@@ -235,6 +237,7 @@ class ExportBookService : BaseService() {
 
     private data class SrcData(
         val chapterTitle: String,
+        val chapterIndex: Int,
         val index: Int,
         val src: String
     )
@@ -252,6 +255,8 @@ class ExportBookService : BaseService() {
 
         val bookDoc = fileDoc.createFileIfNotExist(filename)
         val charset = Charset.forName(AppConfig.exportCharset)
+        // 图片目录与文件名同样来自书名/章节名，含非法字符时会多出层级或创建失败，统一换全角同形字符
+        val imageBookDir = "${book.name}_${book.author}".toSafeFileName().ifBlank { "book" }
         bookDoc.openOutputStream().getOrThrow().bufferedWriter(charset).use { bw ->
             getAllContents(book) { text, srcList ->
                 bw.write(text)
@@ -261,9 +266,10 @@ class ExportBookService : BaseService() {
                         fileDoc.createFileIfNotExist(
                             "${it.index}-${MD5Utils.md5Encode16(it.src)}.jpg",
                             subDirs = arrayOf(
-                                "${book.name}_${book.author}",
+                                imageBookDir,
                                 "images",
-                                it.chapterTitle
+                                // chapter.index 是 0 起的排序序号，目录前缀按人读的 1 起编号
+                                it.chapterTitle.toImageChapterDir(it.chapterIndex + 1)
                             )
                         ).writeFile(vFile)
                     }
@@ -337,7 +343,7 @@ class ExportBookService : BaseService() {
                     matcher.group(1)?.let {
                         if (AppPattern.isVirtualImageSrc(it)) return@let
                         val src = NetworkUtils.getAbsoluteURL(chapter.url, it)
-                        srcList.add(SrcData(chapter.title, index, src))
+                        srcList.add(SrcData(chapter.title, chapter.index, index, src))
                     }
                 }
             }
@@ -903,5 +909,20 @@ class ExportBookService : BaseService() {
             }
             return result
         }
+    }
+}
+
+/**
+ * TXT 导出图片的章节目录名：「章节序号_安全标题」。
+ * 标题来自书源，可能含非法字符、为空或重名，统一净化并加序号前缀保证唯一、排序一致。
+ *
+ * @param chapterNumber 从 1 开始的章节序号（`BookChapter.index` 是 0 起）
+ */
+private fun String.toImageChapterDir(chapterNumber: Int): String {
+    val title = toSafeFileName().trim()
+    return if (title.isEmpty()) {
+        "%05d".format(Locale.ROOT, chapterNumber)
+    } else {
+        "%05d_%s".format(Locale.ROOT, chapterNumber, title)
     }
 }

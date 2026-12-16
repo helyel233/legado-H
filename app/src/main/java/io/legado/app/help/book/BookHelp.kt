@@ -393,10 +393,10 @@ object BookHelp {
                 )
             }?.let {
                 if (!checkImage(it)) {
-                    // 如果部分图片失效，每次进入正文都会花很长时间再次获取图片数据
-                    // 所以无论如何都要将数据写入到文件里
-                    // throw NoStackTraceException("数据异常")
+                    // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
                     AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+                    // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
+                    if (book.isImage) return@let
                 }
                 writeImage(book, src, it)
             }

@@ -20,6 +20,21 @@
 | F7 | 中低 | 视频 MPD 临时文件 `file://` 地址被写进 `BookChapter.resourceUrl` 持久化 | `app/src/main/java/io/legado/app/model/VideoPlay.kt`（L408 等） | `0f52b157e` |
 | F8 | 低 | 删除主题不清理残留背景图 / 底栏图标文件 | `app/src/main/java/io/legado/app/help/config/ThemeConfig.kt` `delConfig`（L393） | `8d511ab8c` |
 
+## 修复状态（2026-12-16，dsh:lead）
+
+F1–F8 已按 Legado_Max 基准提交在 legado-H 工作区修复，待评审：
+
+- F1 `AnalyzeRule.kt`：新增 `getObjectItemResult`，`NativeObject` 与 `LinkedTreeMap` 统一按 `Mode.Js` / `Mode.Json` / 字面量分派（`getStringList` 与 `getString`）。
+- F2 `ImageUtils.kt`：新增 `isImageBytes` 文件头识别，data URL 已是图片时跳过解密，解密结果非图片而原字节是图片时回退；`ImageUtilsTest`。
+- F3 `BookInfoViewModel.kt`：`upBook` else 分支并行 `refreshBookInfoParallel(book)`（`canReName=false`，成功 `bookData.postValue` + 在架写库，失败静默）。
+- F4 `PageView.kt` / `ReadView.kt` / `ReadBookActivity.kt`：常显 `vwRoot` 统一监听 insets，新增 `resolveTopSystemBarHeight` / `resolveCutoutTopPadding`；`upStatusBar(isInMultiWindow)` 支持显式传值；`onMultiWindowModeChanged`（API 21+ 单参 + API 26+ 双参）、`onConfigurationChanged`、`onWindowFocusChanged`、`onResume` 同步占位并 `postUpStatusBar`；`PageViewTopInsetsTest`。
+- F5 `StringExtensions.kt` `toSafeFileName` + `BookExtensions.kt` 两个 `getExportFileName` 重载 + `ExportBookService.kt` 书名目录 / `toImageChapterDir(章节序号 1 起)`；`ExportFileNameTest`。
+- F6 `BookHelp.kt` `saveImage`：坏图仅漫画书（`book.isImage`）拒绝落盘，文本模式仍写盘。
+- F7 `VideoPlay.kt`：仅 `playUrl.isAbsUrl()` 时回写 `chapter.resourceUrl` 与 DB。
+- F8 `ThemeConfig.kt`：`delConfig` 与 `removePersistedConfig` 删除后调用 `deleteOrphanBgImage`（只清理受管 `bgImage`/`bgImageN` 目录拷贝及无引用的 URL 缓存）。H 的底栏图标是 `NavigationBarIconConfig` 独立包、主题配置无 `dayBottomBarId` 关联字段，Max 的「删主题连带删底栏图标目录」在 H 不适用；主题包内背景图随 `ThemePackageManager.deleteLocal` 递归删目录已清理。
+
+验证：`./gradlew :app:compileAppDebugKotlin --offline` 通过；`./gradlew :app:testAppDebugUnitTest --offline --tests ImageUtilsTest --tests ExportFileNameTest --tests PageViewTopInsetsTest` 通过。作者自测，按 Test Role Contract 仍为「待评审」，需独立评审/真机验证（F4 小窗、F7 MPD 播放、F8 删主题残留）。
+
 ---
 
 ## F1（高）对象型条目规则未按 mode 分派

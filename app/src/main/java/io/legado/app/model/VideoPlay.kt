@@ -46,6 +46,7 @@ import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.externalCache
+import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CoroutineScope
@@ -403,8 +404,9 @@ object VideoPlay : CoroutineScope by MainScope(){
                     is File -> danmakuFile = danmaku
                 }
                 val playUrl = analyzeUrl.url
-                // 解析出的真实地址写回章节，离线缓存与缓存判定都依赖它
-                if (chapter.resourceUrl != playUrl) {
+                // 解析出的真实地址写回章节，离线缓存与缓存判定都依赖它。
+                // mpd 文本时 playUrl 是刚落盘的本地临时文件，不是媒体地址，写进章节表会污染缓存判定
+                if (playUrl.isAbsUrl() && chapter.resourceUrl != playUrl) {
                     chapter.resourceUrl = playUrl
                     appDb.bookChapterDao.upResourceUrl(chapter.bookUrl, chapter.url, playUrl)
                 }

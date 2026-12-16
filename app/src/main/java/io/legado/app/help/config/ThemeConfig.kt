@@ -391,11 +391,13 @@ object ThemeConfig {
     }
 
     fun delConfig(index: Int) {
-        synchronized(configMutationLock) {
+        val removed = synchronized(configMutationLock) {
             val candidate = configList.toMutableList()
-            candidate.removeAt(index)
+            val removed = candidate.removeAt(index)
             commitConfigList(candidate)
+            removed
         }
+        deleteOrphanBgImage(removed)
     }
 
     fun addConfig(json: String): Boolean {
@@ -486,9 +488,43 @@ object ThemeConfig {
         if (candidate.size == configList.size) {
             false
         } else {
+            val removed = configList.filter { it !in candidate }
             commitConfigList(candidate)
+            removed.forEach { deleteOrphanBgImage(it) }
             true
         }
+    }
+
+    /**
+     * 删除主题后清理其专属背景图，避免主题删了图片还占空间。
+     * 只清理应用自管理的背景图目录（backgroundImage / backgroundImageNight）内的拷贝；
+     * 仍被其它主题引用、或正被当前阅读偏好（bgImage / bgImageN）引用的文件保留；
+     * URL 背景图按「无任何主题引用该 URL」清理其按 URL 名落盘的本地缓存。
+     */
+    private fun deleteOrphanBgImage(config: Config) {
+        val rawPath = config.backgroundImgPath ?: return
+        val prefKey = if (config.isNightTheme) PreferKey.bgImageN else PreferKey.bgImage
+        if (rawPath.startsWith("http", true)) {
+            if (configList.none { it.backgroundImgPath == rawPath } &&
+                appCtx.getPrefString(prefKey) != rawPath
+            ) {
+                FileUtils.delete(FileUtils.getPath(appCtx.externalFiles, prefKey, getUrlToFile(rawPath)))
+            }
+            return
+        }
+        val file = File(rawPath)
+        if (!file.isFile) return
+        val managedDirs = listOf(
+            appCtx.externalFiles.getFile(PreferKey.bgImage),
+            appCtx.externalFiles.getFile(PreferKey.bgImageN),
+        )
+        val inManagedDir = managedDirs.any {
+            file.absolutePath.startsWith(it.absolutePath + File.separator)
+        }
+        if (!inManagedDir) return
+        if (configList.any { it.backgroundImgPath == rawPath }) return
+        if (listOf(PreferKey.bgImage, PreferKey.bgImageN).any { appCtx.getPrefString(it) == rawPath }) return
+        FileUtils.delete(rawPath)
     }
 
     private fun commitConfigList(candidate: List<Config>) {

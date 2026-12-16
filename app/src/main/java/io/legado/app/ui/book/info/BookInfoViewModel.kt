@@ -204,6 +204,8 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             if (book.tocUrl.isEmpty() && !book.isLocal) {
                 loadBookInfo(book, true, inBookshelf, viewModelScope, request)
             } else {
+                // tocUrl 已缓存：保留目录快路径，同时并行刷新 intro/封面/最后章节，避免简介停在 DB 快照
+                refreshBookInfoParallel(book)
                 val chapterList = appDb.bookChapterDao.getChapterList(book.bookUrl)
                 if (chapterList.isNotEmpty()) {
                     chapterListData.postValue(chapterList)
@@ -219,6 +221,25 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 context.toastOnUi(it.localizedMessage)
             }
         }
+    }
+
+    /**
+     * tocUrl 已有缓存时并行重拉 bookInfo（失败静默、不改书名、不触发目录加载）。
+     */
+    private fun refreshBookInfoParallel(book: Book) {
+        if (book.isLocal) return
+        val source = bookSource ?: return
+        WebBook.getBookInfo(viewModelScope, source, book, canReName = false)
+            .onSuccess(IO) {
+                bookData.postValue(it)
+                if (inBookshelf) {
+                    runCatching { it.save() }
+                        .onFailure { e -> AppLog.putDebug("refreshBookInfoParallel 写DB失败", e) }
+                }
+            }
+            .onError {
+                AppLog.putDebug("refreshBookInfoParallel 失败: ${it.localizedMessage}", it)
+            }
     }
 
     private fun upCoverByRule(book: Book) {
