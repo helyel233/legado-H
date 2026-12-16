@@ -3602,7 +3602,7 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="code_view">Code view</string>
     <string name="code_edit">Code edit</string>
 
-    <string name="incoming_source_groups">Incoming groups</string>
+    <string name="incoming_source_groups">Current groups</string>
     <string name="existing_source_groups">Existing groups</string>
     <string name="filter_or_input_group_hint">Enter new group or filter existing groups</string>
     <string name="no_matching_groups">No matching groups</string>

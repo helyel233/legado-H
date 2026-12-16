@@ -30,7 +30,6 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isJsonArray
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.isUri
-import io.legado.app.utils.splitNotBlank
 
 
 internal data class BookSourceImportConflict(
@@ -62,8 +61,19 @@ internal data class BookSourceImportOptions(
     val keepGroup: Boolean,
     val keepEnable: Boolean,
     val groupName: String?,
-    val addGroup: Boolean
+    val addGroup: Boolean,
+    val groupOverrides: Map<String, Boolean> = emptyMap()
 )
+
+internal fun isGroupEnabled(
+    group: String,
+    customGroups: Set<String>,
+    addGroup: Boolean,
+    groupOverrides: Map<String, Boolean>
+): Boolean {
+    groupOverrides[group]?.let { return it }
+    return customGroups.isEmpty() || addGroup || group in customGroups
+}
 
 internal fun prepareBookSourceForImport(
     importedSource: BookSource,
@@ -84,15 +94,21 @@ internal fun prepareBookSourceForImport(
         }
         source.customOrder = localSource.customOrder
     }
-    options.groupName?.trim()?.takeIf { it.isNotEmpty() }?.let { group ->
-        if (options.addGroup) {
-            val groups = linkedSetOf<String>()
-            source.bookSourceGroup?.splitNotBlank(AppPattern.splitGroupRegex)?.let(groups::addAll)
-            groups.addAll(splitTrimmedGroups(group))
-            source.bookSourceGroup = groups.joinToString(",")
-        } else {
-            source.bookSourceGroup = group
+    val baseGroups = splitTrimmedGroups(source.bookSourceGroup)
+    val customGroups = splitTrimmedGroups(options.groupName)
+    if (baseGroups.isNotEmpty() || customGroups.isNotEmpty()) {
+        val finalGroups = linkedSetOf<String>()
+        baseGroups.forEach { group ->
+            if (isGroupEnabled(group, customGroups, options.addGroup, options.groupOverrides)) {
+                finalGroups.add(group)
+            }
         }
+        customGroups.forEach { group ->
+            if (isGroupEnabled(group, customGroups, options.addGroup, options.groupOverrides)) {
+                finalGroups.add(group)
+            }
+        }
+        source.bookSourceGroup = finalGroups.joinToString(",").ifEmpty { null }
     }
     return source
 }
@@ -159,11 +175,6 @@ private fun isValidBookSource(source: BookSource): Boolean {
     return source.bookSourceName.isNotBlank() || hasAnyCoreRule(source)
 }
 
-internal data class IncomingGroupStat(
-    val name: String,
-    val count: Int
-)
-
 internal fun splitTrimmedGroups(groupText: String?): Set<String> {
     if (groupText.isNullOrBlank()) return emptySet()
     val groups = linkedSetOf<String>()
@@ -176,36 +187,68 @@ internal fun splitTrimmedGroups(groupText: String?): Set<String> {
     return groups
 }
 
-internal fun summarizeIncomingGroups(sources: List<BookSource>): List<IncomingGroupStat> {
-    val counts = mutableMapOf<String, Int>()
-    sources.forEach { source ->
-        splitTrimmedGroups(source.bookSourceGroup).forEach { group ->
-            counts[group] = (counts[group] ?: 0) + 1
+internal fun collectCurrentGroups(
+    sources: List<BookSource>,
+    localSources: List<BookSourcePart?>,
+    keepGroup: Boolean,
+    customGroup: String?
+): List<String> {
+    val groups = linkedSetOf<String>()
+    sources.forEachIndexed { index, source ->
+        val local = localSources.getOrNull(index)
+            ?.takeIf { it.bookSourceUrl == source.bookSourceUrl }
+        val sourceGroup = if (keepGroup && local != null) {
+            local.bookSourceGroup
+        } else {
+            source.bookSourceGroup
         }
+        groups.addAll(splitTrimmedGroups(sourceGroup))
     }
-    return counts.entries
-        .map { IncomingGroupStat(name = it.key, count = it.value) }
-        .sortedWith(compareByDescending<IncomingGroupStat> { it.count }.thenBy { it.name })
+    groups.addAll(splitTrimmedGroups(customGroup))
+    return groups.toList()
 }
 
-internal fun indicesForIncomingGroup(sources: List<BookSource>, group: String): List<Int> {
-    if (group.isBlank()) return emptyList()
-    return sources.indices.filter { index ->
-        group in splitTrimmedGroups(sources[index].bookSourceGroup)
+private val GROUP_SEPARATORS = charArrayOf(',', '，', ';', '；')
+
+// 已完整选中的分组不触发过滤，避免点选一个后其余分组消失
+internal fun extractGroupFilterKey(
+    groupInput: String,
+    existingGroups: Collection<String>
+): String {
+    val lastSep = groupInput.lastIndexOfAny(GROUP_SEPARATORS)
+    val trailing = if (lastSep >= 0) {
+        groupInput.substring(lastSep + 1).trim()
+    } else {
+        groupInput.trim()
     }
+    return if (trailing.isEmpty() || trailing in existingGroups) "" else trailing
 }
 
 internal fun mergeGroupInput(
     currentInput: String,
     clickedGroup: String,
-    appendMode: Boolean
+    existingGroups: Collection<String> = emptyList()
 ): String {
     val target = clickedGroup.trim()
     if (target.isEmpty()) return currentInput
-    if (!appendMode) return target
+    val lastSep = currentInput.lastIndexOfAny(GROUP_SEPARATORS)
+    val prefixPart = if (lastSep >= 0) currentInput.substring(0, lastSep) else ""
+    val trailing = if (lastSep >= 0) {
+        currentInput.substring(lastSep + 1).trim()
+    } else {
+        currentInput.trim()
+    }
     val groups = linkedSetOf<String>()
-    groups.addAll(splitTrimmedGroups(currentInput))
-    groups.add(target)
+    groups.addAll(splitTrimmedGroups(prefixPart))
+    val trailingIsFilter = trailing.isNotEmpty() &&
+        trailing !in existingGroups &&
+        target.contains(trailing, ignoreCase = true)
+    if (trailing.isNotEmpty() && !trailingIsFilter) {
+        groups.add(trailing)
+    }
+    if (!groups.remove(target)) {
+        groups.add(target)
+    }
     return groups.joinToString(",")
 }
 
@@ -217,6 +260,7 @@ internal fun filterValidBookSources(items: List<BookSource>): BookSourceFilterRe
 class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     var isAddGroup = false
     var groupName: String? = null
+    val groupOverrides = mutableMapOf<String, Boolean>()
     val errorLiveData = MutableLiveData<String>()
     val successLiveData = MutableLiveData<Int>()
     val skippedInvalidCountLiveData = MutableLiveData<Int>()
@@ -302,7 +346,8 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                 keepGroup = AppConfig.importKeepGroup,
                 keepEnable = AppConfig.importKeepEnable,
                 groupName = groupName,
-                addGroup = isAddGroup
+                addGroup = isAddGroup,
+                groupOverrides = groupOverrides.toMap()
             )
             val selectSource = arrayListOf<BookSource>()
             selectStatus.forEachIndexed { index, b ->
@@ -371,6 +416,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         selectStatus.clear()
         newSourceStatus.clear()
         updateSourceStatus.clear()
+        groupOverrides.clear()
         skippedInvalidCountLiveData.value = 0
         pendingConflictIndicesState.value = emptySet()
         conflictRefreshErrorsState.value = emptyMap()

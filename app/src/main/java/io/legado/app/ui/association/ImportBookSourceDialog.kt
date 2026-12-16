@@ -91,6 +91,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
             viewModel.groupName = result.getString(ImportSourceGroupPickerDialog.RESULT_GROUP)
             viewModel.isAddGroup =
                 result.getBoolean(ImportSourceGroupPickerDialog.RESULT_APPEND_MODE)
+            viewModel.groupOverrides.clear()
             editedSourceTrigger++
         }
     }
@@ -320,14 +321,6 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                     }
                 }
 
-                if (!customGroup.isNullOrBlank()) {
-                    Text(
-                        text = customGroup + if (addGroup) stringResource(R.string.custom_group_add_suffix) else "",
-                        color = style.secondaryText,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                }
 
                 if (conflictRefreshPending) {
                     Text(
@@ -380,8 +373,11 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                         val allSources = viewModel.allSources
                         val selectStatus = viewModel.selectStatus
                         val checkSources = viewModel.checkSources
-                        val incomingGroups = remember(uiTrigger, allSources.size) {
-                            summarizeIncomingGroups(allSources)
+                        val customGroupSet = remember(customGroup) {
+                            splitTrimmedGroups(customGroup)
+                        }
+                        val currentGroups = remember(uiTrigger, allSources.size, keepGroup, customGroup, conflictRefreshPending) {
+                            collectCurrentGroups(allSources, checkSources, keepGroup, customGroup)
                         }
 
                         val selectAllText = if (viewModel.isSelectAll) {
@@ -408,7 +404,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 .padding(vertical = 6.dp)
                         )
 
-                        if (incomingGroups.isNotEmpty()) {
+                        if (currentGroups.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.incoming_source_groups),
                                 color = style.secondaryText,
@@ -424,24 +420,21 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                incomingGroups.forEach { stat ->
-                                    val indices = remember(uiTrigger, allSources.size, stat.name) {
-                                        indicesForIncomingGroup(allSources, stat.name)
-                                    }
-                                    val allSelected = indices.isNotEmpty() &&
-                                        indices.all { selectStatus.getOrNull(it) == true }
+                                uiTrigger
+                                currentGroups.forEach { group ->
+                                    val enabled = isGroupEnabled(
+                                        group = group,
+                                        customGroups = customGroupSet,
+                                        addGroup = addGroup,
+                                        groupOverrides = viewModel.groupOverrides
+                                    )
                                     KeepOptionChip(
-                                        text = "${stat.name} (${stat.count})",
-                                        checked = allSelected,
+                                        text = group,
+                                        checked = enabled,
                                         palette = palette,
                                         cornerRadius = style.actionRadius
                                     ) {
-                                        val target = !allSelected
-                                        indices.forEach { idx ->
-                                            if (idx in selectStatus.indices) {
-                                                viewModel.selectStatus[idx] = target
-                                            }
-                                        }
+                                        viewModel.groupOverrides[group] = !enabled
                                         refreshTrigger++
                                     }
                                 }
@@ -569,18 +562,9 @@ class ImportSourceGroupPickerDialog : ComposeDialogFragment() {
                 val palette = style.toMiuixPalette()
                 var groupInput by rememberSaveable { mutableStateOf(initialGroup) }
                 var appendMode by rememberSaveable { mutableStateOf(initialAppendMode) }
-                val filterKey by remember(groupInput, appendMode) {
+                val filterKey by remember(groupInput, existingGroups) {
                     derivedStateOf {
-                        if (appendMode) {
-                            val lastSep = groupInput.lastIndexOfAny(charArrayOf(',', '，', ';', '；'))
-                            if (lastSep >= 0) {
-                                groupInput.substring(lastSep + 1).trim()
-                            } else {
-                                groupInput.trim()
-                            }
-                        } else {
-                            groupInput.trim()
-                        }
+                        extractGroupFilterKey(groupInput, existingGroups)
                     }
                 }
                 val filteredGroups by remember(existingGroups, filterKey) {
@@ -641,7 +625,7 @@ class ImportSourceGroupPickerDialog : ComposeDialogFragment() {
                                             palette = palette,
                                             cornerRadius = style.actionRadius
                                         ) {
-                                            groupInput = mergeGroupInput(groupInput, group, appendMode)
+                                            groupInput = mergeGroupInput(groupInput, group, existingGroups)
                                         }
                                     }
                                 }
@@ -674,7 +658,9 @@ class ImportSourceGroupPickerDialog : ComposeDialogFragment() {
                                     Bundle().apply {
                                         putString(
                                             RESULT_GROUP,
-                                            groupInput.trim().ifEmpty { null }
+                                            splitTrimmedGroups(groupInput)
+                                                .joinToString(",")
+                                                .ifEmpty { null }
                                         )
                                         putBoolean(RESULT_APPEND_MODE, appendMode)
                                     }
