@@ -219,7 +219,7 @@
 | 2026-12-15 | dsh:lead | G3-FOLLOWUP-W4 / G3-FOLLOWUP | 用户裁决 Task 4 视为已做完：§6「W2/W3 改后」填 `未采`、不估数，不触发 A/B，保留 G3-W3；G3-FOLLOWUP-W4 与 G3-FOLLOWUP 推完成 |
 | 2026-12-16 | antigravity:38804060 | TXT-TOC-W1..W3 | 新建并推进至待评审（生产代码落地：`UiPerfMetrics.METRIC_TXT_TOC_PARSE` + `TextFile.getChapterList` 探针、`TxtByteCounter.kt` 106L、`TextFile.kt` 首块单次解码/热路径计数/`skipFully` 修复；`:app:compileAppDebugKotlin --offline` PASS 4m25s；`TXT-TOC-W4` 登记待开始；Golden 基线快照、全部单测、拆 commit、真机对比采样与独立评审待 `dsh:lead` / 用户） |
 | 2026-12-16 | dsh:lead | TXT-TOC-W1..W3 | 三波复核入库（114e0711e W1+W3 / 55936ac4d W2 / a4e750720 skipFully 单独一笔）：全量 2783 例 0 失败、9 门禁全绿；缺 Task1 的 TextFileTocGoldenTest + 7 组 golden，W4 真机采样待用户 |
-| 2026-12-16 | dsh:lead | MAX-FIX-R1 | 新建并待评审：MAX-FIX-ALL 评审后续修正（2bf1b147c）；用户 2026-12-16 同意更新 file_size 基线，8dd4d2f4c 将 ThemeConfig 1411→1440、ReadBookActivity 6119→6157、PageView 1266 登记（+29/+38/+66），check_file_size 重新 PASS（1716 files / 59 baselined / 0 violations）；首轮全量 2802 例中新增的 2 例失败后修测试（1e7614486），2 个测试类 8 例复跑通过 |
+| 2026-12-16 | dsh:lead | MAX-FIX-R1 | 发版安全网复核：compileAppDebugKotlin RC=0；8 门禁全绿（check_file_size 1716 文件 / 59 基线 / 0 违规，含用户同意更新的 +29/+38/+66）；全量 :app:testAppDebugUnitTest 432 类 2802 例 0 失败 0 错误 0 跳过（修 2 个新单测后）；MAX-FIX-ALL 后续 2bf1b147c + 1e7614486 |
 
 ## 6. 机器校验
 
