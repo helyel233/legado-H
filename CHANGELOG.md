@@ -1,5 +1,26 @@
 # 更新日志
 
+## 3.10.14 版（2026-12-16）
+
+UI 大字号适配（W1–W3）：63 处固定高度 / 间距改为可随字体增高、布局巡检基线清零；书源导入分组改为可多选开关并修复筛选。**修复 + 优化 → patch + 1。**
+
+### 优化
+
+- **大字号适配**：朗读 / TTS / 目录 / 书情、搜索、配置列表、AI / 发现页等 63 处固定高度巡检项清零（30 处朗读目录相关 + 25 处其余 + 8 处 8dp 间距）：文本控件 `.height(N.dp)` 改 `.heightIn(min = N.dp)`，保留原最小高度；`ui_layout_baseline.json` 清零 `{}`
+- **8dp 间距**：8 处 `Spacer(8.dp)` 改 `AppLayoutTokens.CardGap`；`check_ui_layout_tokens` 的 `SPACER_8DP` 提示改为区分 `TextMetaSpacing`（3dp 主副标题）与 `CardGap`（8dp 卡片 / 区块），补第 7 例自测
+- **防撑爆**：朗读播放器 / 书籍详情 / 发现页 / 角色底栏 / 缓存页等多处内层 `fillMaxSize()` 改 `fillMaxWidth().heightIn(min = …)` / `height(IntrinsicSize.Min)`；`ReadAloudPlayerUi.PlayerControlDock` 外层固定 `height(126.dp)` 已登记为真机重点复查点
+
+### 修复
+
+- **书源导入分组**：导入对话框「当前分组」chips 改为逐个开关（`groupOverrides`），按开关保留 / 剔除分组（`isGroupEnabled`）；分组输入支持多分组切换（`mergeGroupInput`）与筛选词提取（`extractGroupFilterKey`），完整选中的分组不再触发过滤（修复点选一个分组后其余分组消失）；`collectCurrentGroups` 合并书源分组与自定义分组（保留 `keepGroup` 语义）
+- 新增 `ImportBookSourceViewModelTest` 5 例（多分组切换、筛选词、多个自定义分组、当前分组合并、开关过滤）
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（`check_file_size` 1716 文件 / 59 基线 / 0 违规；`check_ui_layout_tokens` 0 条待核查项，`test_check_ui_layout_tokens.py` 7/7）
+- `:app:testAppDebugUnitTest` → **432 个测试类、2808 例、0 失败、0 错误、0 跳过**
+
 ## 3.10.13 版（2026-12-16）
 
 修复注入 JS 绑定的原始类型被包成 NativeJavaObject，导致书源 `typeof result === 'string'` 判断失效、正文获取为空的问题。**仅修复 → patch + 1。**
