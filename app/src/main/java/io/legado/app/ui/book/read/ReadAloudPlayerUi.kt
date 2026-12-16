@@ -910,35 +910,29 @@ private fun MinimalHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .heightIn(min = 46.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        HeaderIconButton(
+            icon = R.drawable.ic_expand_more,
+            contentDescription = appCtx.getString(R.string.collapse),
+            colors = colors,
+            onClick = onClose
+        )
         Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
         ) {
-            HeaderIconButton(
-                icon = R.drawable.ic_expand_more,
-                contentDescription = appCtx.getString(R.string.collapse),
-                colors = colors,
-                onClick = onClose
-            )
-        }
-        Box(contentAlignment = Alignment.Center) {
             ModeSwitch(mode, multiRoleEnabled, colors, onModeChange)
         }
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HeaderIconButton(
-                icon = R.drawable.ic_settings,
-                contentDescription = appCtx.getString(R.string.setting),
-                colors = colors,
-                onClick = onOpenSettings
-            )
-        }
+        HeaderIconButton(
+            icon = R.drawable.ic_settings,
+            contentDescription = appCtx.getString(R.string.setting),
+            colors = colors,
+            onClick = onOpenSettings
+        )
     }
 }
 
@@ -952,7 +946,7 @@ private fun SceneFullscreenTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         HeaderIconButton(
@@ -1042,8 +1036,11 @@ private fun ModeSwitch(
     }
     Row(
         modifier = Modifier
-            .width(if (multiRoleEnabled) 188.dp else 132.dp)
-            .height(32.dp)
+            .widthIn(
+                min = if (multiRoleEnabled) 188.dp else 132.dp,
+                max = if (multiRoleEnabled) 248.dp else 188.dp
+            )
+            .heightIn(min = 32.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
             .clip(actionShape)
             .background(Color.White.copy(alpha = 0.13f))
             .padding(3.dp),
@@ -1084,6 +1081,7 @@ private fun ModeChip(
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -1092,7 +1090,8 @@ private fun ModeChip(
                 color = if (selected) colors.accentText else colors.secondaryText,
                 fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (fullscreenHint) {
                 Text(
@@ -2114,7 +2113,7 @@ private fun MinimalProgress(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(32.dp) // ui-token-ignore: 进度滑杆容器，纯滑动控件，非文本块
     ) {
         LegadoMiuixSlider(
             value = progress.coerceIn(0f, 1f),
@@ -2171,7 +2170,7 @@ private fun PlayerControlDock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(126.dp),
+            .heightIn(min = 126.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -2227,7 +2226,7 @@ private fun PlayerControlDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp),
+                .heightIn(min = 40.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             FeaturePill(
@@ -2472,7 +2471,7 @@ private fun ChapterSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp),
+                .heightIn(min = 40.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SheetActionButton(
@@ -2510,7 +2509,7 @@ private fun ChapterPreviewRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clickable(enabled = !chapter.volume, onClick = onClick),
         shape = shape,
         color = when {
@@ -2604,7 +2603,7 @@ private fun TimerSheet(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .heightIn(min = 38.dp)
                             .clickable { onTimerChange(minute) },
                         shape = actionShape,
                         color = if (selected) colors.accent else colors.panel
@@ -2684,7 +2683,7 @@ private fun EngineRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .heightIn(min = 42.dp)
             .clickable(onClick = onClick),
         shape = shape,
         color = if (engine.selected) colors.accent else colors.panel,
@@ -2756,7 +2755,7 @@ private fun CharactersSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(72.dp),
+                    .heightIn(min = 72.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -2780,7 +2779,7 @@ private fun CharactersSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .heightIn(min = 40.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
         ) {
             SheetActionButton(
                 text = "\u5b8c\u6574\u89d2\u8272\u9875",
@@ -2802,7 +2801,7 @@ private fun CharacterPreviewRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .heightIn(min = 44.dp),
         shape = shape,
         color = colors.panel,
         border = BorderStroke(1.dp, colors.panelBorder)

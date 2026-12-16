@@ -21,8 +21,8 @@ def run_gate(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def write_sample(root: Path, content: str) -> Path:
-    sample = root / UI_REL / "SampleScreen.kt"
+def write_sample(root: Path, content: str, rel_name: str = "SampleScreen.kt") -> Path:
+    sample = root / UI_REL / rel_name
     sample.parent.mkdir(parents=True, exist_ok=True)
     sample.write_text(content, encoding="utf-8")
     return sample
@@ -89,7 +89,31 @@ def main() -> int:
         assert "[FATAL]" not in res.stderr, res.stderr
         assert "[BASELINE-GATE]" in res.stdout and "新增回归 0 条" in res.stdout, res.stdout
 
-    print("[PASS] tools/test_check_ui_layout_tokens.py: all 6 cases passed.")
+        # 7. SPACER_8DP in /ui/config/ reports updated TextMetaSpacing/CardGap guidance and clears with CardGap.
+        write_sample(root, "")
+        write_sample(
+            root,
+            "val s = Spacer(modifier = Modifier.height(8.dp))\n",
+            rel_name="config/SampleConfigScreen.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 1, res.stdout + res.stderr
+        assert "[FATAL]" not in res.stderr, res.stderr
+        assert "[REPORT][SPACER_8DP]" in res.stdout, res.stdout
+        assert "AppLayoutTokens.TextMetaSpacing" in res.stdout, res.stdout
+        assert "AppLayoutTokens.CardGap" in res.stdout, res.stdout
+        assert "TitleToSummaryGap" not in res.stdout, res.stdout
+
+        write_sample(
+            root,
+            "val s = Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))\n",
+            rel_name="config/SampleConfigScreen.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 0, res.stdout + res.stderr
+        assert "发现 0 条待核查项" in res.stdout, res.stdout
+
+    print("[PASS] tools/test_check_ui_layout_tokens.py: all 7 cases passed.")
     return 0
 
 

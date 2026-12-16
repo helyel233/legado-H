@@ -1188,7 +1188,7 @@ private fun AiSessionDrawerItem(
         Box(
             modifier = Modifier
                 .width(3.dp)
-                .height(32.dp)
+                .height(32.dp) // ui-token-ignore: 会话选中指示竖条，纯装饰，非文本块
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (selected) style.colors.accent else Color.Transparent)
         )

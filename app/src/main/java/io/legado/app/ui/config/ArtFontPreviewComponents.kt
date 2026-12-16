@@ -221,7 +221,7 @@ fun ArtTypographyPreviewCard(
                     // 标准高度胶囊按钮压力测试（检查大行高艺术字是否裁切）
                     Box(
                         modifier = Modifier
-                            .height(30.dp)
+                            .heightIn(min = 30.dp)
                             .clip(RoundedCornerShape(50))
                             .background(previewAccent.copy(alpha = 0.14f))
                             .border(0.8.dp, previewAccent.copy(alpha = 0.4f), RoundedCornerShape(50))
@@ -253,7 +253,7 @@ fun ArtTypographyPreviewCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .background(previewBottomBg)
                     .padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -265,7 +265,7 @@ fun ArtTypographyPreviewCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(32.dp),
+                            .heightIn(min = 32.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

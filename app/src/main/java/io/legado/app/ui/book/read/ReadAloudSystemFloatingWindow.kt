@@ -1135,14 +1135,14 @@ private fun FloatingReaderTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(42.dp)
+                .heightIn(min = 42.dp)
                 .clip(actionShape)
                 .clickable(onClick = onChapterPicker)
                 .padding(horizontal = 10.dp),
@@ -1303,7 +1303,7 @@ private fun ColumnScope.FloatingChapterPicker(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
+                        .heightIn(min = 46.dp),
                     shape = actionShape,
                     color = if (chapter.current) colors.accent else colors.panel,
                     onClick = { if (!chapter.volume) onChapterSelect(chapter.index) }
@@ -1366,7 +1366,7 @@ private fun FloatingChapterStepButton(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(42.dp),
+        modifier = modifier.heightIn(min = 42.dp),
         shape = shape,
         color = colors.panel,
         onClick = onClick,

@@ -423,7 +423,7 @@ fun ReadMenuActionBar(
                 Box(
                     modifier = Modifier
                         .widthIn(max = sourceMaxWidth)
-                        .height(34.dp)
+                        .heightIn(min = 34.dp)
                         .clip(RoundedCornerShape(style.actionRadius))
                         .background(style.fieldSurface)
                         .onGloballyPositioned { coordinates ->

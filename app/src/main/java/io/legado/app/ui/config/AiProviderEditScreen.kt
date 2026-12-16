@@ -70,7 +70,7 @@ fun AppDialogTitleBar(title: String) {
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -115,7 +115,7 @@ fun AiProviderTabBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .heightIn(min = 34.dp)
                     .clip(tabShape)
                     .background(if (isSelected) style.surface else style.fieldSurface)
                     .clickable { onTabSelected(index) },

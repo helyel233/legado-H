@@ -1404,13 +1404,13 @@ private fun ReadAiPanelContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .then(
                                 if (fullscreen) Modifier else Modifier.pointerInteropFilter(
                                     onTouchEvent = onTopDrag

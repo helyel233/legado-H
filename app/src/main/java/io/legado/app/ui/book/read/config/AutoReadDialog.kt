@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -328,7 +329,7 @@ private fun AutoReadModeButton(
 ) {
     LegadoMiuixCard(
         modifier = modifier
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .clickable(onClick = onClick),
         color = if (selected) palette.accent.copy(alpha = 0.18f) else palette.surfaceVariant,
         contentColor = if (selected) palette.accent else palette.primaryText,
@@ -360,7 +361,7 @@ private fun AutoReadAction(
 ) {
     Column(
         modifier = modifier
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(actionRadius))
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 4.dp),

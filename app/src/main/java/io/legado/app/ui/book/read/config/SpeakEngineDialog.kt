@@ -631,7 +631,7 @@ private fun CompactEngineAction(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(34.dp).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, colors.stroke)
@@ -778,7 +778,7 @@ private fun InfoPill(text: String, colors: SpeakEngineColors) {
 
 @Composable
 private fun InlineEngineAction(text: String, color: Color, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.height(32.dp)) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 32.dp)) {
         Text(text, color = color, fontSize = 12.sp)
     }
 }
@@ -786,7 +786,7 @@ private fun InlineEngineAction(text: String, color: Color, onClick: () -> Unit) 
 @Composable
 private fun DetailEngineAction(text: String, color: Color, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.height(34.dp).clickable(onClick = onClick),
+        modifier = Modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = color.copy(alpha = 0.10f),
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, color.copy(alpha = 0.28f))
@@ -800,7 +800,7 @@ private fun DetailEngineAction(text: String, color: Color, onClick: () -> Unit) 
 @Composable
 private fun SmallEngineAction(text: String, onClick: () -> Unit, colors: SpeakEngineColors) {
     Surface(
-        modifier = Modifier.height(34.dp).clickable(onClick = onClick),
+        modifier = Modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, colors.stroke)

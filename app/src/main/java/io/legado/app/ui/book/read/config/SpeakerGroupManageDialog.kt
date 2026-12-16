@@ -1056,7 +1056,7 @@ private fun SpeakerActionButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(42.dp),
+        modifier = modifier.heightIn(min = 42.dp),
         color = colors.accent,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius())
     ) {
@@ -1077,7 +1077,7 @@ private fun SpeakerSubActionButton(
     val tint = if (danger) colors.danger else colors.text
     Surface(
         onClick = onClick,
-        modifier = modifier.height(42.dp),
+        modifier = modifier.heightIn(min = 42.dp),
         color = if (danger) colors.danger.copy(alpha = 0.10f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, if (danger) colors.danger.copy(alpha = 0.28f) else colors.stroke)

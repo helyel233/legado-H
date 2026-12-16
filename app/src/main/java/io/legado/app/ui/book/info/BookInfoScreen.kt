@@ -1306,7 +1306,7 @@ private fun BottomPillButton(
 ) {
     LegadoMiuixCard(
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick),
         color = bgColor,
         contentColor = textColor,
@@ -1315,7 +1315,7 @@ private fun BottomPillButton(
         outline = outline
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

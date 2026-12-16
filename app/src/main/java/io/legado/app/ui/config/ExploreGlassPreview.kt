@@ -36,6 +36,7 @@ import io.legado.app.ui.main.explore.ExploreGlassBackdrop
 import io.legado.app.ui.main.explore.ROW_LIQUID_ENABLED
 import io.legado.app.ui.main.explore.ROW_LIQUID_MIN_SDK
 import io.legado.app.ui.main.explore.RowLiquidRuntimeState
+import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.appSettingPanelBackground
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import java.util.Locale
@@ -90,7 +91,7 @@ internal fun ExploreGlassPreview(
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
         AndroidView(
             factory = { context ->
                 GlassPreviewStage(context).apply { applySignature(signature, mode) }
@@ -103,7 +104,7 @@ internal fun ExploreGlassPreview(
                 .height(176.dp)
                 .clip(RoundedCornerShape(12.dp))
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
         Text(
             text = stringResource(
                 R.string.explore_glass_preview_metrics,

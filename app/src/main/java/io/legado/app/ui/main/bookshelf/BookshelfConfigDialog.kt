@@ -993,7 +993,7 @@ private fun BookshelfDisplaySwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .clip(RoundedCornerShape(style.actionRadius))
             .clickable { item.onCheckedChange(!item.checked) }
             .padding(horizontal = 10.dp),

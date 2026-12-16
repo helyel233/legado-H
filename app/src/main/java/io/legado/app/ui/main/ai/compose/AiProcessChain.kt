@@ -407,7 +407,7 @@ private fun TimelineMarker(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .width(1.dp)
-                    .height(32.dp)
+                    .height(32.dp) // ui-token-ignore: 时间线装饰线，纯装饰，非文本块
                     .background(style.colors.stroke.copy(alpha = 0.72f))
             )
         }

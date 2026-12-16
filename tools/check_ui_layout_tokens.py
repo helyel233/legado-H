@@ -69,7 +69,7 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
                         idx,
                         "SPACER_8DP",
                         stripped,
-                        f"{stripped}  (核实是否为主副标题间距；若是请用 AppLayoutTokens.TitleToSummaryGap)",
+                        f"{stripped}  (核实是否为主副标题间距（请用 AppLayoutTokens.TextMetaSpacing）或卡片/区块间距（请用 AppLayoutTokens.CardGap）)",
                     )
                 )
             continue

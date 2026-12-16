@@ -8,22 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -308,7 +293,7 @@ private fun DiscoverySuiteSearchBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .appSettingPanelBackground(
                 normalColor = palette.rowColor,
                 panelImage = renderConfig.panelImage,
@@ -320,7 +305,7 @@ private fun DiscoverySuiteSearchBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
+                .heightIn(min = 44.dp)
                 .clickable(onClick = onSearchClick)
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -347,7 +332,7 @@ private fun DiscoverySuiteSearchBar(
         )
         Box(
             modifier = Modifier
-                .fillMaxHeight()
+                .heightIn(min = 44.dp)
                 .width(50.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -378,7 +363,7 @@ private fun DiscoverySuiteSearchBar(
                 contentDescription = stringResource(R.string.more_menu),
                 tint = palette.primaryText,
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth().heightIn(min = 44.dp)
             )
         }
     }
@@ -436,7 +421,7 @@ private fun DiscoverySuiteEmptyState(
         )
         Box(
             modifier = Modifier
-                .height(42.dp)
+                .heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(palette.actionRadius))
                 .appSettingPanelBackground(
                     normalColor = palette.rowColor,
@@ -836,7 +821,7 @@ private fun DiscoverySuiteTagBarWidget(
         ) { target ->
             Box(
                 modifier = Modifier
-                    .height(36.dp)
+                    .heightIn(min = 36.dp)
                     .appSettingPanelBackground(
                         normalColor = palette.rowColor,
                         panelImage = renderConfig.panelImage,
@@ -883,7 +868,7 @@ private fun DiscoverySuiteRankButtonsWidget(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(54.dp)
+                            .heightIn(min = 54.dp)
                             .appSettingPanelBackground(
                                 normalColor = palette.rowColor,
                                 panelImage = renderConfig.panelImage,
@@ -1244,7 +1229,7 @@ private fun DiscoverySuiteWidgetRetryCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .appSettingPanelBackground(
                 normalColor = palette.rowColor,
                 panelImage = renderConfig.panelImage,
@@ -1274,7 +1259,7 @@ private fun DiscoverySuiteRefreshButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .appSettingPanelBackground(
                 normalColor = palette.rowColor,
                 panelImage = renderConfig.panelImage,

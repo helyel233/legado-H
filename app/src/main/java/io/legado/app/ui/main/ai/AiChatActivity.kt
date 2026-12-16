@@ -1055,7 +1055,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     sourceOrigin = null,
                     modifier = Modifier
                         .width(52.dp)
-                        .height(72.dp),
+                        .height(72.dp), // ui-token-ignore: 书籍封面图，纯图片，非文本块
                     style = CoverImageView.CoverStyle.COMPACT,
                     loadOnlyWifi = false,
                     preferThumb = true,

@@ -404,14 +404,14 @@ private fun CharacterRoleBottomTabs(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(style.smallRadius))
                         .clickable { onSelect(section.roleLevel) },
                     color = if (selected) style.colors.accent.copy(alpha = 0.16f) else Color.Transparent,
                     shape = RoundedCornerShape(style.smallRadius)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -1024,7 +1024,7 @@ private fun GenderSelector(gender: String, onGenderChange: (String) -> Unit) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
+                                .heightIn(min = 38.dp)
                                 .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1071,7 +1071,7 @@ private fun RoleSelector(role: Int, onRoleChange: (Int) -> Unit) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
+                                .heightIn(min = 38.dp)
                                 .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {

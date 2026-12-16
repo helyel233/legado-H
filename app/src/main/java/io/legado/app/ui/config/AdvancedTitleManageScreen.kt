@@ -191,7 +191,7 @@ private fun AdvancedTitleItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppPackageManageActionButton(
                         text = stringResource(

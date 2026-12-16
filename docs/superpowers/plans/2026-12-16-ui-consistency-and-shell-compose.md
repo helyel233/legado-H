@@ -19,15 +19,14 @@
 
 | 项目 | 为何暂缓 | 重新纳入的前置条件 |
 |---|---|---|
-| W4a 权限申请时机重构 | 涉及 Activity/Fragment 生命周期与多次申请、拒绝、永久拒绝路径，不能用布局检查器验收 | W1–W3 入库后单列计划；验收覆盖首次申请、拒绝后再次申请、永久拒绝三条路径 |
-| W4b 朗读视频/浮层生命周期 | `ReadAloudSystemFloatingWindow` 的窗口创建、销毁、旋转/后台切换需真机验证 | 单列计划并明确真机验收矩阵 |
-| W5 `SearchView` 玻璃化重构 | 现有搜索页已含壁纸玻璃；原稿假定的 `AppSearchBar`/`GlassDomain` 接口不存在，且 40dp→44dp 会改变布局 | 先确定与现有玻璃搜索组件的复用边界，另立设计 |
-| W6 主壳纯 Compose 迁移（3 文件 ≤400 行） | 原稿引用的 `MainTabItem` 不存在，400 行硬指标与现状/收益不匹配，改动面远大于本批 | 另行做架构设计与分阶段迁移计划 |
+| W4 旧弹窗与组件基线清零（`ui_component_baseline.json` 6 条） | 台账 `UI-CONV`（2026-12-14）已将余 6 条按白名单/第三方限制棘轮锁定；其中 `PermissionActivity` 的 `AlertDialog` 与视频播放器 `ChoiceEpisodeDialog` / `ChoiceSpeedDialog` 涉及权限透明壳回调与全屏视频态交互，不能仅靠布局检查器验收 | W1–W3 入库后单列计划；验收覆盖权限取消/返回/永久拒绝与横屏全屏视频选集/倍速真机路径 |
+| W5 `SearchView` 玻璃化重构（拆 `view_search.xml`） | 现有搜索页已含壁纸玻璃；原稿假定的 `AppSearchBar`/`GlassDomain` 接口不存在，且 40dp→44dp 会改变布局 | 先确定与现有玻璃搜索组件的复用边界，另立设计 |
+| W6 主壳纯 Compose 迁移（拆 `activity_main.xml`） | 原稿引用的 `MainTabItem` 不存在，400 行硬指标与现状/收益不匹配，改动面远大于本批 | 另行做架构设计与分阶段迁移计划 |
 
 ## 执行约束
 
 - 只改本计划列出的 `app/src/main/java/io/legado/app/ui/**`、`tools/check_ui_layout_tokens.py`、`tools/test_check_ui_layout_tokens.py`、`tools/ui_layout_baseline.json`，以及收尾时的 `docs/agent-work-ledger.md`。不修改 W4–W6 涉及文件，不重构组件。
-- 文本控件一律用 `heightIn(min = 原 N.dp)`，**保留原 N**，不要四舍五入到 32/44/48 token；不改宽度、padding、字体、省略号逻辑。父容器另有固定高度的，记为该处的后续项，不扩大本次范围。
+- 文本控件一律用 `heightIn(min = 原 N.dp)`，**保留原 N**，不要四舍五入到 32/44/48 token；不改宽度、padding、字体、省略号逻辑。父容器另有固定高度的，不扩大本次范围，但实施者改动每处时**须顺手检查直接父容器**——若发现直接父容器有固定高度/尺寸锁死导致 `heightIn` 实际不生效，必须在提交说明和台账中逐条登记「文件名 + 符号名」，供真机验收重点盯防。
 - `ui-token-ignore` 只允许用于下面列出的 5 条非文本元素；不给文本控件加 ignore 来让门禁变绿。
 - 每完成一组就更新基线，让门禁锁住已完成的清理：W1 后应为 55 条，W2 后应为 25 条，W3 后应为 0 条（`{}`）。更新方式：`python3 tools/check_ui_layout_tokens.py --write-baseline tools/ui_layout_baseline.json`，并核对总数。
 - 每个任务可独立提交；建议提交标题见各任务末尾。
@@ -36,9 +35,9 @@
 
 **改动文件**：`tools/check_ui_layout_tokens.py`、`tools/test_check_ui_layout_tokens.py`、下列 7 个 UI 文件、`tools/ui_layout_baseline.json`。
 
-1. 在 `tools/check_ui_layout_tokens.py::scan_file` 中，把 `SPACER_8DP` 的提示文案 `AppLayoutTokens.TitleToSummaryGap` 改为实际存在的 `AppLayoutTokens.CardGap`。`AppLayoutTokens` 定义在 `app/src/main/java/io/legado/app/ui/widget/compose/AppUiTokens.kt`，`CardGap = 8.dp`。
+1. 在 `tools/check_ui_layout_tokens.py::scan_file` 中，将 `SPACER_8DP` 的过时提示文案修正为：「`核实是否为主副标题间距（请用 AppLayoutTokens.TextMetaSpacing）或卡片/区块间距（请用 AppLayoutTokens.CardGap）`」。两者均定义在 `app/src/main/java/io/legado/app/ui/widget/compose/AppUiTokens.kt`（`TextMetaSpacing = 3.dp`、`CardGap = 8.dp`）。
 2. 在 `tools/test_check_ui_layout_tokens.py::main` 增加第 7 例。现有 `write_sample` 只写 `ui/SampleScreen.kt`，而 `SPACER_8DP` 只在 `/ui/config/` 或 `/ui/main/my/` 路径生效，所以要单独写一个 `ui/config/SampleConfigScreen.kt`（或让 `write_sample` 接受相对路径）：
-   - 写入 `Spacer(modifier = Modifier.height(8.dp))`，断言 stdout 含 `[REPORT][SPACER_8DP]`，且提示含 `AppLayoutTokens.CardGap`、不含 `TitleToSummaryGap`。
+   - 写入 `Spacer(modifier = Modifier.height(8.dp))`，断言 stdout 含 `[REPORT][SPACER_8DP]`，且提示同时含 `AppLayoutTokens.TextMetaSpacing` 与 `AppLayoutTokens.CardGap`、不含 `TitleToSummaryGap`。
    - 改成 `Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))` 后断言 `发现 0 条待核查项`。
    - 把收尾输出从 “all 6 cases passed” 改为 7。
 3. 将 8 处 `Spacer(modifier = Modifier.height(8.dp))` 改为 `Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))`，需要时补 import。以下行号是 2026-12-16 的实测值，以符号名为准：
@@ -141,8 +140,20 @@
 
 1. `python3 tools/test_check_ui_layout_tokens.py`（7 例全过）以及 `python3 tools/check_ui_layout_tokens.py --strict`（0 条）。
 2. `python3 tools/check_ui_layout_tokens.py --baseline tools/ui_layout_baseline.json`（新增回归 0，基线 `{}`）。
-3. `./gradlew :app:compileAppDebugKotlin --offline` 通过；若 CI 有 UI 相关单测，按仓库既有命令跑受影响模块。
-4. 真机/模拟器把系统字体调到设备支持的最大档（能到 200% 就到 200%）抽查：
+3. 编译、全量单测与仓库全套静态门禁（末轮全量单测必报原始 `tests / failures / errors / skipped`）：
+   ```bash
+   ./gradlew :app:compileAppDebugKotlin --offline
+   ./gradlew :app:testAppDebugUnitTest --offline
+   python3 tools/check_settings_mapping.py
+   python3 tools/check_r58_resources.py
+   python3 tools/check_work_ledger.py
+   python3 tools/check_glass_governance.py
+   python3 tools/check_night_key_pairs.py
+   python3 tools/check_ui_component_governance.py
+   python3 tools/check_compose_theme_coverage.py
+   python3 tools/check_file_size.py
+   ```
+4. 真机/模拟器把系统字体调到设备支持的最大档（能到 200% 就到 200%）抽查（并重点复查实施阶段登记的父容器锁死点）：
    - 朗读播放器：`MinimalHeader`、`SceneFullscreenTopBar`、`PlayerControlDock`、`ChapterSheet`、`TimerSheet`、`EngineRow`、`CharactersSheet`。
    - 阅读菜单、搜索、目录：`ReadMenuActionBar`、`SearchScreen`、`TocTabButton`，以及搜索来源 chip。
    - 配置列表与 AI/发现页：`AdvancedTitleItem`、`BubbleItemRow`、`WorldBookTopBar`、`DiscoverySuiteSearchBar`、`DiscoverySuiteTagBarWidget`、`DiscoverySuiteRankButtonsWidget`、`DiscoverySuiteWidgetRetryCard`、`DiscoverySuiteRefreshButton`、`BookshelfDisplaySwitchRow`。
@@ -151,6 +162,6 @@
 
 ## 收尾
 
-- 更新 `docs/agent-work-ledger.md` 对应工作项状态、认领者、产物与证据。
+- 在 `docs/agent-work-ledger.md` 登记并更新 `UI-LAYOUT-W1..W3` 的状态、认领者、产物、父容器锁死遗留清单（如有）与全量单测/门禁证据；遵循 `docs/harness-test-contract.md` 四角色分离，无独立评审时状态标「待评审」，不得自签「完成」。
 - 若 `python3 tools/check_work_ledger.py` 因来源文件未入库报错，先只暂存本计划相关文件再校验，不要把 `.dsh/dsh-memory/`、`.gemini-task/` 或其它无关文件带入提交。
 - 回滚边界：按 Task 1/2/3 的提交分别 revert；5 条 `ui-token-ignore` 只影响检查器可见性，不代表真实布局已修复，改动它们前先确认是预期的非文本元素。

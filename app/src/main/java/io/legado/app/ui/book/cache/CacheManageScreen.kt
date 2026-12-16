@@ -5,11 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -207,7 +210,7 @@ private fun CacheModeTabRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 10.dp)
-            .height(42.dp)
+            .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(panelRadius)),
         fallback = Modifier.background(
             color = Color(palette.settings.row),
@@ -216,7 +219,8 @@ private fun CacheModeTabRow(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -225,7 +229,8 @@ private fun CacheModeTabRow(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxSize()
+                        .fillMaxHeight()
+                        .heightIn(min = 34.dp)
                         .background(
                             color = if (selected) {
                                 palette.miuix.surfaceVariant
@@ -294,7 +299,7 @@ internal fun CacheActionButton(
 ) {
     Box(
         modifier = modifier
-            .height(42.dp)
+            .heightIn(min = 42.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .background(
                 color = if (accent) {

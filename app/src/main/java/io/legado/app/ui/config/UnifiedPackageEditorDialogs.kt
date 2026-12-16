@@ -2328,7 +2328,7 @@ private fun CoverSingleSlotRow(
             style = style,
             modifier = Modifier
                 .width(34.dp)
-                .height(46.dp)
+                .height(46.dp) // ui-token-ignore: 封面缩略图，纯图片，非文本块
         )
         Box(modifier = Modifier.weight(1f)) {
             AssetPathFieldRow(label, path, onPickFile, onValueChange)

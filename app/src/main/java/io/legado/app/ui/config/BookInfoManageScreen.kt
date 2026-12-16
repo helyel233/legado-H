@@ -121,7 +121,7 @@ internal fun BookInfoManageScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
 
             when (style) {
                 BookInfoPageStyle.CLASSIC -> {

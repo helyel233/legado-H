@@ -275,7 +275,7 @@ private fun BubbleItemRow(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
 
                 // Action buttons
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

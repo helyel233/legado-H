@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -271,7 +272,7 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
-                        .height(46.dp),
+                        .heightIn(min = 46.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -320,7 +321,7 @@ private fun SearchSourceGroupChip(
     }
     Box(
         modifier = Modifier
-            .height(30.dp)
+            .heightIn(min = 30.dp)
             .widthIn(min = 52.dp)
             .clip(shape)
             .background(bgColor, shape)
