@@ -540,7 +540,7 @@ class TextFile(private var book: Book) {
                     curOffset = 3
                 }
             } else {
-                bis.skip(fileStart)
+                bis.skipFully(fileStart)
                 curOffset = fileStart
                 bufferStart = 0
             }
@@ -760,7 +760,7 @@ class TextFile(private var book: Book) {
  * 完整跳过 n 字节。InputStream.skip 允许跳过少于请求的字节数，
  * 直接信任其返回值会导致后续读取错位。
  */
-private fun InputStream.skipFully(count: Long) {
+internal fun InputStream.skipFully(count: Long) {
     var skipped = 0L
     while (skipped < count) {
         val r = skip(count - skipped)
