@@ -23,7 +23,11 @@ class AnalyzeRuleObjectItemTest {
         assertEquals("第一章 终章", analyzer.getString("name##序幕##终章@js:result.trim()"))
         assertEquals("id=42", analyzer.getString("id={{$.nested.id}}"))
         assertEquals(listOf("玄幻", "连载"), analyzer.getStringList("$.tags[*]"))
-        assertEquals(listOf("玄幻!", "连载!"), analyzer.getStringList("$.tags[*]@js:result.map(x => x + '!')"))
+        // JSON 列表在 Rhino 里是 Java List（NativeJavaObject），用 Java API 而不是 JS Array 方法
+        assertEquals(
+            listOf("玄幻-连载"),
+            analyzer.getStringList("$.tags[*]@js:result.get(0) + '-' + result.get(1)")
+        )
     }
 
     @Test

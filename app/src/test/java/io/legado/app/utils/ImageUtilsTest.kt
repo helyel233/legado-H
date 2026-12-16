@@ -1,5 +1,6 @@
 package io.legado.app.utils
 
+import android.app.Application
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.rule.ContentRule
 import org.junit.Assert.assertArrayEquals
@@ -7,12 +8,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import splitties.init.injectAsAppCtx
 
 /**
  * ImageUtils 的图片头识别、data URL 跳过解密及解密失败回退。
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class, manifest = Config.NONE)
 class ImageUtilsTest {
+
+    @Before
+    fun setUp() {
+        // 解密失败路径会走 AppLog.putDebug 读 AppConfig，需要初始化 appCtx
+        RuntimeEnvironment.getApplication().injectAsAppCtx()
+    }
 
     private val throwingSource = BookSource(
         bookSourceUrl = "https://example.com",
