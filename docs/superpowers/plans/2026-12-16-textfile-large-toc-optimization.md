@@ -6,7 +6,7 @@
 
 **Architecture:** 新增零 Android 依赖的 `TxtByteCounter`：UTF-8 手算字节数，UTF-16LE/BE O(1)，其余字符集复用配置了替换策略的 `CharsetEncoder`/`CharsetDecoder` 和固定小缓冲。`TextFile.analyze` 的字节偏移改用它，去掉每章 `substring` + `toByteArray`；无规则分章不再为取字数建临时 `String`；首块最多解码一次；`bis.skip(fileStart)` 改用文件里已有的 `InputStream.skipFully`。
 
-**Tech Stack:** Kotlin / Android，JUnit4；只在基线快照测试里用现有 Robolectric + Room。
+**Tech Stack:** Kotlin / Android，JUnit4；基线快照测试用 Robolectric（`Application::class`、`Config.NONE`），不触发 `appDb`/Room。
 
 **Baseline:** `606822556`（H.3.10.11）。提交时**严禁 `git add -A` / `git add .`**，每条任务只暂存本条任务 `Files:` 列出的文件。
 
@@ -33,7 +33,7 @@
 3. **`TextFile.analyze` 的两种长度不能混**：`chapterContentLength` 是 UTF-16 char 数（`chapterStart - seekPos`），用于字数和 `seekPos`；`chapterLength` 是同一段的字节数，用于 `start/end`。序章简介仍受 600 字截断；卷标记仍由「两个标题之间是否全空白」决定；空标题 JS 分支的 `continue` 不能顺手改变 `seekPos`。
 4. **无规则分章与长章拆分**：无规则 `charCount` 必须等于 `String(bytes, offset, length, charset).length`；长章递归 `analyze(fileStart, fileEnd)` 不得再用 `bis.skip(fileStart)`，改用现有 `skipFully`；普通 FileInputStream 往往一次跳满，所以另用「每次只跳 1 字节/偶尔跳 0」的流测 helper，不能把这个 bug 的验证交给大文件快照碰运气。
 5. **首块只解码一次，但分支不丢**：`book.charset == null && book.tocUrl` 非空时仍要检查替换符并回调 `onCharsetSuspect`；`book.charset` 已有但 `tocUrl` 空时仍要选规则。首块复用写错会静默改掉自动选规则的结果。这个分支靠快照 + Read diff 看，不再用读源码字符串的假测试。
-6. **先量后改**：没有基线的「优化」不合入。改算法之前先按 Task 1 Step 5 采真机基线，改完按 Task 4 同机后测；如果后测没有稳定的实际收益，只保留 `skipFully` 与快照测试，回退主要改写。不要拿 JVM 合成 benchmark 替代 Android 结果，也不要先写「预计快 3 倍」。
+6. **实测裁决**：没有同机前后基线数据的「优化」不合入。允许先在本地完成 Task 1–3 代码与全量单测，到 Task 4 连真机时切优化前/后两个 commit 在同一台机连测 3 轮冷启对比；如果后测没有稳定的实际收益，只保留 `skipFully` 与快照测试，回退主要改写。不要拿 JVM 合成 benchmark 替代 Android 结果，也不要先写「预计快 3 倍」。
 
 ---
 
@@ -48,16 +48,16 @@
 
 **Interfaces:**
 - `UiPerfMetrics.METRIC_TXT_TOC_PARSE = "txt_toc_parse_ms"`。
-- `TextFile.getChapterList` 外层用 `UiPerfMetrics.trace(METRIC_TXT_TOC_PARSE, tag = "${fileSize / 1024}KB") { ... }`，覆盖文件读取、规则选择、`analyze` 和 `getWordCount`；异常也记录耗时。进入函数时先用现有的 `LocalBook.getBookSize(book)` 取一次 `fileSize`（它只读文件元数据，已有异常兜底；失败为 0，tag 为 `0KB`），后面 `analyze` 用的 `fileSize` 复用这个值，不再调用第二次。不得为打点新增一次文件内容读取。
-- 运行期为 `UiPerfMetrics.record`/`trace`，日志格式沿用现有 `txt_toc_parse_ms=<ms> (<tag>)`。查看日志前须打开 `PreferKey.recordLog`；两轮测量都打开。
+- `TextFile.getChapterList` 外层用 `SystemClock.elapsedRealtime()` 计时，在 `finally` 里调现成的 `UiPerfMetrics.record(METRIC_TXT_TOC_PARSE, elapsed, tag = "${charset.name()}|${fileSize / 1024}KB|${tocSize}ch")`，覆盖文件读取、规则选择、`analyze` 和 `getWordCount`；异常路径也记录耗时（此时 `tocSize = 0`）。进入函数时先用现有的 `LocalBook.getBookSize(book)` 取一次 `fileSize`（它只读文件元数据，已有异常兜底；失败为 0），后面 `analyze` 复用这个值，不再调用第二次。不得为打点新增一次文件内容读取。
+- 日志格式沿用现有 `txt_toc_parse_ms=<ms> (<tag>)`。查看日志前须打开 `PreferKey.recordLog`；两轮测量都打开。
 
 - [ ] **Step 1: 先接计时探针，不改算法**
 
-  在 `UiPerfMetrics` 加常量（紧跟现有 `METRIC_*` 组），在 `TextFile.getChapterList` 最外层包一层 `trace`。不要重复包内部 `analyze`，不要统计 `getContent`。用 `UiPerfMetricsTest` 的 tracker 测试证明 `trace` 失败路径也记录、tag 被保留；不要断言源码包含某字符串。
+  在 `UiPerfMetrics` 加常量（紧跟现有 `METRIC_*` 组），在 `TextFile.getChapterList` 最外层用 `try / finally` + `UiPerfMetrics.record(...)` 打点（不改 `UiPerfMetrics` 公开 API）。不要重复包内部 `analyze`，不要统计 `getContent`。在 `UiPerfMetricsTest` 补新常量及 `record` 保留 `tag` 的验证；不要断言源码包含某字符串。
 
-- [ ] **Step 2: 写调用公开入口的目录快照测试**
+- [ ] **Step 2: 写目录快照测试（零 Room 依赖）+ 公开入口烟测**
 
-  在 `TextFileTocGoldenTest` 里用临时 TXT 文件和真实 `TextFile.getChapterList`，不要反射私有方法，也不要复制一份算法到测试。项目已有 Robolectric/Room 方案；最小设置用 `@RunWith(RobolectricTestRunner::class)`、`@Config(sdk = [28], application = Application::class, manifest = Config.NONE)`，在 `@Before` 调 `splitties.init.injectAsAppCtx(RuntimeEnvironment.getApplication())`，把测试规则插进 `appDb.txtTocRuleDao`；不启用测试间共享的 `appDb` 数据，`TextFile.clear()` 在用例前后都调。若 Robolectric 初始化成本超出预期，停下来把问题写进台账，不改成「只测复制出来的公式」。
+  将 `TextFile.analyze(rr: List<String>, fileSize: Long, onProgress: ((Int) -> Unit)?)` 改为 `internal`（不改变实现与签名），在 `TextFileTocGoldenTest` 里用 `@RunWith(RobolectricTestRunner::class)`、`@Config(sdk = [28], application = Application::class, manifest = Config.NONE)`，并在 `@Before` 调 `RuntimeEnvironment.getApplication().injectAsAppCtx()`，`TextFile.clear()` 在用例前后都调。7 组 Golden 直接调 `TextFile(book).analyze(...)`（纯文件流，零 `appDb` / Room 依赖，避免 119 版本 Room 全局 `lazy` 单例在 Robolectric 下跨类污染）；另补 1 个轻量 Robolectric 烟测直接调 `TextFile.getChapterList`（传入显式 `book.tocUrl` 且 `@Before` 置 `AppConfig.tocCountWords = false` 以绕开 `appDb`，验证公开入口与 `UiPerfMetrics` 埋点）。不要反射私有方法，也不要复制算法到测试。
 
   每个用例固定文件字节（由测试代码确定性生成，写临时文件）、规则、`Book` 设置，快照以下公开结果；用统一序列化格式保存资源，字段顺序固定，标题里不放分隔符：
 
@@ -85,7 +85,7 @@
 
 - [ ] **Step 4: 加探针接线测试并跑基线单测**
 
-  在 golden 测试中 `UiPerfMetrics.clear()` 后调一次 `getChapterList`，断言 `snapshot(METRIC_TXT_TOC_PARSE)` 存在且 `count == 1`、`tag` 以 `KB` 结尾；执行时长的数值只要求非负，不把毫秒数写死。
+  在公开入口烟测中先记录调用前的 `beforeCount = UiPerfMetrics.snapshot(UiPerfMetrics.METRIC_TXT_TOC_PARSE)?.count ?: 0L`（不新增 `UiPerfMetrics.clear()`），调一次 `getChapterList` 后断言 `snapshot.count == beforeCount + 1`、`lastTag` 包含编码名、`KB` 与 `ch`；执行时长只要求非负，不把毫秒数写死。
 
   跑：
 
@@ -93,17 +93,17 @@
   ./gradlew :app:testAppDebugUnitTest --offline --tests '*TextFileTocGoldenTest' --tests '*UiPerfMetricsTest'
   ```
 
-  全部通过后记录这次未优化代码的 commit，写进台账 `TXT-TOC-W1`。此时只加了可观察性，**先别宣称有收益**。
+  全部通过后记录这次未优化代码的 commit（`TXT-TOC-W1`），写进台账。此时只加了可观察性，**先别宣称有收益**。
 
-- [ ] **Step 5: 在改算法之前采真机基线**
+- [ ] **Step 5: 定义真机基线采样规格（软序，不阻塞 Task 2/3 开发）**
 
-  用同一台真机、同一 APK 构建类型（同一 debug/release）、同一份文件、同样飞行模式与冷启动流程。文件由同一个脚本生成并记录实际字节数，固定三类：
+  真机实测可在本步直接采，也可先完成 Task 2/3 代码与全量单测，到 Task 4 连真机时切 `TXT-TOC-W1`（优化前）与 `TXT-TOC-W3`（优化后）两个 commit 在同一台机连跑对比。统一使用同一台真机、同一 APK 构建类型（同一 debug/release）、同一份文件、同样飞行模式与冷启动流程。文件由同一个脚本生成并记录实际字节数，固定三类压测样本（另可按需补 1 本真实长篇 TXT 小说做验收）：
 
-  1. `toc-utf8`：约 30 MiB，UTF-8，约 3 万个可被一条自定义规则命中的章节；
+  1. `toc-utf8`：约 30 MiB，UTF-8，约 3 万个可被一条自定义规则命中的短章（用于放大每章正则与编码开销）；
   2. `toc-gbk`：约 30 MiB，GBK，同样标题结构；
   3. `ruleless-utf8`：约 20 MiB，无标题规则命中，超过无规则块大小。
 
-  清应用数据/每次重新导入同文件，打开书籍触发分章，打开 `PreferKey.recordLog` 后 `adb logcat -s UiPerfMetrics:*` 抓 `txt_toc_parse_ms=<n>ms (<KB>)` 且对应输入 tag。每类冷启动重复 3 次，记录中位数、**保留 3 个原始样本和日志**、设备型号/系统、文件字节数、debug/release、基线 commit。不只记最好的一次。基线是 Task 2/3 改代码之前的数字，先存进台账；没有这组数字不开 Task 3 合入讨论。若换设备/系统负载明显变化，作废重采并写明。
+  清应用数据/每次重新导入同文件，打开书籍触发分章，打开 `PreferKey.recordLog` 后 `adb logcat -s UiPerfMetrics:*` 抓 `txt_toc_parse_ms=<n>ms (<charset>|<KB>|<ch>)`。每类冷启动重复 3 次，记录中位数、**保留 3 个原始样本和日志**、设备型号/系统、文件字节数、debug/release、基线 commit。不只记最好的一次；没有前后两组数字不合入优化提交。若换设备/系统负载明显变化，作废重采并写明。
 
 ---
 
@@ -208,7 +208,7 @@ internal fun CharSequence.isRangeBlank(start: Int, end: Int): Boolean
 - [ ] **Step 3: 最小实现**
 
   - 构造时保留一个 encoder/decoder，**每次 `byteLength`/`charCount` 入口都 `reset()`**；`onMalformedInput(CodingErrorAction.REPLACE)` 和 `onUnmappableCharacter(CodingErrorAction.REPLACE)` 显式设置，并与 `String.toByteArray`/`String(...)` 的替换行为比对（有差异以标准库结果为准，不用自造的 `?` 常量）。
-  - `byteLength` 的 UTF-16LE/BE 走 `(end-start).toLong()*2`；UTF-8 手扫，正常 `high surrogate + low surrogate` 计 4 并跳 2，普通 ASCII 1、非 ASCII 3；遇到孤立代理对整个区间回退到标准 encoder 路径。GBK、GB18030、`UTF_16` 及其它字符集走 encoder。不要给未知字符集设白名单。
+  - `byteLength` 的 UTF-16LE/BE 走 `(end-start).toLong()*2`；UTF-8 手扫：`code < 0x80` 计 1、`code < 0x800` 计 2、正常 `high surrogate + low surrogate` 计 4 并跳 2、其余 BMP 字符计 3；遇到孤立代理对整个区间回退到标准 encoder 路径。GBK、GB18030、`UTF_16` 及其它字符集走 encoder。不要给未知字符集设白名单。
   - encoder 循环每次写满固定 4 KiB `ByteBuffer` 就要读掉，不能假定一次 `encode` 吃掉全部输入；循环到 `underflow` 后 `flush()`，同样排空到 `underflow`。返回累计字节数。
   - `charCount` 用固定 `CharBuffer` 消化 decoder 输出，只累加 `.remaining()` 并清空，不 `toString()`；处理 `over/underflow` 直到 `flush()` 完成。UTF-16 奇数长度、BOM、非法字节结果都必须等于 `String(bytes, offset, length, charset)`。
   - `isRangeBlank` 用 `for (i in start until end)` 调 `this[i].isWhitespace()`（Kotlin 的这个判断才与 `String.isBlank()` 一致）；空区间返回 true。
@@ -249,7 +249,7 @@ internal fun CharSequence.isRangeBlank(start: Int, end: Int): Boolean
 
   - `chapterContentLength = chapterStart - seekPos`（char 数，直接相减；不为了 `.length` 创建子串）；
   - `chapterLength = byteCounter.byteLength(blockContent, seekPos, chapterStart)`（字节数）；
-  - `titleLength = byteCounter.byteLength(matcher.group())`（仍只在需要时取 group，别改变 title replacement 的实参）；
+  - `titleLength = byteCounter.byteLength(blockContent, matcher.start(), matcher.end())`（直接按区间算，不额外分配 `matcher.group()`，也不改变 `title` / `replacement` 的实参）；
   - 所有 `chapterContent.isBlank()` 改成 `blockContent.isRangeBlank(seekPos, chapterStart)`；
   - 只有序章分支里**确实非空白**、要把内容写进 `book.intro` 时才 `val intro = blockContent.substring(seekPos, chapterStart)`，保持 600 字/非空 title 的原判断。正常章节不再建整段正文 String；
   - 每个 `continue` 保持原位；循环末尾推进 `seekPos += chapterContentLength + (matcher.end() - matcher.start())`，不要顺手挪到 `continue` 前面。`matcher.group()`、`replacement(...)` 的入参和 `lastVolumeTitle` 行为不动。
@@ -285,9 +285,9 @@ internal fun CharSequence.isRangeBlank(start: Int, end: Int): Boolean
 - No production edits（除非测试暴露回归，回到对应 task 修）。
 - Modify: `docs/agent-work-ledger.md`
 
-- [ ] **Step 1: 按 Task 1 Step 5 的同一方法和输入采后测**
+- [ ] **Step 1: 同机连采基线与后测（按 Task 1 Step 5 规格）**
 
-  在 Task 3 已完成、最终改动已确定的同一个 commit 上，对三类文件各做 3 次冷启动采样，仍保留原始样本、中位数和日志。设备、构建类型、文件和采样步骤与基线一致；若设备/系统负载明显变化，用同一流程重采基线和后测，并写明，不做跨设备比较。
+  若 Task 1 Step 5 尚未采集基线，先在 `TXT-TOC-W1` commit 编包采集 3 类样本各 3 次冷启，再切到 Task 3 最终 commit 同机编包连采后测（另可补 1 本真实长篇 TXT 验收），保留原始样本、中位数和日志。设备、构建类型、文件和采样步骤前后完全一致；若设备/系统负载明显变化，同流程重采，不做跨设备比较。
 
 - [ ] **Step 2: 再做全套测试和静态门禁**
 
