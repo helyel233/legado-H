@@ -1,5 +1,27 @@
 # 更新日志
 
+## 3.10.12 版（2026-12-16）
+
+移植 Legado_Max 基准审查的 8 处修复（F1–F8）：对象条目规则解析、图片 data URL 二次解密、书籍详情并行刷新、阅读页多窗口安全区、导出文件名清洗、漫画坏图、MPD 临时地址与主题孤儿背景图清理。**仅修复 → patch + 1。**
+
+### 修复
+
+- **对象条目解析**：`AnalyzeRule` 对 Rhino `NativeObject` / Gson `LinkedTreeMap` 对象条目按规则模式分派（字段键 / `@js:` / `@Json:`），多规则链（jsonpath → js / 正则）统一走规则循环，不再只认第一条规则
+- **图片 data URL**：data URL 内联的成品图片不再套 `imageDecode`；解密报错或产物不是图片而原始字节是合法图片时回退原图；`<?xml` 只有包含 `<svg` 才当 SVG
+- **书籍详情并行刷新**：tocUrl 已缓存时仍并行重拉 bookInfo（失败静默、不改书名）；导航时取消过期刷新并校验 book 身份再写回 / 存库
+- **阅读页多窗口安全区**：`PageView` / `ReadView` / `ReadBookActivity` 统一处理顶部窗口 insets
+- **导出文件名清洗**：导出文件名与 TXT 图片章节目录清洗非法字符（目录加 1-based 序号前缀）
+- **漫画坏图**：`BookHelp` 只对图片书拒绝坏图字节
+- **MPD 临时地址**：`VideoPlay` 仅把 http(s) 播放地址写入 `chapter.resourceUrl`
+- **主题孤儿背景图**：`ThemeConfig` 删除主题后清理孤儿背景图
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（`check_file_size` 1716 文件 / 59 基线 / 0 违规；按用户 2026-12-16 同意登记本次 +29 / +38 / +66 增长）
+- `:app:testAppDebugUnitTest` → **432 个测试类、2802 例、0 失败、0 错误、0 跳过**
+- 新增 `AnalyzeRuleObjectItemTest` 并扩充 `ImageUtilsTest`；MAX-FIX-ALL 的评审后续修正 `2bf1b147c`，测试环境修正 `1e7614486`
+
 ## 3.10.11 版（2026-12-15）
 
 健壮性兜底修复第二批：云备份换机资产匹配、凭据链路加固、更新检查超时、空 cookie 与重定向边角。**仅修复 → patch + 1。**
