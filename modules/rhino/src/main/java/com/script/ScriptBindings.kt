@@ -5,7 +5,6 @@ import org.htmlunit.corejs.javascript.Context
 import org.htmlunit.corejs.javascript.NativeObject
 import org.htmlunit.corejs.javascript.ScriptableObject
 import org.htmlunit.corejs.javascript.TopLevel
-import org.htmlunit.corejs.javascript.lc.type.TypeInfo
 
 /**
  * 脚本求值作用域：根标准对象的 isolate（对齐上游 TopLevel.createIsolate 范式）。
@@ -29,13 +28,16 @@ class ScriptBindings : TopLevel(newIsolateGlobal()) {
     }
 
     operator fun set(key: String, value: Any?) {
-        val cx = Context.getCurrentContext()
-        val wrapped = if (cx != null) {
-            cx.wrapFactory.wrap(cx, this, value, TypeInfo.NONE)
-        } else {
-            value
+        // 用 Context.javaToJS 而不是 wrapFactory.wrap(..., TypeInfo.NONE)：
+        // 后者在默认 javaPrimitiveWrap=true 下会把 Java String/Number/Boolean
+        // 包成 NativeJavaObject，导致 JS 里 typeof 变成 "object"，
+        // 使 `typeof result === 'string'` 等书源规则判断失败（对齐 Legado_Max）。
+        Context.enter()
+        try {
+            put(key, this, Context.javaToJS(value, this))
+        } finally {
+            Context.exit()
         }
-        put(key, this, wrapped)
     }
 
     fun put(key: String, value: Any?): Any? {

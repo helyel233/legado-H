@@ -20,6 +20,19 @@ class RhinoEnginePortingTest {
     }
 
     @Test
+    fun `injected primitives keep javascript typeof`() {
+        val scope = ScriptBindings()
+        scope["text"] = "available"
+        scope["count"] = 3
+        scope["flag"] = true
+
+        assertEquals("string", RhinoScriptEngine.eval("typeof text", scope))
+        assertEquals("number", RhinoScriptEngine.eval("typeof count", scope))
+        assertEquals("boolean", RhinoScriptEngine.eval("typeof flag", scope))
+        assertEquals("available".length, RhinoScriptEngine.eval("text.length", scope))
+    }
+
+    @Test
     fun `runtime error includes source context and line marker`() {
         val script = """
             var a = 1;
