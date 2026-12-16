@@ -4,6 +4,10 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.10.13 · 2026/12/16**
+
+- 修复书源 JS 里 `typeof result` 被识别成 object 的问题：注入的字符串 / 数字 / 布尔值恢复原始类型，依赖 `typeof` 判断的正文解析规则（如春色书阁）重新生效
+
 **vH.3.10.12 · 2026/12/16**
 
 - 修复对象型条目（JS 对象 / JSON 对象）的规则解析：字段键、`@js:`、`@Json:` 与多规则链都能取到值

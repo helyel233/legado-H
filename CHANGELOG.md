@@ -1,5 +1,20 @@
 # 更新日志
 
+## 3.10.13 版（2026-12-16）
+
+修复注入 JS 绑定的原始类型被包成 NativeJavaObject，导致书源 `typeof result === 'string'` 判断失效、正文获取为空的问题。**仅修复 → patch + 1。**
+
+### 修复
+
+- **脚本绑定保持原始类型**：`ScriptBindings.set(key, value)` 改用 `Context.javaToJS(value, this)` 注入，Java String / Number / Boolean 在 JS 里 `typeof` 恢复为 `string` / `number` / `boolean`（不再被 `WrapFactory` 的 `javaPrimitiveWrap` 包成对象），`typeof result === 'string'` 等书源判断恢复生效（如春色书阁正文获取）
+- 新增 `RhinoEnginePortingTest` 回归用例 `injected primitives keep javascript typeof`
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 8 项静态门禁全绿（`check_file_size` 1716 文件 / 59 基线 / 0 违规）
+- `:app:testAppDebugUnitTest` → **432 个测试类、2803 例、0 失败、0 错误、0 跳过**
+
 ## 3.10.12 版（2026-12-16）
 
 移植 Legado_Max 基准审查的 8 处修复（F1–F8）：对象条目规则解析、图片 data URL 二次解密、书籍详情并行刷新、阅读页多窗口安全区、导出文件名清洗、漫画坏图、MPD 临时地址与主题孤儿背景图清理。**仅修复 → patch + 1。**
