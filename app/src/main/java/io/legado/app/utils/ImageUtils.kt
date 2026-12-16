@@ -97,7 +97,7 @@ object ImageUtils {
         val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8)
             .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         return head.startsWith("<svg", ignoreCase = true) ||
-            head.startsWith("<?xml", ignoreCase = true)
+            (head.startsWith("<?xml", ignoreCase = true) && head.contains("<svg", ignoreCase = true))
     }
 
     private fun getRuleJs(

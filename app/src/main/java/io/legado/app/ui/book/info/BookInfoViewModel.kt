@@ -78,6 +78,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     var hasCustomBtn = false
     var bookSource: BookSource? = null
     private var changeSourceCoroutine: Coroutine<*>? = null
+    private var refreshBookInfoCoroutine: Coroutine<*>? = null
     val waitDialogData = MutableLiveData<Boolean>()
     val actionLive = MutableLiveData<String>()
 
@@ -189,6 +190,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private fun upBook(book: Book) {
+        refreshBookInfoCoroutine?.cancel()
         val request = tocLoadTracker.begin(book.bookUrl)
         execute {
             bookSource = if (book.isLocal) null else
@@ -225,14 +227,17 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
 
     /**
      * tocUrl 已有缓存时并行重拉 bookInfo（失败静默、不改书名、不触发目录加载）。
+     * 传 copy 避免与并发 loadChapter 踩踏同一 Book；回调先校验当前页面与书架身份再写回。
      */
     private fun refreshBookInfoParallel(book: Book) {
         if (book.isLocal) return
         val source = bookSource ?: return
-        WebBook.getBookInfo(viewModelScope, source, book, canReName = false)
+        refreshBookInfoCoroutine?.cancel()
+        refreshBookInfoCoroutine = WebBook.getBookInfo(viewModelScope, source, book.copy(), canReName = false)
             .onSuccess(IO) {
+                if (!isSameBookIdentity(bookData.value, it)) return@onSuccess
                 bookData.postValue(it)
-                if (inBookshelf) {
+                if (inBookshelf && resolveShelfBook(it) != null) {
                     runCatching { it.save() }
                         .onFailure { e -> AppLog.putDebug("refreshBookInfoParallel 写DB失败", e) }
                 }
@@ -259,6 +264,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun refreshBook(book: Book) {
+        refreshBookInfoCoroutine?.cancel()
         val request = tocLoadTracker.begin(book.bookUrl)
         executeLazy(executeContext = IO) {
             if (book.isLocal) {
@@ -578,6 +584,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>) {
+        refreshBookInfoCoroutine?.cancel()
         changeSourceCoroutine?.cancel()
         val request = tocLoadTracker.begin(book.bookUrl)
         changeSourceCoroutine = execute {
@@ -792,6 +799,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun delBook(deleteOriginal: Boolean = false, success: (() -> Unit)? = null) {
+        refreshBookInfoCoroutine?.cancel()
         execute {
             bookData.value?.let {
                 AutoTask.delete(AutoTask.bookTaskId(it.bookUrl))

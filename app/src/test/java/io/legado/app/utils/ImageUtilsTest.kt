@@ -4,20 +4,26 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.rule.ContentRule
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ImageUtils 的图片头识别与 data URL 跳过解密。
- * 书源规则把图片内联成 data URL 时字节已是成品图片，不能再套一次解密规则。
+ * ImageUtils 的图片头识别、data URL 跳过解密及解密失败回退。
  */
 class ImageUtilsTest {
 
-    private val source = BookSource(
+    private val throwingSource = BookSource(
         bookSourceUrl = "https://example.com",
         bookSourceName = "test",
         ruleContent = ContentRule(imageDecode = "throw new Error('不应执行解密规则')"),
+    )
+
+    private val corruptingSource = BookSource(
+        bookSourceUrl = "https://example.com",
+        bookSourceName = "corrupt",
+        ruleContent = ContentRule(imageDecode = "java.lang.String('not-an-image').getBytes()"),
     )
 
     private val pngBytes = byteArrayOf(
@@ -27,6 +33,8 @@ class ImageUtilsTest {
     private val webpBytes = "RIFF\u0010\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.US_ASCII)
     private val gifBytes = "GIF89a".toByteArray(Charsets.US_ASCII)
     private val svgBytes = "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+        .toByteArray(Charsets.UTF_8)
+    private val xmlErrorBytes = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code></Error>"
         .toByteArray(Charsets.UTF_8)
     private val encryptedBytes = byteArrayOf(0x60, 0x79, 0x74, 0x76, 0x3D, 0xB8.toByte(), 0x71, 0x33)
 
@@ -40,24 +48,33 @@ class ImageUtilsTest {
     }
 
     @Test
-    fun `异或后的图片头不算图片`() {
+    fun `异或后的图片头和非SVG的XML报错不算图片`() {
         assertFalse(ImageUtils.isImageBytes(encryptedBytes))
         assertFalse(ImageUtils.isImageBytes(byteArrayOf(1, 2, 3, 4)))
+        assertFalse(ImageUtils.isImageBytes(xmlErrorBytes))
     }
 
     @Test
     fun `data URL 已是成品图片时不执行解密`() {
-        assertSame(pngBytes, ImageUtils.decode("data:image/png;base64,AAAA", pngBytes, false, source))
+        assertSame(pngBytes, ImageUtils.decode("data:image/png;base64,AAAA", pngBytes, false, throwingSource))
     }
 
     @Test
     fun `大写 DATA 前缀同样跳过解密`() {
-        assertSame(jpegBytes, ImageUtils.decode("DATA:image/jpeg;base64,AAAA", jpegBytes, false, source))
+        assertSame(jpegBytes, ImageUtils.decode("DATA:image/jpeg;base64,AAAA", jpegBytes, false, throwingSource))
     }
 
     @Test
     fun `data URL 流已是成品图片时不执行解密`() {
-        val decoded = ImageUtils.decode("data:image/webp;base64,AAAA", webpBytes.inputStream(), false, source)
+        val decoded = ImageUtils.decode("data:image/webp;base64,AAAA", webpBytes.inputStream(), false, throwingSource)
         assertArrayEquals(webpBytes, decoded?.readBytes())
+    }
+
+    @Test
+    fun `非 data URL 解密异常或产物非图片时仅对原始图片回退`() {
+        assertSame(pngBytes, ImageUtils.decode("https://img.test/a.png", pngBytes, false, throwingSource))
+        assertSame(pngBytes, ImageUtils.decode("https://img.test/a.png", pngBytes, false, corruptingSource))
+        assertNull(ImageUtils.decode("https://img.test/err.png", xmlErrorBytes, false, throwingSource))
+        assertNull(ImageUtils.decode("https://img.test/err.png", encryptedBytes, false, throwingSource))
     }
 }

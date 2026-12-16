@@ -289,47 +289,30 @@ class AnalyzeRule(
         val content = mContent ?: this.content
         if (content != null && ruleList.isNotEmpty()) {
             result = content
-            if (result is NativeObject || result is LinkedTreeMap<*, *>) {
-                val item = result as Map<*, *>
-                val sourceRule = ruleList.first()
+            for (sourceRule in ruleList) {
                 putRule(sourceRule.putMap)
-                sourceRule.makeUpRule(item)
-                result = getObjectItemResult(item, sourceRule, asList = true)
-                result?.let {
-                    if (sourceRule.replaceRegex.isNotEmpty() && it is List<*>) {
-                        result = it.map { o ->
-                            replaceRegex(o.toString(), sourceRule)
+                sourceRule.makeUpRule(result)
+                result ?: continue
+                val rule = sourceRule.rule
+                if (result is NativeObject || result is LinkedTreeMap<*, *>) {
+                    result = getObjectItemResult(result as Map<*, *>, sourceRule, asList = true)
+                } else if (rule.isNotEmpty()) {
+                    result = when (sourceRule.mode) {
+                        Mode.WebJs -> getWebJsResult(rule, result).let{
+                            GSON.fromJsonArray<String>(it).getOrNull() ?: it
                         }
-                    } else if (sourceRule.replaceRegex.isNotEmpty()) {
-                        result = replaceRegex(result.toString(), sourceRule)
+                        Mode.Js -> evalJS(rule, result)
+                        Mode.Json -> getAnalyzeByJSonPath(result).getStringList(rule)
+                        Mode.XPath -> getAnalyzeByXPath(result).getStringList(rule)
+                        Mode.Default -> getAnalyzeByJSoup(result).getStringList(rule)
+                        else -> rule
                     }
                 }
-            } else {
-                for (sourceRule in ruleList) {
-                    putRule(sourceRule.putMap)
-                    sourceRule.makeUpRule(result)
-                    result ?: continue
-                    val rule = sourceRule.rule
-                    if (rule.isNotEmpty()) {
-                        result = when (sourceRule.mode) {
-                            Mode.WebJs -> getWebJsResult(rule, result).let{
-                                GSON.fromJsonArray<String>(it).getOrNull() ?: it
-                            }
-                            Mode.Js -> evalJS(rule, result)
-                            Mode.Json -> getAnalyzeByJSonPath(result).getStringList(rule)
-                            Mode.XPath -> getAnalyzeByXPath(result).getStringList(rule)
-                            Mode.Default -> getAnalyzeByJSoup(result).getStringList(rule)
-                            else -> rule
-                        }
-                    }
-                    if (sourceRule.replaceRegex.isNotEmpty() && result is List<*>) {
-                        val newList = ArrayList<String>()
-                        for (item in result) {
-                            newList.add(replaceRegex(item.toString(), sourceRule))
-                        }
-                        result = newList
-                    } else if (sourceRule.replaceRegex.isNotEmpty()) {
-                        result = replaceRegex(result.toString(), sourceRule)
+                if (result != null && sourceRule.replaceRegex.isNotEmpty()) {
+                    result = if (result is List<*>) {
+                        result.map { replaceRegex(it.toString(), sourceRule) }
+                    } else {
+                        replaceRegex(result.toString(), sourceRule)
                     }
                 }
             }
@@ -381,38 +364,30 @@ class AnalyzeRule(
         val content = mContent ?: this.content
         if (content != null && ruleList.isNotEmpty()) {
             result = content
-            if (result is NativeObject || result is LinkedTreeMap<*, *>) {
-                val item = result as Map<*, *>
-                val sourceRule = ruleList.first()
+            for (sourceRule in ruleList) {
                 putRule(sourceRule.putMap)
-                sourceRule.makeUpRule(item)
-                result = getObjectItemResult(item, sourceRule, asList = false)?.let {
-                    replaceRegex(it.toString(), sourceRule)
-                }
-            } else {
-                for (sourceRule in ruleList) {
-                    putRule(sourceRule.putMap)
-                    sourceRule.makeUpRule(result)
-                    result ?: continue
-                    val rule = sourceRule.rule
-                    if (rule.isNotBlank() || sourceRule.replaceRegex.isEmpty()) {
-                        result = when (sourceRule.mode) {
-                            Mode.WebJs -> getWebJsResult(rule, result)
-                            Mode.Js -> evalJS(rule, result)
-                            Mode.Json -> getAnalyzeByJSonPath(result).getString(rule)
-                            Mode.XPath -> getAnalyzeByXPath(result).getString(rule)
-                            Mode.Default -> if (isUrl) {
-                                getAnalyzeByJSoup(result).getString0(rule)
-                            } else {
-                                getAnalyzeByJSoup(result).getString(rule)
-                            }
-
-                            else -> rule
+                sourceRule.makeUpRule(result)
+                result ?: continue
+                val rule = sourceRule.rule
+                if (result is NativeObject || result is LinkedTreeMap<*, *>) {
+                    result = getObjectItemResult(result as Map<*, *>, sourceRule, asList = false)
+                } else if (rule.isNotBlank() || sourceRule.replaceRegex.isEmpty()) {
+                    result = when (sourceRule.mode) {
+                        Mode.WebJs -> getWebJsResult(rule, result)
+                        Mode.Js -> evalJS(rule, result)
+                        Mode.Json -> getAnalyzeByJSonPath(result).getString(rule)
+                        Mode.XPath -> getAnalyzeByXPath(result).getString(rule)
+                        Mode.Default -> if (isUrl) {
+                            getAnalyzeByJSoup(result).getString0(rule)
+                        } else {
+                            getAnalyzeByJSoup(result).getString(rule)
                         }
+
+                        else -> rule
                     }
-                    if (result != null && sourceRule.replaceRegex.isNotEmpty()) {
-                        result = replaceRegex(result.toString(), sourceRule)
-                    }
+                }
+                if (result != null && sourceRule.replaceRegex.isNotEmpty()) {
+                    result = replaceRegex(result.toString(), sourceRule)
                 }
             }
         }
