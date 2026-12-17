@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,10 +127,21 @@ private fun RssSourceCard(
 ) {
     val palette = rememberAppManagementPalette()
     val rowColor = Color(palette.settings.row)
-    val iconSize = if (columns <= 1) 44.dp else 40.dp
-    // 单列横排：图标 + 两行标题 + 箭头；多列竖排：图标在上、三行标题居中
+    val isSingleColumn = columns <= 1
+    val isHorizontal = columns <= 2
+    val iconSize = when {
+        isSingleColumn -> 44.dp
+        columns == 2 -> 36.dp
+        else -> 40.dp
+    }
+    val iconRadius = if (isSingleColumn) 12.dp else 10.dp
+    val cardPadding = when {
+        isSingleColumn -> PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        columns == 2 -> PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+        else -> PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+    }
+    // 单列/两列横排垂直居中（两列更紧凑且省略右侧箭头）；三列竖排居中
     // 整张卡片短按进列表、长按弹操作菜单，与历史 RssAdapter 交互保持一致
-    val horizontal = columns <= 1
     LegadoMiuixCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -141,40 +153,51 @@ private fun RssSourceCard(
         color = rowColor,
         contentColor = palette.settings.primaryText,
         cornerRadius = 12.dp,
-        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        insidePadding = cardPadding
     ) {
-        if (horizontal) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RssSourceIcon(source, iconSize, fragment, lifecycle)
-                Spacer(Modifier.width(12.dp))
+        if (isHorizontal) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (isSingleColumn) 44.dp else 40.dp)
+            ) {
+                RssSourceIcon(source, iconSize, iconRadius, fragment, lifecycle)
+                Spacer(Modifier.width(if (isSingleColumn) 12.dp else 10.dp))
                 Text(
                     text = source.sourceName,
                     color = palette.settings.primaryText,
-                    fontSize = 15.sp,
+                    fontSize = if (isSingleColumn) 15.sp else 14.sp,
+                    lineHeight = if (isSingleColumn) 20.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
-                    minLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = "›",
-                    color = palette.settings.secondaryText,
-                    fontSize = 18.sp,
-                    modifier = Modifier.padding(start = 6.dp, end = 4.dp)
-                )
+                if (isSingleColumn) {
+                    Text(
+                        text = "›",
+                        color = palette.settings.secondaryText,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                    )
+                }
             }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                RssSourceIcon(source, iconSize, fragment, lifecycle)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                RssSourceIcon(source, iconSize, iconRadius, fragment, lifecycle)
                 Spacer(Modifier.size(8.dp))
                 Text(
                     text = source.sourceName,
                     color = palette.settings.primaryText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 3,
-                    minLines = 3,
+                    maxLines = 2,
+                    minLines = 2,
                     textAlign = TextAlign.Center,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
@@ -189,6 +212,7 @@ private fun RssSourceCard(
 private fun RssSourceIcon(
     source: RssSource,
     size: androidx.compose.ui.unit.Dp,
+    cornerRadius: androidx.compose.ui.unit.Dp,
     fragment: Fragment,
     lifecycle: Lifecycle,
 ) {
@@ -197,7 +221,7 @@ private fun RssSourceIcon(
         // 圆角交给 Compose 裁剪：FilletImageView 的 radius 只能从 XML 属性读，程序化创建设不了
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(cornerRadius)),
         factory = { ctx ->
             ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
