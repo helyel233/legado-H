@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -307,7 +308,7 @@ private fun ReadingDecorCenterScreen(
                             Text(
                                 text = stringResource(R.string.reading_decor_overview_title),
                                 color = palette.settings.primaryText,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = palette.settings.titleFontFamily,
                                 maxLines = 1,
@@ -316,7 +317,7 @@ private fun ReadingDecorCenterScreen(
                             Text(
                                 text = stringResource(R.string.reading_decor_center_summary),
                                 color = palette.settings.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 lineHeight = 17.sp,
                                 fontFamily = palette.settings.bodyFontFamily,
                                 maxLines = 2,
@@ -432,7 +433,7 @@ private fun DecorIconBadge(
     badgeSize: Dp = 36.dp,
     iconSize: Dp = 19.dp
 ) {
-    val badgeShape = RoundedCornerShape(10.dp)
+    val badgeShape = MaterialTheme.shapes.small
     val bgColor = if (isEInk) {
         Color(palette.settings.slot)
     } else {
@@ -474,7 +475,7 @@ private fun DecorItemRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val hasActiveName = entry.activeName.isNotBlank()
-    val pillShape = RoundedCornerShape(6.dp)
+    val pillShape = MaterialTheme.shapes.small
     val pillBg = when {
         isEInk -> Color(palette.settings.slot)
         hasActiveName -> palette.settings.accent.copy(alpha = 0.12f)
@@ -520,7 +521,7 @@ private fun DecorItemRow(
             Text(
                 text = entry.title,
                 color = palette.settings.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
@@ -530,7 +531,7 @@ private fun DecorItemRow(
             Text(
                 text = entry.subtitle,
                 color = palette.settings.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -540,7 +541,7 @@ private fun DecorItemRow(
         Text(
             text = entry.activeName.ifBlank { stringResource(R.string.text_default) },
             color = pillTextColor,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = if (hasActiveName) FontWeight.Medium else FontWeight.Normal,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,

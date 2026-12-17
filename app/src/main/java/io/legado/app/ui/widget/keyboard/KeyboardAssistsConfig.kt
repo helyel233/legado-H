@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.AppLog
@@ -106,13 +106,13 @@ class KeyboardAssistsConfig() : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.assists_key_config),
                                         color = style.primaryText,
-                                        fontSize = 18.sp,
+                                        style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = stringResource(R.string.show_line_number, showBoardLine),
                                         color = style.secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
                                 }
@@ -147,7 +147,7 @@ class KeyboardAssistsConfig() : ComposeDialogFragment() {
                                             Text(
                                                 text = item.key,
                                                 color = style.primaryText,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -155,7 +155,7 @@ class KeyboardAssistsConfig() : ComposeDialogFragment() {
                                                 Text(
                                                     text = item.value,
                                                     color = style.secondaryText,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )

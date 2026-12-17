@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -90,7 +91,7 @@ internal fun AiImageProviderManageScreen(
                 Text(
                     text = stringResource(R.string.ai_image_provider_manage_summary),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 18.sp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,7 +156,7 @@ private fun AiImageProviderCard(
                     Text(
                         text = provider.displayName(),
                         color = palette.settings.primaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -173,7 +174,7 @@ private fun AiImageProviderCard(
                         stringResource(R.string.ai_image_provider_js)
                     },
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis
                 )
@@ -183,7 +184,7 @@ private fun AiImageProviderCard(
                         if (provider.type == AiImageProviderConfig.TYPE_OPENAI) "gpt-image-1" else "JS"
                     },
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -194,7 +195,7 @@ private fun AiImageProviderCard(
                         append(stringResource(if (provider.enabled) R.string.enabled else R.string.disabled))
                     },
                     color = if (current) palette.settings.accent else palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -222,7 +223,7 @@ private fun AiImageProviderCurrentBadge(palette: AppManagementPalette) {
         Text(
             text = stringResource(R.string.ai_current_provider),
             color = palette.settings.accent,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -241,14 +242,14 @@ private fun AiImageProviderEmptyCard() {
         Text(
             text = stringResource(R.string.ai_image_provider_manage),
             color = palette.settings.primaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.ai_image_provider_manage_summary),
             color = palette.settings.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             lineHeight = 18.sp
         )
     }

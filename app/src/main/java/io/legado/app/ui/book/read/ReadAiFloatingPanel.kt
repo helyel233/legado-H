@@ -1,4 +1,4 @@
-﻿package io.legado.app.ui.book.read
+package io.legado.app.ui.book.read
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.idsOfChecked
@@ -38,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +103,7 @@ import io.legado.app.ui.main.ai.compose.AiCopyTextButton
 import io.legado.app.ui.main.ai.compose.AiProcessStepType
 import io.legado.app.ui.main.ai.compose.AiProcessStepUi
 import io.legado.app.ui.main.ai.compose.AiProcessTimelineCard
-import io.legado.app.ui.main.ai.compose.aiComposeStyle
+import io.legado.app.ui.main.ai.compose.rememberAiComposeStyle
 import io.legado.app.ui.main.explore.ExploreGlassBackdrop
 import io.legado.app.ui.main.explore.resolvedExploreGlassMode
 import io.legado.app.ui.widget.StableLiquidGlassView
@@ -1349,7 +1350,7 @@ private fun ReadAiPanelContent(
     onClearHistory: () -> Unit
 ) {
     val context = LocalContext.current
-    val style = aiComposeStyle(context)
+    val style = rememberAiComposeStyle()
     var menuExpanded by remember { mutableStateOf(false) }
     val panelShape = RoundedCornerShape(if (fullscreen) 0.dp else 20.dp)
     val panelModifier = if (fullscreen) {
@@ -1421,7 +1422,7 @@ private fun ReadAiPanelContent(
                         Text(
                             text = stringResource(R.string.ask_ai),
                             color = style.colors.primaryText,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1429,7 +1430,7 @@ private fun ReadAiPanelContent(
                         Text(
                             text = contextLabel,
                             color = style.colors.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             lineHeight = 16.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1446,7 +1447,7 @@ private fun ReadAiPanelContent(
                             Text(
                                 text = modelLabel,
                                 color = if (requesting) style.colors.secondaryText else style.colors.accent,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -1590,7 +1591,7 @@ private fun ReadAiTopMenu(
                         Text(
                             text = action.title,
                             color = style.colors.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1845,7 +1846,7 @@ private fun ReadAiHistoryList(
             Text(
                 text = stringResource(R.string.ai_read_history_empty),
                 color = style.colors.secondaryText,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.labelMedium
             )
         }
         return
@@ -1870,7 +1871,7 @@ private fun ReadAiHistoryList(
                         Text(
                             text = session.title.ifBlank { stringResource(R.string.ai_new_chat) },
                             color = style.colors.primaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1882,7 +1883,7 @@ private fun ReadAiHistoryList(
                                 append(timeFormat.format(Date(session.updatedAt)))
                             },
                             color = style.colors.secondaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp)
@@ -1896,7 +1897,7 @@ private fun ReadAiHistoryList(
                         Text(
                             text = stringResource(R.string.delete),
                             color = style.colors.accent,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                         )
                     }
@@ -1918,7 +1919,7 @@ private fun ReadAiHistoryList(
                     Text(
                         text = stringResource(R.string.ai_read_clear_history),
                         color = style.colors.accent,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1965,7 +1966,7 @@ private fun ReadAiComposer(
                     Text(
                         text = stringResource(R.string.ai_chat_hint),
                         color = style.colors.secondaryText.copy(alpha = 0.72f),
-                        fontSize = 15.sp
+                        style = MaterialTheme.typography.titleSmall
                     )
                 }
                 BasicTextField(
@@ -1980,10 +1981,8 @@ private fun ReadAiComposer(
                             if (enterToSend) submitDraft()
                         }
                     ),
-                    textStyle = TextStyle(
-                        color = style.colors.primaryText,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp
+                    textStyle = MaterialTheme.typography.titleSmall.copy(
+                        color = style.colors.primaryText
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

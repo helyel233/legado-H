@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -152,7 +152,7 @@ class BookGroupSelectDialog() : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.add_to_group),
                                     color = style.primaryText,
-                                    fontSize = 18.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = style.titleFontFamily,
                                     textAlign = TextAlign.Center,
@@ -170,7 +170,7 @@ class BookGroupSelectDialog() : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.add_group),
                                         color = style.accent,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = style.bodyFontFamily
                                     )
@@ -227,7 +227,7 @@ class BookGroupSelectDialog() : ComposeDialogFragment() {
                                         Text(
                                             text = group.groupName,
                                             color = style.primaryText,
-                                            fontSize = 15.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontFamily = style.bodyFontFamily,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis

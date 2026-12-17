@@ -317,11 +317,8 @@ class MyFragment : BaseFragment(0),
             // 跳转目标就是它自己，不需要再写一遍 mapping
             ConfigTag.READING_CONFIG,
             ConfigTag.NETWORK_CONFIG,
-            ConfigTag.STORAGE_CONFIG,
             ConfigTag.ADVANCED_CONFIG,
             ConfigTag.COVER_CONFIG,
-            ConfigTag.COMMENT_CONFIG,
-            ConfigTag.BOOKSHELF_CONFIG,
             ConfigTag.AUDIO_CONFIG,
             ConfigTag.MANGA_VIDEO_CONFIG,
             ConfigTag.UI_LAYOUT_CONFIG -> startActivity<ConfigActivity> {
@@ -336,9 +333,6 @@ class MyFragment : BaseFragment(0),
 
             "cacheManage" -> startActivity<CacheManageActivity>()
             "sourceRecycleBin" -> startActivity<SourceRecycleBinActivity>()
-            "theme_setting" -> startActivity<ConfigActivity> {
-                putExtra("configTag", ConfigTag.THEME_CONFIG)
-            }
 
             "appearanceKit" -> startActivity<AppearanceKitActivity>()
             "readingDecorCenter" -> startActivity<ReadingDecorCenterActivity>()
@@ -424,21 +418,12 @@ class MyFragment : BaseFragment(0),
                         R.drawable.ic_image
                     ),
                     actionRow(
-                        ConfigTag.BOOKSHELF_CONFIG, R.string.bookshelf_setting,
-                        R.string.bookshelf_setting_summary, R.drawable.ic_bottom_books_e
-                    ),
-                    actionRow(
                         ConfigTag.AUDIO_CONFIG, R.string.audio_config_title,
                         R.string.audio_config_summary, R.drawable.ic_volume_up
                     ),
                     actionRow(
                         ConfigTag.MANGA_VIDEO_CONFIG, R.string.manga_video_section,
                         R.string.manga_video_config_summary, R.drawable.ic_image
-                    ),
-                    // 评论抓取/下载原先塞在高级设置里默认折叠，拆成独立页后归入阅读体验域
-                    actionRow(
-                        ConfigTag.COMMENT_CONFIG, R.string.review_config_title,
-                        R.string.review_config_summary, R.drawable.ic_bubble_chart
                     )
                 )
             ),
@@ -531,10 +516,6 @@ class MyFragment : BaseFragment(0),
                     actionRow(
                         "cacheManage", R.string.cache_manage_title,
                         R.string.cache_manage_summary, R.drawable.ic_download
-                    ),
-                    actionRow(
-                        ConfigTag.STORAGE_CONFIG, R.string.storage_cleanup_title,
-                        R.string.storage_cleanup_s, R.drawable.ic_storage_black_24dp
                     ),
                     actionRow(
                         "fileManage", R.string.file_manage,

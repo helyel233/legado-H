@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -161,7 +162,7 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
                 Text(
                     text = "↻",
                     color = style.accent,
-                    fontSize = 22.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier
                         .clickable { viewModel.rebuildIndex() }
                         .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
@@ -172,16 +173,14 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
             Text(
                 text = rebuildProgress,
                 color = style.secondaryText,
-                fontSize = 12.sp,
-                style = TextStyle(shadow = imageBgTextShadow(style.secondaryText)),
+                style = MaterialTheme.typography.bodySmall.copy(shadow = imageBgTextShadow(style.secondaryText)),
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         } else if (rebuildProgress.isNotBlank()) {
             Text(
                 text = rebuildProgress,
                 color = style.secondaryText,
-                fontSize = 12.sp,
-                style = TextStyle(shadow = imageBgTextShadow(style.secondaryText)),
+                style = MaterialTheme.typography.bodySmall.copy(shadow = imageBgTextShadow(style.secondaryText)),
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
@@ -237,14 +236,14 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
                                     },
                                     color = style.accent,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    style = MaterialTheme.typography.titleSmall
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
                             Text(
                                 text = item.chapterTitle,
                                 color = style.secondaryText,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             HighlightSnippet(item.snippetText, style)
@@ -269,8 +268,7 @@ private fun EmptyHint(text: String, style: io.legado.app.ui.widget.compose.AppDi
         Text(
             text = text,
             color = style.secondaryText,
-            fontSize = 14.sp,
-            style = TextStyle(shadow = imageBgTextShadow(style.secondaryText))
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(style.secondaryText))
         )
     }
 }
@@ -309,5 +307,5 @@ private fun HighlightSnippet(snippetText: String, style: io.legado.app.ui.widget
         }
         flush()
     }
-    Text(text = annotated, fontSize = 13.sp, lineHeight = 19.sp)
+    Text(text = annotated, style = MaterialTheme.typography.labelMedium, lineHeight = 19.sp)
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LocalTextStyle
@@ -35,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
@@ -205,7 +205,7 @@ class ContentSelectMenuConfigDialog : ComposeDialogFragment() {
         Text(
             text = title,
             color = style.accent,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = style.titleFontFamily,
             modifier = Modifier
@@ -235,7 +235,7 @@ class ContentSelectMenuConfigDialog : ComposeDialogFragment() {
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f)
             )
             Checkbox(
@@ -271,7 +271,7 @@ class ContentSelectMenuConfigDialog : ComposeDialogFragment() {
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f)
             )
             RadioButton(

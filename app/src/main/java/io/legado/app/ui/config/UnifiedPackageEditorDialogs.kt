@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +52,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.pkg.ArtPackagePayload
-import io.legado.app.help.config.pkg.ArtPaletteSpec
 import io.legado.app.help.config.pkg.ArtTypographySpec
 import io.legado.app.help.config.pkg.ArtWallpapersSpec
 import io.legado.app.help.config.pkg.CoverSlotApplyMode
@@ -128,7 +128,7 @@ internal fun PackageNamePromptDialog(
                         Text(
                             text = "包名称「$trimmed」已存在，请修改为不重复的名称",
                             color = style.danger,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -332,7 +332,7 @@ internal fun ArtPackageEditorDialog(
                             Text(
                                 text = "写时复制派生包（基底 ID: ${entry.manifest.basePackageId}）· 仅存储增量替换文件，导出时自动物化为完整独立整包",
                                 color = style.secondaryText,
-                                fontSize = 11.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                         AppDialogTextField(
@@ -347,7 +347,7 @@ internal fun ArtPackageEditorDialog(
                             Text(
                                 text = "包名称「$trimmedName」已存在，请更换名称",
                                 color = style.danger,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Row(
@@ -365,7 +365,7 @@ internal fun ArtPackageEditorDialog(
                                     "当前编辑日间槽 · 同时同步到夜间槽"
                                 },
                                 color = style.secondaryText,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                             LegadoMiuixSwitch(
                                 checked = syncBothSlots,
@@ -379,7 +379,7 @@ internal fun ArtPackageEditorDialog(
                             palette = dialogPalette,
                             onSelected = { activeTab = it },
                             tone = SegmentedControlTone.AccentThumb,
-                            fontSize = 11.sp
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize
                         )
                         when (activeTab) {
                             0 -> {
@@ -512,7 +512,7 @@ internal fun ArtPackageEditorDialog(
                                 Text(
                                     text = "包内已含底栏图标 ${initialArt.icons.size} 项。",
                                     color = style.secondaryText,
-                                    fontSize = 11.sp
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
@@ -697,9 +697,9 @@ private fun ArtFontSlotSelectorRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(style.fieldSurface)
-            .border(0.75.dp, style.stroke, RoundedCornerShape(10.dp))
+            .border(0.75.dp, style.stroke, MaterialTheme.shapes.small)
             .clickable(onClick = onSelectClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -709,13 +709,13 @@ private fun ArtFontSlotSelectorRow(
             Text(
                 text = label,
                 color = style.primaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = displayValue,
                 color = style.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1076,12 +1076,12 @@ internal fun ParamPackageEditorDialog(
                         Text(
                             text = "包名称「$trimmedName」已存在，请更换名称",
                             color = style.danger,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                     if (showDirtyBaselineBanner) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = dialogPalette.accent.copy(alpha = 0.08f),
                             border = BorderStroke(0.75.dp, dialogPalette.accent.copy(alpha = 0.42f))
                         ) {
@@ -1094,7 +1094,7 @@ internal fun ParamPackageEditorDialog(
                                 Text(
                                     text = "当前屏幕存在未保存的运行时微调",
                                     color = dialogPalette.accent,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -1105,7 +1105,7 @@ internal fun ParamPackageEditorDialog(
                                             ""
                                         },
                                     color = style.secondaryText,
-                                    fontSize = 11.sp
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1119,7 +1119,7 @@ internal fun ParamPackageEditorDialog(
                                             "屏幕正展示：当前编辑草稿"
                                         },
                                         color = style.primaryText,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1140,7 +1140,7 @@ internal fun ParamPackageEditorDialog(
                         }
                     } else if (!isMountedActive) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = Color(mgmtPalette.settings.slot),
                             border = BorderStroke(0.75.dp, mgmtPalette.settings.divider)
                         ) {
@@ -1159,7 +1159,7 @@ internal fun ParamPackageEditorDialog(
                                     Text(
                                         text = "临时套用到界面",
                                         color = style.primaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
@@ -1169,7 +1169,7 @@ internal fun ParamPackageEditorDialog(
                                             "当前未挂载本包：仅写草稿，不影响当前屏幕画面"
                                         },
                                         color = style.secondaryText,
-                                        fontSize = 11.sp
+                                        style = MaterialTheme.typography.labelSmall
                                     )
                                 }
                                 LegadoMiuixSwitch(
@@ -1186,7 +1186,7 @@ internal fun ParamPackageEditorDialog(
                         palette = dialogPalette,
                         onSelected = { activeTab = it },
                         tone = SegmentedControlTone.AccentThumb,
-                        fontSize = 11.sp
+                        fontSize = MaterialTheme.typography.labelSmall.fontSize
                     )
                     when (activeTab) {
                         0 -> {
@@ -1198,7 +1198,7 @@ internal fun ParamPackageEditorDialog(
                                 Text(
                                     text = "材质档位",
                                     color = style.primaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 val isExplicitMatched = globalDraft.presetMatched != false
@@ -1206,16 +1206,16 @@ internal fun ParamPackageEditorDialog(
                                     Text(
                                         text = "${deviation.tierSpec.label}（原样）",
                                         color = dialogPalette.accent,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 } else {
                                     Surface(
-                                        shape = RoundedCornerShape(999.dp),
+                                        shape = CircleShape,
                                         color = dialogPalette.accent.copy(alpha = 0.12f),
                                         border = BorderStroke(0.75.dp, dialogPalette.accent.copy(alpha = 0.5f)),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
+                                            .clip(CircleShape)
                                             .clickable {
                                                 val resetDraft = ParamStylePreset.applyToSurfaceGlobal(
                                                     globalDraft,
@@ -1232,7 +1232,7 @@ internal fun ParamPackageEditorDialog(
                                                 "已微调 ${deviation.diffCount} 项 · 回到${deviation.tierSpec.label}"
                                             },
                                             color = dialogPalette.accent,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
@@ -1291,7 +1291,7 @@ internal fun ParamPackageEditorDialog(
                                             Text(
                                                 text = spec.label,
                                                 color = if (isSelected) dialogPalette.accent else style.primaryText,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1351,7 +1351,7 @@ internal fun ParamPackageEditorDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { advancedExpanded = !advancedExpanded }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1364,14 +1364,14 @@ internal fun ParamPackageEditorDialog(
                                     Text(
                                         text = "微调（光学 / 边框 / 壁纸）",
                                         color = style.primaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium
                                     )
                                     if (deviation.advancedChangedCount > 0) {
                                         Text(
                                             text = "已改 ${deviation.advancedChangedCount} 项",
                                             color = dialogPalette.accent,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -1379,7 +1379,7 @@ internal fun ParamPackageEditorDialog(
                                 Text(
                                     text = if (advancedExpanded) "收起 ▴" else "展开 ▾",
                                     color = style.secondaryText,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -1486,7 +1486,7 @@ internal fun ParamPackageEditorDialog(
                             Text(
                                 text = "几何与手感参数保持全局单份，切换日/夜模式时绝不跳变。",
                                 color = style.secondaryText,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                             EditorSliderRow(
                                 title = "全局圆角倍率",
@@ -1524,7 +1524,7 @@ internal fun ParamPackageEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("搜索框圆角跟随全局倍率", color = style.primaryText, fontSize = 13.sp)
+                                Text("搜索框圆角跟随全局倍率", color = style.primaryText, style = MaterialTheme.typography.labelMedium)
                                 LegadoMiuixSwitch(
                                     checked = searchCornerFollow,
                                     onCheckedChange = {
@@ -1538,7 +1538,7 @@ internal fun ParamPackageEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("输入/回复框圆角跟随全局倍率", color = style.primaryText, fontSize = 13.sp)
+                                Text("输入/回复框圆角跟随全局倍率", color = style.primaryText, style = MaterialTheme.typography.labelMedium)
                                 LegadoMiuixSwitch(
                                     checked = replyCornerFollow,
                                     onCheckedChange = {
@@ -1556,7 +1556,7 @@ internal fun ParamPackageEditorDialog(
                                 palette = dialogPalette,
                                 onSelected = { selectedScope = it },
                                 tone = SegmentedControlTone.AccentThumb,
-                                fontSize = 11.sp
+                                fontSize = MaterialTheme.typography.labelSmall.fontSize
                             )
                             LegadoSegmentedControl(
                                 options = scopeMaterialOptions,
@@ -1569,7 +1569,7 @@ internal fun ParamPackageEditorDialog(
                                     }
                                 },
                                 tone = SegmentedControlTone.SurfaceThumb,
-                                fontSize = 11.sp
+                                fontSize = MaterialTheme.typography.labelSmall.fontSize
                             )
                             val scopeCornerStep = ((currentScopeOverride.cornerScale ?: (cornerStep / 10f)) * 10f)
                                 .toInt().coerceIn(0, 30)
@@ -1643,7 +1643,7 @@ internal fun ParamPackageEditorDialog(
                     Text(
                         text = "基于包内原值保存",
                         color = style.secondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         modifier = Modifier.padding(end = 8.dp)
                     )
@@ -1683,7 +1683,7 @@ internal fun ParamPackageEditorDialog(
                     Text(
                         text = "当前对「${trimmedName.ifBlank { entry.manifest.name }}」的参数调整尚未保存，请选择如何处理：",
                         color = style.secondaryText,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 },
                 actions = {
@@ -1760,7 +1760,7 @@ private fun ColorFieldRow(
                 Text(
                     text = "自",
                     color = style.secondaryText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -1860,13 +1860,13 @@ private fun EditorSliderRow(
             Text(
                 text = title,
                 color = palette.settings.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = valueText,
                 color = palette.settings.accent,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -1990,7 +1990,7 @@ internal fun CoverSlotPackageEditorDialog(
                             Text(
                                 text = "写时复制派生包（基底 ID: ${entry.manifest.basePackageId}）· 导出时自动物化为独立整包",
                                 color = style.secondaryText,
-                                fontSize = 11.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                         AppDialogTextField(
@@ -2005,14 +2005,14 @@ internal fun CoverSlotPackageEditorDialog(
                             Text(
                                 text = "包名称「$trimmedName」已存在，请更换名称",
                                 color = style.danger,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
 
                         Text(
                             text = "封面应用目标",
                             color = style.primaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium
                         )
                         if (showTargetHintBanner) {
@@ -2026,7 +2026,7 @@ internal fun CoverSlotPackageEditorDialog(
                             Text(
                                 text = "旧版封面包未声明应用目标，已按兼容规则默认「书籍封面」；保存后将固化当前目标。",
                                 color = dialogPalette.accent,
-                                fontSize = 11.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                         LegadoSegmentedControl(
@@ -2035,7 +2035,7 @@ internal fun CoverSlotPackageEditorDialog(
                             palette = dialogPalette,
                             onSelected = { applyTargetDraft = it },
                             tone = SegmentedControlTone.AccentThumb,
-                            fontSize = 11.sp
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize
                         )
                         Text(
                             text = when (applyTargetDraft) {
@@ -2044,13 +2044,13 @@ internal fun CoverSlotPackageEditorDialog(
                                 else -> "图集同时自动匹配书架分组/文件夹封面与书籍封面"
                             },
                             color = style.secondaryText,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
 
                         Text(
                             text = "封面应用模式",
                             color = style.primaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium
                         )
                         LegadoSegmentedControl(
@@ -2059,7 +2059,7 @@ internal fun CoverSlotPackageEditorDialog(
                             palette = dialogPalette,
                             onSelected = { applyModeDraft = it },
                             tone = SegmentedControlTone.AccentThumb,
-                            fontSize = 11.sp
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize
                         )
                         Text(
                             text = when (applyModeDraft) {
@@ -2069,7 +2069,7 @@ internal fun CoverSlotPackageEditorDialog(
                                 else -> "仅兜底模式：不使用图集，无封面或开启全局默认封面时显示下方日/夜兜底单图"
                             },
                             color = style.secondaryText,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
 
                         HorizontalDivider(color = style.stroke)
@@ -2082,7 +2082,7 @@ internal fun CoverSlotPackageEditorDialog(
                         Text(
                             text = fallbackSectionTitle,
                             color = style.primaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium
                         )
                         if (applyTargetDraft == CoverSlotApplyTarget.BOOKS || applyTargetDraft == CoverSlotApplyTarget.BOTH) {
@@ -2148,7 +2148,7 @@ internal fun CoverSlotPackageEditorDialog(
                             Text(
                                 text = galleryTitle,
                                 color = style.primaryText,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -2196,7 +2196,7 @@ internal fun CoverSlotPackageEditorDialog(
                             Text(
                                 text = "暂无图集图片，可点击「+ 添加封面」导入多张图片；留空时将作为纯兜底封面包运行。",
                                 color = style.secondaryText,
-                                fontSize = 11.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         } else {
                             Column(
@@ -2271,7 +2271,7 @@ private fun CoverSlotTargetHintBanner(
     palette: LegadoMiuixPalette,
     onDismiss: () -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.small
     Surface(
         shape = shape,
         color = style.fieldSurface,
@@ -2288,7 +2288,7 @@ private fun CoverSlotTargetHintBanner(
             Text(
                 text = "新建封面包现默认作用于「书架分组/文件夹封面」。如需匹配书架书籍封面，可在此切换为「书籍封面」或「分组+书籍」，保存后将自动沿用你的偏好。",
                 color = style.primaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 lineHeight = 16.sp,
                 modifier = Modifier.weight(1f)
             )
@@ -2345,7 +2345,7 @@ private fun CoverGalleryThumbItem(
     modifier: Modifier = Modifier,
     onDelete: () -> Unit
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MaterialTheme.shapes.small
     Column(
         modifier = modifier
             .clip(shape)
@@ -2379,7 +2379,7 @@ private fun CoverGalleryThumbItem(
                 Text(
                     text = "×",
                     color = Color.White,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -2387,7 +2387,7 @@ private fun CoverGalleryThumbItem(
         Text(
             text = File(path).name.ifBlank { path },
             color = style.secondaryText,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -2430,7 +2430,7 @@ private fun CoverAssetThumbnail(
             }.getOrNull()
         }
     }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
             .clip(shape)
@@ -2450,7 +2450,7 @@ private fun CoverAssetThumbnail(
             Text(
                 text = if (path.isBlank()) "空" else "图",
                 color = style.secondaryText,
-                fontSize = 10.sp
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }

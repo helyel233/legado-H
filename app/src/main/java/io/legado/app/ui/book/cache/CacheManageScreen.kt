@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
@@ -109,7 +109,7 @@ fun CacheManageScreen(
                 )
             }.orEmpty(),
             color = palette.settings.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -124,7 +124,7 @@ fun CacheManageScreen(
                 Text(
                     text = stringResource(R.string.cache_manage_empty, stringResource(mode.titleRes)),
                     color = palette.settings.secondaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontFamily = palette.settings.bodyFontFamily,
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -245,7 +245,7 @@ private fun CacheModeTabRow(
                     Text(
                         text = stringResource(entry.titleRes),
                         color = if (selected) palette.settings.accent else palette.settings.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = 1,
@@ -316,7 +316,7 @@ internal fun CacheActionButton(
         Text(
             text = text,
             color = if (accent) palette.settings.accent else palette.settings.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

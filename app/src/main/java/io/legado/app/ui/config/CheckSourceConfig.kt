@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
 import io.legado.app.model.CheckSource
@@ -139,7 +138,7 @@ class CheckSourceConfig : ComposeDialogFragment() {
                     Text(
                         text = stringResource(R.string.check_source_item),
                         color = style.accent,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                     CheckSourceChoiceRow(
                         text = stringResource(R.string.domain),

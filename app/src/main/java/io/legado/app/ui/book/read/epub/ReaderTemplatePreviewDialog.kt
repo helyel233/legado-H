@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +41,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -146,8 +146,8 @@ class ReaderTemplatePreviewDialog : ComposeDialogFragment() {
                 .statusBarsPadding().navigationBarsPadding().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(stringResource(R.string.reader_template_preview_title), color = style.primaryText, fontSize = 17.sp)
-            Text(current.template.name, color = style.secondaryText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.reader_template_preview_title), color = style.primaryText, style = MaterialTheme.typography.titleMedium)
+            Text(current.template.name, color = style.secondaryText, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             AndroidView(
                 factory = { createLayer(it, current) },
                 modifier = Modifier.fillMaxWidth().weight(1f)
@@ -161,7 +161,7 @@ class ReaderTemplatePreviewDialog : ComposeDialogFragment() {
                         stringResource(R.string.reader_template_preview_position, position.pageIndex + 1, position.pageCount)
                     } else stringResource(R.string.reader_template_preview_loading),
                     color = if (errorMessage != null) style.danger else style.secondaryText,
-                    fontSize = 13.sp
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

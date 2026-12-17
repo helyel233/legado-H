@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import com.bumptech.glide.Glide
@@ -154,7 +153,7 @@ private fun CoverCollectionTabBar(
         palette = palette.miuix,
         onSelected = onTabChanged,
         tone = SegmentedControlTone.SurfaceThumb,
-        fontSize = 14.sp,
+        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
         glassSignature = LocalAppManagementGlassSignature.current,
         modifier = Modifier
             .fillMaxWidth()
@@ -205,7 +204,7 @@ private fun CoverCollectionItemRow(
                 onRelease = { it.releaseComposeImage() },
                 modifier = Modifier
                     .size(width = 54.dp, height = 72.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
             )
             Spacer(modifier = Modifier.width(12.dp))
             // Text info
@@ -215,7 +214,7 @@ private fun CoverCollectionItemRow(
                 Text(
                     text = collection.name,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -224,7 +223,7 @@ private fun CoverCollectionItemRow(
                 Text(
                     text = infoText,
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

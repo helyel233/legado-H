@@ -35,6 +35,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -327,8 +328,7 @@ fun LegadoMiuixActionButton(
             Text(
                 text = text,
                 color = effectiveTextColor,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = fontWeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -363,8 +363,7 @@ fun LegadoMiuixActionButton(
             Text(
                 text = text,
                 color = effectiveTextColor,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = fontWeight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -668,7 +667,7 @@ private fun StepperEndpointText(
         Text(
             text = text,
             color = if (enabled) palette.accent else palette.secondaryText.copy(alpha = 0.36f),
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
@@ -856,7 +855,7 @@ fun LegadoMiuixChoiceRow(
                     color = if (selected) selectedColor else primaryColor,
                     textAlign = textAlign,
                     modifier = Modifier.fillMaxWidth(),
-                    fontSize = if (compact) 13.sp else 14.sp,
+                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -866,7 +865,7 @@ fun LegadoMiuixChoiceRow(
                     Text(
                         text = it,
                         color = palette.secondaryText.copy(alpha = contentAlpha),
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -958,7 +957,7 @@ fun <T> LegadoMiuixSelectField(
         Text(
             text = label,
             color = palette.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -996,7 +995,7 @@ fun <T> LegadoMiuixSelectField(
                     Text(
                         text = optionLabel(selected),
                         color = palette.primaryText,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1006,7 +1005,7 @@ fun <T> LegadoMiuixSelectField(
                         Text(
                             text = it,
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1048,7 +1047,7 @@ fun <T> LegadoMiuixSelectField(
                     Text(
                         text = it,
                         color = palette.primaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1103,7 +1102,7 @@ fun LegadoMiuixSection(
         Text(
             text = title,
             color = palette.accent,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp),
             maxLines = 1,
@@ -1146,7 +1145,7 @@ fun LegadoMiuixActionRow(
             Text(
                 text = text,
                 color = if (danger) palette.danger else palette.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1156,7 +1155,7 @@ fun LegadoMiuixActionRow(
                 Text(
                     text = it,
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1229,7 +1228,7 @@ fun <T> LegadoSegmentedControl(
     tone: SegmentedControlTone = SegmentedControlTone.SurfaceThumb,
     cornerRadius: Dp? = null,
     itemHeight: Dp = 34.dp,
-    fontSize: TextUnit = 13.sp,
+    fontSize: TextUnit = MaterialTheme.typography.labelMedium.fontSize,
     glassSignature: String? = null
 ) {
     if (options.isEmpty()) return

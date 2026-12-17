@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.repository.debug.DebugEventCenter
 import io.legado.app.model.debug.DebugCategory
@@ -155,7 +155,7 @@ private fun DebugLogContent(
                     Text(
                         text = stringResource(R.string.debug_log_empty),
                         color = style.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 24.dp),
@@ -237,21 +237,21 @@ private fun DebugLogItem(
             Text(
                 text = event.category.displayName,
                 color = style.accent,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = DebugLogUtils.formatShortTime(event.time),
                 color = style.secondaryText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
         Spacer(modifier = Modifier.padding(top = 2.dp))
         Text(
             text = event.message,
             color = style.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
@@ -260,8 +260,8 @@ private fun DebugLogItem(
 
 /** 级别对应的色点颜色 */
 private fun levelColor(level: DebugLevel): Color = when (level) {
-    DebugLevel.DEBUG -> Color(0xFF9E9E9E)
-    DebugLevel.INFO -> Color(0xFF4CAF50)
-    DebugLevel.WARN -> Color(0xFFFF9800)
-    DebugLevel.ERROR -> Color(0xFFF44336)
+    DebugLevel.DEBUG -> Color(0xFF9E9E9E) // visual-token-ignore: semantic-log-level
+    DebugLevel.INFO -> Color(0xFF4CAF50) // visual-token-ignore: semantic-log-level
+    DebugLevel.WARN -> Color(0xFFFF9800) // visual-token-ignore: semantic-log-level
+    DebugLevel.ERROR -> Color(0xFFF44336) // visual-token-ignore: semantic-log-level
 }

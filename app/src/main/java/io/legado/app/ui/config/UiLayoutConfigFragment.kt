@@ -34,6 +34,17 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
 
     override fun buildPageSpec(): SettingPageSpec {
         val currentPreset = MainLayoutPresetConfig.currentPreset()
+        val discoveryMode = AppConfig.discoveryPageMode
+        val discoveryModeOptions = choiceOptionList(
+            entriesRes = R.array.discovery_page_mode_entries,
+            valuesRes = R.array.discovery_page_mode_values
+        )
+        val useModernRss = booleanSetting(PreferKey.modernRssPage, true)
+        val rssMode = if (useModernRss) PAGE_MODE_MODERN else PAGE_MODE_LEGACY
+        val rssModeOptions = choiceOptionList(
+            entriesRes = R.array.rss_page_mode_entries,
+            valuesRes = R.array.page_mode_values
+        )
         return SettingPageSpec(
             titleRes = titleRes,
             sections = listOf(
@@ -168,23 +179,39 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                 SettingSectionSpec(
                     title = str(R.string.ui_layout_section_structure),
                     items = listOf(
-                        SettingActionSpec(
-                            key = KEY_DISCOVERY_SUBSCRIPTION,
-                            navigates = true,
-                            title = str(R.string.discovery_subscription_settings_title),
-                            summary = str(R.string.discovery_subscription_settings_summary),
-                            searchKeys = listOf("发现与订阅", "发现页模式", "订阅页模式", "discovery", "subscription"),
-                            onClick = {
-                                startActivity<ConfigActivity> {
-                                    putExtra("configTag", ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG)
-                                }
-                            }
+                        SettingChoiceSpec(
+                            key = KEY_DISCOVERY_MODE,
+                            title = str(R.string.modern_discovery_page),
+                            options = discoveryModeOptions,
+                            selectedValue = discoveryMode,
+                            summary = str(
+                                R.string.discovery_mode_summary,
+                                choiceDisplayLabel(discoveryModeOptions, discoveryMode)
+                            ),
+                            onSelected = {
+                                AppConfig.discoveryPageMode = it
+                                refreshSettings()
+                            },
+                            searchKeys = listOf(
+                                PreferKey.discoveryPageMode,
+                                PreferKey.modernDiscoveryPage,
+                                KEY_SEARCH_JUMP_DISCOVERY_MODE,
+                                "发现与订阅",
+                                "发现页模式",
+                                "套件",
+                                "形态",
+                                "suite",
+                                "mode",
+                                "发现页样式",
+                                "discovery"
+                            )
                         ),
                         SettingActionSpec(
                             key = KEY_DISCOVERY_SUITE,
                             navigates = true,
                             title = str(R.string.ui_layout_discovery_suite),
                             summary = str(R.string.ui_layout_discovery_suite_summary),
+                            visible = discoveryMode == PAGE_MODE_SUITE,
                             searchKeys = listOf("发现套件", "discovery suite", "套件"),
                             onClick = { startActivity<DiscoverySuiteManageActivity>() }
                         ),
@@ -198,10 +225,33 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             ),
                             selectedValue = AppConfig.discoveryPageLayout.toString(),
                             summary = str(R.string.page_layout_discovery_summary),
+                            visible = discoveryMode == PAGE_MODE_MODERN,
                             onSelected = {
                                 AppConfig.discoveryPageLayout = it.toIntOrNull() ?: 1
                             },
                             searchKeys = listOf("发现页布局", "瀑布流", "网格")
+                        ),
+                        SettingChoiceSpec(
+                            key = KEY_RSS_MODE,
+                            title = str(R.string.modern_rss_page),
+                            options = rssModeOptions,
+                            selectedValue = rssMode,
+                            summary = choiceDisplayLabel(rssModeOptions, rssMode),
+                            onSelected = {
+                                updateBooleanSetting(
+                                    PreferKey.modernRssPage,
+                                    it == PAGE_MODE_MODERN
+                                )
+                                refreshSettings()
+                            },
+                            searchKeys = listOf(
+                                PreferKey.modernRssPage,
+                                KEY_SEARCH_JUMP_MODERN_RSS_PAGE,
+                                KEY_SEARCH_JUMP_RSS_MODE,
+                                "发现与订阅",
+                                "订阅页模式",
+                                "subscription"
+                            )
                         ),
                         SettingChoiceSpec(
                             key = PreferKey.rssSourceLayout,
@@ -211,6 +261,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             },
                             selectedValue = AppConfig.rssSourceLayout.toString(),
                             summary = str(R.string.page_layout_rss_summary),
+                            visible = !useModernRss,
                             onSelected = {
                                 AppConfig.rssSourceLayout = it.toIntOrNull() ?: 1
                             },
@@ -308,11 +359,26 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
         }
     }
 
+    override fun normalizeTargetKey(rawKey: String): String {
+        return when (rawKey) {
+            PreferKey.discoveryPageMode,
+            PreferKey.modernDiscoveryPage,
+            KEY_SEARCH_JUMP_DISCOVERY_MODE -> KEY_DISCOVERY_MODE
+            PreferKey.modernRssPage,
+            KEY_SEARCH_JUMP_MODERN_RSS_PAGE,
+            KEY_SEARCH_JUMP_RSS_MODE -> KEY_RSS_MODE
+            else -> rawKey
+        }
+    }
+
     override fun onSettingPreferenceChanged(key: String) {
         when (key) {
             PreferKey.launcherIcon -> LauncherIconHelp.changeIcon(
                 stringSetting(PreferKey.launcherIcon, DEFAULT_LAUNCHER_ICON)
             )
+            PreferKey.discoveryPageMode,
+            PreferKey.modernDiscoveryPage,
+            PreferKey.modernRssPage -> postEvent(EventBus.NOTIFY_MAIN, false)
             PreferKey.discoveryPageLayout,
             PreferKey.rssSourceLayout,
             PreferKey.homepageLayoutMode -> {
@@ -341,9 +407,16 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
 
     companion object {
         private const val DEFAULT_LAUNCHER_ICON = "ic_launcher"
+        private const val PAGE_MODE_MODERN = "modern"
+        private const val PAGE_MODE_LEGACY = "legacy"
+        private const val PAGE_MODE_SUITE = "suite"
         private const val KEY_HOMEPAGE_VISIBLE = "ui_layout_homepage_visible"
         private const val KEY_STATS_VISIBLE = "ui_layout_stats_visible"
-        private const val KEY_DISCOVERY_SUBSCRIPTION = "ui_layout_discovery_subscription"
+        private const val KEY_DISCOVERY_MODE = "modernDiscoveryMode"
+        private const val KEY_RSS_MODE = "modernRssMode"
+        private const val KEY_SEARCH_JUMP_MODERN_RSS_PAGE = "search_jump_modernRssPage"
+        private const val KEY_SEARCH_JUMP_DISCOVERY_MODE = "search_jump_modernDiscoveryMode"
+        private const val KEY_SEARCH_JUMP_RSS_MODE = "search_jump_modernRssMode"
         private const val KEY_DISCOVERY_SUITE = "ui_layout_discovery_suite"
         private const val KEY_BOOK_INFO_MANAGE = "ui_layout_book_info_manage"
     }

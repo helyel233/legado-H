@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -76,7 +77,7 @@ class WaitDialog(private val context: Context) : ComponentDialog(context) {
                                     text = message,
                                     modifier = Modifier.weight(1f),
                                     color = style.primaryText,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.titleSmall,
                                     lineHeight = 20.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 6,

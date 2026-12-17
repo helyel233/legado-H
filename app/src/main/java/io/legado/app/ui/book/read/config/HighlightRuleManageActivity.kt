@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -33,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -190,9 +190,8 @@ class HighlightRuleManageActivity : BaseActivity<ViewBinding>() {
                         Text(
                             text = summaryText,
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
                             fontFamily = palette.settings.bodyFontFamily,
-                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            style = MaterialTheme.typography.labelMedium.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -250,7 +249,7 @@ class HighlightRuleManageActivity : BaseActivity<ViewBinding>() {
                                                     Text(
                                                         text = rule.displayName(),
                                                         color = palette.settings.primaryText,
-                                                        fontSize = 15.sp,
+                                                        style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.Medium,
                                                         fontFamily = palette.settings.bodyFontFamily,
                                                         maxLines = 1,
@@ -261,7 +260,7 @@ class HighlightRuleManageActivity : BaseActivity<ViewBinding>() {
                                                         Text(
                                                             text = info,
                                                             color = palette.settings.secondaryText,
-                                                            fontSize = 12.sp,
+                                                            style = MaterialTheme.typography.bodySmall,
                                                             fontFamily = palette.settings.bodyFontFamily,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis,

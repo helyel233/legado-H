@@ -1,20 +1,15 @@
 package io.legado.app.ui.main.ai.compose
 
-import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import io.legado.app.R
-import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.composeActionRadius
-import io.legado.app.lib.theme.composePanelRadius
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
+import io.legado.app.lib.theme.ResolvedThemeTokens
+import io.legado.app.lib.theme.rememberResolvedThemeTokens
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
 import io.legado.app.utils.ColorUtils
 
 @Immutable
@@ -51,64 +46,74 @@ data class AiComposeStyle(
     val metrics: AiComposeMetrics
 )
 
+fun resolveAiComposeColors(tokens: ResolvedThemeTokens): AiComposeColors {
+    val c = tokens.colors
+    val isEInk = tokens.env.isEInk
+    val baseIsLight = !tokens.env.isNight
+    val accent = c.accentArgb
+    val pageBackground = c.backgroundArgb
+    val cardSurface = c.cardArgb
+    val composerSurface = if (isEInk) {
+        cardSurface
+    } else {
+        ColorUtils.blendColors(cardSurface, accent, if (baseIsLight) 0.06f else 0.10f)
+    }
+    val assistantBubble = cardSurface
+    val userBubble = if (isEInk) {
+        cardSurface
+    } else {
+        ColorUtils.blendColors(cardSurface, accent, if (baseIsLight) 0.18f else 0.28f)
+    }
+    val userText = when {
+        isEInk -> Color(c.primaryTextArgb)
+        ColorUtils.isColorLight(userBubble) -> {
+            if (ColorUtils.isColorLight(c.primaryTextArgb)) Color.Black else Color(c.primaryTextArgb)
+        }
+        else -> {
+            if (ColorUtils.isColorLight(c.onAccentArgb)) Color(c.onAccentArgb) else Color.White
+        }
+    }
+    val processSurface = if (isEInk) cardSurface else c.mutedArgb
+    val toolSurface = if (isEInk) {
+        cardSurface
+    } else {
+        ColorUtils.blendColors(cardSurface, accent, if (baseIsLight) 0.10f else 0.14f)
+    }
+    val stroke = Color(c.borderArgb ?: c.dividerArgb)
+    fun solid(argb: Int): Color = Color(argb).let { if (isEInk) it.copy(alpha = 1f) else it }
+    return AiComposeColors(
+        accent = Color(accent),
+        background = solid(pageBackground),
+        pageBackground = solid(pageBackground),
+        primaryText = Color(c.primaryTextArgb),
+        secondaryText = Color(c.secondaryTextArgb),
+        cardSurface = solid(cardSurface),
+        composerSurface = solid(composerSurface),
+        composerStroke = stroke,
+        userBubble = solid(userBubble),
+        userBubbleStroke = stroke,
+        userText = userText,
+        assistantBubble = solid(assistantBubble),
+        assistantBubbleStroke = stroke,
+        processSurface = solid(processSurface),
+        toolSurface = solid(toolSurface),
+        stroke = stroke,
+        danger = Color(c.dangerArgb)
+    )
+}
+
 @Stable
-fun aiComposeStyle(context: Context): AiComposeStyle {
-    val night = AppConfig.isNightTheme
-    val pageBackground = if (night) {
-        ContextCompat.getColor(context, R.color.md_grey_900)
-    } else {
-        0xfff3f6f8.toInt()
-    }
-    val background = pageBackground
-    val accent = context.accentColor
-    val baseIsLight = !night
-    val primaryText = context.primaryTextColor
-    val secondaryText = context.secondaryTextColor
-    val cardSurface = if (baseIsLight) {
-        0xfffbfcfe.toInt()
-    } else {
-        0xff24262b.toInt()
-    }
-    val composerSurface = if (baseIsLight) {
-        ColorUtils.blendColors(0xfff7f9fc.toInt(), accent, 0.08f)
-    } else {
-        ColorUtils.blendColors(0xff22252a.toInt(), accent, 0.10f)
-    }
-    val assistantBubble = if (baseIsLight) 0xfffbfcfe.toInt() else 0xff2a2d33.toInt()
-    val userBubble = ColorUtils.blendColors(
-        if (baseIsLight) 0xffffffff.toInt() else 0xff202329.toInt(),
-        accent,
-        if (baseIsLight) 0.18f else 0.28f
+fun aiComposeStyle(tokens: ResolvedThemeTokens): AiComposeStyle = AiComposeStyle(
+    colors = resolveAiComposeColors(tokens),
+    metrics = AiComposeMetrics(
+        cardRadius = tokens.corners.panelRadiusDp.dp,
+        chipRadius = tokens.corners.actionRadiusDp.dp,
+        strokeWidth = 1.dp
     )
-    val userText = if (ColorUtils.isColorLight(userBubble)) 0xff202124.toInt() else 0xffffffff.toInt()
-    val processSurface = if (baseIsLight) 0xffeef3f7.toInt() else 0xff242a31.toInt()
-    val toolSurface = ColorUtils.blendColors(cardSurface, accent, if (baseIsLight) 0.10f else 0.14f)
-    // 描边色统一走主题包「边框线色」，不再各自按明暗派生，保证全模块同档同色。
-    val stroke = UiCorner.borderLineColor(context)
-    return AiComposeStyle(
-        colors = AiComposeColors(
-            accent = Color(accent),
-            background = Color(background),
-            pageBackground = Color(pageBackground),
-            primaryText = Color(primaryText),
-            secondaryText = Color(secondaryText),
-            cardSurface = Color(cardSurface),
-            composerSurface = Color(composerSurface),
-            composerStroke = Color(stroke),
-            userBubble = Color(userBubble),
-            userBubbleStroke = Color(stroke),
-            userText = Color(userText),
-            assistantBubble = Color(assistantBubble),
-            assistantBubbleStroke = Color(stroke),
-            processSurface = Color(processSurface),
-            toolSurface = Color(toolSurface),
-            stroke = Color(stroke),
-            danger = Color(0xfff44336.toInt())
-        ),
-        metrics = AiComposeMetrics(
-            cardRadius = context.composePanelRadius(),
-            chipRadius = context.composeActionRadius(),
-            strokeWidth = 1.dp
-        )
-    )
+)
+
+@Composable
+fun rememberAiComposeStyle(): AiComposeStyle {
+    val tokens = LocalLegadoTokens.current ?: rememberResolvedThemeTokens()
+    return remember(tokens.signature) { aiComposeStyle(tokens) }
 }

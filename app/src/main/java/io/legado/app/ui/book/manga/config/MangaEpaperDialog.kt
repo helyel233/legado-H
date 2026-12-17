@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,7 +28,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
@@ -78,7 +78,7 @@ class MangaEpaperDialog : ComposeDialogFragment() {
                         Text(
                             text = stringResource(R.string.manga_epaper_stting),
                             color = style.primaryText,
-                            fontSize = 19.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = style.titleFontFamily
                         )
@@ -92,7 +92,7 @@ class MangaEpaperDialog : ComposeDialogFragment() {
                                 Text(
                                     text = threshold.roundToInt().toString(),
                                     color = palette.secondaryText,
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                                 LegadoMiuixSlider(
                                     value = threshold,

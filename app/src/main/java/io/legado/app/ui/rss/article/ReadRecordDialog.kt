@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -27,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import io.legado.app.R
 import io.legado.app.data.entities.RssReadRecord
@@ -76,7 +76,7 @@ class ReadRecordDialog() : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.empty),
                                     color = style.secondaryText,
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(vertical = 20.dp)
                                 )
                             } else {
@@ -105,7 +105,7 @@ class ReadRecordDialog() : ComposeDialogFragment() {
                                             Text(
                                                 text = item.title.orEmpty(),
                                                 color = style.primaryText,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
@@ -114,7 +114,7 @@ class ReadRecordDialog() : ComposeDialogFragment() {
                                                 Text(
                                                     text = item.record,
                                                     color = style.secondaryText,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )

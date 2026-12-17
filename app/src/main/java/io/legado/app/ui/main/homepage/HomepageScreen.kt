@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
@@ -285,7 +284,7 @@ private fun HomepageSourceTabContent(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable {
                                 scope.launch { pagerState.animateScrollToPage(index) }
                             }
@@ -294,7 +293,7 @@ private fun HomepageSourceTabContent(
                         Text(
                             text = set.sourceName,
                             color = if (selected) palette.accent else palette.secondaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -549,7 +548,6 @@ private fun HomepageModuleItem(
                     text = module.title,
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = palette.primaryText,
-                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         shadow = titleShadow,
                     ),
@@ -700,7 +698,7 @@ private fun HomepageRankingTabBar(
         ) {
             itemsIndexed(tabs, key = { index, tab -> "${tab.title}#$index" }) { index, tab ->
                 val selected = index == selectedIndex
-                val shape = RoundedCornerShape(8.dp)
+                val shape = MaterialTheme.shapes.small
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -720,7 +718,7 @@ private fun HomepageRankingTabBar(
                     Text(
                         text = tab.title,
                         color = if (selected) palette.accent else palette.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                     )
                 }
@@ -905,7 +903,7 @@ private fun HomepageBannerRow(
             Box(
                 modifier = Modifier
                     .width(96.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .combinedClickable(
                         onClick = { onBookClick(item.book) },
                         onLongClick = { onBookLongClick(item.book) },
@@ -982,7 +980,7 @@ private fun HomepageCardRow(
                     Text(
                         text = item.book.name,
                         color = palette.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -995,7 +993,7 @@ private fun HomepageCardRow(
                         Text(
                             text = intro,
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1047,7 +1045,7 @@ private fun HomepageGridRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .combinedClickable(
                         onClick = { onBookClick(item.book) },
                         onLongClick = { onBookLongClick(item.book) },
@@ -1074,7 +1072,6 @@ private fun HomepageGridRow(
                     text = item.book.name,
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = palette.primaryText,
-                        fontSize = 12.sp,
                         shadow = nameShadow,
                     ),
                     maxLines = 2,
@@ -1125,7 +1122,7 @@ private fun HomepageRankingCard(
                 Text(
                     text = rank.toString(),
                     color = if (rank <= 3) palette.accent else palette.secondaryText,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     fontStyle = if (rank <= 3) FontStyle.Italic else FontStyle.Normal,
                     textAlign = TextAlign.Center,
@@ -1152,7 +1149,7 @@ private fun HomepageRankingCard(
                     Text(
                         text = item.book.name,
                         color = palette.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1180,7 +1177,7 @@ private fun HomepageRankingCard(
                                 Text(
                                     text = stat,
                                     color = palette.secondaryText,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
@@ -1190,7 +1187,7 @@ private fun HomepageRankingCard(
                                 Text(
                                     text = kind,
                                     color = palette.secondaryText,
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     modifier = Modifier
                                         .border(0.5.dp, palette.outline, RoundedCornerShape(4.dp))
@@ -1207,7 +1204,7 @@ private fun HomepageRankingCard(
                         Text(
                             text = intro,
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1239,7 +1236,7 @@ private fun HomepageRankingCard(
                         if (expanded) R.string.homepage_collapse else R.string.homepage_expand_all
                     ),
                     color = actionColor,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
@@ -1317,7 +1314,7 @@ private fun HomepageGridRankingPager(
                     Text(
                         text = rank.toString(),
                         color = if (rank <= 3) palette.accent else palette.secondaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         fontStyle = if (rank <= 3) FontStyle.Italic else FontStyle.Normal,
                         textAlign = TextAlign.Center,
@@ -1328,7 +1325,7 @@ private fun HomepageGridRankingPager(
                         Text(
                             text = item.book.name,
                             color = palette.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1347,7 +1344,7 @@ private fun HomepageGridRankingPager(
                             Text(
                                 text = sub,
                                 color = palette.secondaryText.copy(alpha = 0.8f),
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1437,7 +1434,7 @@ private fun HomepageWaterfallCard(
             Text(
                 text = item.book.name,
                 color = palette.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1447,7 +1444,7 @@ private fun HomepageWaterfallCard(
                 Text(
                     text = item.book.author,
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1460,7 +1457,7 @@ private fun HomepageWaterfallCard(
                 Text(
                     text = intro,
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1503,7 +1500,7 @@ private fun HomepageButtonGroup(
                         Text(
                             text = kind.title,
                             color = palette.primaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,

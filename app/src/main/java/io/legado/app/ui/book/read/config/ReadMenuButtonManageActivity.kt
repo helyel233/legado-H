@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -40,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -223,7 +223,7 @@ class ReadMenuButtonManageActivity : BaseActivity<ViewBinding>() {
                                 }
                             },
                             tone = SegmentedControlTone.SurfaceThumb,
-                            fontSize = 14.sp,
+                            fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                             glassSignature = LocalAppManagementGlassSignature.current,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -232,9 +232,8 @@ class ReadMenuButtonManageActivity : BaseActivity<ViewBinding>() {
                         Text(
                             text = getString(R.string.read_menu_button_summary),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
                             fontFamily = palette.settings.bodyFontFamily,
-                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            style = MaterialTheme.typography.labelMedium.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -309,7 +308,7 @@ class ReadMenuButtonManageActivity : BaseActivity<ViewBinding>() {
                                                     Text(
                                                         text = buttonTitle(ref),
                                                         color = palette.settings.primaryText,
-                                                        fontSize = 15.sp,
+                                                        style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.Medium,
                                                         fontFamily = palette.settings.bodyFontFamily,
                                                         maxLines = 1,
@@ -327,7 +326,7 @@ class ReadMenuButtonManageActivity : BaseActivity<ViewBinding>() {
                                                     Text(
                                                         text = "$sourceText · $rowText",
                                                         color = palette.settings.secondaryText,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.bodySmall,
                                                         fontFamily = palette.settings.bodyFontFamily,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,

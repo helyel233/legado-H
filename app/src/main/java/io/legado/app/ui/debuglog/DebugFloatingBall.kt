@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +34,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.lib.theme.accentColor
 import kotlin.math.roundToInt
 
@@ -146,7 +146,7 @@ fun DebugFloatingBall(
                 Text(
                     text = "\u2139",
                     color = Color.White,
-                    fontSize = 22.sp
+                    style = MaterialTheme.typography.headlineSmall
                 )
             }
         }

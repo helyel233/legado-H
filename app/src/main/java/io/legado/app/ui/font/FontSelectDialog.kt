@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,7 +43,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -192,7 +192,7 @@ class FontSelectDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.select_font),
                                     color = style.primaryText,
-                                    fontSize = 19.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = style.titleFontFamily,
                                     modifier = Modifier.weight(1f)
@@ -214,7 +214,7 @@ class FontSelectDialog : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.empty),
                                         color = style.secondaryText,
-                                        fontSize = 14.sp
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
                                 }
                             } else {
@@ -250,7 +250,7 @@ class FontSelectDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = item.name,
                                                 color = style.primaryText,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 fontFamily = typeface?.let { FontFamily(it) }
                                                     ?: style.bodyFontFamily,
                                                 maxLines = 1,

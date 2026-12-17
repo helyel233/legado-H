@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.appcompat.widget.AppCompatImageView
 import com.jaredrummler.android.colorpicker.ColorPickerDialog
@@ -255,14 +255,14 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = stringResource(R.string.style_name),
                     color = style.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = ReadBookConfig.durConfig.name.ifBlank { appCtx.getString(R.string.text) },
                     color = style.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -280,7 +280,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = stringResource(R.string.restore),
                     color = style.accent,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.clickable { restorePreset() }
                 )
@@ -441,7 +441,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = text,
                     color = style.primaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -515,7 +515,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = text,
                     color = if (danger) style.danger else style.primaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -570,7 +570,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = title,
                     color = style.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -578,7 +578,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = valueText,
                     color = style.accent,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -652,7 +652,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = stringResource(R.string.select_image),
                     color = style.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -693,7 +693,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = imageName.substringBeforeLast("."),
                     color = style.secondaryText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
@@ -775,11 +775,12 @@ class BgTextConfigDialog : ComposeDialogFragment() {
     }
 
     private fun currentBackgroundSwatch(): Color {
+        val fallback = Color(io.legado.app.lib.theme.ThemeTokenCompiler.compileFromContext(requireContext()).colors.accentArgb)
         return if (ReadBookConfig.durConfig.curBgType() == 0) {
             runCatching { Color(ReadBookConfig.durConfig.curBgStr().toColorInt()) }
-                .getOrDefault(Color(0xFF015A86))
+                .getOrDefault(fallback)
         } else {
-            Color(0xFF015A86)
+            fallback
         }
     }
 

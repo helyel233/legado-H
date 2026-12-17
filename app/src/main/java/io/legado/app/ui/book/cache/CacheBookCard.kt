@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
@@ -107,7 +107,7 @@ internal fun CacheBookCard(
                     Text(
                         text = item.book.name,
                         color = palette.settings.primaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         fontFamily = palette.settings.titleFontFamily,
                         maxLines = 1,
@@ -117,7 +117,7 @@ internal fun CacheBookCard(
                     Text(
                         text = item.cacheCountText(context),
                         color = palette.settings.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -126,7 +126,7 @@ internal fun CacheBookCard(
                     Text(
                         text = stringResource(cacheStateLabelRes(item)),
                         color = palette.settings.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -142,7 +142,7 @@ internal fun CacheBookCard(
                         Text(
                             text = taskMessage,
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -166,7 +166,7 @@ internal fun CacheBookCard(
                                     stringResource(R.string.cache_manage_source_deleted_chip, item.sourceName)
                                 },
                                 color = palette.settings.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontFamily = palette.settings.bodyFontFamily,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -181,7 +181,7 @@ internal fun CacheBookCard(
                                 stringResource(R.string.cache_manage_source_deleted_chip, item.sourceName)
                             },
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

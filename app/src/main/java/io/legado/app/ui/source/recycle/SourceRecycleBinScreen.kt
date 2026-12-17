@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
@@ -147,7 +147,7 @@ fun SourceRecycleBinScreen() {
             Text(
                 text = stringResource(R.string.source_recycle_bin_empty),
                 color = style.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 40.dp),
@@ -364,14 +364,14 @@ private fun RecycleBinItemCard(
             Text(
                 text = if (selected) "☑" else "☐",
                 color = if (selected) style.accent else style.secondaryText,
-                fontSize = 16.sp
+                style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name.ifBlank { item.key },
                     color = style.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -380,13 +380,13 @@ private fun RecycleBinItemCard(
                 Text(
                     text = typeLabel(item.type),
                     color = style.accent,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
                 item.groupName?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
                         color = style.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -398,21 +398,21 @@ private fun RecycleBinItemCard(
                         remainingDays(item.expireAt)
                     ),
                     color = style.secondaryText,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.restore),
                 color = style.accent,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.clickable { onRestore() }
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.delete_forever),
                 color = style.danger,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.clickable { onDelete() }
             )
         }

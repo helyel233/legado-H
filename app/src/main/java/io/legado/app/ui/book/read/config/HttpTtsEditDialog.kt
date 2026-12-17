@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -334,7 +335,7 @@ private fun HttpTtsEditScreen(
     onHelp: () -> Unit,
     onClose: () -> Unit
 ) {
-    val colors = rememberHttpTtsEditColors()
+    val colors = rememberReadAloudDialogColors()
     val surfaceState = rememberAppSurfaceState(
         domain = AppSurfaceDomain.DIALOG,
         corners = SurfaceCorners.ALL
@@ -349,7 +350,7 @@ private fun HttpTtsEditScreen(
                 Text(
                     text = appCtx.getString(R.string.ra_cfg_http_read_aloud_rules),
                     color = colors.text,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -383,7 +384,7 @@ private fun HttpTtsEditScreen(
                     Text(
                         text = appCtx.getString(R.string.i18n_final_speaker_hint),
                         color = colors.subText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         lineHeight = 18.sp
                     )
                 }
@@ -403,14 +404,14 @@ private fun HttpTtsEditScreen(
 }
 
 @Composable
-private fun HeaderAction(text: String, colors: HttpTtsEditColors, onClick: () -> Unit) {
+private fun HeaderAction(text: String, colors: ReadAloudDialogColors, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, colors.stroke)
     ) {
-        Text(text, color = colors.text, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -423,7 +424,7 @@ private fun EditField(
     singleLine: Boolean = false,
     minLines: Int = 2
 ) {
-    val colors = rememberHttpTtsEditColors()
+    val colors = rememberReadAloudDialogColors()
     val supporting = when (field) {
         HttpTtsField.Speakers -> appCtx.getString(R.string.ra_cfg_optional_when_empty_this_http)
         HttpTtsField.Emotions -> appCtx.getString(R.string.ra_cfg_optional_when_set_characters_quick)
@@ -446,32 +447,10 @@ private fun EditField(
             Text(
                 text = supporting,
                 color = colors.subText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp, start = 2.dp)
             )
         }
     }
 }
 
-private data class HttpTtsEditColors(
-    val page: Color,
-    val card: Color,
-    val text: Color,
-    val subText: Color,
-    val stroke: Color,
-    val accent: Color
-)
-
-@Composable
-private fun rememberHttpTtsEditColors(): HttpTtsEditColors {
-    val context = LocalContext.current
-    val night = AppConfig.isNightTheme
-    return HttpTtsEditColors(
-        page = Color(if (night) 0xff15171b.toInt() else 0xffffffff.toInt()),
-        card = Color(if (night) 0xff20242a.toInt() else 0xfff6f7fa.toInt()),
-        text = Color(context.primaryTextColor),
-        subText = Color(context.secondaryTextColor),
-        stroke = Color(UiCorner.borderLineColor(context)),
-        accent = Color(ColorUtils.blendColors(context.accentColor, if (night) 0xffffffff.toInt() else 0xff000000.toInt(), 0.04f))
-    )
-}

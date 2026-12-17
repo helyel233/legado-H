@@ -50,10 +50,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1151,7 +1151,7 @@ private fun FloatingReaderTopBar(
             Text(
                 text = state.chapterTitle.ifBlank { stringResource(R.string.read_aloud_current_chapter) },
                 color = colors.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1290,7 +1290,7 @@ private fun ColumnScope.FloatingChapterPicker(
         Text(
             text = stringResource(R.string.read_aloud_switch_chapter),
             color = colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
         )
         LazyColumn(
@@ -1315,13 +1315,13 @@ private fun ColumnScope.FloatingChapterPicker(
                         Text(
                             text = chapter.indexText,
                             color = if (chapter.current) colors.accentText else colors.subtleText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.width(58.dp)
                         )
                         Text(
                             text = chapter.title,
                             color = if (chapter.current) colors.accentText else colors.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -1362,7 +1362,7 @@ private fun FloatingChapterStepButton(
     colors: PlayerColors,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(14.dp),
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1376,7 +1376,7 @@ private fun FloatingChapterStepButton(
             Text(
                 text = text,
                 color = colors.primaryText.copy(alpha = if (enabled) 1f else 0.38f),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -1434,7 +1434,7 @@ private fun ColumnScope.FloatingReaderSettings(
         Text(
             text = stringResource(R.string.read_aloud_bg_alpha_tip),
             color = colors.subtleText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 18.sp
         )
     }
@@ -1459,11 +1459,11 @@ private fun FloatingSettingSlider(
             Text(
                 text = title,
                 color = colors.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            Text(text = valueText, color = colors.secondaryText, fontSize = 13.sp)
+            Text(text = valueText, color = colors.secondaryText, style = MaterialTheme.typography.labelMedium)
         }
         LegadoMiuixSlider(
             value = value.coerceIn(range.start, range.endInclusive),

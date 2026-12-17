@@ -173,8 +173,8 @@ internal fun accentButtonTextColor(accentColor: Int, fillAlpha: Float): Int {
     return if (blackWorst >= whiteWorst) BLACK_OPAQUE else WHITE_OPAQUE
 }
 
-private const val BLACK_OPAQUE = 0xFF000000.toInt()
-private const val WHITE_OPAQUE = 0xFFFFFFFF.toInt()
+private const val BLACK_OPAQUE = 0xFF000000.toInt() // visual-token-ignore: wcag-contrast-reference
+private const val WHITE_OPAQUE = 0xFFFFFFFF.toInt() // visual-token-ignore: wcag-contrast-reference
 
 /** 半透明填充叠在单色底图上的合成色（逐通道线性插值，纯算术，不依赖 Android 运行时）。 */
 private fun blendOverBackdrop(fill: Int, alpha: Float, backdropGray: Int): Int {

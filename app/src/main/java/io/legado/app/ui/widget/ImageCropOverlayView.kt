@@ -17,7 +17,7 @@ class ImageCropOverlayView @JvmOverloads constructor(
 
     private val cropRect = RectF()
     private val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x99000000.toInt()
+        color = 0x99000000.toInt() // visual-token-ignore: crop-overlay
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE

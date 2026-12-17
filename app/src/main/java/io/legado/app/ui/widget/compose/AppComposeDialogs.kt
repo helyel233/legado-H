@@ -206,7 +206,7 @@ fun AppDialogFrame(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = style.titleFontFamily,
                 maxLines = 2,
@@ -283,7 +283,7 @@ private fun AppDialogMessageText(
         Text(
             text = message,
             color = style.secondaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             lineHeight = 20.sp
         )
     }
@@ -344,7 +344,7 @@ fun AppDialogTextField(
             Text(
                 text = it,
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -436,7 +436,7 @@ fun AppDialogSwitchRow(
                 text = text,
                 modifier = Modifier.weight(1f),
                 color = if (checked) style.primaryText else style.secondaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -465,7 +465,7 @@ fun AppDialogOptionGroup(
         Text(
             text = title,
             color = style.accent,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(vertical = 6.dp)
         )
@@ -528,7 +528,7 @@ fun AppDialogSliderRow(
                     text = title,
                     modifier = Modifier.weight(1f),
                     color = style.primaryText,
-                    fontSize = if (compact) 13.sp else 15.sp,
+                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -536,7 +536,7 @@ fun AppDialogSliderRow(
                 Text(
                     text = displayValue,
                     color = style.secondaryText,
-                    fontSize = if (compact) 12.sp else 13.sp,
+                    style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

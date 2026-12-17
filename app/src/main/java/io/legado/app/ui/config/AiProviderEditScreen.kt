@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.main.ai.AiModelConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -78,7 +77,7 @@ fun AppDialogTitleBar(title: String) {
                 text = title,
                 color = style.primaryText,
                 fontFamily = style.titleFontFamily,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -124,7 +123,7 @@ fun AiProviderTabBar(
                 Text(
                     text = label,
                     color = if (isSelected) style.accent else style.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontFamily = style.bodyFontFamily,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
@@ -199,7 +198,7 @@ fun AiProviderConfigTab(
             Text(
                 text = apiModeLabel,
                 color = style.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -221,7 +220,7 @@ fun AiProviderConfigTab(
                     text = stringResource(R.string.ai_enable_prompt_cache_key),
                     modifier = Modifier.weight(1f),
                     color = if (promptCache) style.primaryText else style.secondaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontFamily = style.bodyFontFamily,
                     fontWeight = if (promptCache) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 2,
@@ -265,7 +264,7 @@ private fun AiProviderTextField(
         Text(
             text = label,
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -305,7 +304,7 @@ fun AiModelManageTab(
         Text(
             text = providerName,
             color = style.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = style.bodyFontFamily,
             modifier = Modifier.padding(start = 18.dp, top = 10.dp, end = 18.dp),
             maxLines = 1,
@@ -374,7 +373,7 @@ private fun AiModelItem(
                 Text(
                     text = model.modelId,
                     color = style.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = style.titleFontFamily,
                     maxLines = 1,
@@ -385,7 +384,7 @@ private fun AiModelItem(
                     Text(
                         text = stringResource(R.string.ai_current_model),
                         color = style.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = style.bodyFontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -456,7 +455,7 @@ fun FetchedModelSelectorContent(
             Text(
                 text = summaryText,
                 color = style.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = style.bodyFontFamily,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
@@ -564,7 +563,7 @@ private fun FetchedModelRow(
                 Text(
                     text = modelId,
                     color = style.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     fontFamily = style.bodyFontFamily,
                     maxLines = 1,
@@ -578,7 +577,7 @@ private fun FetchedModelRow(
                         else -> stringResource(R.string.ai_fetch_models_click_add_long_select)
                     },
                     color = if (existing) style.accent else style.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = style.bodyFontFamily,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

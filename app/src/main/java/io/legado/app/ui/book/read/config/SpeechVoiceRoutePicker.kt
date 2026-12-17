@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,7 +34,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.readaloud.speech.SpeechEmotion
@@ -64,7 +64,7 @@ fun SpeechVoiceRoutePickerDialog(
     onRouteSelected: (SpeechRoute) -> Unit,
     onLogin: ((SpeechVoiceEngineGroup) -> Unit)? = null
 ) {
-    val colors = rememberSpeechVoicePickerColors()
+    val colors = rememberReadAloudDialogColors()
     val initialKey = initialGroupKey?.takeIf { key -> groups.any { it.key == key } }
     var selectedGroupKey by remember(groups, initialKey) { mutableStateOf(initialKey) }
     val selectedGroup = selectedGroupKey?.let { key -> groups.firstOrNull { it.key == key } }
@@ -85,7 +85,7 @@ fun SpeechVoiceRoutePickerDialog(
                     Text(
                         text = title,
                         color = colors.text,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -163,7 +163,7 @@ private fun routeMatchesOption(route: SpeechRoute, option: SpeechVoiceOption): B
 private fun EnginePickerList(
     groups: List<SpeechVoiceEngineGroup>,
     currentRoute: SpeechRoute,
-    colors: SpeechVoicePickerColors,
+    colors: ReadAloudDialogColors,
     onGroupClick: (SpeechVoiceEngineGroup) -> Unit
 ) {
     if (groups.isEmpty()) {
@@ -173,7 +173,7 @@ private fun EnginePickerList(
                 .heightIn(min = 160.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(appCtx.getString(R.string.ra_cfg_no_read_aloud_engines), color = colors.subText, fontSize = 14.sp)
+            Text(appCtx.getString(R.string.ra_cfg_no_read_aloud_engines), color = colors.subText, style = MaterialTheme.typography.bodyMedium)
         }
         return
     }
@@ -204,7 +204,7 @@ private fun SpeakerPickerList(
     currentRoute: SpeechRoute,
     selectedEmotion: SpeechEmotion?,
     onEmotionChange: (SpeechEmotion?) -> Unit,
-    colors: SpeechVoicePickerColors,
+    colors: ReadAloudDialogColors,
     onRouteSelected: (SpeechRoute) -> Unit,
     onLogin: ((SpeechVoiceEngineGroup) -> Unit)?
 ) {
@@ -239,7 +239,7 @@ private fun SpeakerPickerList(
             Text(
                 text = group.warning,
                 color = colors.danger,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -300,7 +300,7 @@ private fun SpeakerPickerList(
                 Text(
                     text = appCtx.getString(R.string.ra_cfg_login_refresh_authorization),
                     color = colors.accent,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
                 )
@@ -321,7 +321,7 @@ private fun PickerRow(
     title: String,
     subtitle: String,
     selected: Boolean,
-    colors: SpeechVoicePickerColors,
+    colors: ReadAloudDialogColors,
     trailing: String,
     onClick: () -> Unit
 ) {
@@ -340,7 +340,7 @@ private fun PickerRow(
                 Text(
                     text = title,
                     color = colors.text,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -349,7 +349,7 @@ private fun PickerRow(
                     Text(
                         text = subtitle,
                         color = colors.subText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 3.dp)
@@ -359,7 +359,7 @@ private fun PickerRow(
             Text(
                 text = if (selected) appCtx.getString(R.string.default_version) else trailing,
                 color = if (selected) colors.accent else colors.subText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
         }
@@ -370,7 +370,7 @@ private fun PickerRow(
 private fun EmotionChip(
     text: String,
     selected: Boolean,
-    colors: SpeechVoicePickerColors,
+    colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
     Surface(
@@ -382,33 +382,9 @@ private fun EmotionChip(
         Text(
             text = text,
             color = if (selected) colors.accent else colors.text,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )
     }
 }
 
-private data class SpeechVoicePickerColors(
-    val page: Color,
-    val card: Color,
-    val text: Color,
-    val subText: Color,
-    val stroke: Color,
-    val accent: Color,
-    val danger: Color
-)
-
-@Composable
-private fun rememberSpeechVoicePickerColors(): SpeechVoicePickerColors {
-    val context = LocalContext.current
-    val night = AppConfig.isNightTheme
-    return SpeechVoicePickerColors(
-        page = Color(if (night) 0xff15171b.toInt() else 0xffffffff.toInt()),
-        card = Color(if (night) 0xff20242a.toInt() else 0xfff6f7fa.toInt()),
-        text = Color(context.primaryTextColor),
-        subText = Color(context.secondaryTextColor),
-        stroke = Color(UiCorner.borderLineColor(context)),
-        accent = Color(context.accentColor),
-        danger = Color(0xffff5555.toInt())
-    )
-}

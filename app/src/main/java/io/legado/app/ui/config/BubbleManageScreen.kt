@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.help.config.AppConfig
@@ -124,16 +123,15 @@ internal fun BubbleManageScreen(
             Text(
                 text = summary,
                 color = palette.settings.secondaryText,
-                fontSize = 13.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // 页根在背景图模式下已透明，这句说明文字直接压在壁纸上：
                 // 按 BackgroundReadability 的口径给独立提示文本加自适应投影
                 // （无背景图时返回 null，普通主题观感逐值不变）
-                style = LocalTextStyle.current.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     shadow = imageBgTextShadow(palette.settings.secondaryText)
                 ),
-                modifier = Modifier.padding(horizontal = AppLayoutTokens.DetailHorizontal, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = AppLayoutTokens.currentDetailHorizontal(), vertical = 10.dp)
             )
         }
 
@@ -212,7 +210,7 @@ private fun BubbleItemRow(
             // Preview
             Surface(
                 modifier = Modifier.size(BUBBLE_PREVIEW_BOX),
-                shape = RoundedCornerShape(8.dp),
+                shape = MaterialTheme.shapes.small,
                 color = Color.Transparent,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp
@@ -261,7 +259,7 @@ private fun BubbleItemRow(
                 Text(
                     text = entry.config.name,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -270,7 +268,7 @@ private fun BubbleItemRow(
                 Text(
                     text = buildItemInfo(entry, active),
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

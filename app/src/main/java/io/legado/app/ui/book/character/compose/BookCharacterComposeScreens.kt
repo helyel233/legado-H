@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -132,29 +133,26 @@ data class CharacterStyle(
 @Stable
 @Composable
 fun rememberCharacterStyle(): CharacterStyle {
-    val context = LocalContext.current
-    val night = AppConfig.isNightTheme
-    val accent = context.accentColor
-    val page = ContextCompat.getColor(context, if (night) R.color.md_grey_900 else R.color.white)
-    val card = if (night) 0xff202329.toInt() else 0xfff7f8fb.toInt()
-    val cardAlt = ColorUtils.blendColors(card, accent, if (night) 0.18f else 0.08f)
-    val text = context.primaryTextColor
-    val subText = context.secondaryTextColor
-    val stroke = UiCorner.borderLineColor(context)
-    return CharacterStyle(
-        colors = CharacterColors(
-            accent = Color(accent),
-            page = Color(page),
-            card = Color(card),
-            cardAlt = Color(cardAlt),
-            text = Color(text),
-            subText = Color(subText),
-            stroke = Color(stroke),
-            danger = Color(0xffe34f4f.toInt())
-        ),
-        radius = context.composePanelRadius(),
-        smallRadius = context.composeActionRadius()
-    )
+    val tokens = io.legado.app.ui.widget.compose.LocalLegadoTokens.current
+        ?: io.legado.app.lib.theme.rememberResolvedThemeTokens()
+    return remember(tokens.signature) {
+        val c = tokens.colors
+        val cardAlt = if (tokens.env.isEInk) c.cardArgb else ColorUtils.blendColors(c.cardArgb, c.accentArgb, if (tokens.env.isNight) 0.18f else 0.08f)
+        CharacterStyle(
+            colors = CharacterColors(
+                accent = Color(c.accentArgb),
+                page = Color(c.backgroundArgb),
+                card = Color(c.cardArgb),
+                cardAlt = Color(cardAlt),
+                text = Color(c.primaryTextArgb),
+                subText = Color(c.secondaryTextArgb),
+                stroke = Color(c.borderArgb ?: c.dividerArgb),
+                danger = Color(c.dangerArgb)
+            ),
+            radius = tokens.corners.panelRadiusDp.dp,
+            smallRadius = tokens.corners.actionRadiusDp.dp
+        )
+    }
 }
 
 private fun CharacterStyle.toCharacterMiuixPalette(): LegadoMiuixPalette {
@@ -259,7 +257,7 @@ fun CharacterScaffold(
                 Text(
                     text = title,
                     color = style.colors.text,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -268,7 +266,7 @@ fun CharacterScaffold(
                     Text(
                         text = subtitle,
                         color = style.colors.subText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -418,7 +416,7 @@ private fun CharacterRoleBottomTabs(
                         Text(
                             text = section.title,
                             color = if (selected) style.colors.accent else style.colors.text,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -426,7 +424,7 @@ private fun CharacterRoleBottomTabs(
                         Text(
                             text = "${section.items.size}",
                             color = style.colors.subText,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1
                         )
                     }
@@ -448,11 +446,11 @@ private fun CharacterRoleSectionHeader(title: String, count: Int) {
         Text(
             text = title,
             color = style.colors.text,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        Text(appCtx.getString(R.string.bchar_text, count), color = style.colors.subText, fontSize = 12.sp)
+        Text(appCtx.getString(R.string.bchar_text, count), color = style.colors.subText, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -471,11 +469,11 @@ private fun CharacterSummaryHeader(count: Int, onAdd: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(appCtx.getString(R.string.bchar_characters_this_book), color = style.colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(appCtx.getString(R.string.bchar_characters_this_book), color = style.colors.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = if (count == 0) appCtx.getString(R.string.bchar_character_cards_bound_current_book) else appCtx.getString(R.string.bchar_characters_recorded, count),
                     color = style.colors.subText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -520,7 +518,7 @@ fun CharacterListCard(
                     Text(
                         text = character.displayName(),
                         color = style.colors.text,
-                        fontSize = 17.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -531,7 +529,7 @@ fun CharacterListCard(
                 Text(
                     text = character.summaryText(),
                     color = style.colors.subText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 7.dp)
@@ -544,7 +542,7 @@ fun CharacterListCard(
                     Text(
                         text = meta,
                         color = style.colors.subText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 5.dp)
@@ -620,7 +618,7 @@ private fun MoreActionRow(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(title, color = if (danger) style.colors.danger else style.colors.text, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = style.colors.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+            Text(subtitle, color = style.colors.subText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }
@@ -705,7 +703,7 @@ private fun CharacterHeroCard(
                     Text(
                         text = character.displayName(),
                         color = style.colors.text,
-                        fontSize = 24.sp,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -747,11 +745,11 @@ private fun CharacterHeroCard(
                             border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(label, color = style.colors.subText, fontSize = 12.sp)
+                                Text(label, color = style.colors.subText, style = MaterialTheme.typography.bodySmall)
                                 Text(
                                     value,
                                     color = style.colors.text,
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 5.dp)
@@ -792,11 +790,11 @@ private fun CharacterSpeechRouteQuickSwitch(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(appCtx.getString(R.string.bchar_character_voice), color = style.colors.subText, fontSize = 12.sp)
+                Text(appCtx.getString(R.string.bchar_character_voice), color = style.colors.subText, style = MaterialTheme.typography.bodySmall)
                 Text(
                     text = speechRouteSummary(route, groups, defaultText = appCtx.getString(R.string.ra_cfg_use_default_read_aloud_engine)),
                     color = style.colors.text,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp)
@@ -831,7 +829,7 @@ private fun InfoPill(text: String, maxWidth: androidx.compose.ui.unit.Dp) {
         Text(
             text = text,
             color = style.colors.subText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
@@ -854,11 +852,11 @@ private fun CharacterSection(
         shape = RoundedCornerShape(style.radius)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(label, color = style.colors.subText, fontSize = 13.sp)
+            Text(label, color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
             Text(
                 text = value.ifBlank { appCtx.getString(R.string.bchar_not_set) },
                 color = style.colors.text,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 lineHeight = 22.sp,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -904,7 +902,7 @@ fun CharacterEditScreen(
                     ) {
                         CharacterAvatar(draft.avatar, draft.name, 82)
                         Column(modifier = Modifier.padding(start = 14.dp)) {
-                            Text(appCtx.getString(R.string.bchar_character_avatar), color = style.colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(appCtx.getString(R.string.bchar_character_avatar), color = style.colors.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(
                                 modifier = Modifier
                                     .padding(top = 8.dp)
@@ -954,18 +952,18 @@ private fun CharacterSpeechRouteEditor(
     var pickerVisible by remember { mutableStateOf(false) }
     Surface(color = style.colors.card, shape = RoundedCornerShape(style.radius)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(appCtx.getString(R.string.bchar_character_voice), color = style.colors.subText, fontSize = 13.sp)
+            Text(appCtx.getString(R.string.bchar_character_voice), color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
             Text(
                 text = speechRouteSummary(route, groups, defaultText = appCtx.getString(R.string.bchar_use_book_or_global_default)),
                 color = style.colors.text,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp)
             )
             if (groups.isEmpty()) {
                 Text(
                     text = appCtx.getString(R.string.bchar_no_read_aloud_engines_available),
                     color = style.colors.subText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(top = 10.dp)
                 )
@@ -1001,7 +999,7 @@ private fun GenderSelector(gender: String, onGenderChange: (String) -> Unit) {
     val current = BookCharacter.normalizeGender(gender)
     Surface(color = style.colors.card, shape = RoundedCornerShape(style.radius)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(appCtx.getString(R.string.bchar_character_gender), color = style.colors.subText, fontSize = 13.sp)
+            Text(appCtx.getString(R.string.bchar_character_gender), color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
             Row(
                 modifier = Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1031,7 +1029,7 @@ private fun GenderSelector(gender: String, onGenderChange: (String) -> Unit) {
                             Text(
                                 text = label,
                                 color = if (selected) style.colors.accent else style.colors.text,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1
                             )
@@ -1048,7 +1046,7 @@ private fun RoleSelector(role: Int, onRoleChange: (Int) -> Unit) {
     val style = rememberCharacterStyle()
     Surface(color = style.colors.card, shape = RoundedCornerShape(style.radius)) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(appCtx.getString(R.string.bchar_character_type), color = style.colors.subText, fontSize = 13.sp)
+            Text(appCtx.getString(R.string.bchar_character_type), color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
             Row(
                 modifier = Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1078,7 +1076,7 @@ private fun RoleSelector(role: Int, onRoleChange: (Int) -> Unit) {
                             Text(
                                 text = label,
                                 color = if (selected) style.colors.accent else style.colors.text,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 lineHeight = 18.sp,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
@@ -1241,7 +1239,7 @@ private fun CharacterCenterSelector(
                     Text(
                         text = character.displayName(),
                         color = if (selected) style.colors.accent else style.colors.text,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 8.dp),
                         maxLines = 1
                     )
@@ -1448,11 +1446,10 @@ private fun GraphRelationLabel(
     Text(
         text = relation.displayName(),
         color = style.colors.accent.copy(alpha = 0.92f),
-        fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = TextStyle(
+        style = MaterialTheme.typography.labelSmall.copy(
             shadow = Shadow(
                 color = style.colors.page.copy(alpha = 0.82f),
                 offset = Offset(0f, 1.2f),
@@ -1531,12 +1528,11 @@ private fun CharacterGraphNode(
         Text(
             text = character.displayName(),
             color = if (isCenter) style.colors.accent else style.colors.text,
-            fontSize = if (isCenter) 12.sp else 11.sp,
             fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(
+            style = (if (isCenter) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall).copy(
                 shadow = Shadow(
                     color = style.colors.page.copy(alpha = 0.92f),
                     offset = Offset(0f, 1.2f),
@@ -1810,8 +1806,8 @@ private fun RelationListPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(appCtx.getString(R.string.bchar_relations), color = style.colors.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(appCtx.getString(R.string.bchar_text_2, relations.size), color = style.colors.subText, fontSize = 12.sp, modifier = Modifier.padding(end = 12.dp))
-                Text(if (expanded) appCtx.getString(R.string.collapse) else appCtx.getString(R.string.expand), color = style.colors.accent, fontSize = 13.sp)
+                Text(appCtx.getString(R.string.bchar_text_2, relations.size), color = style.colors.subText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 12.dp))
+                Text(if (expanded) appCtx.getString(R.string.collapse) else appCtx.getString(R.string.expand), color = style.colors.accent, style = MaterialTheme.typography.labelMedium)
             }
             if (!expanded) {
                 val first = relations.firstOrNull()
@@ -1823,7 +1819,7 @@ private fun RelationListPanel(
                 Text(
                     text = summary,
                     color = style.colors.subText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 12.dp)
@@ -1842,8 +1838,8 @@ private fun RelationListPanel(
                         Surface(color = style.colors.card, shape = RoundedCornerShape(style.smallRadius)) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("$from → $to", color = style.colors.text, fontSize = 14.sp, maxLines = 1)
-                                    Text(relation.displayName(), color = style.colors.subText, fontSize = 12.sp, maxLines = 1)
+                                    Text("$from → $to", color = style.colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                    Text(relation.displayName(), color = style.colors.subText, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                 }
                                 TextButton(onClick = { onEdit(relation) }) { Text(appCtx.getString(R.string.edit), color = style.colors.accent) }
                                 TextButton(onClick = { onDelete(relation) }) { Text(appCtx.getString(R.string.delete), color = style.colors.danger) }
@@ -1948,7 +1944,7 @@ private fun RelationEditSheet(
                     Text(
                         if (draft.id > 0) appCtx.getString(R.string.bchar_edit_relation) else appCtx.getString(R.string.bchar_add_relation),
                         color = style.colors.text,
-                        fontSize = 20.sp,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -1966,7 +1962,7 @@ private fun RelationEditSheet(
                 item { CharacterTextField(appCtx.getString(R.string.bchar_relation_attribute), editing.relationType, { editing = editing.copy(relationType = it) }, singleLine = true) }
                 item {
                     Column {
-                        Text(appCtx.getString(R.string.bchar_relation_strength, editing.strength), color = style.colors.subText, fontSize = 13.sp)
+                        Text(appCtx.getString(R.string.bchar_relation_strength, editing.strength), color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
                         LegadoMiuixSlider(
                             value = editing.strength.toFloat(),
                             onValueChange = { editing = editing.copy(strength = it.roundToInt().coerceIn(0, 100)) },
@@ -2041,7 +2037,7 @@ private fun CharacterSelectField(
 ) {
     val style = rememberCharacterStyle()
     Column {
-        Text(label, color = style.colors.subText, fontSize = 13.sp)
+        Text(label, color = style.colors.subText, style = MaterialTheme.typography.labelMedium)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2066,16 +2062,16 @@ private fun CharacterSelectField(
                     Text(
                         text = selected?.displayName() ?: appCtx.getString(R.string.bchar_select_character_2),
                         color = style.colors.text,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     selected?.identity?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, color = style.colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = style.colors.subText, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Text(appCtx.getString(R.string.bchar_change), color = style.colors.accent, fontSize = 13.sp)
+                Text(appCtx.getString(R.string.bchar_change), color = style.colors.accent, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -2137,13 +2133,13 @@ private fun CharacterSelectDialog(
                                     Text(
                                         character.identity.ifBlank { character.roleLabel() },
                                         color = style.colors.subText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 if (selected) {
-                                    Text(appCtx.getString(R.string.ra_panel_selected), color = style.colors.accent, fontSize = 12.sp)
+                                    Text(appCtx.getString(R.string.ra_panel_selected), color = style.colors.accent, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -2173,7 +2169,7 @@ private fun RolePill(text: String, compact: Boolean, modifier: Modifier = Modifi
         Text(
             text = text,
             color = style.colors.accent,
-            fontSize = if (compact) 11.sp else 13.sp,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 6.dp),
             maxLines = 1
         )
@@ -2191,7 +2187,7 @@ private fun SmallAction(text: String, onClick: () -> Unit, danger: Boolean = fal
         Text(
             text = text,
             color = if (danger) style.colors.danger else style.colors.accent,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
         )
     }
@@ -2210,7 +2206,7 @@ fun EmptyCharacterCard(text: String) {
         Text(
             text = text,
             color = style.colors.subText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(22.dp)
         )
     }

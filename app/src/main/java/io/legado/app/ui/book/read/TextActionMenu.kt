@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
@@ -578,9 +577,9 @@ private fun TextActionChip(
             .width(width)
             .height(height)
             .padding(horizontal = 3.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(background)
-            .border(1.dp, accent.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+            .border(1.dp, accent.copy(alpha = 0.16f), MaterialTheme.shapes.small)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -591,11 +590,10 @@ private fun TextActionChip(
         Text(
             text = action.title,
             color = textColor,
-            fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.widthIn(max = width - 16.dp)
         )
     }

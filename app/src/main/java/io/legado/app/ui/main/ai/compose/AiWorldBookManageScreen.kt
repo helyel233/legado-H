@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.legado.app.R
@@ -135,7 +135,7 @@ fun AiWorldBookManageRoute(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val style = aiComposeStyle(context)
+    val style = rememberAiComposeStyle()
     var books by remember { mutableStateOf(AppConfig.aiWorldBookList) }
     var query by rememberSaveable { mutableStateOf("") }
     var expandedBookId by rememberSaveable { mutableStateOf("") }
@@ -438,14 +438,14 @@ private fun WorldBookTopBar(
                 text = title,
                 color = style.colors.primaryText,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 19.sp,
+                style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 color = style.colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -576,7 +576,7 @@ private fun WorldBookCard(
                 Text(
                     text = book.name,
                     color = style.colors.primaryText,
-                    fontSize = 17.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -584,7 +584,7 @@ private fun WorldBookCard(
                 Text(
                     text = book.description.ifBlank { appCtx.getString(R.string.ai_ui_no_description) },
                     color = style.colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -620,7 +620,7 @@ private fun WorldBookCard(
         if (expanded) {
             Spacer(modifier = Modifier.height(10.dp))
             if (book.entries.isEmpty()) {
-                Text(appCtx.getString(R.string.ai_ui_no_entries), color = style.colors.secondaryText, fontSize = 13.sp)
+                Text(appCtx.getString(R.string.ai_ui_no_entries), color = style.colors.secondaryText, style = MaterialTheme.typography.labelMedium)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     book.entries.forEach { entry ->
@@ -665,7 +665,7 @@ private fun EntryRow(
                 Text(
                     text = entry.content.replace(Regex("\\s+"), " ").trim(),
                     color = style.colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -935,7 +935,7 @@ private fun WorldBookEntryEditor(
                     )
                 }
                 if (!regexOk) {
-                    Text(appCtx.getString(R.string.ai_ui_invalid_regular_expression_cannot_save), color = style.colors.danger, fontSize = 13.sp)
+                    Text(appCtx.getString(R.string.ai_ui_invalid_regular_expression_cannot_save), color = style.colors.danger, style = MaterialTheme.typography.labelMedium)
                 }
                 SaveBar(
                     enabled = title.trim().isNotBlank() && content.trim().isNotBlank() && regexOk,
@@ -1077,7 +1077,7 @@ private fun InfoChip(
         Text(
             text = text,
             color = if (selected) style.colors.accent else style.colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1094,7 +1094,7 @@ private fun SmallAction(
     Text(
         text = text,
         color = if (danger) style.colors.danger else style.colors.accent,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.labelMedium,
         modifier = Modifier
             .clip(RoundedCornerShape(style.metrics.chipRadius))
             .clickable { onClick() }

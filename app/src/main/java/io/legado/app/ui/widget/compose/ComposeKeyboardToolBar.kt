@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.KeyboardAssist
 
@@ -112,10 +111,10 @@ fun ComposeKeyboardToolBar(
                 Text(
                     text = assist.key.ifBlank { assist.value },
                     color = textColor,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(palette.settings.page)
                         .combinedClickable { onInsertText(assist.value) }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -132,10 +131,10 @@ private fun ToolBarAction(text: String, enabled: Boolean, onClick: () -> Unit) {
         text = text,
         // 禁用态用 38% 透明度，和 Material 的 disabled 惯例一致
         color = palette.settings.primaryText.copy(alpha = if (enabled) 1f else 0.38f),
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(palette.settings.page)
             .combinedClickable(enabled = enabled) { onClick() }
             .padding(horizontal = 10.dp, vertical = 4.dp)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -39,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
@@ -311,7 +311,7 @@ private fun CoverSlotFollowModeBanner(
             Text(
                 text = if (coverSlotLocked) "独立固定书架封面包" else "跟随美术包推荐封面",
                 color = palette.settings.primaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
@@ -321,7 +321,7 @@ private fun CoverSlotFollowModeBanner(
                     "跟随模式：切换含旧版封面推荐的美术包时自动应用；手动挂载自定义封面包将转为独立固定"
                 },
                 color = palette.settings.secondaryText,
-                fontSize = 10.sp
+                style = MaterialTheme.typography.labelSmall
             )
         }
         LegadoMiuixSwitch(
@@ -388,7 +388,7 @@ private fun StudioDualSlotPackageSection(
                     Text(
                         text = title,
                         color = sectionTitleColor,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = palette.settings.titleFontFamily,
                         maxLines = 1,
@@ -402,20 +402,20 @@ private fun StudioDualSlotPackageSection(
                         Text(
                             text = "+ 新建",
                             color = sectionTitleColor,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .clickable(onClick = onCreateNew)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                         Text(
                             text = "导入",
                             color = sectionTitleColor,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .clickable(onClick = onImport)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -424,7 +424,7 @@ private fun StudioDualSlotPackageSection(
                 Text(
                     text = subtitle,
                     color = palette.settings.secondaryText,
-                    fontSize = 11.sp
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
             headerExtra?.invoke()
@@ -434,12 +434,12 @@ private fun StudioDualSlotPackageSection(
                 palette = palette.miuix,
                 onSelected = onSelectSlotNight,
                 tone = SegmentedControlTone.AccentThumb,
-                fontSize = 11.sp
+                fontSize = MaterialTheme.typography.labelSmall.fontSize
             )
             Text(
                 text = "☀ 日间：$dayName  ·  🌙 夜间：$nightName",
                 color = palette.settings.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 2.dp)
@@ -559,7 +559,7 @@ private fun PackageEntryCard(
                         Text(
                             text = entry.manifest.name,
                             color = if (isSelected) palette.settings.accent else palette.settings.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -568,21 +568,21 @@ private fun PackageEntryCard(
                             Text(
                                 text = "CoW克隆",
                                 color = palette.settings.secondaryText,
-                                fontSize = 10.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                         if (isAlsoOtherSlot) {
                             Text(
                                 text = otherSlotLabel,
                                 color = palette.settings.secondaryText,
-                                fontSize = 10.sp
+                                style = MaterialTheme.typography.labelSmall
                             )
                         }
                     }
                     Text(
                         text = AppearanceKitPolicy.buildPackageMetaSummary(entry.manifest),
                         color = palette.settings.secondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -596,7 +596,7 @@ private fun PackageEntryCard(
                             Text(
                                 text = "已微调",
                                 color = palette.settings.secondaryText,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
@@ -607,7 +607,7 @@ private fun PackageEntryCard(
                         Text(
                             text = "当前使用",
                             color = palette.settings.accent,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -666,7 +666,7 @@ private fun PackageSwatchDot(
             Text(
                 text = if (count > 0) count.coerceAtMost(99).toString() else "书",
                 color = palette.settings.accent,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -732,7 +732,7 @@ private fun StudioRollbackSwitchesSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable { expanded = !expanded }
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -741,7 +741,7 @@ private fun StudioRollbackSwitchesSection(
                 Text(
                     text = if (expanded) "收起兼容回滚开关 ▴" else "高级兼容回滚开关（保留 1 个版本）▾",
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -820,14 +820,14 @@ private fun StudioSwitchRow(
             Text(
                 text = title,
                 color = palette.settings.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = palette.settings.secondaryText,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.labelSmall
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -868,7 +868,7 @@ internal fun ParamImportLayerDialog(
                         Text(
                             text = "应用材质与几何参数 (@atmosphere + @geometry)",
                             color = style.primaryText,
-                            fontSize = 14.sp
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     Row(
@@ -883,7 +883,7 @@ internal fun ParamImportLayerDialog(
                         Text(
                             text = "应用界面布局骨架 (@layout · 谨慎覆盖)",
                             color = style.primaryText,
-                            fontSize = 14.sp
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }

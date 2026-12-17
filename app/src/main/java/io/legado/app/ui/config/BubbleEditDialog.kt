@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import splitties.init.appCtx
@@ -334,7 +333,7 @@ private fun AppDialogEditField(
         Text(
             text = label,
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -371,7 +370,7 @@ private fun EditOptionRow(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
@@ -381,7 +380,7 @@ private fun EditOptionRow(
             Text(
                 text = value,
                 color = style.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -412,14 +411,14 @@ private fun ColorOptionRow(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             val colorInt = runCatching { colorHex.toColorInt() }
-                .getOrDefault(0xFF808080.toInt())
+                .getOrDefault(android.graphics.Color.GRAY)
             Spacer(modifier = Modifier.width(8.dp))
             Surface(
                 modifier = Modifier.size(18.dp),
@@ -432,7 +431,7 @@ private fun ColorOptionRow(
             Text(
                 text = colorHex.uppercase(Locale.ROOT),
                 color = style.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

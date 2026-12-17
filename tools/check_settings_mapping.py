@@ -91,9 +91,19 @@ def main() -> int:
     notices: list[str] = []
 
     # ---- 1. ConfigTag -> when(configTag) 的 Fragment 分支 ----
-    when_src = slice_between(src["activity"], r"when\s*\(configTag\)\s*\{", r"else\s*->\s*finish\(\)")
-    when_tags = set(re.findall(r"ConfigTag\.(\w+)", strip_line_comments(when_src)))
+    when_src = strip_line_comments(
+        slice_between(src["activity"], r"when\s*\(configTag\)\s*\{", r"else\s*->\s*finish\(\)")
+    )
+    when_tags = set(re.findall(r"ConfigTag\.(\w+)", when_src))
     when_names = {f"ConfigTag.{n}" for n in when_tags}
+    when_frag: dict[str, str] = {}
+    for m in re.finditer(
+        r"((?:ConfigTag\.\w+\s*,?\s*)+)->\s*replaceFragment\([^,]+,\s*(\w+)::class\.java\)",
+        when_src,
+        re.S,
+    ):
+        for n in re.findall(r"ConfigTag\.(\w+)", m.group(1)):
+            when_frag[f"ConfigTag.{n}"] = m.group(2)
 
     # ---- 2. ConfigTag -> breadcrumbOf 父级分支（支持多行合并分支）----
     crumb_src = slice_between(src["activity"], r"private\s+fun\s+breadcrumbOf", r"fun\s*<T\s*:\s*Fragment>")
@@ -185,9 +195,22 @@ def main() -> int:
     bad_tags = sorted({t for _, t in page_sources} - tag_values)
     if bad_tags:
         problems.append(f"PageSource.configTag 未定义：{bad_tags}")
-    missing_index = sorted(tag_values - {t for _, t in page_sources})
+    indexed_tags = {t for _, t in page_sources}
+    indexed_frags = {
+        when_frag[k] for k, v in tags.items() if v in indexed_tags and k in when_frag
+    }
+    redirect_tags = sorted(
+        k for k, v in tags.items()
+        if v not in indexed_tags and when_frag.get(k) in indexed_frags
+    )
+    missing_index = sorted(
+        v for k, v in tags.items()
+        if v not in indexed_tags and when_frag.get(k) not in indexed_frags
+    )
     if missing_index:
         problems.append(f"ConfigTag 未进入搜索索引：{missing_index}")
+    if redirect_tags:
+        notices.append(f"{len(redirect_tags)} 个兼容重定向 Tag 已并入目标页索引：{', '.join(redirect_tags)}")
 
     # 5. 面包屑父级分区 vs ownerKey 所在分区
     for owner, tag in page_sources:

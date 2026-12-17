@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -45,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -611,7 +611,7 @@ private fun TocEmptyState(text: String, glassSignature: String?) {
             Text(
                 text = text,
                 color = palette.settings.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 fontFamily = palette.settings.bodyFontFamily,
                 modifier = Modifier.fillMaxWidth()
@@ -663,7 +663,7 @@ private fun TocTopBar(
                     }
                 ),
                 color = palette.settings.primaryText,
-                fontSize = 17.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = palette.settings.titleFontFamily,
                 maxLines = 1,
@@ -703,7 +703,7 @@ private fun TocSearchField(
     glassSignature: String?
 ) {
     val palette = rememberAppManagementPalette()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     val radiusPx = with(LocalDensity.current) { 12.dp.toPx() }
     val fieldContent: @Composable () -> Unit = {
         Box(
@@ -722,9 +722,8 @@ private fun TocSearchField(
                     value = query,
                     onValueChange = onQueryChange,
                     singleLine = true,
-                    textStyle = TextStyle(
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = palette.settings.primaryText,
-                        fontSize = 14.sp,
                         fontFamily = palette.settings.bodyFontFamily
                     ),
                     cursorBrush = SolidColor(palette.settings.accent),
@@ -736,7 +735,7 @@ private fun TocSearchField(
                             Text(
                                 text = stringResource(R.string.search),
                                 color = palette.settings.secondaryText,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = palette.settings.bodyFontFamily
                             )
                         }
@@ -774,7 +773,7 @@ private fun TocTabs(
     modifier: Modifier = Modifier
 ) {
     val palette = rememberAppManagementPalette()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     val radiusPx = with(LocalDensity.current) { 12.dp.toPx() }
     val tabsRow: @Composable () -> Unit = {
         Row(
@@ -834,7 +833,7 @@ private fun TocTabButton(
     Box(
         modifier = modifier
             .heightIn(min = 34.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 if (selected) palette.settings.accent.copy(alpha = 0.16f) else Color.Transparent
             )
@@ -848,7 +847,7 @@ private fun TocTabButton(
         Text(
             text = text,
             color = if (selected) palette.settings.accent else palette.settings.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,
@@ -965,7 +964,7 @@ private fun TocVolumeHeaderRow(
         Text(
             text = title,
             color = palette.settings.primaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             fontFamily = palette.settings.titleFontFamily,
             maxLines = 1,
@@ -1059,7 +1058,7 @@ private fun TocChapterRow(
                 Text(
                     text = title,
                     color = if (isCurrent) palette.settings.accent else palette.settings.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
                     fontFamily = palette.settings.bodyFontFamily,
                     maxLines = 1,
@@ -1073,7 +1072,7 @@ private fun TocChapterRow(
                     Text(
                         text = meta,
                         color = palette.settings.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1166,7 +1165,7 @@ private fun TocBookmarkRow(
         Text(
             text = bookmark.chapterName,
             color = palette.settings.primaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,
@@ -1176,7 +1175,7 @@ private fun TocBookmarkRow(
             Text(
                 text = bookmark.bookText,
                 color = palette.settings.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1187,7 +1186,7 @@ private fun TocBookmarkRow(
             Text(
                 text = bookmark.content,
                 color = palette.settings.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1230,7 +1229,7 @@ private fun TocBottomBar(
                 text = book?.let { "${it.durChapterTitle}(${it.durChapterIndex + 1}/${it.simulatedTotalChapterNum()})" }
                     ?: stringResource(R.string.chapter_list),
                 color = palette.settings.primaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
@@ -1555,7 +1554,7 @@ private fun TocIllustrationList(
                                 stringResource(R.string.menu_illustration)
                             },
                             color = palette.settings.primaryText,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleSmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1564,7 +1563,7 @@ private fun TocIllustrationList(
                             Text(
                                 text = record.note,
                                 color = palette.settings.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontFamily = palette.settings.bodyFontFamily,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1609,7 +1608,7 @@ private fun TocIllustrationImage(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(Color(palette.settings.row))
             .then(
                 if (onClick != null || onLongClick != null) {

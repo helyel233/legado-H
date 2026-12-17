@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.config.AppConfig
@@ -88,7 +88,7 @@ class ChangeThemeDialog : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.system_auto),
                                         color = style.primaryText,
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.weight(1f)
                                     )
                                     LegadoMiuixSwitch(
@@ -200,7 +200,7 @@ private fun ThemeOptionChip(
             Text(
                 text = label,
                 color = if (selected) style.accent else style.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

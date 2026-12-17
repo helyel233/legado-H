@@ -1,35 +1,74 @@
 package io.legado.app.ui.config
 
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.help.config.AppConfig
-import io.legado.app.help.config.EpubLoadingTemplateStore
 import io.legado.app.help.config.EpubReadEnginePolicy
 import io.legado.app.help.config.TextReadEnginePolicy
+import io.legado.app.help.review.ReviewOpenModePolicy
+import io.legado.app.help.review.ReviewSnapshotStore
+import io.legado.app.help.review.ReviewWindowPrefetcher
 import io.legado.app.ui.book.read.config.ContentSelectMenuConfigDialog
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
+import io.legado.app.ui.config.compose.SettingChoiceOption
+import io.legado.app.ui.config.compose.SettingChoiceSpec
 import io.legado.app.ui.config.compose.SettingPageSpec
 import io.legado.app.ui.config.compose.SettingSectionSpec
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
+import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.postEvent
-import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.startActivity
+import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * 阅读设置：正文怎么渲染、用哪个解析引擎、离线怎么预载、正文模板怎么进出。
+ * 阅读设置：正文交互、解析引擎、离线预载、书架与启动、评论缓存。
  *
- * 这些项原先和线程数、本地密码混在「其它设置」里，按任务域拆出来之后
- * 一级入口就叫「阅读」，不用再进垃圾桶页翻找。
- *
- * 本页只管「正文」。听书、漫画、视频各有自己的二级页（[AudioConfigFragment]、
- * [MangaVideoConfigFragment]），书架行为在 [BookshelfSettingsFragment]。
+ * 听书与漫画/视频各自保留独立二级页（[AudioConfigFragment]、[MangaVideoConfigFragment]）；
+ * EPUB 加载模板与分享笔记模板统一归口至「阅读装饰中心」。
  */
 class ReadingConfigFragment : ComposeSettingFragment() {
 
     override val titleRes: Int = R.string.reading_setting
 
+    @Volatile
+    private var cachedTotalBytes: Long? = null
+
+    override fun onResume() {
+        super.onResume()
+        refreshCachedTotalBytesAsync()
+    }
+
     override fun buildPageSpec(): SettingPageSpec {
+        val cacheEnabled = booleanSetting(PreferKey.syncCacheReview, true)
+        val wifiOnly = booleanSetting(PreferKey.reviewPreheatWifiOnly, false)
+        val openModeOptions = listOf(
+            SettingChoiceOption(
+                value = AppConfig.ReviewOpenMode.NETWORK,
+                label = str(R.string.menu_review_open_mode_network)
+            ),
+            SettingChoiceOption(
+                value = AppConfig.ReviewOpenMode.SNAPSHOT_FIRST,
+                label = str(R.string.menu_review_open_mode_snapshot_first)
+            )
+        )
+        val rawOpenMode = stringSetting(PreferKey.reviewOpenMode, AppConfig.ReviewOpenMode.NETWORK)
+        val selectedOpenMode = ReviewOpenModePolicy.normalize(rawOpenMode)
+        val ttlDays = AppConfig.reviewSnapshotTtlDays
+        val ttlOptions = listOf(1, 3, 5, 7, 30).map { days ->
+            SettingChoiceOption(
+                value = days.toString(),
+                label = str(R.string.menu_review_snapshot_ttl_days, days)
+            )
+        }
+        val clearSummary = cachedTotalBytes?.let { bytes ->
+            str(R.string.review_cache_clear_all_summary, ConvertUtils.formatFileSize(bytes))
+        } ?: str(R.string.review_cache_clear_all_summary_loading)
+
         return SettingPageSpec(
             titleRes = titleRes,
             sections = listOf(
@@ -105,39 +144,111 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                         )
                     )
                 ),
-                // 「漫画与视频」区已迁出：漫画显示、墨纸/灰度、页脚/滤镜三弹窗
-                // 与视频播放器设置都收在独立的「漫画与视频」二级页里。
-                // 留在本页会让同一件事出现第二个入口，用户不知道该改哪一处
-
-                // 「阅读模板」原先挂在界面设置的「模板」区，但这两项改的都是正文本身：
-                // EPUB 加载模板控制正文怎么进场，分享笔记模板控制正文怎么导出。
-                // 与字号、行距、解析引擎同属「阅读」，迁回阅读设置
                 SettingSectionSpec(
-                    title = str(R.string.reading_template_section),
+                    title = str(R.string.bookshelf_launch_section),
                     items = listOf(
-                        SettingActionSpec(
-                            key = KEY_EPUB_LOADING_TEMPLATES,
-                            navigates = true,
-                            title = str(R.string.epub_loading_templates),
+                        switch(
+                            key = PreferKey.showAddToShelfAlert,
+                            title = str(R.string.show_add_to_shelf_alert_title),
+                            summary = str(R.string.show_add_to_shelf_alert_summary),
+                            defaultValue = true,
+                            searchKeys = listOf("书架", "书架设置", "bookshelf")
+                        ),
+                        switch(
+                            key = PreferKey.autoRefresh,
+                            title = str(R.string.pt_auto_refresh),
+                            summary = str(R.string.ps_auto_refresh),
+                            defaultValue = false
+                        ),
+                        switch(
+                            key = PreferKey.onlyUpdateRead,
+                            title = str(R.string.only_update_read),
+                            summary = str(R.string.ps_only_update_read),
+                            defaultValue = false,
+                            visible = booleanSetting(PreferKey.autoRefresh, false)
+                        ),
+                        switch(
+                            key = PreferKey.defaultToRead,
+                            title = str(R.string.pt_default_read),
+                            summary = str(R.string.ps_default_read),
+                            defaultValue = false
+                        ),
+                        choice(
+                            key = PreferKey.defaultHomePage,
+                            title = str(R.string.default_home_page),
+                            entriesRes = R.array.default_home_page,
+                            valuesRes = R.array.default_home_page_value,
+                            defaultValue = "bookshelf",
+                            searchKeys = listOf("书架", "默认主页", "bookshelf")
+                        )
+                    )
+                ),
+                SettingSectionSpec(
+                    title = str(R.string.review_cache_section),
+                    items = listOf(
+                        switch(
+                            key = PreferKey.syncCacheReview,
+                            title = str(R.string.menu_sync_cache_review),
+                            summary = str(R.string.ps_sync_cache_review),
+                            defaultValue = true,
+                            searchKeys = listOf("评论", "评论抓取", "review", "comment")
+                        ),
+                        SettingChoiceSpec(
+                            key = PreferKey.reviewSnapshotTtlDays,
+                            title = str(R.string.menu_review_snapshot_ttl),
+                            summary = choiceDisplayLabel(ttlOptions, ttlDays.toString()),
+                            options = ttlOptions,
+                            selectedValue = ttlDays.toString(),
+                            visible = cacheEnabled,
+                            onSelected = { value ->
+                                value.toIntOrNull()?.let { selectedDays ->
+                                    AppConfig.reviewSnapshotTtlDays = selectedDays
+                                    lifecycleScope.launch(Dispatchers.IO) {
+                                        ReviewSnapshotStore.pruneExpiredAll()
+                                        withContext(Dispatchers.Main) {
+                                            if (isAdded) refreshCachedTotalBytesAsync()
+                                        }
+                                    }
+                                }
+                                refreshSettings()
+                            }
+                        ),
+                        switch(
+                            key = PreferKey.autoPruneOldReviewCache,
+                            title = str(R.string.menu_auto_prune_old_review_cache),
+                            summary = str(R.string.ps_auto_prune_old_review_cache),
+                            defaultValue = true,
+                            visible = cacheEnabled
+                        ),
+                        SettingChoiceSpec(
+                            key = PreferKey.reviewOpenMode,
+                            title = str(R.string.menu_review_open_mode),
+                            summary = choiceDisplayLabel(openModeOptions, selectedOpenMode),
+                            options = openModeOptions,
+                            selectedValue = selectedOpenMode,
+                            onSelected = { mode ->
+                                updateStringSetting(PreferKey.reviewOpenMode, mode)
+                                refreshSettings()
+                            }
+                        ),
+                        switch(
+                            key = PreferKey.reviewPreheatWifiOnly,
+                            title = str(R.string.menu_review_preheat_wifi_only),
                             summary = str(
-                                R.string.epub_loading_selected,
-                                EpubLoadingTemplateStore.selected(ctx).name
+                                if (wifiOnly) R.string.review_preheat_wifi_only_on
+                                else R.string.review_preheat_wifi_only_off
                             ),
-                            searchKeys = listOf("EPUB", "正文加载", "加载模板", "加载画面"),
-                            onClick = { startActivity<EpubLoadingTemplateManageActivity>() }
+                            defaultValue = false,
+                            visible = cacheEnabled
                         ),
                         SettingActionSpec(
-                            key = KEY_SHARE_NOTE_TEMPLATE_MANAGE,
-                            navigates = true,
-                            title = str(R.string.share_note_template_manage),
-                            summary = str(R.string.share_note_template_manage_summary),
-                            searchKeys = listOf("分享模板", "摘录模板", "笔记模板", "正文分享"),
-                            onClick = { startActivity<ShareNoteTemplateManageActivity>() }
+                            key = KEY_CLEAR_ALL_REVIEW_CACHE,
+                            title = str(R.string.review_cache_clear_all),
+                            summary = clearSummary,
+                            onClick = ::confirmClearAllReviewCache
                         )
                     )
                 )
-                // 「书架与启动」区已迁出：加书提示 / 自动刷新 / 只更新已读 / 默认进入阅读 / 默认主页
-                // 都属于书架行为，现在收拢在「书架设置」二级页，不再混在正文渲染页里
             )
         )
     }
@@ -161,9 +272,56 @@ class ReadingConfigFragment : ComposeSettingFragment() {
         return "${str(R.string.epub_read_engine_summary)}\n$current"
     }
 
-    companion object {
-        private const val KEY_EPUB_LOADING_TEMPLATES = "epub_loading_templates"
-        private const val KEY_SHARE_NOTE_TEMPLATE_MANAGE = "share_note_template_manage"
+    private fun refreshCachedTotalBytesAsync() {
+        val owner = viewLifecycleOwnerLiveData.value ?: return
+        owner.lifecycleScope.launch(Dispatchers.IO) {
+            val total = runCatching { ReviewSnapshotStore.totalBytesAll() }.getOrDefault(0L)
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                cachedTotalBytes = total
+                refreshSettings()
+            }
+        }
     }
 
+    private fun confirmClearAllReviewCache() {
+        val owner = viewLifecycleOwnerLiveData.value ?: return
+        owner.lifecycleScope.launch {
+            val totalBytes = cachedTotalBytes ?: withContext(Dispatchers.IO) {
+                runCatching { ReviewSnapshotStore.totalBytesAll() }.getOrDefault(0L)
+            }
+            if (!isAdded) return@launch
+            if (totalBytes <= 0L) {
+                toastOnUi(R.string.cache_manage_review_empty)
+                cachedTotalBytes = 0L
+                refreshSettings()
+                return@launch
+            }
+            val sizeText = ConvertUtils.formatFileSize(totalBytes)
+            showComposeConfirmDialog(
+                title = str(R.string.review_cache_clear_all),
+                message = str(R.string.review_cache_clear_all_confirm, sizeText),
+                positiveText = str(R.string.yes),
+                negativeText = str(R.string.no),
+                dangerPositive = true,
+                onPositive = {
+                    owner.lifecycleScope.launch {
+                        val removed = withContext(Dispatchers.IO) {
+                            ReviewWindowPrefetcher.clearAllCooldown()
+                            ReviewSnapshotStore.clearAllGlobal()
+                        }
+                        if (!isAdded) return@launch
+                        toastOnUi(str(R.string.cache_manage_review_cleared, removed))
+                        cachedTotalBytes = null
+                        refreshSettings()
+                        refreshCachedTotalBytesAsync()
+                    }
+                }
+            )
+        }
+    }
+
+    private companion object {
+        const val KEY_CLEAR_ALL_REVIEW_CACHE = "clear_all_review_cache"
+    }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -40,7 +41,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -226,10 +226,8 @@ class ReaderAssetManageActivity : BaseActivity<ViewBinding>() {
                         Text(
                             text = getString(if (filter == "folder") R.string.reader_assets_folder_hint else R.string.reader_assets_hint),
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
                             fontFamily = palette.settings.bodyFontFamily,
-                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 2.dp)
@@ -268,9 +266,8 @@ class ReaderAssetManageActivity : BaseActivity<ViewBinding>() {
                         Text(
                             text = summaryText,
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
                             fontFamily = palette.settings.bodyFontFamily,
-                            style = LocalTextStyle.current.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
+                            style = MaterialTheme.typography.labelMedium.copy(shadow = imageBgTextShadow(palette.settings.secondaryText)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -404,7 +401,7 @@ class ReaderAssetManageActivity : BaseActivity<ViewBinding>() {
                                                 Text(
                                                     text = entry.name,
                                                     color = palette.settings.primaryText,
-                                                    fontSize = 15.sp,
+                                                    style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Medium,
                                                     fontFamily = palette.settings.bodyFontFamily,
                                                     maxLines = 1,
@@ -413,7 +410,7 @@ class ReaderAssetManageActivity : BaseActivity<ViewBinding>() {
                                                 Text(
                                                     text = infoText,
                                                     color = palette.settings.secondaryText,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     fontFamily = palette.settings.bodyFontFamily,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,

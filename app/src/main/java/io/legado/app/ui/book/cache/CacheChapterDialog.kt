@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.os.bundleOf
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -125,7 +125,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.cache_manage_chapters),
                                     color = style.primaryText,
-                                    fontSize = 19.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -171,7 +171,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = stringResource(labelRes),
                                                 color = if (selected) style.accent else style.primaryText,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -184,7 +184,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.cache_manage_long_press_hint),
                                     color = style.secondaryText,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(bottom = 6.dp)
                                 )
                             }
@@ -226,7 +226,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                                 Text(
                                                     text = "${item.chapter.index + 1}. ${item.chapter.title}",
                                                     color = style.primaryText,
-                                                    fontSize = 14.sp,
+                                                    style = MaterialTheme.typography.bodyMedium,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier
@@ -239,7 +239,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                                         else R.string.cache_manage_not_cached
                                                     ),
                                                     color = if (item.cached) style.accent else style.secondaryText,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     maxLines = 1
                                                 )
                                             }
@@ -251,7 +251,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                     Text(
                                         text = message.orEmpty(),
                                         color = style.secondaryText,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier
                                             .align(Alignment.Center)
@@ -278,7 +278,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                             selectedCount
                                         ),
                                         color = style.primaryText,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Row(

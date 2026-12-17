@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -224,7 +223,7 @@ private fun TopBarEditDialogContent(
                 Text(
                     text = stringResource(R.string.top_bar_edit_scope_hint),
                     color = style.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp)
                 )
@@ -263,7 +262,7 @@ private fun TopBarEditTextField(
         Text(
             text = label,
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -300,7 +299,7 @@ private fun TopBarEditOptionRow(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -310,7 +309,7 @@ private fun TopBarEditOptionRow(
             Text(
                 text = value,
                 color = style.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -159,7 +159,7 @@ private fun PageKeyContent(
             Text(
                 text = stringResource(R.string.custom_page_key),
                 color = style.primaryText,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = style.titleFontFamily,
                 maxLines = 1,
@@ -193,7 +193,7 @@ private fun PageKeyContent(
             Text(
                 text = stringResource(R.string.page_key_set_help),
                 color = style.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 lineHeight = 18.sp
             )
             Spacer(modifier = Modifier.height(16.dp))

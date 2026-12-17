@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -394,13 +394,13 @@ private fun RelaySettingsScreen(
                                 Text(
                                     text = stringResource(R.string.public_web_relay_enable),
                                     color = palette.settings.primaryText,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = stateText,
                                     color = palette.settings.secondaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     lineHeight = 18.sp,
                                     modifier = Modifier.padding(top = 3.dp)
                                 )
@@ -453,7 +453,7 @@ private fun RelaySettingsScreen(
                         Text(
                             text = stringResource(R.string.public_web_relay_pairing_summary),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 19.sp
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -485,7 +485,7 @@ private fun RelaySettingsScreen(
                             Text(
                                 text = operationMessage,
                                 color = palette.settings.secondaryText,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.padding(top = 8.dp)
                             )
                         }
@@ -523,7 +523,7 @@ private fun RelaySettingsScreen(
                         Text(
                             text = stringResource(R.string.public_web_relay_share_options_new_link),
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             lineHeight = 17.sp,
                             modifier = Modifier.padding(top = 6.dp)
                         )
@@ -564,7 +564,7 @@ private fun RelaySettingsScreen(
                             Text(
                                 text = shareUrl,
                                 color = palette.settings.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 12.dp)
@@ -610,14 +610,14 @@ private fun RelaySettingsScreen(
                         Text(
                             text = stringResource(R.string.public_web_relay_security_summary),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 19.sp
                         )
                         if (android.os.Build.VERSION.SDK_INT >= 35) {
                             Text(
                                 text = stringResource(R.string.public_web_relay_android_limit),
                                 color = palette.settings.danger,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 lineHeight = 19.sp,
                                 modifier = Modifier.padding(top = 10.dp)
                             )
@@ -625,7 +625,7 @@ private fun RelaySettingsScreen(
                         Text(
                             text = stringResource(R.string.public_web_relay_vivo_background_hint),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 19.sp,
                             modifier = Modifier.padding(top = 10.dp)
                         )
@@ -677,12 +677,12 @@ private fun RelayOptionSwitch(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = palette.settings.primaryText, fontSize = 14.sp)
+            Text(text = title, color = palette.settings.primaryText, style = MaterialTheme.typography.bodyMedium)
             summary?.let {
                 Text(
                     text = it,
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(top = 2.dp)
                 )
@@ -700,12 +700,12 @@ private fun RelayOptionSwitch(
 private fun RelayInfoLine(label: String, value: String) {
     val palette = rememberAppManagementPalette()
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, color = palette.settings.secondaryText, fontSize = 13.sp)
+        Text(label, color = palette.settings.secondaryText, style = MaterialTheme.typography.labelMedium)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
             color = palette.settings.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

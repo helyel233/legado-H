@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -64,7 +65,7 @@ internal fun AutoTaskDebugScreen(
                 Text(
                     text = stringResource(R.string.auto_task_debug_no_logs),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 32.dp)
@@ -84,7 +85,7 @@ internal fun AutoTaskDebugScreen(
                         Text(
                             text = line,
                             color = palette.settings.primaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 18.sp,
                             fontFamily = palette.settings.bodyFontFamily,
                             overflow = TextOverflow.Clip
@@ -117,7 +118,7 @@ private fun DebugStatusCard(
         Text(
             text = taskName.ifBlank { stringResource(R.string.auto_task_debug_title) },
             color = palette.settings.primaryText,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -125,7 +126,7 @@ private fun DebugStatusCard(
         Text(
             text = stateLabel(state),
             color = stateColor(state, palette),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(top = 5.dp)
         )
@@ -133,7 +134,7 @@ private fun DebugStatusCard(
             Text(
                 text = resultText,
                 color = palette.settings.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )

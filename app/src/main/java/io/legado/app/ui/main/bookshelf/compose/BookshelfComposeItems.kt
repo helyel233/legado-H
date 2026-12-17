@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -32,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -295,13 +295,12 @@ fun BookshelfGridItem(
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                     color = Color.White,
-                    fontSize = 12.sp,
                     fontFamily = titleFontFamily,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     // 封面自身排版复杂时白字易糊，加轻投影兜底
-                    style = LocalTextStyle.current.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         shadow = Shadow(
                             color = Color.Black.copy(alpha = 0.7f),
                             offset = Offset(1f, 1f),
@@ -346,7 +345,7 @@ fun BookshelfGridItem(
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp, vertical = 3.dp),
                         color = titleColor,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = titleFontFamily,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
@@ -369,7 +368,7 @@ fun BookshelfGridItem(
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp, vertical = 3.dp),
                         color = titleColor,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = titleFontFamily,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
@@ -409,7 +408,7 @@ private fun BookshelfLocalFileChangedBadge(modifier: Modifier = Modifier) {
             .background(Color(LocalContext.current.accentColor))
             .padding(horizontal = 7.dp, vertical = 2.dp),
         color = Color.White,
-        fontSize = 9.sp,
+        style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1
     )
@@ -441,7 +440,7 @@ private fun BookshelfStatusBadge(item: BookshelfBookItemUi) {    if (item.isUpda
             .widthIn(min = 20.dp)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         color = Color.White,
-        fontSize = 10.sp,
+        style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
         maxLines = 1

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -157,7 +158,7 @@ internal fun StudioLivePreviewCard(
                     Text(
                         text = stringResource(R.string.appearance_studio_preview_title),
                         color = previewTitleColor,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = palette.settings.titleFontFamily,
                         maxLines = 1,
@@ -167,10 +168,10 @@ internal fun StudioLivePreviewCard(
                     Text(
                         text = if (quickDrawerExpanded) "收起快速微调 ▴" else "快速微调 ▾",
                         color = previewTitleColor,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable { quickDrawerExpanded = !quickDrawerExpanded }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -180,7 +181,7 @@ internal fun StudioLivePreviewCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
+                        shape = CircleShape,
                         color = previewTitleColor.copy(alpha = if (presetMatched) 0.12f else 0.16f),
                         border = BorderStroke(
                             0.6.dp,
@@ -190,20 +191,20 @@ internal fun StudioLivePreviewCard(
                         Text(
                             text = presetLabel,
                             color = previewTitleColor,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                         )
                     }
                     if (paramDirty) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = CircleShape,
                             color = palette.settings.divider.copy(alpha = 0.25f)
                         ) {
                             Text(
                                 text = "未保存微调",
                                 color = palette.settings.secondaryText,
-                                fontSize = 10.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                             )
@@ -225,7 +226,7 @@ internal fun StudioLivePreviewCard(
                         text = "我的书架",
                         color = topBarTitleColor,
                         fontFamily = titleFamily,
-                        fontSize = 11.sp,
+                        fontSize = 11.sp, // visual-token-ignore: preview-canvas
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -263,7 +264,7 @@ internal fun StudioLivePreviewCard(
                             text = "书海漫游 · 第一章",
                             color = palette.settings.primaryText,
                             fontFamily = titleFamily,
-                            fontSize = 12.sp,
+                            fontSize = 12.sp, // visual-token-ignore: preview-canvas
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -272,7 +273,7 @@ internal fun StudioLivePreviewCard(
                             text = "正文字体效果预览 AaBb 123",
                             color = palette.settings.secondaryText,
                             fontFamily = bodyFamily,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.5.sp, // visual-token-ignore: preview-canvas
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -309,7 +310,7 @@ internal fun StudioLivePreviewCard(
                         text = "标题：$titleFontLabel",
                         color = palette.settings.primaryText,
                         fontFamily = titleFamily,
-                        fontSize = 11.sp,
+                        fontSize = 11.sp, // visual-token-ignore: preview-canvas
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -325,7 +326,7 @@ internal fun StudioLivePreviewCard(
                         text = "正文：$uiFontLabel",
                         color = palette.settings.primaryText,
                         fontFamily = bodyFamily,
-                        fontSize = 11.sp,
+                        fontSize = 11.sp, // visual-token-ignore: preview-canvas
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -368,13 +369,13 @@ internal fun StudioLivePreviewCard(
                                 Text(
                                     text = "材质档位",
                                     color = palette.settings.primaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = presetLabel,
                                     color = if (presetMatched) palette.settings.accent else palette.settings.secondaryText,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -384,7 +385,7 @@ internal fun StudioLivePreviewCard(
                                 palette = palette.miuix,
                                 onSelected = onSelectGlassMode,
                                 tone = SegmentedControlTone.SurfaceThumb,
-                                fontSize = 11.sp
+                                fontSize = MaterialTheme.typography.labelSmall.fontSize
                             )
                             if (glassSliderEnabled) {
                                 StudioSliderItem(
@@ -456,7 +457,7 @@ private fun StudioSliderItem(
             Text(
                 text = title,
                 color = if (enabled) palette.settings.primaryText else palette.settings.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -465,7 +466,7 @@ private fun StudioSliderItem(
             Text(
                 text = valueText,
                 color = if (enabled) palette.settings.accent else palette.settings.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )

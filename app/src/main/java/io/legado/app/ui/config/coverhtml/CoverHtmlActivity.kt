@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +44,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -346,7 +346,7 @@ private fun TemplateRow(
                 ) {
                     Text(
                         text = template.name,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         color = palette.settings.primaryText
                     )
                     Text(
@@ -355,7 +355,7 @@ private fun TemplateRow(
                         } else {
                             stringResource(R.string.html_code) + " (${template.htmlCode.length})"
                         },
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = palette.settings.secondaryText
                     )
                 }

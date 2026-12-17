@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +78,7 @@ internal fun RuleSubScreen(
             Text(
                 text = emptyMessage,
                 color = palette.settings.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 lineHeight = 20.sp,
                 fontFamily = palette.settings.bodyFontFamily,
                 textAlign = TextAlign.Center,
@@ -143,7 +144,7 @@ private fun RuleSubTypeChip(
         Text(
             text = label,
             color = palette.settings.accent,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

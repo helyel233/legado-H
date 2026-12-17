@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.widget.compose.AppDialogStyle
@@ -50,7 +50,7 @@ fun BookCacheExportScreen(
             Text(
                 text = stringResource(R.string.book_cache_export_empty),
                 color = style.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 40.dp),
@@ -66,7 +66,7 @@ fun BookCacheExportScreen(
                 Text(
                     text = stringResource(R.string.book_cache_export_summary, items.size),
                     color = style.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -74,7 +74,7 @@ fun BookCacheExportScreen(
                         if (allSelected(items)) R.string.un_select_all else R.string.select_all
                     ),
                     color = style.accent,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.clickable { onToggleAll() }
                 )
             }
@@ -98,7 +98,7 @@ fun BookCacheExportScreen(
             Text(
                 text = state.message,
                 color = style.accent,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp),
@@ -165,14 +165,14 @@ private fun BookCacheExportItemCard(
             Text(
                 text = if (item.isSelected) "☑" else "☐",
                 color = if (item.isSelected) style.accent else style.secondaryText,
-                fontSize = 16.sp
+                style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.book.name,
                     color = style.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -181,7 +181,7 @@ private fun BookCacheExportItemCard(
                     Text(
                         text = it,
                         color = style.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -191,7 +191,7 @@ private fun BookCacheExportItemCard(
             Text(
                 text = item.formattedSize,
                 color = style.secondaryText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }

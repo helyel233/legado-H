@@ -922,13 +922,13 @@
     <string name="config_category_network_sync">Network and sync</string>
     <string name="config_category_advanced">Advanced and about</string>
     <string name="reading_setting">Reading</string>
-    <string name="reading_setting_s">Text rendering, parser engine, offline preload and media display</string>
+    <string name="reading_setting_s">Text interaction, parser engine, offline preload, bookshelf and review cache</string>
     <string name="network_setting">Network</string>
     <string name="network_setting_s">DNS, user agent, concurrency, web service and source check</string>
     <string name="storage_cleanup_title">Storage and cleanup</string>
     <string name="storage_cleanup_s">Default import folder and cache / database cleanup</string>
     <string name="advanced_setting">Advanced</string>
-    <string name="advanced_setting_s">Language, performance, media keys, privacy and diagnostics</string>
+    <string name="advanced_setting_s">Performance, storage and cleanup, privacy, language and diagnostics</string>
     <string name="reading_engine_section">Parser engine</string>
     <string name="offline_preload_section">Offline and preload</string>
     <string name="manga_video_section">Manga and video</string>

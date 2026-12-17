@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
@@ -29,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -104,7 +104,7 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
                 Text(
                     text = "‹",
                     color = style.accent,
-                    fontSize = 24.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier
                         .clickable { viewModel.switchYear(year - 1) }
                         .padding(8.dp)
@@ -113,12 +113,12 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
                     text = year.toString(),
                     color = style.primaryText,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp
+                    style = MaterialTheme.typography.headlineSmall
                 )
                 Text(
                     text = "›",
                     color = style.accent,
-                    fontSize = 24.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier
                         .clickable { viewModel.switchYear(year + 1) }
                         .padding(8.dp)
@@ -127,7 +127,7 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
                 Text(
                     text = stringResource(R.string.share),
                     color = style.accent,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .clickable { viewModel.shareReport() }
                         .padding(8.dp)
@@ -151,7 +151,7 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
                     Text(
                         text = stringResource(R.string.yearly_report_top_books),
                         color = style.secondaryText,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 items(report.topBooks.size) { index ->
@@ -196,12 +196,12 @@ private fun SummaryCard(
 ) {
     Column(
         modifier = modifier
-            .background(style.fieldSurface, RoundedCornerShape(12.dp))
+            .background(style.fieldSurface, MaterialTheme.shapes.medium)
             .padding(12.dp)
     ) {
-        Text(text = value, color = style.accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(text = value, color = style.accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(text = label, color = style.secondaryText, fontSize = 12.sp)
+        Text(text = label, color = style.secondaryText, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -211,13 +211,13 @@ private fun MonthlyChart(report: YearlyReportData, style: AppDialogStyle) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(style.fieldSurface, RoundedCornerShape(12.dp))
+            .background(style.fieldSurface, MaterialTheme.shapes.medium)
             .padding(12.dp)
     ) {
         Text(
             text = stringResource(R.string.yearly_report_monthly),
             color = style.secondaryText,
-            fontSize = 12.sp
+            style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -254,7 +254,7 @@ private fun TopBookRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(style.fieldSurface, RoundedCornerShape(12.dp))
+            .background(style.fieldSurface, MaterialTheme.shapes.medium)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -262,7 +262,7 @@ private fun TopBookRow(
             text = rank.toString(),
             color = style.accent,
             fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.width(24.dp)
         )
         if (shelfBook != null) {
@@ -275,11 +275,11 @@ private fun TopBookRow(
             Spacer(modifier = Modifier.width(10.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = book.name, color = style.primaryText, fontSize = 15.sp)
+            Text(text = book.name, color = style.primaryText, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = YearlyReportImageRenderer.formatDuration(book.readTime),
                 color = style.secondaryText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }

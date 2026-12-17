@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogSize
@@ -235,7 +235,7 @@ private fun ReadRecordComponentConfigRow(
                 Text(
                     text = stringResource(item.type.titleRes),
                     color = palette.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = titleFont,
                     maxLines = 1,
@@ -244,7 +244,7 @@ private fun ReadRecordComponentConfigRow(
                 Text(
                     text = stringResource(item.type.hintRes),
                     color = palette.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = bodyFont,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -40,6 +40,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -71,7 +72,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
@@ -470,7 +470,7 @@ fun AppManagementListRow(
                 Text(
                     text = title,
                     color = palette.settings.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     fontFamily = palette.settings.bodyFontFamily,
                     maxLines = titleMaxLines,
@@ -480,7 +480,7 @@ fun AppManagementListRow(
                     Text(
                         text = it,
                         color = palette.settings.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = subtitleMaxLines,
                         overflow = TextOverflow.Ellipsis,
@@ -617,7 +617,7 @@ private fun AppManagementCheckbox(
     Box(
         modifier = modifier
             .size(24.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(palette.settings.accent.copy(alpha = checkedProgress))
             .border(
                 width = 1.2.dp,
@@ -626,7 +626,7 @@ private fun AppManagementCheckbox(
                 } else {
                     palette.settings.secondaryText.copy(alpha = 0.46f)
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = MaterialTheme.shapes.small
             )
             .toggleable(
                 value = selected,
@@ -743,7 +743,7 @@ fun AppSettingSectionTitle(
         Text(
             text = title.toString(),
             color = palette.accent,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = palette.titleFontFamily,
             maxLines = 1,
@@ -776,7 +776,7 @@ fun AppSettingSectionTitle(
         Text(
             text = title.toString(),
             color = palette.accent,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = palette.titleFontFamily,
             maxLines = 1,
@@ -787,7 +787,7 @@ fun AppSettingSectionTitle(
         Text(
             text = stringResource(if (expanded) R.string.collapse else R.string.expand),
             color = palette.accent,
-            fontSize = 12.sp
+            style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.width(2.dp))
         Icon(

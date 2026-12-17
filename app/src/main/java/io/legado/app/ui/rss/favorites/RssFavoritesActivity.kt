@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -275,7 +274,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                 Text(
                                     text = star.title,
                                     color = palette.settings.primaryText,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = palette.settings.bodyFontFamily,
                                     maxLines = 2,
@@ -287,7 +286,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                     Text(
                                         text = pubDate,
                                         color = palette.settings.secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontStyle = FontStyle.Italic,
                                         fontFamily = palette.settings.bodyFontFamily,
                                         maxLines = 1,
@@ -346,7 +345,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                             .width(96.dp)
                                             // ui-token-ignore: 96x68 Glide 封面缩略图，比例固定，非文本控件
                                             .height(68.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(MaterialTheme.shapes.small)
                                     )
                                 }
                             }

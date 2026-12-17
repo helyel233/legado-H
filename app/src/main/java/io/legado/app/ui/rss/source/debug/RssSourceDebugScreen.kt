@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppManagementAction
@@ -139,7 +139,7 @@ internal fun RssSourceDebugScreen(
                     Text(
                         text = line,
                         color = palette.settings.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -171,7 +171,7 @@ private fun DebugHelpPanel(
         Text(
             text = "调试搜索>>输入关键字，如：",
             color = textColor,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
         Row {
             DebugChip(
@@ -188,7 +188,7 @@ private fun DebugHelpPanel(
         Text(
             text = "调试分类>>输入分类URL，如：",
             color = textColor,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
         Row {
             DebugChip(
@@ -206,7 +206,7 @@ private fun DebugHelpPanel(
         Text(
             text = "调试内容页>>输入内容页URL，如：",
             color = textColor,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
         Row {
             DebugChip(
@@ -230,7 +230,7 @@ private fun DebugChip(
     Text(
         text = text,
         color = textColor,
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier

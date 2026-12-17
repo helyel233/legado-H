@@ -1753,13 +1753,13 @@
     <string name="config_category_network_sync">网络与同步</string>
     <string name="config_category_advanced">高级与关于</string>
     <string name="reading_setting">阅读设置</string>
-    <string name="reading_setting_s">正文渲染、解析引擎、离线预载与多媒体显示</string>
+    <string name="reading_setting_s">正文交互、解析引擎、离线预载、书架与评论缓存</string>
     <string name="network_setting">网络设置</string>
     <string name="network_setting_s">DNS、User-Agent、并发线程、Web 服务与书源校验</string>
     <string name="storage_cleanup_title">存储与清理</string>
     <string name="storage_cleanup_s">默认导入目录，以及缓存与数据库清理</string>
     <string name="advanced_setting">高级设置</string>
-    <string name="advanced_setting_s">语言、性能、媒体按键、隐私与调试项</string>
+    <string name="advanced_setting_s">性能、存储与清理、隐私、语言与调试项</string>
     <string name="reading_engine_section">解析引擎</string>
     <string name="offline_preload_section">离线与预载</string>
     <string name="manga_video_section">漫画与视频</string>

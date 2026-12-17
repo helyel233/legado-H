@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.lib.theme.surface.SurfaceCorners
@@ -131,7 +131,7 @@ fun HomepageModuleManageContent(
                     Text(
                         text = title,
                         color = style.primaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         fontFamily = style.titleFontFamily,
                         maxLines = 1,
@@ -185,7 +185,7 @@ fun HomepageModuleManageContent(
                                 Text(
                                     text = label,
                                     color = if (selected) style.accent else style.secondaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     fontFamily = style.bodyFontFamily
                                 )
@@ -493,7 +493,7 @@ private fun ManageSectionText(title: String, style: AppDialogStyle) {
     Text(
         text = title,
         color = style.secondaryText,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         fontFamily = style.bodyFontFamily,
         modifier = Modifier
             .fillMaxWidth()
@@ -535,7 +535,7 @@ private fun ManageSetRow(
             Text(
                 text = ui.sourceName,
                 color = style.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
@@ -544,7 +544,7 @@ private fun ManageSetRow(
             Text(
                 text = stringResource(R.string.homepage_module_count, ui.moduleCount),
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -609,7 +609,7 @@ private fun ManageModuleRow(
             Text(
                 text = ui.title,
                 color = style.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
@@ -618,7 +618,7 @@ private fun ManageModuleRow(
             Text(
                 text = typeLabel,
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -716,7 +716,7 @@ private fun ManageSourceRow(
         Text(
             text = ui.sourceName,
             color = style.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = style.bodyFontFamily,
             maxLines = 1,
@@ -727,7 +727,7 @@ private fun ManageSourceRow(
             Text(
                 text = desc,
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -753,7 +753,7 @@ private fun ManageFieldRow(
         Text(
             text = label,
             color = style.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontFamily = style.bodyFontFamily,
             modifier = Modifier.weight(1f)
         )
@@ -769,7 +769,7 @@ private fun ManageActionRow(
     Text(
         text = label,
         color = style.accent,
-        fontSize = 14.sp,
+        style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Medium,
         fontFamily = style.bodyFontFamily,
         textAlign = TextAlign.Center,
@@ -808,17 +808,17 @@ private fun ManageKindPickerSection(
             Text(
                 text = stringResource(R.string.homepage_select_kinds),
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = stringResource(R.string.homepage_select_all_kinds),
                 color = style.accent,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable(onClick = onSelectAll)
                     .padding(6.dp)
             )
@@ -826,10 +826,10 @@ private fun ManageKindPickerSection(
             Text(
                 text = stringResource(R.string.homepage_clear_kinds),
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = style.bodyFontFamily,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable(onClick = onClearAll)
                     .padding(6.dp)
             )
@@ -855,7 +855,7 @@ private fun ManageKindPickerSection(
         Text(
             text = stringResource(R.string.homepage_choose_style),
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = style.bodyFontFamily
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -910,7 +910,7 @@ private fun ManagePickerChip(
         Text(
             text = text,
             color = if (selected) style.accent else style.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = style.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -927,7 +927,7 @@ private fun FooterActionText(
     Text(
         text = text,
         color = style.accent,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Medium,
         fontFamily = style.bodyFontFamily,
         modifier = Modifier

@@ -27,8 +27,7 @@ object EventBus {
     /**
      * 主页需要重新读取配置并刷新（布局 / 顶栏 / 主题 / 页签等）。
      *
-     * 发布方：`UiLayoutConfigFragment`、`DiscoverySubscriptionConfigFragment`、
-     * `ThemeConfigFragment`、`MainLayoutPresetConfig`、`BaseBookshelfFragment`、
+     * 发布方：`UiLayoutConfigFragment`、`MainLayoutPresetConfig`、`BaseBookshelfFragment`、
      * `NavigationBarManageActivity`、`AiConfigFragment` 等设置入口。
      * 订阅方：`MainActivity.observeLiveBus`（按 payload 触发重读/重建）。
      * payload：`Boolean`（不同发布方语义略异，订阅方仅作为「重新读取当前偏好」的信号）。

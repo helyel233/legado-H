@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -470,7 +470,7 @@ private fun SpeakerGroupManageScreen(
     inDialog: Boolean = false,
     actions: SpeakerGroupManageActions
 ) {
-    val colors = rememberSpeakerManageColors()
+    val colors = rememberReadAloudDialogColors()
     val context = LocalContext.current
     val engineGroups = remember(httpTtsList) {
         SpeechVoiceCatalogRepository.allGroups(context, httpTtsList, includeSystem = true)
@@ -479,11 +479,11 @@ private fun SpeakerGroupManageScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(appCtx.getString(R.string.ra_speaker_manage), color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(appCtx.getString(R.string.ra_speaker_manage), color = colors.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         appCtx.getString(R.string.ra_cfg_multi_role_auto_assignment_prefers),
                         color = colors.subText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -497,7 +497,7 @@ private fun SpeakerGroupManageScreen(
             }
             if (groups.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(appCtx.getString(R.string.ra_cfg_no_speaker_groups), color = colors.subText, fontSize = 14.sp)
+                    Text(appCtx.getString(R.string.ra_cfg_no_speaker_groups), color = colors.subText, style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 LazyColumn(
@@ -575,7 +575,7 @@ private fun SpeakerGroupManageScreen(
 private fun SpeakerGroupCard(
     group: ReadAloudSpeakerGroup,
     items: List<ReadAloudSpeakerGroupItem>,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     actions: SpeakerGroupManageActions
 ) {
     val invalidGroup = SpeechVoiceGroupRepository.isInvalidGroup(group)
@@ -589,7 +589,7 @@ private fun SpeakerGroupCard(
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(group.displayName(), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(group.displayName(), color = colors.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (invalidGroup) {
                             appCtx.getString(R.string.ra_cfg_invalid_speakers_excluded_from_auto, items.size)
@@ -597,7 +597,7 @@ private fun SpeakerGroupCard(
                             appCtx.getString(R.string.i18n_final_speaker_group_summary, items.size, appCtx.getString(if (group.enabled) R.string.i18n_final_enabled else R.string.i18n_final_disabled))
                         },
                         color = colors.subText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 3.dp)
                     )
                 }
@@ -613,7 +613,7 @@ private fun SpeakerGroupCard(
                 Text(
                     if (invalidGroup) appCtx.getString(R.string.ra_cfg_no_speakers_marked_invalid) else appCtx.getString(R.string.ra_cfg_this_group_has_no_speakers),
                     color = colors.subText,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -621,7 +621,7 @@ private fun SpeakerGroupCard(
                         SpeakerItemRow(item = item, colors = colors, onDelete = { actions.deleteItem(item) })
                     }
                     if (items.size > 8) {
-                        Text(appCtx.getString(R.string.ra_cfg_more_speakers_collapsed, items.size - 8), color = colors.subText, fontSize = 11.sp)
+                        Text(appCtx.getString(R.string.ra_cfg_more_speakers_collapsed, items.size - 8), color = colors.subText, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -641,7 +641,7 @@ private fun SpeakerGroupCard(
 @Composable
 private fun SpeakerItemRow(
     item: ReadAloudSpeakerGroupItem,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onDelete: () -> Unit
 ) {
     Surface(
@@ -661,7 +661,7 @@ private fun SpeakerItemRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(displayName, color = colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(displayName, color = colors.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOf(
                         appCtx.getString(R.string.ra_cfg_invalid).takeIf { blocked },
@@ -670,12 +670,12 @@ private fun SpeakerItemRow(
                         item.toneID
                     ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                     color = colors.subText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = onDelete) { Text(appCtx.getString(R.string.ra_cfg_remove), color = colors.danger, fontSize = 12.sp) }
+            TextButton(onClick = onDelete) { Text(appCtx.getString(R.string.ra_cfg_remove), color = colors.danger, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -683,7 +683,7 @@ private fun SpeakerItemRow(
 @Composable
 private fun GroupEditorDialog(
     group: ReadAloudSpeakerGroup?,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onDismiss: () -> Unit,
     onSave: (String, Boolean) -> Unit
 ) {
@@ -703,7 +703,7 @@ private fun GroupEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(appCtx.getString(R.string.ra_cfg_enable_group), color = colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(appCtx.getString(R.string.ra_cfg_enable_group), color = colors.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         LegadoMiuixSwitch(
                             checked = enabled,
                             onCheckedChange = { enabled = it },
@@ -735,7 +735,7 @@ private fun SpeakerMultiSelectDialog(
     targetGroup: ReadAloudSpeakerGroup,
     engineGroups: List<SpeechVoiceEngineGroup>,
     existingItems: List<ReadAloudSpeakerGroupItem>,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onDismiss: () -> Unit,
     onConfirm: (List<SpeechVoiceOption>) -> Unit
 ) {
@@ -796,7 +796,7 @@ private fun SpeakerMultiSelectDialog(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(appCtx.getString(R.string.ra_cfg_no_matching_speakers), color = colors.subText, fontSize = 14.sp)
+                                    Text(appCtx.getString(R.string.ra_cfg_no_matching_speakers), color = colors.subText, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         } else {
@@ -898,7 +898,7 @@ private fun SpeakerSourceGroupHeaderRow(
     allSelected: Boolean,
     selectableCount: Int,
     selectedCount: Int,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onExpandToggle: () -> Unit,
     onSelectToggle: () -> Unit
 ) {
@@ -917,7 +917,7 @@ private fun SpeakerSourceGroupHeaderRow(
                 Text(
                     sourceGroup.title,
                     color = colors.text,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -929,7 +929,7 @@ private fun SpeakerSourceGroupHeaderRow(
                         if (selectedCount > 0) add(appCtx.getString(R.string.ra_cfg_selected_2, selectedCount))
                     }.filter { it.isNotBlank() }.joinToString(" · "),
                     color = colors.subText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
@@ -942,7 +942,7 @@ private fun SpeakerSourceGroupHeaderRow(
                 Text(
                     if (allSelected) appCtx.getString(R.string.ra_cfg_deselect_all) else appCtx.getString(R.string.select_all),
                     color = if (selectableCount > 0) colors.accent else colors.subText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -955,7 +955,7 @@ private fun SpeakerOptionSelectRow(
     option: SpeechVoiceOption,
     selected: Boolean,
     exists: Boolean,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
     Surface(
@@ -975,18 +975,18 @@ private fun SpeakerOptionSelectRow(
         ) {
             Checkbox(checked = selected || exists, onCheckedChange = { onClick() }, enabled = !exists)
             Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(option.speakerName, color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(option.speakerName, color = colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOf(option.engineName, option.groupName, option.toneID).filter { it.isNotBlank() }.joinToString(" · ")
                         .ifBlank { option.engineName },
                     color = colors.subText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             if (exists) {
-                Text(appCtx.getString(R.string.ra_cfg_already_group), color = colors.subText, fontSize = 11.sp)
+                Text(appCtx.getString(R.string.ra_cfg_already_group), color = colors.subText, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -995,7 +995,7 @@ private fun SpeakerOptionSelectRow(
 @Composable
 private fun ConfirmDeleteGroupDialog(
     group: ReadAloudSpeakerGroup,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -1027,7 +1027,7 @@ private fun ConfirmDeleteGroupDialog(
 private fun EngineChip(
     title: String,
     selected: Boolean,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1039,7 +1039,7 @@ private fun EngineChip(
         Text(
             title,
             color = if (selected) colors.accent else colors.text,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1050,7 +1050,7 @@ private fun EngineChip(
 @Composable
 private fun SpeakerActionButton(
     text: String,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -1061,7 +1061,7 @@ private fun SpeakerActionButton(
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius())
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1069,7 +1069,7 @@ private fun SpeakerActionButton(
 @Composable
 private fun SpeakerSubActionButton(
     text: String,
-    colors: SpeakerManageColors,
+    colors: ReadAloudDialogColors,
     modifier: Modifier = Modifier,
     danger: Boolean = false,
     onClick: () -> Unit
@@ -1083,36 +1083,11 @@ private fun SpeakerSubActionButton(
         border = BorderStroke(1.dp, if (danger) colors.danger.copy(alpha = 0.28f) else colors.stroke)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text, color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
-private data class SpeakerManageColors(
-    val page: Color,
-    val card: Color,
-    val text: Color,
-    val subText: Color,
-    val stroke: Color,
-    val accent: Color,
-    val danger: Color
-)
-
-@Composable
-private fun rememberSpeakerManageColors(): SpeakerManageColors {
-    val context = LocalContext.current
-    val night = AppConfig.isNightTheme
-    val accent = context.accentColor
-    return SpeakerManageColors(
-        page = Color(if (night) 0xff15171b.toInt() else 0xffffffff.toInt()),
-        card = Color(if (night) 0xff20242a.toInt() else 0xfff6f7fa.toInt()),
-        text = Color(context.primaryTextColor),
-        subText = Color(context.secondaryTextColor),
-        stroke = Color(UiCorner.borderLineColor(context)),
-        accent = Color(accent),
-        danger = Color(ColorUtils.blendColors(0xffff4444.toInt(), accent, 0.08f))
-    )
-}
 
 private fun speakerItemKey(
     engineType: String,

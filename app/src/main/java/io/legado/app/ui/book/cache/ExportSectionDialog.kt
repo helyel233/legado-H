@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -28,7 +29,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.Book
@@ -160,7 +160,7 @@ class ExportSectionDialog : ComposeDialogFragment() {
                                     Text(
                                         text = helperText,
                                         color = style.secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.padding(horizontal = 4.dp)
                                     )
                                 }
@@ -191,7 +191,7 @@ class ExportSectionDialog : ComposeDialogFragment() {
                                         Text(
                                             text = errorText,
                                             color = style.danger,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.bodySmall,
                                             modifier = Modifier.padding(horizontal = 4.dp)
                                         )
                                     }

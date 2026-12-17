@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -110,13 +110,12 @@ internal fun BookInfoManageScreen(
             Text(
                 text = summaryText,
                 color = palette.settings.secondaryText,
-                fontSize = 13.sp,
                 // 页根在壁纸模式下透明，这句说明直接压图难分辨，补自适应投影；
                 // imageBgTextShadow 无背景图时返回 null，普通主题观感不变。
-                style = LocalTextStyle.current.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     shadow = imageBgTextShadow(palette.settings.secondaryText)
                 ),
-                modifier = Modifier.padding(horizontal = AppLayoutTokens.DetailHorizontal),
+                modifier = Modifier.padding(horizontal = AppLayoutTokens.currentDetailHorizontal()),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -175,7 +174,7 @@ internal fun BookInfoManageScreen(
                         Text(
                             text = stringResource(R.string.book_info_style_immersive_title),
                             color = palette.settings.primaryText,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -184,7 +183,7 @@ internal fun BookInfoManageScreen(
                         Text(
                             text = stringResource(R.string.book_info_style_immersive_desc),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.5.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             lineHeight = 20.sp,
                             maxLines = 6,
                             overflow = TextOverflow.Ellipsis
@@ -219,7 +218,7 @@ private fun StyleTabBar(
         palette = palette.miuix,
         onSelected = onStyleChanged,
         tone = SegmentedControlTone.SurfaceThumb,
-        fontSize = 14.sp,
+        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
         glassSignature = LocalAppManagementGlassSignature.current,
         modifier = Modifier
             .fillMaxWidth()
@@ -255,7 +254,7 @@ private fun ComponentItemRow(
                 Text(
                     text = stringResource(item.type.titleRes),
                     color = palette.settings.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -264,7 +263,7 @@ private fun ComponentItemRow(
                 Text(
                     text = stringResource(item.type.hintRes),
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

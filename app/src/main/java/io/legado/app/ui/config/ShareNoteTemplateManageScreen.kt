@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -118,7 +119,7 @@ private fun ShareNoteStyleQuickCard(
         Text(
             text = stringResource(R.string.share_note_style_title),
             color = palette.settings.primaryText,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -126,7 +127,7 @@ private fun ShareNoteStyleQuickCard(
         Text(
             text = stringResource(R.string.share_note_style_summary),
             color = palette.settings.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 17.sp,
             modifier = Modifier.padding(top = 4.dp)
         )
@@ -134,7 +135,7 @@ private fun ShareNoteStyleQuickCard(
         Text(
             text = stringResource(R.string.share_note_palette_title),
             color = palette.settings.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -158,7 +159,7 @@ private fun ShareNoteStyleQuickCard(
         Text(
             text = stringResource(R.string.share_note_font_title),
             color = palette.settings.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -216,7 +217,7 @@ internal fun ShareNoteTemplatePreview(
             Text(
                 text = stringResource(R.string.preview),
                 color = palette.settings.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
         }

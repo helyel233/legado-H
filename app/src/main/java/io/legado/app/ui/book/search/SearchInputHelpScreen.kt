@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchKeyword
@@ -106,7 +106,7 @@ fun SearchInputHelpScreen(
                         Text(
                             text = stringResource(R.string.search_history_empty),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontFamily = palette.settings.bodyFontFamily
                         )
                     }
@@ -165,7 +165,7 @@ private fun SearchHelpCard(
                 Text(
                     text = title,
                     color = palette.settings.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = palette.settings.titleFontFamily,
                     modifier = Modifier.weight(1f)
@@ -204,7 +204,7 @@ private fun SearchChip(
     Box(
         modifier = Modifier
             .heightIn(min = 30.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(MaterialTheme.shapes.medium)
             .appSettingPanelBackground(
                 normalColor = palette.settings.rowPressed,
                 panelImage = null,
@@ -218,7 +218,7 @@ private fun SearchChip(
         Text(
             text = text,
             color = palette.settings.primaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = palette.settings.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

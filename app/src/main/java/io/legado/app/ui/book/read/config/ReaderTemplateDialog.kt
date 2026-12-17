@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -183,9 +183,9 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
                         EditorContent(style, draft, Modifier.weight(1f, fill = false))
                     }
                 }
-                if (model.busy) Text(stringResource(R.string.reader_template_busy), color = style.secondaryText, fontSize = 13.sp)
+                if (model.busy) Text(stringResource(R.string.reader_template_busy), color = style.secondaryText, style = MaterialTheme.typography.labelMedium)
                 model.message?.let {
-                    Text(it, color = if (model.failed) style.danger else style.secondaryText, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = if (model.failed) style.danger else style.secondaryText, style = MaterialTheme.typography.labelMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -205,7 +205,7 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
                         Text(
                             text = model.templates.first { it.id == model.appliedId }.name,
                             color = style.secondaryText,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                         if (!model.templates.first { it.id == model.appliedId }.isScrolling) ReaderSegmentedOptions(
                             options = templatePageAnimationOptions(),
@@ -220,7 +220,7 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
                             text = stringResource(if (model.templates.first { it.id == model.appliedId }.isScrolling)
                                 R.string.reader_template_scroll_locked else R.string.reader_template_page_animation_hint),
                             color = style.secondaryText,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -303,7 +303,7 @@ class ReaderTemplateDialog : ReaderBottomSheetComposeDialogFragment() {
                 if (draft.isScrolling) Text(
                     text = stringResource(R.string.reader_template_scroll_locked),
                     color = style.secondaryText,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
             TemplateCodeField.entries.filter { field ->

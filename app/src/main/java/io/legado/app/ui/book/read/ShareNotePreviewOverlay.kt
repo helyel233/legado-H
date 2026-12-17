@@ -96,7 +96,7 @@ class ShareNotePreviewOverlay private constructor(
 
     init {
         isClickable = true
-        setBackgroundColor(0x8A000000.toInt())
+        setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(android.graphics.Color.BLACK, 0x8A))
         clipChildren = false
         clipToPadding = false
         setupScrollLayer()

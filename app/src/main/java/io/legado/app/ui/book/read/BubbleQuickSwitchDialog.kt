@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.BubblePackageManager
@@ -150,7 +149,7 @@ class BubbleQuickSwitchDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = entry.config.name,
                                                 color = if (active) palette.settings.accent else palette.settings.primaryText,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -158,7 +157,7 @@ class BubbleQuickSwitchDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = if (active) appCtx.getString(R.string.theme_applied_state) else bubbleSourceText(entry.source),
                                                 color = palette.settings.secondaryText,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.padding(top = 4.dp)
@@ -209,7 +208,7 @@ private fun BubblePreview(bitmap: Bitmap?) {
     Box(
         modifier = Modifier
             .size(58.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(palette.miuix.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
@@ -220,7 +219,7 @@ private fun BubblePreview(bitmap: Bitmap?) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Text(text = appCtx.getString(R.string.package_sync_task_type_bubble), color = palette.settings.secondaryText, fontSize = 12.sp)
+            Text(text = appCtx.getString(R.string.package_sync_task_type_bubble), color = palette.settings.secondaryText, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

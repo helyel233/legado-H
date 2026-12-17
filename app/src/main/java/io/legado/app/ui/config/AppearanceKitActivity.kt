@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -19,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -579,7 +579,7 @@ class AppearanceKitActivity : BaseActivity<ViewBinding>() {
                                     Text(
                                         text = "检测到上次编辑「${draft.packageName.ifBlank { draft.packageId }}」时未保存退出，是否恢复草稿继续编辑？",
                                         color = style.secondaryText,
-                                        fontSize = 13.sp
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 },
                                 actions = {

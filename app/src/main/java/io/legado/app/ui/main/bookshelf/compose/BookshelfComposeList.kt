@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -379,7 +380,7 @@ private fun BookshelfUnreadBadge(
             .widthIn(min = 22.dp)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         color = Color.White,
-        fontSize = 10.sp,
+        style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1
     )
@@ -420,7 +421,7 @@ private fun BookshelfListTextContent(
         Text(
             text = item.displayName,
             color = palette.primaryText,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = palette.titleFontFamily,
             maxLines = 1,
@@ -440,7 +441,7 @@ private fun BookshelfListTextContent(
             is BookshelfFolderItemUi -> Text(
                 text = stringResource(R.string.bookshelf),
                 color = palette.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -449,7 +450,7 @@ private fun BookshelfListTextContent(
             is BookshelfCollectionItemUi -> Text(
                 text = stringResource(R.string.book_collection),
                 color = palette.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -474,7 +475,7 @@ private fun BookshelfBookMeta(
                 .filter { !it.isNullOrBlank() }
                 .joinToString(" • "),
             color = palette.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = palette.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -501,7 +502,7 @@ private fun BookshelfBookMeta(
         Text(
             text = appCtx.getString(R.string.ui_main_local_file_updated),
             color = palette.accent,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = palette.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -515,7 +516,7 @@ private fun BookshelfBookMeta(
             Text(
                 text = intro,
                 color = palette.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 17.sp,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = introMaxLines,
@@ -557,7 +558,7 @@ private fun BookshelfMetaLine(
         Text(
             text = text,
             color = palette.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = palette.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -579,7 +580,7 @@ private fun BookshelfTagChips(
             Text(
                 text = tag,
                 color = palette.accent,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -629,7 +630,7 @@ private fun BookshelfListStatus(
             Text(
                 text = it,
                 color = palette.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -641,7 +642,7 @@ private fun BookshelfListStatus(
                 Text(
                     text = it,
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = palette.bodyFontFamily,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

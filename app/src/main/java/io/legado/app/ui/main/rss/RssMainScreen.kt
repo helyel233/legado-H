@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -32,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -85,7 +85,7 @@ internal fun RssClassicScreen(
                     Text(
                         text = androidx.compose.ui.res.stringResource(R.string.rss_source_empty),
                         color = palette.settings.secondaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(24.dp)
                     )
@@ -145,7 +145,7 @@ private fun RssSourceCard(
     LegadoMiuixCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onMenuClick
@@ -167,8 +167,7 @@ private fun RssSourceCard(
                 Text(
                     text = source.sourceName,
                     color = palette.settings.primaryText,
-                    fontSize = if (isSingleColumn) 15.sp else 14.sp,
-                    lineHeight = if (isSingleColumn) 20.sp else 18.sp,
+                    style = if (isSingleColumn) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -178,7 +177,7 @@ private fun RssSourceCard(
                     Text(
                         text = "›",
                         color = palette.settings.secondaryText,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(start = 6.dp, end = 4.dp)
                     )
                 }
@@ -194,7 +193,7 @@ private fun RssSourceCard(
                 Text(
                     text = source.sourceName,
                     color = palette.settings.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     minLines = 2,

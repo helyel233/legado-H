@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
 import io.legado.app.R
@@ -161,7 +160,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                 Text(
                                     text = dialogTitle,
                                     color = style.primaryText,
-                                    fontSize = 19.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = style.titleFontFamily,
                                     maxLines = 1,
@@ -186,7 +185,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                             ) {
                                 Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .clickable {
                                             viewModel.subDocs.clear()
                                             subDocs = emptyList()
@@ -198,7 +197,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                     Text(
                                         text = "root",
                                         color = style.primaryText,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Medium
                                     )
                                     arrowBitmap?.let {
@@ -214,7 +213,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                 subDocs.forEachIndexed { index, doc ->
                                     Row(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(MaterialTheme.shapes.small)
                                             .clickable {
                                                 viewModel.subDocs = viewModel.subDocs
                                                     .take(index + 1)
@@ -228,7 +227,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                         Text(
                                             text = doc.name,
                                             color = style.primaryText,
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Medium
                                         )
                                         arrowBitmap?.let {
@@ -255,7 +254,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.empty),
                                         color = style.secondaryText,
-                                        fontSize = 14.sp
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
                                 }
                             } else {
@@ -288,7 +287,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                             isDir -> folderBitmap
                                             else -> fileBitmap
                                         }
-                                        val rowShape = RoundedCornerShape(10.dp)
+                                        val rowShape = MaterialTheme.shapes.small
                                         val rowBg = if (isSelected) {
                                             style.accent.copy(alpha = 0.14f)
                                         } else {
@@ -350,7 +349,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                                 } else {
                                                     style.secondaryText.copy(alpha = 0.45f)
                                                 },
-                                                fontSize = 14.sp,
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f)

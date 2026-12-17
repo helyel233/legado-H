@@ -1,4 +1,4 @@
-﻿package io.legado.app.ui.main.ai.compose
+package io.legado.app.ui.main.ai.compose
 
 import android.widget.ImageView
 import androidx.compose.animation.AnimatedVisibility
@@ -54,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
@@ -304,7 +305,7 @@ fun AiChatScreen(
     actions: AiChatScreenActions
 ) {
     val context = LocalContext.current
-    val style = aiComposeStyle(context)
+    val style = rememberAiComposeStyle()
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
@@ -681,7 +682,7 @@ private fun AiChatTopBar(
             Text(
                 text = currentCompanion.name.ifBlank { stringResource(R.string.ai) },
                 color = style.colors.primaryText,
-                fontSize = if (compactHeader) 24.sp else 20.sp,
+                style = if (compactHeader) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -702,7 +703,7 @@ private fun AiChatTopBar(
                         AiAgentMode.NORMAL -> ""
                     },
                     color = if (requesting) style.colors.secondaryText else style.colors.accent,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -719,7 +720,7 @@ private fun AiChatTopBar(
                 Text(
                     text = modelLabel,
                     color = if (requesting) style.colors.secondaryText else style.colors.accent,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -803,7 +804,7 @@ private fun AiModernTopMenu(
                         Text(
                             text = action.title,
                             color = style.colors.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -902,13 +903,13 @@ private fun AiCompanionDrawer(
                         Text(
                             text = appCtx.getString(R.string.ai_ui_ai_tavern),
                             color = style.colors.primaryText,
-                            fontSize = 20.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = appCtx.getString(R.string.ai_ui_characters_sessions),
                             color = style.colors.secondaryText,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                     actions.onAddCompanion?.let { add ->
@@ -1037,7 +1038,7 @@ private fun AiCompanionSessionPanel(
                 Text(
                     text = appCtx.getString(R.string.ai_ui_sessions),
                     color = style.colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -1049,7 +1050,7 @@ private fun AiCompanionSessionPanel(
                     Text(
                         text = appCtx.getString(R.string.create),
                         color = style.colors.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -1059,7 +1060,7 @@ private fun AiCompanionSessionPanel(
                 Text(
                     text = appCtx.getString(R.string.ai_ui_no_past_sessions),
                     color = style.colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(vertical = 5.dp)
                 )
             } else {
@@ -1076,7 +1077,7 @@ private fun AiCompanionSessionPanel(
                     Text(
                         text = appCtx.getString(R.string.ai_ui_more_sessions, sessions.size - 8),
                         color = style.colors.secondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
@@ -1094,7 +1095,7 @@ private fun DrawerSectionTitle(
     Text(
         text = text,
         color = style.colors.secondaryText,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier.padding(horizontal = 2.dp, vertical = 4.dp)
     )
@@ -1140,7 +1141,7 @@ private fun AiCompanionDrawerItem(
             Text(
                 text = companion.name,
                 color = style.colors.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1152,7 +1153,7 @@ private fun AiCompanionDrawerItem(
                     else -> appCtx.getString(R.string.ra_panel_character)
                 },
                 color = style.colors.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1200,7 +1201,7 @@ private fun AiSessionDrawerItem(
             Text(
                 text = session.title.ifBlank { appCtx.getString(R.string.ai_ui_untitled_session) },
                 color = style.colors.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1208,7 +1209,7 @@ private fun AiSessionDrawerItem(
             Text(
                 text = appCtx.getString(R.string.ai_ui_messages, timeFormat.format(java.util.Date(session.updatedAt)), session.messages.size),
                 color = style.colors.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp)
@@ -1302,7 +1303,7 @@ private fun AiEmptyState(style: AiComposeStyle) {
                 Text(
                     text = stringResource(R.string.ai_chat_empty),
                     color = style.colors.secondaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 12.dp)
                 )
             }
@@ -1455,7 +1456,7 @@ private fun AiAssistantTextPart(
                     Text(
                         text = part.content,
                         color = style.colors.primaryText,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         lineHeight = 21.sp
                     )
                 }
@@ -1548,7 +1549,7 @@ private fun AiVariantSwitcher(
         Text(
             text = "${currentIndex + 1}/$total",
             color = style.colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1
         )
         AiMessageIconButton(
@@ -1775,7 +1776,7 @@ private fun AiInfoPill(
         Text(
             text = text,
             color = style.colors.accent,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
@@ -1868,7 +1869,7 @@ private fun AiComposer(
                     Text(
                         text = stringResource(R.string.ai_chat_hint),
                         color = style.colors.secondaryText.copy(alpha = 0.72f),
-                        fontSize = 15.sp
+                        style = MaterialTheme.typography.titleSmall
                     )
                 }
                 BasicTextField(
@@ -1883,10 +1884,8 @@ private fun AiComposer(
                             if (enterToSend) submitDraft()
                         }
                     ),
-                    textStyle = TextStyle(
-                        color = style.colors.primaryText,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp
+                    textStyle = MaterialTheme.typography.titleSmall.copy(
+                        color = style.colors.primaryText
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1972,7 +1971,7 @@ private fun AiPresetRow(
                 Text(
                     text = preset.label,
                     color = style.colors.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -130,14 +131,14 @@ class UpdateAcceleratorComposeDialog : ComposeDialogFragment() {
                             Text(
                                 text = appCtx.getString(R.string.ui_main_github_acceleration_proxy),
                                 color = style.accent,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
                                 text = appCtx.getString(R.string.i18n_final_proxy_template_hint),
                                 color = style.secondaryText,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 lineHeight = 18.sp,
                                 modifier = Modifier.fillMaxWidth()
                             )

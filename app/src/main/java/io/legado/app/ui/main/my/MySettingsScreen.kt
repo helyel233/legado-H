@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -41,7 +41,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.config.SearchDestination
 import io.legado.app.help.config.AppConfig
@@ -415,7 +414,7 @@ private fun SettingsActionRow(
             Text(
                 text = highlightMatches(item.row.title, searchQuery, colors.accent),
                 color = textColor,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -424,7 +423,7 @@ private fun SettingsActionRow(
                 Text(
                     text = highlightMatches(item.summary, searchQuery, colors.accent),
                     color = colors.secondaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -478,7 +477,7 @@ private fun ThemeModeRow(
             Text(
                 text = highlightMatches(item.row.title, searchQuery, colors.accent),
                 color = colors.primaryText,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -493,7 +492,7 @@ private fun ThemeModeRow(
             onSelected = onSelect,
             tone = SegmentedControlTone.AccentThumb,
             itemHeight = AppLayoutTokens.ControlHeightCompact,
-            fontSize = 12.sp,
+            fontSize = MaterialTheme.typography.bodySmall.fontSize,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 36.dp)
@@ -546,7 +545,7 @@ private fun ServiceSwitchRow(
             Text(
                 text = highlightMatches(item.row.title, searchQuery, colors.accent),
                 color = colors.primaryText,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -554,7 +553,7 @@ private fun ServiceSwitchRow(
             Text(
                 text = highlightMatches(state.summary, searchQuery, colors.accent),
                 color = colors.secondaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -612,7 +611,7 @@ private fun EmptySettingsFrame(
                 Text(
                     text = stringResource(R.string.settings_search_empty),
                     color = colors.secondaryText,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }

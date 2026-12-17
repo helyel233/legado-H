@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +59,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.help.config.pkg.WallpaperScaleMode
@@ -204,7 +205,7 @@ internal fun ArtWallpaperPreviewSurface(
             Text(
                 text = emptyText,
                 color = Color.Gray,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }
@@ -250,14 +251,14 @@ internal fun ArtWallpaperSlotRow(
             Text(
                 text = slotMeta.label,
                 color = style.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
             )
             if (hasPath) {
                 Text(
                     text = transform.summaryText(),
                     color = style.accent,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -292,7 +293,7 @@ internal fun ArtWallpaperSlotRow(
                     )
                     Surface(
                         color = Color.Black.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(999.dp),
+                        shape = CircleShape,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(5.dp)
@@ -300,7 +301,7 @@ internal fun ArtWallpaperSlotRow(
                         Text(
                             text = "点击预览 / 调整",
                             color = Color.White,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -309,7 +310,7 @@ internal fun ArtWallpaperSlotRow(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(style.secondaryText.copy(alpha = 0.06f))
                         .clickable(onClick = onOpenPreview)
                         .padding(8.dp),
@@ -346,20 +347,20 @@ internal fun ArtWallpaperSlotRow(
                         Text(
                             text = transform.mode.label,
                             color = style.primaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = transform.mode.description,
                             color = style.secondaryText,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "点击预览区可打开原图取景与位置调整",
                             color = style.accent,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
                 }
@@ -495,7 +496,7 @@ internal fun ArtWallpaperPreviewDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(256.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(Color(0xFF141418))
                         ) {
                             val stageW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -665,7 +666,7 @@ internal fun ArtWallpaperPreviewDialog(
                                         "未找到本地图片文件"
                                     },
                                     color = Color.LightGray,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
                             }
@@ -674,7 +675,7 @@ internal fun ArtWallpaperPreviewDialog(
                         Text(
                             text = "高亮框为实际显示区域，外部暗区为原图范围 · 拖动取景 / 双指缩放",
                             color = style.secondaryText,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
 
                         LegadoSegmentedControl(
@@ -687,13 +688,13 @@ internal fun ArtWallpaperPreviewDialog(
                                 }
                             },
                             tone = SegmentedControlTone.AccentThumb,
-                            fontSize = 11.sp
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize
                         )
 
                         Text(
                             text = draft.mode.description,
                             color = style.secondaryText,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
 
                         val minScalePct = (draft.mode.minScale * 100f).roundToInt()
@@ -711,13 +712,13 @@ internal fun ArtWallpaperPreviewDialog(
                                 Text(
                                     text = "放大缩小",
                                     color = mgmtPalette.settings.primaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = "${scalePct}%",
                                     color = mgmtPalette.settings.accent,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -741,14 +742,14 @@ internal fun ArtWallpaperPreviewDialog(
                             Text(
                                 text = "位置微调（上下左右）",
                                 color = mgmtPalette.settings.primaryText,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium
                             )
                             if (!canPanX && !canPanY) {
                                 Text(
                                     text = "当前画面已贴合该方向边界，放大后可拖动",
                                     color = style.secondaryText,
-                                    fontSize = 11.sp
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                             Row(
@@ -816,12 +817,12 @@ internal fun ArtWallpaperPreviewDialog(
                                 Text(
                                     text = "左右取景 (X)",
                                     color = style.secondaryText,
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
                                     text = if (!canPanX) "已贴合" else if (xPct >= 0) "+${xPct}%" else "${xPct}%",
                                     color = style.accent,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -840,12 +841,12 @@ internal fun ArtWallpaperPreviewDialog(
                                 Text(
                                     text = "上下取景 (Y)",
                                     color = style.secondaryText,
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
                                     text = if (!canPanY) "已贴合" else if (yPct >= 0) "+${yPct}%" else "${yPct}%",
                                     color = style.accent,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }

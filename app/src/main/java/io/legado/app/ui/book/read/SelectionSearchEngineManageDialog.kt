@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.legado.app.R
 import io.legado.app.lib.theme.surface.SurfaceCorners
@@ -101,7 +101,7 @@ class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.selection_search_engine_manage),
                                     color = style.primaryText,
-                                    fontSize = 18.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -129,21 +129,21 @@ class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
                                             Text(
                                                 text = engine.name,
                                                 color = style.primaryText,
-                                                fontSize = 16.sp,
+                                                style = MaterialTheme.typography.titleMedium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = engine.url,
                                                 color = style.secondaryText,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.padding(top = 4.dp)
                                             )
                                             if (!engine.hideCss.isNullOrBlank()) {
                                                 Text(
                                                     text = stringResource(R.string.selection_search_engine_hide_css_enabled),
                                                     color = style.accent,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier.padding(top = 4.dp)
                                                 )
                                             }

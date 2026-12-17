@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.TopBarConfig
@@ -287,7 +287,7 @@ fun AppComposeTopBar(
                         Text(
                             text = title,
                             color = topBarContentColor,
-                            fontSize = if (hasSubtitle) 18.sp else 19.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = palette.settings.titleFontFamily,
                             maxLines = 1,
@@ -298,7 +298,7 @@ fun AppComposeTopBar(
                             Text(
                                 text = subtitle.orEmpty(),
                                 color = topBarContentColor.copy(alpha = 0.72f),
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -393,7 +393,7 @@ private fun AppManagementTopAction(
                 Text(
                     text = action.text,
                     color = resolvedTint,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -405,7 +405,7 @@ private fun AppManagementTopAction(
             Text(
                 text = action.text,
                 color = resolvedTint,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -477,9 +477,8 @@ fun AppSearchField(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
-                textStyle = TextStyle(
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = palette.settings.primaryText,
-                    fontSize = 14.sp,
                     fontFamily = palette.settings.bodyFontFamily
                 ),
                 cursorBrush = SolidColor(palette.settings.accent),
@@ -497,7 +496,7 @@ fun AppSearchField(
                             Text(
                                 text = hint,
                                 color = palette.settings.secondaryText,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = palette.settings.bodyFontFamily,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -571,7 +570,7 @@ private fun AppManagementSelectionBottomBar(
                 Text(
                     text = stringResource(R.string.select_all_count, selectedCount, totalCount),
                     color = palette.settings.bottomBarText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     fontFamily = palette.settings.bodyFontFamily,
                     maxLines = 1,

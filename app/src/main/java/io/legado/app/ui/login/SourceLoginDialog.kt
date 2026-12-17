@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -537,7 +538,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                         stringResource(R.string.login)
                                     },
                                     color = style.primaryText,
-                                    fontSize = 17.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = style.titleFontFamily,
                                     maxLines = 1,
@@ -772,7 +773,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { passwordVisible = !passwordVisible }
                                     .padding(6.dp),
                                 contentAlignment = Alignment.Center
@@ -831,7 +832,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                     Text(
                         text = label,
                         color = style.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -840,7 +841,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                     Text(
                         text = current,
                         color = style.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.End,
                         maxLines = 1,
@@ -888,7 +889,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                     Text(
                         text = label,
                         color = style.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 19.sp,
                         textAlign = textAlign
                     )
@@ -936,7 +937,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                     Text(
                         text = displayText,
                         color = style.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 19.sp,
                         textAlign = textAlign
                     )

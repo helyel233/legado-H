@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.ui.widget.compose.AppDialogStyle
@@ -75,7 +75,7 @@ internal fun ChangeSourceHeader(
                 Text(
                     text = title,
                     color = style.primaryText,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = style.titleFontFamily,
                     maxLines = 1,
@@ -85,7 +85,7 @@ internal fun ChangeSourceHeader(
                     Text(
                         text = subtitle,
                         color = style.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -207,7 +207,7 @@ internal fun ChangeSourceItemRow(
                     Text(
                         text = item.originName,
                         color = style.primaryText,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -218,7 +218,7 @@ internal fun ChangeSourceItemRow(
                         Text(
                             text = item.author,
                             color = style.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 160.dp)
@@ -230,7 +230,7 @@ internal fun ChangeSourceItemRow(
                     Text(
                         text = lastChapter,
                         color = style.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -239,14 +239,14 @@ internal fun ChangeSourceItemRow(
                     Text(
                         text = item.chapterWordCountText.orEmpty(),
                         color = style.secondaryText,
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
                 if (showWordCount && item.respondTime >= 0) {
                     Text(
                         text = stringResource(R.string.respondTime, item.respondTime),
                         color = style.secondaryText,
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -282,7 +282,7 @@ internal fun ChangeSourceBottomBar(
         Text(
             text = durText,
             color = style.primaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier

@@ -31,7 +31,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
@@ -470,7 +469,7 @@ private fun RssArticleItemCard(
                     Text(
                         text = article.title,
                         color = titleColor,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         fontFamily = palette.settings.bodyFontFamily,
                         maxLines = 2,
@@ -482,7 +481,7 @@ private fun RssArticleItemCard(
                         Text(
                             text = pubDate,
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontStyle = FontStyle.Italic,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1,
@@ -501,7 +500,7 @@ private fun RssArticleItemCard(
                             .width(96.dp)
                             // ui-token-ignore: 96x68 封面缩略图，比例固定，非文本控件
                             .height(68.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                     )
                 }
             }
@@ -526,14 +525,14 @@ private fun RssArticleItemCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(imageHeight)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
             Text(
                 text = article.title,
                 color = titleColor,
-                fontSize = if (articleStyle == 1) 15.sp else 13.sp,
+                style = if (articleStyle == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
                 fontWeight = if (articleStyle == 1 || articleStyle == 3) FontWeight.Bold else FontWeight.Medium,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = if (articleStyle == 3) 3 else 2,
@@ -545,7 +544,7 @@ private fun RssArticleItemCard(
                 Text(
                     text = pubDate,
                     color = palette.settings.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = palette.settings.bodyFontFamily,
                     maxLines = if (articleStyle == 3) 2 else 1,
                     overflow = TextOverflow.Ellipsis
@@ -640,7 +639,7 @@ private fun RssLoadMoreFooter(
                     Text(
                         text = stringResource(R.string.loading),
                         color = palette.settings.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontFamily = palette.settings.bodyFontFamily
                     )
                 }
@@ -649,7 +648,7 @@ private fun RssLoadMoreFooter(
                 Text(
                     text = errorText,
                     color = palette.settings.danger,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = palette.settings.bodyFontFamily,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -660,7 +659,7 @@ private fun RssLoadMoreFooter(
                 Text(
                     text = stringResource(R.string.more),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontFamily = palette.settings.bodyFontFamily
                 )
             }
@@ -668,7 +667,7 @@ private fun RssLoadMoreFooter(
                 Text(
                     text = stringResource(R.string.bottom_line),
                     color = palette.settings.secondaryText.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = palette.settings.bodyFontFamily
                 )
             }

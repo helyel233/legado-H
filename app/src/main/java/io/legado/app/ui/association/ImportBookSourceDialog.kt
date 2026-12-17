@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
 import io.legado.app.R
@@ -326,14 +326,14 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                     Text(
                         text = getString(R.string.loading),
                         color = style.secondaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 } else if (!conflictRefreshError.isNullOrBlank()) {
                     Text(
                         text = appCtx.getString(R.string.ui_main_failed_recheck_source_conflicts, conflictRefreshError),
                         color = style.danger,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -342,7 +342,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                     Text(
                         text = importErrorMsg,
                         color = style.danger,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -352,7 +352,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                         Text(
                             text = getString(R.string.loading),
                             color = style.secondaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 24.dp)
@@ -362,7 +362,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                         Text(
                             text = errorMsg,
                             color = style.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 24.dp)
@@ -388,7 +388,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                         Text(
                             text = selectAllText,
                             color = style.accent,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -408,7 +408,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                             Text(
                                 text = stringResource(R.string.incoming_source_groups),
                                 color = style.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
                             )
                             FlowRow(
@@ -599,14 +599,14 @@ class ImportSourceGroupPickerDialog : ComposeDialogFragment() {
                             Text(
                                 text = stringResource(R.string.existing_source_groups),
                                 color = style.secondaryText,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             if (filteredGroups.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.no_matching_groups),
                                     color = style.secondaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             } else {

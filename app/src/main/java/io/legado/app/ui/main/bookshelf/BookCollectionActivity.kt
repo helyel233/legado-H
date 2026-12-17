@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,7 +48,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -308,7 +308,7 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                                                         Text(
                                                             text = item.count.toString(),
                                                             color = palette.settings.primaryText,
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelSmall,
                                                             fontWeight = FontWeight.SemiBold,
                                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                         )
@@ -324,7 +324,7 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                                                             Text(
                                                                 text = "✓",
                                                                 color = palette.settings.accent,
-                                                                fontSize = 14.sp,
+                                                                style = MaterialTheme.typography.bodyMedium,
                                                                 fontWeight = FontWeight.Bold,
                                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                             )
@@ -335,7 +335,7 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                                                 Text(
                                                     text = item.name,
                                                     color = palette.settings.primaryText,
-                                                    fontSize = 13.sp,
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Medium,
                                                     fontFamily = palette.settings.bodyFontFamily,
                                                     maxLines = 2,
@@ -385,7 +385,7 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                                                             Text(
                                                                 text = "✓",
                                                                 color = palette.settings.accent,
-                                                                fontSize = 14.sp,
+                                                                style = MaterialTheme.typography.bodyMedium,
                                                                 fontWeight = FontWeight.Bold,
                                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                             )
@@ -396,7 +396,7 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                                                 Text(
                                                     text = item.name,
                                                     color = palette.settings.primaryText,
-                                                    fontSize = 13.sp,
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Medium,
                                                     fontFamily = palette.settings.bodyFontFamily,
                                                     maxLines = 2,

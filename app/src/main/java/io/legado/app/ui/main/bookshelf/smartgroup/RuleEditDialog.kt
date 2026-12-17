@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.R
@@ -91,7 +91,7 @@ fun RuleEditDialog(
                     Text(
                         text = stringResource(R.string.smart_group_conditions),
                         color = style.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
                     )
                     conditions.forEachIndexed { index, condition ->
@@ -111,7 +111,7 @@ fun RuleEditDialog(
                     Text(
                         text = stringResource(R.string.smart_group_add_condition),
                         color = style.accent,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable {
@@ -188,21 +188,21 @@ private fun GroupSelector(
             Text(
                 text = stringResource(R.string.smart_group_target_group),
                 color = style.secondaryText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = selectedName
                     ?: stringResource(R.string.smart_group_select_group),
                 color = style.primaryText,
-                fontSize = 14.sp
+                style = MaterialTheme.typography.bodyMedium
             )
         }
         if (groups.isEmpty()) {
             Text(
                 text = stringResource(R.string.smart_group_no_groups),
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp)
             )
         } else if (expanded) {
@@ -220,13 +220,13 @@ private fun GroupSelector(
                     Text(
                         text = if (group.groupId == selectedId) "●" else "○",
                         color = style.accent,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = group.groupName,
                         color = style.primaryText,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -263,7 +263,7 @@ private fun ConditionRow(
                     Text(
                         text = label,
                         color = if (condition.type == type) style.onAccent else style.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .background(
                                 if (condition.type == type) style.accent else style.surface,
@@ -277,7 +277,7 @@ private fun ConditionRow(
             Text(
                 text = "✕",
                 color = style.danger,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .clickable { onRemove() }
                     .padding(6.dp)

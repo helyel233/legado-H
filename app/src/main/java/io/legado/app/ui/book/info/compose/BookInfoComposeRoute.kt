@@ -21,7 +21,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +54,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -339,7 +339,7 @@ fun bookInfoComposeStyle(context: Context, coverColor: Int? = null): BookInfoCom
     } else {
         coverAccent.coverTone(saturation = 0.36f, value = 0.68f)
     }
-    val actionText = if (ColorUtils.isColorLight(accent)) 0xff202124.toInt() else 0xffffffff.toInt()
+    val actionText = if (ColorUtils.isColorLight(accent)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
     val scrim = if (night) {
         coverAccent.coverTone(saturation = 0.52f, value = 0.07f)
     } else {
@@ -863,7 +863,7 @@ private fun BookInfoMetricBox(
                 Text(
                     text = value,
                     color = style.colors.metricText,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -873,7 +873,7 @@ private fun BookInfoMetricBox(
                     Text(
                         text = suffix,
                         color = style.colors.metricSecondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
                     )
                 }
@@ -881,7 +881,7 @@ private fun BookInfoMetricBox(
             Text(
                 text = label,
                 color = style.colors.metricSecondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp)
@@ -1051,7 +1051,7 @@ private fun BookInfoTocMetricPreview(
         Text(
             text = stringResource(state.tocLoadPhase.emptyMessageRes),
             color = style.colors.secondaryText,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
     } else {
         chapters.forEach { chapter ->
@@ -1064,13 +1064,13 @@ private fun BookInfoTocMetricPreview(
                 Text(
                     text = "#${chapter.index + 1}",
                     color = if (selected) style.colors.accent else style.colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                 )
                 Text(
                     text = chapter.title,
                     color = if (selected) style.colors.primaryText else style.colors.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -1092,13 +1092,13 @@ private fun BookInfoGalleryMetricPreview(
         Text(
             text = stringResource(R.string.ai_image_gallery_empty),
             color = style.colors.secondaryText,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
     } else {
         Text(
             text = appCtx.getString(R.string.ui_book_images, state.aiImageCount),
             color = style.colors.secondaryText,
-            fontSize = 12.5.sp
+            style = MaterialTheme.typography.bodySmall
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1133,7 +1133,7 @@ private fun BookInfoPreviewTitle(
     Text(
         text = text,
         color = style.colors.primaryText,
-        fontSize = 16.sp,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -1151,13 +1151,13 @@ private fun BookInfoPreviewLine(
         Text(
             text = label,
             color = style.colors.accent,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
         )
         Text(
             text = value,
             color = style.colors.primaryText,
-            fontSize = 13.5.sp,
+            style = MaterialTheme.typography.labelMedium,
             lineHeight = 18.sp
         )
     }
@@ -1300,8 +1300,8 @@ private fun BookInfoMoreActionItem(
 ) {
     Text(
         text = text,
-        color = if (danger) Color(0xffd64545) else style.colors.primaryText,
-        fontSize = 16.sp,
+        color = if (danger) MaterialTheme.colorScheme.error else style.colors.primaryText,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
@@ -1333,7 +1333,7 @@ private fun BookInfoToggleActionItem(
         Text(
             text = text,
             color = style.colors.primaryText,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )
@@ -1373,7 +1373,7 @@ private fun BookInfoCloudEntrySelectorDialog(
         Text(
             text = stringResource(R.string.book_cloud_entry_mode),
             color = style.colors.primaryText,
-            fontSize = 19.sp,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
         BookInfoCloudEntryModeRow(
@@ -1417,13 +1417,13 @@ private fun BookInfoCharsetSelectorDialog(
         Text(
             text = appCtx.getString(R.string.ui_book_switch_encoding),
             color = style.colors.primaryText,
-            fontSize = 19.sp,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = appCtx.getString(R.string.ui_book_auto_detection_can_be_wrong),
             color = style.colors.secondaryText,
-            fontSize = 12.sp
+            style = MaterialTheme.typography.bodySmall
         )
         AppConst.charsets.forEach { charset ->
             BookInfoCloudEntryModeRow(
@@ -1470,13 +1470,13 @@ private fun BookInfoCloudEntryModeRow(
             Text(
                 text = title,
                 color = if (checked) style.colors.accent else style.colors.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = summary,
                 color = style.colors.secondaryText,
-                fontSize = 12.5.sp,
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 17.sp
             )
         }
@@ -1484,7 +1484,7 @@ private fun BookInfoCloudEntryModeRow(
             Text(
                 text = "✓",
                 color = style.colors.accent,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -1537,7 +1537,7 @@ private fun BookInfoQuickActionEditDialog(
         Text(
             text = stringResource(R.string.book_info_quick_action_edit),
             color = style.colors.primaryText,
-            fontSize = 19.sp,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
         draft.forEachIndexed { index, item ->
@@ -1650,14 +1650,14 @@ private fun BookInfoQuickActionEditRow(
                 Text(
                     text = item.type.editorTitle(),
                     color = style.colors.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
                 if (item.type == BookInfoQuickActionType.CUSTOM_BUTTON && state.sourceUrl.isNotBlank()) {
                     Text(
                         text = stringResource(R.string.book_info_quick_action_source_alias_hint),
                         color = style.colors.secondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1876,7 +1876,7 @@ private fun BookInfoPosterHero(
             Text(
                 text = state.name.ifBlank { stringResource(R.string.book_name) },
                 color = Color.White,
-                fontSize = 28.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -1888,7 +1888,7 @@ private fun BookInfoPosterHero(
             Text(
                 text = state.author.ifBlank { stringResource(R.string.author) },
                 color = Color.White.copy(alpha = 0.82f),
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.combinedClickable(
@@ -1900,7 +1900,7 @@ private fun BookInfoPosterHero(
                 Text(
                     text = state.latestChapterTitle,
                     color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1909,7 +1909,7 @@ private fun BookInfoPosterHero(
                 Text(
                     text = state.readTimeText,
                     color = Color.White.copy(alpha = 0.68f),
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1943,7 +1943,7 @@ private fun BookInfoPosterChip(
     Text(
         text = text,
         color = Color.White,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         lineHeight = 17.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(style.metrics.actionRadius))
@@ -2090,7 +2090,7 @@ private fun BookInfoActionButton(
         Text(
             text = text,
             color = textColor,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

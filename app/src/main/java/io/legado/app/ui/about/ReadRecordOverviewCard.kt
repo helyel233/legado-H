@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.data.entities.Book
@@ -367,7 +366,7 @@ fun ReadRecordGoalCardContent(
             AndroidView(
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(32.dp)),
+                    .clip(androidx.compose.foundation.shape.CircleShape),
                 factory = { CircleImageView(it) },
                 update = { avatar ->
                     avatar.loadReadRecordAvatar(ui.avatar)
@@ -383,7 +382,7 @@ fun ReadRecordGoalCardContent(
                     Text(
                         text = ui.userName,
                         color = secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = bodyFont,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -392,7 +391,7 @@ fun ReadRecordGoalCardContent(
                 Text(
                     text = ui.todayText,
                     color = primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     fontFamily = titleFont,
                     maxLines = 1,
@@ -402,7 +401,7 @@ fun ReadRecordGoalCardContent(
                 Text(
                     text = ui.progressText,
                     color = secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontFamily = bodyFont,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -429,7 +428,7 @@ fun ReadRecordGoalCardContent(
             Text(
                 text = ui.totalText,
                 color = secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -439,7 +438,7 @@ fun ReadRecordGoalCardContent(
             Text(
                 text = ui.booksText,
                 color = secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -482,7 +481,7 @@ private fun ReadRecordRecentBookRow(
             Text(
                 text = item.name,
                 color = colors.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontFamily = titleFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -490,7 +489,7 @@ private fun ReadRecordRecentBookRow(
             Text(
                 text = item.meta,
                 color = colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -500,7 +499,7 @@ private fun ReadRecordRecentBookRow(
         Text(
             text = item.readTime,
             color = colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = bodyFont,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -531,7 +530,7 @@ private fun ReadRecordDayRow(
             Text(
                 text = item.title,
                 color = colors.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontFamily = titleFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -539,7 +538,7 @@ private fun ReadRecordDayRow(
             Text(
                 text = item.subtitle,
                 color = colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -549,7 +548,7 @@ private fun ReadRecordDayRow(
         Text(
             text = item.readTime,
             color = colors.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontFamily = bodyFont,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -595,7 +594,7 @@ private fun ReadRecordRankRow(
             Text(
                 text = item.name,
                 color = colors.primaryText.copy(alpha = alpha),
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 fontFamily = titleFont,
                 maxLines = 1,
@@ -604,7 +603,7 @@ private fun ReadRecordRankRow(
             Text(
                 text = item.meta,
                 color = colors.secondaryText.copy(alpha = alpha),
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -614,7 +613,7 @@ private fun ReadRecordRankRow(
         Text(
             text = item.readTime,
             color = colors.secondaryText.copy(alpha = alpha),
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = bodyFont,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -737,7 +736,7 @@ private fun ReadRecordOverviewMetric(
             Text(
                 text = value,
                 color = colors.primaryText,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 fontFamily = titleFont,
                 maxLines = 1,
@@ -746,7 +745,7 @@ private fun ReadRecordOverviewMetric(
             Text(
                 text = label,
                 color = colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontFamily = bodyFont,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

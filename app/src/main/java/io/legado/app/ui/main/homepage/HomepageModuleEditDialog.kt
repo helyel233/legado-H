@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
@@ -111,12 +111,12 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = stringResource(R.string.homepage_module_type),
                                                 color = style.secondaryText,
-                                                fontSize = 12.sp
+                                                style = MaterialTheme.typography.bodySmall
                                             )
                                             Text(
                                                 text = typeValueText,
                                                 color = style.primaryText,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -126,7 +126,7 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                                 Text(
                                                     text = typeDescText,
                                                     color = style.secondaryText,
-                                                    fontSize = 11.sp,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.padding(top = 2.dp)
@@ -136,7 +136,7 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                         Text(
                                             text = "▾",
                                             color = style.secondaryText,
-                                            fontSize = 14.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             modifier = Modifier.padding(start = 8.dp)
                                         )
                                     }
@@ -145,7 +145,7 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                     Text(
                                         text = summary,
                                         color = style.secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -154,7 +154,7 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                     Text(
                                         text = "${stringResource(R.string.homepage_advanced_options)} ${if (advancedExpanded) "▴" else "▾"}",
                                         color = style.secondaryText,
-                                        fontSize = 12.sp
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                 }
                                 if (advancedExpanded) {

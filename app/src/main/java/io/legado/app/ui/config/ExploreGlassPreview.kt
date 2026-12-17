@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -88,7 +88,7 @@ internal fun ExploreGlassPreview(
         Text(
             text = stringResource(R.string.explore_glass_preview_title),
             color = colors.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
@@ -102,7 +102,7 @@ internal fun ExploreGlassPreview(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(176.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
         )
         Spacer(modifier = Modifier.height(AppLayoutTokens.CardGap))
         Text(
@@ -113,7 +113,7 @@ internal fun ExploreGlassPreview(
                 decimals[3], decimals[4], decimals[5], decimals[6]
             ),
             color = colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 16.sp
         )
         Text(
@@ -122,7 +122,7 @@ internal fun ExploreGlassPreview(
                 stringResource(pipeline.labelRes)
             ),
             color = colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 16.sp
         )
     }

@@ -1,11 +1,11 @@
 package io.legado.app.ui.config
 
+import androidx.compose.material3.MaterialTheme
 import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +53,7 @@ internal fun EpubLoadingTemplateManageScreen(
                         } },
                         update = { it.template = template; it.night = night },
                         modifier = Modifier.width(102.dp).height(210.dp)
-                            .clip(RoundedCornerShape(12.dp)).clickable { onPreview(template) }
+                            .clip(MaterialTheme.shapes.medium).clickable { onPreview(template) }
                     )
                 }
             )

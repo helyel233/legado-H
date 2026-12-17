@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +26,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.os.bundleOf
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,7 +82,7 @@ class ImportAutoTaskDialog() : ComposeDialogFragment(), CodeDialog.Callback {
                         Text(
                             text = stringResource(R.string.auto_task_import_done),
                             color = style.primaryText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(vertical = 24.dp)
                         )
                     }
@@ -144,7 +144,7 @@ class ImportAutoTaskDialog() : ComposeDialogFragment(), CodeDialog.Callback {
             Text(
                 text = stringResource(R.string.loading),
                 color = style.secondaryText,
-                fontSize = 14.sp
+                style = MaterialTheme.typography.bodyMedium
             )
         }
     }
@@ -154,7 +154,7 @@ class ImportAutoTaskDialog() : ComposeDialogFragment(), CodeDialog.Callback {
         Text(
             text = message,
             color = style.primaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 24.dp)
@@ -174,7 +174,7 @@ class ImportAutoTaskDialog() : ComposeDialogFragment(), CodeDialog.Callback {
                 stringResource(R.string.select_all_count, selectedCount, items.size)
             },
             color = style.accent,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .fillMaxWidth()

@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.domain.model.BookShelfState
 import io.legado.app.domain.model.HomepageModuleType
@@ -79,7 +78,7 @@ internal fun HomepageLoadMoreBar(
     onClick: () -> Unit,
 ) {
     val active = hasMore && !isLoadingMore
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MaterialTheme.shapes.small
     val textShadow = if (!active) imageBgTextShadow(palette.secondaryText) else null
     Row(
         horizontalArrangement = Arrangement.Center,
@@ -114,7 +113,6 @@ internal fun HomepageLoadMoreBar(
             ),
             style = MaterialTheme.typography.bodySmall.copy(
                 color = if (active) palette.accent else palette.secondaryText,
-                fontSize = 12.sp,
                 shadow = textShadow,
             ),
         )
@@ -145,13 +143,13 @@ internal fun HomepageErrorCard(
             Text(
                 text = stringResource(R.string.homepage_load_failed),
                 color = MaterialTheme.colorScheme.error,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.homepage_click_retry),
                 color = palette.accent,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
     }
@@ -172,9 +170,8 @@ internal fun HomepageEmptyState(
     ) {
         Text(
             text = stringResource(R.string.homepage_empty_title),
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = MaterialTheme.typography.titleSmall.copy(
                 color = palette.secondaryText,
-                fontSize = 15.sp,
                 shadow = textShadow,
             ),
         )
@@ -183,7 +180,6 @@ internal fun HomepageEmptyState(
             text = stringResource(R.string.homepage_empty_desc),
             style = MaterialTheme.typography.bodySmall.copy(
                 color = palette.secondaryText,
-                fontSize = 12.sp,
                 shadow = textShadow,
             ),
             textAlign = TextAlign.Center,
@@ -191,9 +187,9 @@ internal fun HomepageEmptyState(
         Spacer(modifier = Modifier.height(16.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(palette.cardSurface, RoundedCornerShape(8.dp))
-                .border(1.dp, palette.outline, RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
+                .background(palette.cardSurface, MaterialTheme.shapes.small)
+                .border(1.dp, palette.outline, MaterialTheme.shapes.small)
                 .clickable(onClick = onAutoSetupClick)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
@@ -203,20 +199,19 @@ internal fun HomepageEmptyState(
                     else R.string.homepage_auto_setup
                 ),
                 color = palette.accent,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.homepage_open_manage),
-            style = MaterialTheme.typography.bodyMedium.copy(
+            style = MaterialTheme.typography.labelMedium.copy(
                 color = palette.secondaryText,
-                fontSize = 13.sp,
                 shadow = textShadow,
             ),
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = onOpenManageClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         )
@@ -229,7 +224,7 @@ internal fun HomepageModuleSkeleton(
     palette: HomepagePalette,
 ) {
     val placeholder = palette.secondaryText.copy(alpha = 0.14f)
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MaterialTheme.shapes.small
     when (type) {
         HomepageModuleType.Banner -> {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -300,7 +295,7 @@ internal fun HomepageModuleSkeleton(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.cardSurface.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                    .background(palette.cardSurface.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
                     .padding(12.dp),
             ) {
                 repeat(if (type == HomepageModuleType.Ranking) 5 else 4) {
@@ -347,7 +342,7 @@ internal fun HomepageModuleSkeleton(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .background(palette.cardSurface.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .background(palette.cardSurface.copy(alpha = 0.6f), MaterialTheme.shapes.small)
                             .padding(8.dp),
                     ) {
                         Box(

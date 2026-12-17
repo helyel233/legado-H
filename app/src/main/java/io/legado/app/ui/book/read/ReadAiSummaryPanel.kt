@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -54,7 +55,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.main.ai.AiMarkdownRender
 import io.legado.app.ui.main.ai.compose.AiComposeStyle
-import io.legado.app.ui.main.ai.compose.aiComposeStyle
+import io.legado.app.ui.main.ai.compose.rememberAiComposeStyle
 import io.legado.app.ui.widget.compose.AppBottomSheetFrame
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.utils.toastOnUi
@@ -299,7 +300,7 @@ private fun ReadAiSummaryContent(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val style = aiComposeStyle(context)
+    val style = rememberAiComposeStyle()
     AppBottomSheetFrame(
         onDismissRequest = onClose,
         useDialogWindow = false,
@@ -320,7 +321,7 @@ private fun ReadAiSummaryContent(
                 Text(
                     text = state.modelLabel.ifBlank { appCtx.getString(R.string.ai_ui_select_model) },
                     color = if (state.requesting) style.colors.secondaryText else style.colors.accent,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -338,7 +339,7 @@ private fun ReadAiSummaryContent(
         Text(
             text = state.title,
             color = style.colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 16.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -397,7 +398,7 @@ private fun SummaryBody(
                     Text(
                         text = appCtx.getString(R.string.ai_ui_summarizing),
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -407,7 +408,7 @@ private fun SummaryBody(
             Text(
                 text = line,
                 color = if (state.cached) style.colors.accent else style.colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (state.cached) FontWeight.Medium else FontWeight.Normal
             )
         }

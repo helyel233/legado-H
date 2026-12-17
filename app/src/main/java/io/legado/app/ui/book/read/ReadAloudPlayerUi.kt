@@ -67,6 +67,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -490,8 +491,8 @@ internal fun rememberPlayerColors(palette: ReaderSheetStyle.Palette): PlayerColo
         accent = accent,
         accentText = if (ColorUtils.isColorLight(palette.accentColor)) Color.Black else Color.White,
         fluidA = accent,
-        fluidB = Color(ColorUtils.blendColors(palette.accentColor, 0xFF9E5A2A.toInt(), 0.38f)),
-        fluidC = Color(ColorUtils.blendColors(palette.primaryColor, 0xFF24505A.toInt(), 0.42f))
+        fluidB = Color(ColorUtils.blendColors(palette.accentColor, 0xFF9E5A2A.toInt(), 0.38f)), // visual-token-ignore: fluid-atmosphere-gradient
+        fluidC = Color(ColorUtils.blendColors(palette.primaryColor, 0xFF24505A.toInt(), 0.42f)) // visual-token-ignore: fluid-atmosphere-gradient
     )
 }
 
@@ -964,7 +965,7 @@ private fun SceneFullscreenTopBar(
             Text(
                 text = title.ifBlank { appCtx.getString(R.string.ra_panel_current_chapter) },
                 color = colors.primaryText.copy(alpha = 0.92f),
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1088,7 +1089,7 @@ private fun ModeChip(
             Text(
                 text = text,
                 color = if (selected) colors.accentText else colors.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1097,7 +1098,7 @@ private fun ModeChip(
                 Text(
                     text = appCtx.getString(R.string.full_screen),
                     color = colors.accentText.copy(alpha = 0.78f),
-                    fontSize = 8.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 3.dp)
                 )
@@ -1263,14 +1264,14 @@ private fun RoleAssigningBody(
             Text(
                 text = state.roleBlockingText.ifBlank { appCtx.getString(R.string.ra_panel_assigning_roles_current_chapter) },
                 color = colors.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = appCtx.getString(R.string.ra_panel_show_chapter_content_after_assignment),
                 color = colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
         }
@@ -1509,10 +1510,10 @@ private fun SceneSegmentRow(
             Text(
                 text = segment.text,
                 color = textColor,
-                fontSize = when {
-                    compact -> 12.sp
-                    fullscreen -> 14.sp
-                    else -> 13.sp
+                style = when {
+                    compact -> MaterialTheme.typography.bodySmall
+                    fullscreen -> MaterialTheme.typography.bodyMedium
+                    else -> MaterialTheme.typography.labelMedium
                 },
                 lineHeight = when {
                     compact -> 18.sp
@@ -1659,7 +1660,7 @@ private fun SceneBubble(
                         Text(
                             text = it,
                             color = textColor.copy(alpha = 0.70f),
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 120.dp)
@@ -1670,7 +1671,7 @@ private fun SceneBubble(
                 Text(
                     text = segment.characterName,
                     color = textColor.copy(alpha = 0.86f),
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1683,7 +1684,7 @@ private fun SceneBubble(
                         Text(
                             text = it,
                             color = textColor.copy(alpha = 0.70f),
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 120.dp)
@@ -1694,10 +1695,10 @@ private fun SceneBubble(
             Text(
                 text = segment.text,
                 color = textColor,
-                fontSize = when {
-                    compact -> 14.sp
-                    fullscreen -> 16.sp
-                    else -> 15.sp
+                style = when {
+                    compact -> MaterialTheme.typography.bodyMedium
+                    fullscreen -> MaterialTheme.typography.titleMedium
+                    else -> MaterialTheme.typography.titleSmall
                 },
                 lineHeight = when {
                     compact -> 21.sp
@@ -1775,7 +1776,7 @@ private fun SceneAvatar(
                 Text(
                     text = initial,
                     color = colors.primaryText.copy(alpha = 0.82f),
-                    fontSize = if (compact) 13.sp else 14.sp,
+                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -1830,7 +1831,7 @@ private fun BookIdentity(
         Text(
             text = state.bookName.ifBlank { appCtx.getString(R.string.paragraph_rule_current_book) },
             color = colors.primaryText,
-            fontSize = if (compact) 15.sp else 17.sp,
+            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1840,7 +1841,7 @@ private fun BookIdentity(
         Text(
             text = state.chapterTitle.ifBlank { appCtx.getString(R.string.ra_panel_current_chapter) },
             color = colors.secondaryText,
-            fontSize = if (compact) 11.sp else 12.sp,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
@@ -1889,8 +1890,7 @@ private fun FocusSentenceBody(
         Text(
             text = target.text,
             color = colors.primaryText,
-            fontSize = if (compact) 24.sp else 28.sp,
-            lineHeight = if (compact) 33.sp else 38.sp,
+            style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = if (compact) 3 else 4,
             overflow = TextOverflow.Ellipsis,
@@ -2039,13 +2039,10 @@ private fun LyricCueLine(
         animationSpec = tween(if (animate) 220 else 1),
         label = "readAloudCueEmphasis"
     )
-    val fontSize = if (compact) 20.sp else 23.sp
-    val lineHeight = if (compact) 28.sp else 32.sp
     Text(
         text = cue.text,
         color = colors.primaryText.copy(alpha = 0.36f + emphasis * 0.58f),
-        fontSize = fontSize,
-        lineHeight = lineHeight,
+        style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
         fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
         maxLines = if (current) currentMaxLines else 2,
         overflow = TextOverflow.Ellipsis,
@@ -2140,7 +2137,7 @@ private fun MinimalProgress(
             Text(
                 text = state.chapterIndexText.ifBlank { appCtx.getString(R.string.manga_check_chapter) },
                 color = colors.subtleText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -2148,7 +2145,7 @@ private fun MinimalProgress(
             Text(
                 text = state.progressText,
                 color = colors.subtleText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1
             )
         }
@@ -2333,7 +2330,7 @@ private fun FeaturePill(
             Text(
                 text = text,
                 color = if (selected) colors.accentText else colors.primaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -2431,13 +2428,13 @@ private fun ChapterSheet(
                 Text(
                     text = stringResource(R.string.chapter_list),
                     color = colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = state.chapterTitle.ifBlank { state.chapterIndexText },
                     color = colors.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp)
@@ -2446,7 +2443,7 @@ private fun ChapterSheet(
             Text(
                 text = "${state.chapterIndex.coerceIn(0, chapterCount - 1) + 1}/$chapterCount",
                 color = colors.primaryText,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -2526,7 +2523,7 @@ private fun ChapterPreviewRow(
             Text(
                 text = chapter.indexText,
                 color = if (chapter.current) colors.accentText else colors.subtleText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 modifier = Modifier.width(56.dp)
@@ -2535,7 +2532,7 @@ private fun ChapterPreviewRow(
             Text(
                 text = chapter.title,
                 color = if (chapter.current) colors.accentText else colors.primaryText,
-                fontSize = if (chapter.volume) 12.sp else 13.sp,
+                style = if (chapter.volume) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelMedium,
                 fontWeight = if (chapter.current || chapter.volume) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2565,7 +2562,7 @@ private fun SheetActionButton(
             Text(
                 text = text,
                 color = colors.primaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -2590,7 +2587,7 @@ private fun TimerSheet(
         Text(
             text = stringResource(R.string.set_timer),
             color = colors.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
         times.chunked(4).forEach { row ->
@@ -2612,7 +2609,7 @@ private fun TimerSheet(
                             Text(
                                 text = stringResource(R.string.timer_m, minute),
                                 color = if (selected) colors.accentText else colors.primaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1
                             )
@@ -2639,7 +2636,7 @@ private fun EngineSheet(
         Text(
             text = "\u6717\u8bfb\u5f15\u64ce",
             color = colors.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
         LazyColumn(
@@ -2697,7 +2694,7 @@ private fun EngineRow(
                 Text(
                     text = engine.title,
                     color = if (engine.selected) colors.accentText else colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (engine.selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -2705,7 +2702,7 @@ private fun EngineRow(
                 Text(
                     text = engine.subtitle,
                     color = if (engine.selected) colors.accentText.copy(alpha = 0.72f) else colors.subtleText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2714,7 +2711,7 @@ private fun EngineRow(
                 Text(
                     text = "\u5f53\u524d",
                     color = colors.accentText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -2741,14 +2738,14 @@ private fun CharactersSheet(
             Text(
                 text = "\u89d2\u8272",
                 color = colors.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "${state.characterPreview.size}",
                 color = colors.subtleText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
         if (state.characterPreview.isEmpty()) {
@@ -2761,7 +2758,7 @@ private fun CharactersSheet(
                 Text(
                     text = "\u6682\u65e0\u89d2\u8272",
                     color = colors.secondaryText,
-                    fontSize = 13.sp
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
         } else {
@@ -2813,7 +2810,7 @@ private fun CharacterPreviewRow(
             Text(
                 text = character.role,
                 color = colors.subtleText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.width(66.dp)
@@ -2823,7 +2820,7 @@ private fun CharacterPreviewRow(
                 Text(
                     text = character.name,
                     color = colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -2831,7 +2828,7 @@ private fun CharacterPreviewRow(
                 Text(
                     text = character.summary,
                     color = colors.subtleText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AdvancedTitlePackageManager
 import io.legado.app.help.config.AppConfig
@@ -104,14 +103,12 @@ internal fun AdvancedTitleManageScreen(
                     stringResource(R.string.advanced_title_manage_summary)
                 },
                 color = palette.settings.secondaryText,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
                 // 页根在壁纸模式下透明，这行长句说明直接压图难分辨，补自适应投影；
                 // imageBgTextShadow 无背景图时返回 null，普通主题观感不变。
-                style = LocalTextStyle.current.copy(
+                style = MaterialTheme.typography.labelMedium.copy(
                     shadow = imageBgTextShadow(palette.settings.secondaryText)
                 ),
-                modifier = Modifier.padding(horizontal = AppLayoutTokens.DetailHorizontal, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = AppLayoutTokens.currentDetailHorizontal(), vertical = 10.dp)
             )
 
             LazyColumn(
@@ -178,7 +175,7 @@ private fun AdvancedTitleItem(
                 Text(
                     text = entry.name,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -187,7 +184,7 @@ private fun AdvancedTitleItem(
                 Text(
                     text = buildEntryInfo(entry, active),
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -231,7 +228,7 @@ private fun AdvancedTitlePreview(
 ) {
     Surface(
         modifier = Modifier.size(width = 112.dp, height = 72.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         color = palette.miuix.surfaceVariant,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
@@ -252,7 +249,7 @@ private fun AdvancedTitlePreview(
                 } else {
                     palette.miuix.accent
                 },
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )

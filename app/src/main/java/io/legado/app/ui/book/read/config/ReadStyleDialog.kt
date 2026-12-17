@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,7 +50,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import com.github.liuyueyi.quick.transfer.constants.TransType
@@ -120,7 +120,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                 Text(
                     text = stringResource(if (templateOnly) R.string.reader_template_title else if (ReadBookConfig.usingEpubLayout) R.string.epub_layout_profile else R.string.native_layout_profile),
                     color = style.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
@@ -179,7 +179,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             Text(
                 text = stringResource(R.string.page_animation_speed),
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -293,13 +293,13 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                         text = stringResource(R.string.text_font_weight),
                         modifier = Modifier.weight(1f),
                         color = style.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight(value)
                     )
                     Text(
                         text = value.toString(),
                         color = style.accent,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -429,7 +429,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                         text = label,
                         modifier = Modifier.weight(1f),
                         color = style.primaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -437,7 +437,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                     Text(
                         text = valueText,
                         color = style.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -564,7 +564,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             Text(
                 text = config.name.ifBlank { stringResource(R.string.text) },
                 color = if (selected) style.accent else style.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -606,7 +606,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
             Text(
                 text = stringResource(R.string.add),
                 color = style.secondaryText,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 5.dp)

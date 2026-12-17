@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.source.SourceApiUsage
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -76,7 +75,7 @@ class SourceApiUsageDialog : ComposeDialogFragment() {
                             if (filtered.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.source_api_usage_empty),
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = palette.secondaryText,
                                     modifier = Modifier.padding(vertical = 24.dp)
                                 )
@@ -96,7 +95,7 @@ class SourceApiUsageDialog : ComposeDialogFragment() {
                                             ) {
                                                 Text(
                                                     text = "${usage.api}（${usage.useCount}）",
-                                                    fontSize = 14.sp,
+                                                    style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = palette.primaryText
                                                 )
@@ -114,7 +113,7 @@ class SourceApiUsageDialog : ComposeDialogFragment() {
                                                     }
                                                     Text(
                                                         text = label,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.bodySmall,
                                                         color = palette.secondaryText,
                                                         modifier = Modifier
                                                             .fillMaxWidth()

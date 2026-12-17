@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -230,7 +231,7 @@ class ClickActionConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = stringResource(R.string.click_regional_config),
                     color = Color.White,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = style.titleFontFamily,
                     maxLines = 1,
@@ -306,7 +307,7 @@ class ClickActionConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = actionTitle,
                     color = Color.White,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 20.sp,
                     maxLines = 3,
@@ -350,7 +351,7 @@ class ClickActionConfigDialog : ComposeDialogFragment() {
                 Text(
                     text = stringResource(R.string.select_action),
                     color = style.primaryText,
-                    fontSize = 17.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = style.titleFontFamily,
                     maxLines = 1,

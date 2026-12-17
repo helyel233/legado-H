@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Surface
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_LINE_SEPARATOR
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_WHITESPACE_INNER
@@ -91,7 +91,7 @@ class SettingsDialog : ComposeDialogFragment() {
                                         Text(
                                             text = stringResource(R.string.font_size, fontScale),
                                             color = style.primaryText,
-                                            fontSize = 15.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -106,7 +106,7 @@ class SettingsDialog : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.auto_complete),
                                         color = style.primaryText,
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.weight(1f)
                                     )
                                     LegadoMiuixSwitch(
@@ -118,7 +118,7 @@ class SettingsDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.non_printable_set),
                                     color = style.secondaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(top = 4.dp, start = 4.dp)
                                 )
@@ -144,7 +144,7 @@ class SettingsDialog : ComposeDialogFragment() {
                                         Text(
                                             text = stringResource(labelRes),
                                             color = style.primaryText,
-                                            fontSize = 15.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             modifier = Modifier.padding(start = 6.dp)
                                         )
                                     }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,7 +53,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import io.legado.app.R
@@ -459,7 +459,7 @@ private fun ExploreGridBookItem(
         Text(
             text = book.name,
             color = palette.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             fontFamily = palette.titleFontFamily,
             maxLines = 2,
@@ -698,7 +698,7 @@ private fun ExploreWaterfallBookItem(
             Text(
                 text = book.name,
                 color = palette.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 fontFamily = palette.titleFontFamily,
                 maxLines = 2,
@@ -709,7 +709,7 @@ private fun ExploreWaterfallBookItem(
                 Text(
                     text = stringResource(R.string.author_show, book.author),
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -719,7 +719,7 @@ private fun ExploreWaterfallBookItem(
                 Text(
                     text = stringResource(R.string.lasted_show, book.latestChapterTitle!!),
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -729,7 +729,7 @@ private fun ExploreWaterfallBookItem(
                 Text(
                     text = intro,
                     color = palette.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -746,7 +746,7 @@ private fun ExploreWaterfallBookItem(
                         Text(
                             text = label,
                             color = if (label == "在书架") palette.accent else palette.secondaryText,
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             modifier = Modifier
                                 .border(0.5.dp, borderColor, RoundedCornerShape(4.dp))

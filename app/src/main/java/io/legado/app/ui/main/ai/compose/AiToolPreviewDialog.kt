@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -146,7 +147,7 @@ private fun BookResultPreview(
                     Text(
                         text = book.name,
                         color = style.colors.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -155,7 +156,7 @@ private fun BookResultPreview(
                     Text(
                         text = listOf(book.author, book.originName).filter { it.isNotBlank() }.joinToString(" · "),
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -195,7 +196,7 @@ private fun WebResultPreview(results: List<AiWebResultUi>, style: AiComposeStyle
                     Text(
                         text = item.title.ifBlank { item.url },
                         color = style.colors.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -204,7 +205,7 @@ private fun WebResultPreview(results: List<AiWebResultUi>, style: AiComposeStyle
                         Text(
                             text = item.url,
                             color = style.colors.accent,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 3.dp)
@@ -214,7 +215,7 @@ private fun WebResultPreview(results: List<AiWebResultUi>, style: AiComposeStyle
                         Text(
                             text = item.content,
                             color = style.colors.secondaryText,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp)
@@ -273,7 +274,7 @@ private fun ImageResultPreview(
                     Text(
                         text = image.prompt.ifBlank { appCtx.getString(R.string.ai_ui_image_generated) },
                         color = style.colors.secondaryText,
-                        fontSize = 12.5.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 7.dp)
@@ -295,7 +296,7 @@ private fun GenericToolPreview(raw: String, style: AiComposeStyle) {
         Text(
             text = raw.ifBlank { appCtx.getString(R.string.ai_ui_no_results) },
             color = style.colors.secondaryText,
-            fontSize = 12.5.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 18.sp
         )
     }
@@ -312,7 +313,7 @@ private fun EmptyPreviewText(text: String, style: AiComposeStyle) {
         Text(
             text = text,
             color = style.colors.secondaryText,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.labelMedium
         )
     }
 }

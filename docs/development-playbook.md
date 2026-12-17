@@ -73,7 +73,8 @@ python3 tools/check_r58_resources.py
 python3 tools/check_glass_governance.py
 python3 tools/check_compose_theme_coverage.py
 python3 tools/check_ui_component_governance.py
-python3 tools/check_ui_layout_tokens.py        # report-only
+python3 tools/check_ui_layout_tokens.py --baseline tools/ui_layout_baseline.json
+python3 tools/check_visual_tokens.py --strict
 git diff --check
 ```
 
@@ -104,7 +105,8 @@ git diff --check
 | `tools/check_glass_governance.py` | alpha 位运算反模式硬门禁 | 已接入 `.github/workflows/verify.yml`，位于设置映射检查步骤之后 |
 | `tools/check_ui_component_governance.py` + `tools/ui_component_baseline.json` | UI 组件收口棘轮门禁：12 类规则（裸 Material3 AlertDialog/Button/Switch/Slider/TextField、`ModalBottomSheet`、无 Frame 的 Compose `Dialog`、`android.app.Dialog`、`AlertDialog.Builder`、`alert{}` DSL、遗留 BaseDialogFragment、无 `setContent` 的 XML Activity）命中级基线 `path::RULE::snippet`，新增命中 FAIL；命中行被改动会换签名触发回归 | 排除 `ui/widget/compose/`、`ui/config/compose/`、`lib/dialogs/`；单文件豁免用 `ui-component-ignore` 注释；已接入 `verify.yml` governance 步骤 |
 | `tools/check_compose_theme_coverage.py` | Compose 主题覆盖，136/136；口径为 161 个 `setContent` 中 112 处直接包 `LegadoComposeTheme`、49 处经 5 个收口点承接 | 「100%」是在收口点定义下成立，不是字面每个 `setContent` 都包 |
-| `tools/check_ui_layout_tokens.py` | UI 布局 token 扫描，report-only，`--strict` 现状必红 | 灵敏度有限（±3 行豁免窗口等），仅作线索 |
+| `tools/check_ui_layout_tokens.py` | UI 布局 token 扫描，支持 `--baseline tools/ui_layout_baseline.json` 与 `--strict` | 灵敏度有限（±3 行豁免窗口等） |
+| `tools/check_visual_tokens.py` + `tools/visual_token_baseline.json` | 统一视觉 Token 漂移棘轮门禁（`HARDCODED_COLOR` / `HARDCODED_RADIUS` / `HARDCODED_FONT_SIZE`），全仓已清零至 `--strict` 零容忍 | 规范唯一真源见 [`docs/visual-design-system.md`](visual-design-system.md)；行内豁免 `// visual-token-ignore: <原因>`（±2 行） |
 | `tools/architecture_guide.py` | 从源码实时生成架构导读到 stdout | 刻意不落盘静态 md、不新增 CI 门禁，避免文档腐烂 |
 | `.github/workflows/verify.yml` | CI 已接入 Settings mapping、r58、glass 三项 | 发版前自跑全套，不采信提交自报 |
 

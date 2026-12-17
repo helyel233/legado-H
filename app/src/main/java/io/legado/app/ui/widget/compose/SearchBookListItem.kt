@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import io.legado.app.R
@@ -113,7 +113,7 @@ private fun SearchBookListText(
             Text(
                 text = book.name,
                 color = palette.primaryText,
-                fontSize = if (rounded) 16.sp else 15.sp,
+                style = if (rounded) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 fontFamily = palette.titleFontFamily,
                 maxLines = 1,
@@ -125,14 +125,14 @@ private fun SearchBookListText(
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(palette.accent.copy(alpha = 0.16f))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = originCount.toString(),
                         color = palette.accent,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontFamily = palette.bodyFontFamily,
                         maxLines = 1
                     )
@@ -143,7 +143,7 @@ private fun SearchBookListText(
         Text(
             text = stringResource(R.string.author_show, book.author),
             color = palette.secondaryText,
-            fontSize = if (rounded) 13.sp else 12.sp,
+            style = if (rounded) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
             fontFamily = palette.bodyFontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -177,7 +177,7 @@ private fun SearchBookListText(
             Text(
                 text = stringResource(R.string.lasted_show, lasted),
                 color = palette.secondaryText,
-                fontSize = if (rounded) 13.sp else 12.sp,
+                style = if (rounded) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -190,8 +190,7 @@ private fun SearchBookListText(
                 text = intro,
                 modifier = Modifier.fillMaxWidth(),
                 color = if (rounded) palette.secondaryText else palette.primaryText,
-                fontSize = if (rounded) 13.sp else 12.sp,
-                lineHeight = if (rounded) 18.sp else 16.sp,
+                style = if (rounded) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = if (rounded) 3 else 2,
                 softWrap = true,
@@ -211,7 +210,7 @@ private fun SearchBookKindChip(
     Text(
         text = text,
         color = palette.accent,
-        fontSize = 11.sp,
+        style = MaterialTheme.typography.labelSmall,
         fontFamily = palette.bodyFontFamily,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

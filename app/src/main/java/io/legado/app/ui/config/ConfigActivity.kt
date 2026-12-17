@@ -150,24 +150,25 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
         val configTag = intent.getStringExtra("configTag")
         parentPathText = breadcrumbOf(configTag)
         when (configTag) {
-            ConfigTag.READING_CONFIG -> replaceFragment(configTag, ReadingConfigFragment::class.java)
+            ConfigTag.READING_CONFIG,
+            ConfigTag.BOOKSHELF_CONFIG,
+            ConfigTag.COMMENT_CONFIG ->
+                replaceFragment(ConfigTag.READING_CONFIG, ReadingConfigFragment::class.java)
             ConfigTag.NETWORK_CONFIG -> replaceFragment(configTag, NetworkConfigFragment::class.java)
-            ConfigTag.STORAGE_CONFIG -> replaceFragment(configTag, StorageConfigFragment::class.java)
-            ConfigTag.ADVANCED_CONFIG -> replaceFragment(configTag, AdvancedConfigFragment::class.java)
+            ConfigTag.ADVANCED_CONFIG,
+            ConfigTag.STORAGE_CONFIG ->
+                replaceFragment(ConfigTag.ADVANCED_CONFIG, AdvancedConfigFragment::class.java)
             ConfigTag.NETWORK_DNS_CONFIG -> replaceFragment(configTag, NetworkDnsConfigFragment::class.java)
-            ConfigTag.THEME_CONFIG -> replaceFragment(configTag, ThemeConfigFragment::class.java)
             ConfigTag.BACKUP_CONFIG -> replaceFragment(configTag, BackupConfigFragment::class.java)
             ConfigTag.AI_CONFIG -> replaceFragment(configTag, AiConfigFragment::class.java)
             ConfigTag.COVER_CONFIG -> replaceFragment(configTag, CoverConfigFragment::class.java)
-            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
-                replaceFragment(configTag, DiscoverySubscriptionConfigFragment::class.java)
-            ConfigTag.COMMENT_CONFIG -> replaceFragment(configTag, CommentConfigFragment::class.java)
-            ConfigTag.BOOKSHELF_CONFIG -> replaceFragment(configTag, BookshelfSettingsFragment::class.java)
             ConfigTag.AUDIO_CONFIG -> replaceFragment(configTag, AudioConfigFragment::class.java)
             ConfigTag.MANGA_VIDEO_CONFIG ->
                 replaceFragment(configTag, MangaVideoConfigFragment::class.java)
-            ConfigTag.UI_LAYOUT_CONFIG ->
-                replaceFragment(configTag, UiLayoutConfigFragment::class.java)
+            ConfigTag.UI_LAYOUT_CONFIG,
+            ConfigTag.THEME_CONFIG,
+            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
+                replaceFragment(ConfigTag.UI_LAYOUT_CONFIG, UiLayoutConfigFragment::class.java)
             else -> finish()
         }
     }
@@ -200,19 +201,18 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             ConfigTag.COMMENT_CONFIG -> listOf(R.string.config_category_reading_experience)
 
             ConfigTag.NETWORK_CONFIG -> listOf(R.string.config_category_network_sync)
-            ConfigTag.STORAGE_CONFIG -> listOf(R.string.config_category_data_tools)
-            ConfigTag.ADVANCED_CONFIG -> listOf(R.string.config_category_advanced)
+            ConfigTag.ADVANCED_CONFIG,
+            ConfigTag.STORAGE_CONFIG -> listOf(R.string.config_category_advanced)
             ConfigTag.NETWORK_DNS_CONFIG ->
                 listOf(R.string.config_category_network_sync, R.string.network_setting)
 
             ConfigTag.THEME_CONFIG,
             ConfigTag.COVER_CONFIG,
-            ConfigTag.UI_LAYOUT_CONFIG -> listOf(R.string.config_category_appearance)
+            ConfigTag.UI_LAYOUT_CONFIG,
+            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG -> listOf(R.string.config_category_appearance)
 
             ConfigTag.AI_CONFIG -> listOf(R.string.config_category_ai_automation)
             ConfigTag.BACKUP_CONFIG -> listOf(R.string.config_category_network_sync)
-            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
-                listOf(R.string.config_category_appearance, R.string.ui_layout_config_title)
 
             else -> return null
         }

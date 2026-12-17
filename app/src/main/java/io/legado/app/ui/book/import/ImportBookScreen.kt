@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -39,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
@@ -137,7 +137,7 @@ fun ImportBookScreen(
                 Text(
                     text = pathText,
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontFamily = palette.settings.bodyFontFamily,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -164,7 +164,7 @@ fun ImportBookScreen(
                         } else {
                             palette.settings.disabledText
                         },
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = palette.settings.bodyFontFamily
                     )
@@ -272,7 +272,7 @@ private fun ImportBookRow(
             Text(
                 text = item.name,
                 color = palette.settings.primaryText,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -287,7 +287,7 @@ private fun ImportBookRow(
                         Text(
                             text = item.tag,
                             color = palette.settings.accent,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -303,7 +303,7 @@ private fun ImportBookRow(
                         Text(
                             text = item.sizeText,
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1
                         )
@@ -312,7 +312,7 @@ private fun ImportBookRow(
                         Text(
                             text = item.dateText,
                             color = palette.settings.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontFamily = palette.settings.bodyFontFamily,
                             maxLines = 1
                         )

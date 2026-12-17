@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -31,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.book.library.LibraryContainerConfig
 import io.legado.app.help.book.library.LibraryContainerManager
@@ -98,17 +97,15 @@ internal fun LibraryContainerManageScreen(
                 Text(
                     text = stringResource(R.string.library_container_summary_full),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
                     // 页根在背景图模式下已透明，这句说明文字直接压在壁纸上：
                     // 按 BackgroundReadability 的口径给独立提示文本加自适应投影
                     // （无背景图时返回 null，普通主题观感逐值不变）
-                    style = LocalTextStyle.current.copy(
+                    style = MaterialTheme.typography.labelMedium.copy(
                         shadow = imageBgTextShadow(palette.settings.secondaryText)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, top = 6.dp, end = 16.dp)
+                        .padding(start = AppLayoutTokens.currentDetailHorizontal(), top = 6.dp, end = AppLayoutTokens.currentDetailHorizontal())
                 )
                 LazyColumn(
                     modifier = Modifier
@@ -201,7 +198,7 @@ private fun LibraryContainerCard(
                 Text(
                     text = displayName,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -210,7 +207,7 @@ private fun LibraryContainerCard(
                 Text(
                     text = "${container.bucket}/${container.prefix.trim('/')}",
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -218,7 +215,7 @@ private fun LibraryContainerCard(
                 Text(
                     text = capacityText,
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -226,7 +223,7 @@ private fun LibraryContainerCard(
                 Text(
                     text = stateText,
                     color = if (container.enabled) palette.settings.accent else palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (container.enabled) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -237,7 +234,7 @@ private fun LibraryContainerCard(
                 Text(
                     text = "✓",
                     color = palette.settings.accent,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }

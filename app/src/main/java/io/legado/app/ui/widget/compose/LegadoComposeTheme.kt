@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -56,9 +55,8 @@ fun LegadoComposeTheme(content: @Composable () -> Unit) {
         durationMs = tokens.transitionDurationMs(180)
     )
     val shapes = remember(tokens.corners) { tokens.toMaterialShapes() }
-    val typography = MaterialTheme.typography
-    val themedTypography = remember(typography, bodyFamily, titleFamily) {
-        typography.withUiFontFamilies(bodyFamily, titleFamily)
+    val themedTypography = remember(bodyFamily, titleFamily) {
+        AppTypography.create(bodyFamily, titleFamily)
     }
     MaterialTheme(
         colorScheme = animatedColorScheme,
@@ -112,22 +110,3 @@ private fun animateColorScheme(target: ColorScheme, durationMs: Int): ColorSchem
         outlineVariant = outlineVariant
     )
 }
-
-/** 把界面字体设为正文/标签默认，标题字体设为 display/headline/titleLarge。 */
-private fun Typography.withUiFontFamilies(body: FontFamily, title: FontFamily): Typography = copy(
-    displayLarge = displayLarge.copy(fontFamily = title),
-    displayMedium = displayMedium.copy(fontFamily = title),
-    displaySmall = displaySmall.copy(fontFamily = title),
-    headlineLarge = headlineLarge.copy(fontFamily = title),
-    headlineMedium = headlineMedium.copy(fontFamily = title),
-    headlineSmall = headlineSmall.copy(fontFamily = title),
-    titleLarge = titleLarge.copy(fontFamily = title),
-    titleMedium = titleMedium.copy(fontFamily = body),
-    titleSmall = titleSmall.copy(fontFamily = body),
-    bodyLarge = bodyLarge.copy(fontFamily = body),
-    bodyMedium = bodyMedium.copy(fontFamily = body),
-    bodySmall = bodySmall.copy(fontFamily = body),
-    labelLarge = labelLarge.copy(fontFamily = body),
-    labelMedium = labelMedium.copy(fontFamily = body),
-    labelSmall = labelSmall.copy(fontFamily = body)
-)

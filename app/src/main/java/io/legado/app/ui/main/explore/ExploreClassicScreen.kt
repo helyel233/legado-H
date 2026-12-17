@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourcePart
@@ -252,7 +251,7 @@ internal fun ExploreClassicScreen(
                         Text(
                             text = sourcePart.bookSourceName,
                             color = palette.primaryText,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -335,7 +334,7 @@ internal fun ExploreClassicKindsGrid(
             Text(
                 text = stringResource(R.string.explore_kinds_empty),
                 color = palette.secondaryText.copy(alpha = 0.7f),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
             )
         }
@@ -475,7 +474,7 @@ private fun ExploreKindCell(
                 Text(
                     text = resolvedLabel,
                     color = palette.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -508,7 +507,7 @@ private fun ExploreKindCell(
                 Text(
                     text = resolvedLabel,
                     color = palette.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -559,7 +558,7 @@ private fun ExploreKindCell(
                 Text(
                     text = displayText,
                     color = palette.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -629,14 +628,14 @@ private fun ExploreKindCell(
                     Text(
                         text = resolvedLabel,
                         color = palette.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = selectedValue,
                         color = palette.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
@@ -667,7 +666,7 @@ private fun ExploreKindCell(
                         Text(
                             text = resolvedLabel,
                             color = palette.secondaryText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -697,9 +696,8 @@ private fun ExploreKindCell(
                             }
                         },
                         singleLine = true,
-                        textStyle = TextStyle(
+                        textStyle = MaterialTheme.typography.labelMedium.copy(
                             color = palette.primaryText,
-                            fontSize = 13.sp,
                             textAlign = textAlign,
                         ),
                         cursorBrush = SolidColor(palette.accent),
@@ -719,7 +717,7 @@ private fun ExploreKindCell(
                 Text(
                     text = resolvedLabel,
                     color = palette.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -771,7 +769,7 @@ private fun ExploreControlPill(
             content()
         }
     } else {
-        val shape = RoundedCornerShape(8.dp)
+        val shape = MaterialTheme.shapes.small
         Box(
             modifier = modifier
                 .clip(shape)
@@ -800,7 +798,7 @@ internal fun ClassicDiscoverPreviewGrid(
 ) {
     val palette = rememberClassicExplorePalette()
     val rows = remember(kinds) { packExploreKindRows(kinds) }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MaterialTheme.shapes.small
 
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -815,7 +813,7 @@ internal fun ClassicDiscoverPreviewGrid(
             Text(
                 text = sourceName,
                 color = palette.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -887,7 +885,7 @@ private fun ClassicPreviewKindCell(
     isSelectedUrl: (String) -> Boolean,
     onUrlClick: (ExploreKind, String) -> Unit,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MaterialTheme.shapes.small
     val style = kind.style()
     val textAlign = when (style.layout_justifySelf) {
         "flex_start" -> TextAlign.Start
@@ -925,7 +923,7 @@ private fun ClassicPreviewKindCell(
                 Text(
                     text = if (selected) "✓ $label" else label,
                     color = textColor,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -948,7 +946,7 @@ private fun ClassicPreviewKindCell(
                 Text(
                     text = resolveTagTitle(kind),
                     color = palette.accent,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -956,7 +954,7 @@ private fun ClassicPreviewKindCell(
                     Text(
                         text = chosen,
                         color = palette.primaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -975,7 +973,7 @@ private fun ClassicPreviewKindCell(
                 Text(
                     text = preview,
                     color = palette.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     textAlign = textAlign,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -994,7 +992,7 @@ private fun ClassicPreviewKindCell(
                 Text(
                     text = resolveTagTitle(kind),
                     color = palette.primaryText.copy(alpha = 0.75f),
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     textAlign = textAlign,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

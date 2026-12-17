@@ -23,8 +23,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -242,7 +241,7 @@ class HighlightRuleEditActivity : BaseActivity<ViewBinding>() {
                                     Text(
                                         text = label,
                                         color = palette.settings.primaryText,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontFamily = palette.settings.bodyFontFamily,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -345,7 +344,7 @@ class HighlightRuleEditActivity : BaseActivity<ViewBinding>() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(240.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.medium)
                         ) {
                             AndroidView(
                                 factory = { ctx ->

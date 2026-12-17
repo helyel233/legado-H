@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.lifecycleScope
@@ -246,7 +246,7 @@ class ChangeChapterSourceDialog() : ComposeDialogFragment() {
                                             Text(
                                                 text = stringResource(R.string.empty),
                                                 color = style.secondaryText,
-                                                fontSize = 14.sp
+                                                style = MaterialTheme.typography.bodyMedium
                                             )
                                         }
                                     } else {
@@ -377,7 +377,7 @@ class ChangeChapterSourceDialog() : ComposeDialogFragment() {
                                                                 } else {
                                                                     style.primaryText
                                                                 },
-                                                                fontSize = 14.sp,
+                                                                style = MaterialTheme.typography.bodyMedium,
                                                                 fontWeight = if (isDur) {
                                                                     FontWeight.SemiBold
                                                                 } else {
@@ -390,7 +390,7 @@ class ChangeChapterSourceDialog() : ComposeDialogFragment() {
                                                                 Text(
                                                                     text = chapter.tag.orEmpty(),
                                                                     color = style.secondaryText,
-                                                                    fontSize = 12.sp,
+                                                                    style = MaterialTheme.typography.bodySmall,
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis
                                                                 )

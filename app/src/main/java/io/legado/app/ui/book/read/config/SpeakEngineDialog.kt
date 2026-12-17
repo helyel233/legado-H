@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -384,7 +385,7 @@ private fun SpeakEngineScreen(
     pickerGroupKey: String?,
     actions: SpeakEngineDialogActions
 ) {
-    val colors = rememberSpeakEngineColors()
+    val colors = rememberReadAloudDialogColors()
     val groups = rememberSpeechGroups(httpTtsList)
     val currentRoute = SpeechRoute.fromTtsEngineValue(ttsEngine)
     var importDialogVisible by remember { mutableStateOf(false) }
@@ -402,7 +403,7 @@ private fun SpeakEngineScreen(
                 Text(
                     text = appCtx.getString(R.string.speak_engine),
                     color = colors.text,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -411,7 +412,7 @@ private fun SpeakEngineScreen(
             Text(
                 text = speechRouteSummary(currentRoute, groups, defaultText = appCtx.getString(R.string.ra_cfg_system_default)),
                 color = colors.subText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp)
@@ -495,7 +496,7 @@ private fun httpTtsForGroup(group: SpeechVoiceEngineGroup, httpTtsList: List<Htt
 
 @Composable
 private fun EngineTopActions(
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     onAdd: () -> Unit,
     onImport: () -> Unit,
     onExportAll: () -> Unit,
@@ -517,7 +518,7 @@ private fun EngineTopActions(
 
 @Composable
 private fun ImportChoiceDialog(
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     onDismiss: () -> Unit,
     onDefault: () -> Unit,
     onLocal: () -> Unit,
@@ -550,7 +551,7 @@ private fun ImportChoiceDialog(
 private fun ImportChoiceRow(
     title: String,
     subtitle: String,
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
     Surface(
@@ -561,8 +562,8 @@ private fun ImportChoiceRow(
         border = BorderStroke(1.dp, colors.stroke)
     ) {
         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)) {
-            Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = colors.subText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+            Text(title, color = colors.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = colors.subText, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }
@@ -571,7 +572,7 @@ private fun ImportChoiceRow(
 private fun EngineGroupRow(
     group: SpeechVoiceEngineGroup,
     selected: Boolean,
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     onClick: () -> Unit,
     onLogin: (() -> Unit)?,
     onEdit: (() -> Unit)?,
@@ -587,11 +588,11 @@ private fun EngineGroupRow(
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(group.title, color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(group.subtitle, color = colors.subText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(group.title, color = colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(group.subtitle, color = colors.subText, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (selected) {
-                    Text(appCtx.getString(R.string.default_version), color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(appCtx.getString(R.string.default_version), color = colors.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
             val explicitCount = group.options.count { it.explicitSpeaker }
@@ -626,7 +627,7 @@ private fun EngineGroupRow(
 @Composable
 private fun CompactEngineAction(
     text: String,
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -637,7 +638,7 @@ private fun CompactEngineAction(
         border = BorderStroke(1.dp, colors.stroke)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text, color = colors.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -647,20 +648,20 @@ private fun CompactEngineAction(
 private fun EngineDetail(
     group: SpeechVoiceEngineGroup?,
     httpTts: HttpTTS?,
-    colors: SpeakEngineColors,
+    colors: ReadAloudDialogColors,
     actions: SpeakEngineDialogActions
 ) {
     if (group == null) {
         Box(modifier = Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-            Text(appCtx.getString(R.string.ra_cfg_no_read_aloud_engines), color = colors.subText, fontSize = 14.sp)
+            Text(appCtx.getString(R.string.ra_cfg_no_read_aloud_engines), color = colors.subText, style = MaterialTheme.typography.bodyMedium)
         }
         return
     }
     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(group.title, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(group.subtitle, color = colors.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(group.title, color = colors.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(group.subtitle, color = colors.subText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
             }
         }
         if (!group.loginUrl.isNullOrBlank() || httpTts != null) {
@@ -680,7 +681,7 @@ private fun EngineDetail(
         Text(
             appCtx.getString(R.string.ra_cfg_speaker_list),
             color = colors.subText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 14.dp)
         )
@@ -699,7 +700,7 @@ private fun EngineDetail(
             Text(
                 appCtx.getString(R.string.ra_cfg_emotions_2),
                 color = colors.subText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 14.dp)
             )
@@ -715,7 +716,7 @@ private fun EngineDetail(
                         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
                         border = BorderStroke(1.dp, colors.stroke)
                     ) {
-                        Text(emotion.emotionName, color = colors.text, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                        Text(emotion.emotionName, color = colors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                     }
                 }
             }
@@ -723,7 +724,7 @@ private fun EngineDetail(
         Text(
             text = appCtx.getString(R.string.ra_cfg_once_selected_normal_read_aloud),
             color = colors.subText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 18.sp,
             modifier = Modifier.padding(top = 14.dp)
         )
@@ -731,7 +732,7 @@ private fun EngineDetail(
 }
 
 @Composable
-private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: SpeakEngineColors) {
+private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: ReadAloudDialogColors) {
     Surface(
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
@@ -742,11 +743,11 @@ private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: SpeakEngineColor
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(option.speakerName, color = colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(option.speakerName, color = colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     option.groupName.ifBlank { option.engineName },
                     color = colors.subText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -755,7 +756,7 @@ private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: SpeakEngineColor
                 Text(
                     option.toneID,
                     color = colors.subText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 120.dp)
@@ -766,20 +767,20 @@ private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: SpeakEngineColor
 }
 
 @Composable
-private fun InfoPill(text: String, colors: SpeakEngineColors) {
+private fun InfoPill(text: String, colors: ReadAloudDialogColors) {
     Surface(
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         border = BorderStroke(1.dp, colors.stroke)
     ) {
-        Text(text, color = colors.subText, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+        Text(text, color = colors.subText, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 
 @Composable
 private fun InlineEngineAction(text: String, color: Color, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 32.dp)) {
-        Text(text, color = color, fontSize = 12.sp)
+        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -792,13 +793,13 @@ private fun DetailEngineAction(text: String, color: Color, onClick: () -> Unit) 
         border = BorderStroke(1.dp, color.copy(alpha = 0.28f))
     ) {
         Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, color = color, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun SmallEngineAction(text: String, onClick: () -> Unit, colors: SpeakEngineColors) {
+private fun SmallEngineAction(text: String, onClick: () -> Unit, colors: ReadAloudDialogColors) {
     Surface(
         modifier = Modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = colors.card,
@@ -806,38 +807,8 @@ private fun SmallEngineAction(text: String, onClick: () -> Unit, colors: SpeakEn
         border = BorderStroke(1.dp, colors.stroke)
     ) {
         Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(text, color = colors.text, fontSize = 12.sp)
+            Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
-private data class SpeakEngineColors(
-    val page: Color,
-    val card: Color,
-    val text: Color,
-    val subText: Color,
-    val stroke: Color,
-    val accent: Color,
-    val danger: Color
-)
-
-@Composable
-private fun rememberSpeakEngineColors(): SpeakEngineColors {
-    val context = LocalContext.current
-    val night = AppConfig.isNightTheme
-    val accent = context.accentColor
-    val page = Color(if (night) 0xff15171b.toInt() else 0xffffffff.toInt())
-    val card = Color(if (night) 0xff20242a.toInt() else 0xfff6f7fa.toInt())
-    val text = Color(context.primaryTextColor)
-    val subText = Color(context.secondaryTextColor)
-    val stroke = Color(UiCorner.borderLineColor(context))
-    return SpeakEngineColors(
-        page = page,
-        card = card,
-        text = text,
-        subText = subText,
-        stroke = stroke,
-        accent = Color(accent),
-        danger = Color(ColorUtils.blendColors(0xffff4444.toInt(), accent, 0.08f))
-    )
-}

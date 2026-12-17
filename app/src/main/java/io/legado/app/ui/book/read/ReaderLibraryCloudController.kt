@@ -446,7 +446,7 @@ internal class ReaderLibraryCloudController(
                     dismissParent()
                     downloadChapter(book, session, currentChapter, item)
                 })
-                addView(actionText(appCtx.getString(R.string.delete), 0xFFD32F2F.toInt()) {
+                addView(actionText(appCtx.getString(R.string.delete), io.legado.app.lib.theme.ThemeTokenCompiler.compileFromContext(activity).colors.dangerArgb) {
                     confirmDeleteChapter(book, session, currentChapter, item, dismissParent)
                 })
             })

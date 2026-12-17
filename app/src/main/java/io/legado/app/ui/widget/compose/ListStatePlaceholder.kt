@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -16,8 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
 /**
  * 列表三态占位组件：空态 / 错误态（可带重试动作）。
  * 颜色由调用方传入（如 palette.secondaryText / palette.accent），不绑定具体主题桥，
@@ -44,7 +43,7 @@ fun ListStatePlaceholder(
         Text(
             text = text,
             color = textColor,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontFamily = fontFamily,
             textAlign = TextAlign.Center
         )
@@ -52,7 +51,7 @@ fun ListStatePlaceholder(
             Text(
                 text = it,
                 color = textColor.copy(alpha = 0.7f),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = fontFamily,
                 textAlign = TextAlign.Center
             )
@@ -62,7 +61,7 @@ fun ListStatePlaceholder(
                 onClick = onAction,
                 colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
             ) {
-                Text(text = actionText, fontSize = 14.sp, fontFamily = fontFamily)
+                Text(text = actionText, style = MaterialTheme.typography.bodyMedium, fontFamily = fontFamily)
             }
         }
     }

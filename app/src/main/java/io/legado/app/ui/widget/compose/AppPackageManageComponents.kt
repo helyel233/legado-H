@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.R
 import io.legado.app.ui.glass.glassPageBackgroundColor
@@ -98,12 +98,10 @@ fun AppPackageManageScreen(
                     Text(
                         text = summaryText,
                         color = palette.settings.secondaryText,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
                         // 页根在背景图模式下已透明，这句说明文字直接压在壁纸上：
                         // 按 BackgroundReadability 的口径给独立提示文本加自适应投影
                         // （无背景图时返回 null，普通主题观感逐值不变）
-                        style = LocalTextStyle.current.copy(
+                        style = MaterialTheme.typography.labelMedium.copy(
                             shadow = imageBgTextShadow(palette.settings.secondaryText)
                         ),
                         modifier = Modifier
@@ -160,7 +158,7 @@ fun AppPackageManageSettingCard(
                 Text(
                     text = title,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -169,7 +167,7 @@ fun AppPackageManageSettingCard(
                 Text(
                     text = info,
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -219,7 +217,7 @@ fun AppPackageManageItemCard(
                 Text(
                     text = title,
                     color = palette.settings.primaryText,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -228,7 +226,7 @@ fun AppPackageManageItemCard(
                 Text(
                     text = info,
                     color = palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -303,7 +301,7 @@ fun AppPackageManageActionButton(
             Text(
                 text = text,
                 color = content,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -336,7 +334,7 @@ private fun AppPackageManageMoreButton(
         Text(
             text = text,
             color = palette.miuix.primaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -360,7 +358,7 @@ private fun AppPackageManageTabs(
         palette = palette.miuix,
         onSelected = onSwitch,
         tone = SegmentedControlTone.SurfaceThumb,
-        fontSize = 14.sp,
+        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
         glassSignature = LocalAppManagementGlassSignature.current,
         modifier = Modifier
             .fillMaxWidth()

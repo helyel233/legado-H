@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -138,7 +138,7 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                 Text(
                                     text = stringResource(R.string.txt_toc_rule),
                                     color = style.primaryText,
-                                    fontSize = 19.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -199,7 +199,7 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                                 Text(
                                                     text = item.name,
                                                     color = style.primaryText,
-                                                    fontSize = 15.sp,
+                                                    style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Medium,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -208,7 +208,7 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                                     Text(
                                                         text = item.example.orEmpty(),
                                                         color = style.secondaryText,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.bodySmall,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )

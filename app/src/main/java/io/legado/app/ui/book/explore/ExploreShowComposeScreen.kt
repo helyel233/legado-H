@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -28,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
@@ -176,9 +176,8 @@ fun ExploreShowComposeScreen(
             Text(
                 text = stringResource(R.string.explore_empty),
                 color = palette.secondaryText,
-                fontSize = 14.sp,
                 fontFamily = palette.bodyFontFamily,
-                style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText)),
+                style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText)),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(24.dp)
@@ -227,9 +226,8 @@ private fun ExploreShowStatusRow(
             Text(
                 text = message,
                 color = palette.secondaryText,
-                fontSize = 13.sp,
                 fontFamily = palette.bodyFontFamily,
-                style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                style = MaterialTheme.typography.labelMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
             )
         }
     }

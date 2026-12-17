@@ -3,6 +3,7 @@ package io.legado.app.ui.config
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.core.view.postDelayed
+import androidx.fragment.app.activityViewModels
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -17,24 +18,24 @@ import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
 import io.legado.app.ui.config.compose.SettingPageSpec
 import io.legado.app.ui.config.compose.SettingSectionSpec
+import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
 import io.legado.app.utils.LogUtils
-import io.legado.app.utils.postEvent
-import io.legado.app.utils.putPrefString
 import io.legado.app.utils.restart
-import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
 
 /**
- * 高级设置：渲染性能、隐私与安全、系统（含语言）三类兜底项。
- *
- * 这里是「其它设置」改名重组后的产物：原先一个页面塞 30 多项、名字却叫「其它」，
- * 用户完全不知道里面有什么。现在它是明确的「平时不用、需要时能调」的兜底页。
- * 媒体按键已归入「朗读与音频」、评论抓取已独立为 CommentConfigFragment、
- * 语言并入「系统」区首项，均不再属于本页。
+ * 高级设置：渲染性能、存储与清理、隐私与安全、系统（含语言）四类兜底项。
  */
 class AdvancedConfigFragment : ComposeSettingFragment() {
 
+    private val viewModel by activityViewModels<ConfigViewModel>()
+    private val localBookTreeSelect = registerForActivityResult(HandleFileContract()) {
+        it.uri?.let { treeUri ->
+            AppConfig.defaultBookTreeUri = treeUri.toString()
+        }
+    }
     private val packageManager = appCtx.packageManager
     private val componentName = ComponentName(
         appCtx,
@@ -109,6 +110,48 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                             max = 200_000,
                             value = AppConfig.sourceEditMaxLine,
                             onSelected = { AppConfig.sourceEditMaxLine = it }
+                        )
+                    )
+                ),
+                SettingSectionSpec(
+                    title = str(R.string.storage_cleanup_title),
+                    items = listOf(
+                        SettingActionSpec(
+                            key = PreferKey.defaultBookTreeUri,
+                            title = str(R.string.book_tree_uri_t),
+                            summary = AppConfig.defaultBookTreeUri ?: str(R.string.book_tree_uri_s),
+                            searchKeys = listOf("存储", "存储与清理", "导入目录", "storage"),
+                            onClick = {
+                                localBookTreeSelect.launch {
+                                    title = str(R.string.select_book_folder)
+                                    mode = HandleFileContract.DIR_SYS
+                                }
+                            }
+                        ),
+                        switch(
+                            key = PreferKey.autoClearExpired,
+                            title = str(R.string.auto_clear_expired),
+                            summary = str(R.string.auto_clear_expired_summary),
+                            defaultValue = true
+                        ),
+                        SettingActionSpec(
+                            key = PreferKey.cleanCache,
+                            title = str(R.string.clear_cache),
+                            summary = str(R.string.clear_cache_summary),
+                            searchKeys = listOf("存储与清理", "清理缓存", "storage", "cleanup"),
+                            onClick = ::clearCache
+                        ),
+                        SettingActionSpec(
+                            key = PreferKey.clearWebViewData,
+                            title = str(R.string.clear_webview_data),
+                            summary = str(R.string.clear_webview_data_summary),
+                            onClick = ::clearWebViewData
+                        ),
+                        SettingActionSpec(
+                            key = PreferKey.shrinkDatabase,
+                            title = str(R.string.shrink_database),
+                            summary = str(R.string.shrink_database_summary),
+                            onClick = ::shrinkDatabase
                         )
                     )
                 ),
@@ -210,6 +253,36 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                 PackageManager.DONT_KILL_APP
             )
         }
+    }
+
+    private fun clearCache() {
+        showComposeConfirmDialog(
+            title = str(R.string.clear_cache),
+            message = str(R.string.sure_del),
+            positiveText = str(android.R.string.ok),
+            negativeText = str(R.string.no),
+            onPositive = { viewModel.clearCache() }
+        )
+    }
+
+    private fun clearWebViewData() {
+        showComposeConfirmDialog(
+            title = str(R.string.clear_webview_data),
+            message = str(R.string.sure_del),
+            positiveText = str(android.R.string.ok),
+            negativeText = str(R.string.no),
+            onPositive = { viewModel.clearWebViewData() }
+        )
+    }
+
+    private fun shrinkDatabase() {
+        showComposeConfirmDialog(
+            title = str(R.string.sure),
+            message = str(R.string.shrink_database),
+            positiveText = str(android.R.string.ok),
+            negativeText = str(R.string.no),
+            onPositive = { viewModel.shrinkDatabase() }
+        )
     }
 
     private fun alertLocalPassword() {

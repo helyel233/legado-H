@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
@@ -262,7 +263,7 @@ fun ReaderSheetHeader(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 17.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -271,7 +272,7 @@ fun ReaderSheetHeader(
                 Text(
                     text = it,
                     color = style.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp)
@@ -311,7 +312,7 @@ fun ReaderSectionCard(
                 Text(
                     text = it,
                     color = style.accent,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -348,7 +349,7 @@ fun ReaderTextAction(
         Text(
             text = text,
             color = textColor,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -377,7 +378,7 @@ fun ReaderSwitchRow(
             Text(
                 text = title,
                 color = if (enabled) style.primaryText else style.secondaryText.copy(alpha = 0.55f),
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -385,7 +386,7 @@ fun ReaderSwitchRow(
                 Text(
                     text = it,
                     color = style.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp)
@@ -440,7 +441,7 @@ fun ReaderSegmentedOptions(
                     Text(
                         text = option.label,
                         color = textColor,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -472,7 +473,7 @@ fun ReaderSegmentedOptions(
                     Text(
                         text = option.label,
                         color = textColor,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -487,3 +488,32 @@ data class ReaderOption(
     val value: String,
     val label: String
 )
+
+@Immutable
+internal data class ReadAloudDialogColors(
+    val page: Color,
+    val card: Color,
+    val text: Color,
+    val subText: Color,
+    val stroke: Color,
+    val accent: Color,
+    val danger: Color
+)
+
+@Composable
+internal fun rememberReadAloudDialogColors(): ReadAloudDialogColors {
+    val tokens = io.legado.app.ui.widget.compose.LocalLegadoTokens.current
+        ?: io.legado.app.lib.theme.rememberResolvedThemeTokens()
+    return remember(tokens.signature) {
+        val c = tokens.colors
+        ReadAloudDialogColors(
+            page = Color(c.backgroundArgb),
+            card = Color(c.cardArgb),
+            text = Color(c.primaryTextArgb),
+            subText = Color(c.secondaryTextArgb),
+            stroke = Color(c.borderArgb ?: c.dividerArgb),
+            accent = Color(c.accentArgb),
+            danger = Color(c.dangerArgb)
+        )
+    }
+}

@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppRuleSwitchRow
 import io.legado.app.ui.widget.compose.AppRuleTextField
@@ -75,8 +75,8 @@ private data class TestResult(
 )
 
 /** 匹配高亮底色（半透明黄，与正文底色叠加仍可辨识） */
-private val MatchHighlightColor = Color(0x40FFEB3B)
-private val SuccessColor = Color(0xFF4CAF50)
+private val MatchHighlightColor = Color(0x40FFEB3B) // visual-token-ignore: regex-highlight
+private val SuccessColor = Color(0xFF4CAF50) // visual-token-ignore: regex-highlight
 
 @Composable
 fun RegexTestScreen(
@@ -310,14 +310,14 @@ fun RegexTestScreen(
                     Text(
                         text = result.message,
                         color = statusColor,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     if (result.success && result.matchCount > 0) {
                         Text(
                             text = stringResource(R.string.match_count_format, result.matchCount),
                             color = statusColor.copy(alpha = 0.8f),
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -325,14 +325,14 @@ fun RegexTestScreen(
             // 匹配详情
             result.matchInfo?.let { info ->
                 ResultSectionCard(style = style, title = stringResource(R.string.match_detail)) {
-                    Text(text = info, color = style.secondaryText, fontSize = 12.sp)
+                    Text(text = info, color = style.secondaryText, style = MaterialTheme.typography.bodySmall)
                 }
             }
             // 匹配高亮
             result.highlightedText?.let { highlighted ->
                 ResultSectionCard(style = style, title = stringResource(R.string.regex_highlight)) {
                     SelectionContainer {
-                        Text(text = highlighted, color = style.primaryText, fontSize = 13.sp)
+                        Text(text = highlighted, color = style.primaryText, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -340,7 +340,7 @@ fun RegexTestScreen(
             result.replacedText?.let { replaced ->
                 ResultSectionCard(style = style, title = stringResource(R.string.replace_preview)) {
                     SelectionContainer {
-                        Text(text = replaced, color = style.primaryText, fontSize = 13.sp)
+                        Text(text = replaced, color = style.primaryText, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -366,7 +366,7 @@ private fun ResultSectionCard(
             Text(
                 text = it,
                 color = style.accent,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))

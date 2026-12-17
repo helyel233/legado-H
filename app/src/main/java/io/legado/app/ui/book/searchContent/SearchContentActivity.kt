@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -258,7 +259,7 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                                         Text(
                                             text = annotatedText,
                                             color = palette.settings.primaryText,
-                                            fontSize = 14.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             lineHeight = 20.sp,
                                             fontWeight = if (isCurrentChapter) FontWeight.Bold else FontWeight.Normal,
                                             fontFamily = palette.settings.bodyFontFamily
@@ -302,7 +303,7 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                                     Text(
                                         text = "${getString(R.string.search_content_size)}: $resultCount",
                                         color = palette.settings.primaryText,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontFamily = palette.settings.bodyFontFamily,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,

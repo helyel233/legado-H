@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -613,7 +614,7 @@ private fun BookInfoHeaderCard(
                 Text(
                     text = state.name.ifBlank { stringResource(R.string.book_name) },
                     color = style.colors.primaryText,
-                    fontSize = 19.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -623,12 +624,9 @@ private fun BookInfoHeaderCard(
                     )
                 )
                 Text(
-                    text = stringResource(
-                        R.string.author_show,
-                        state.author.ifBlank { stringResource(R.string.author) }
-                    ),
+                    text = stringResource(R.string.author_show, state.author.ifBlank { stringResource(R.string.author) }),
                     color = style.colors.secondaryText,
-                    fontSize = 13.5.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.combinedClickable(
@@ -659,10 +657,10 @@ private fun BookInfoHeaderCard(
                             Text(
                                 text = kind,
                                 color = style.colors.accent,
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(style.colors.accent.copy(alpha = 0.14f))
                                     .combinedClickable(
                                         onClick = { actions.onKindClick(kind) },
@@ -693,7 +691,7 @@ private fun IconMetaLine(iconRes: Int, text: String, color: Color) {
         Text(
             text = text,
             color = color,
-            fontSize = 12.5.sp,
+            style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -789,7 +787,7 @@ private fun MetaActionRow(
         Text(
             text = label,
             color = style.colors.secondaryText,
-            fontSize = 13.5.sp,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -800,11 +798,11 @@ private fun MetaActionRow(
             Text(
                 text = actionText,
                 color = style.colors.actionText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(style.colors.accent)
                     .clickable(onClick = onAction)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -866,7 +864,7 @@ private fun BookInfoDetailCard(
                 Text(
                     text = stringResource(R.string.book_info_tab_intro),
                     color = style.colors.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -878,7 +876,7 @@ private fun BookInfoDetailCard(
                         Text(
                             text = if (state.loading) stringResource(R.string.loading) else "—",
                             color = style.colors.secondaryText,
-                            fontSize = 13.5.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
 
@@ -906,9 +904,9 @@ private fun BookInfoDetailCard(
                                 Text(
                                     text = stringResource(R.string.expand),
                                     color = style.colors.accent,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .clickable { webIntroExpandPages += 1 }
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -927,7 +925,7 @@ private fun BookInfoDetailCard(
                             Text(
                                 text = displayedIntro,
                                 color = style.colors.primaryText,
-                                fontSize = 13.5.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 lineHeight = 20.sp
                             )
                         }
@@ -938,9 +936,9 @@ private fun BookInfoDetailCard(
                                         if (introExpanded) R.string.collapse else R.string.expand
                                     ),
                                     color = style.colors.accent,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .clickable { introExpanded = !introExpanded }
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -968,7 +966,7 @@ private fun BookInfoDetailCard(
                     Text(
                         text = if (state.loading) stringResource(R.string.loading) else stringResource(R.string.chapter_list_empty),
                         color = style.colors.secondaryText,
-                        fontSize = 13.5.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -986,10 +984,10 @@ private fun BookInfoDetailCard(
                     Text(
                         text = stringResource(R.string.view_toc),
                         color = style.colors.accent,
-                        fontSize = 13.5.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable(onClick = actions.onOpenToc)
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -1052,22 +1050,22 @@ private fun BookInfoCatalogCard(
                 Text(
                     text = stringResource(R.string.book_info_tab_toc),
                     color = style.colors.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = indicatorText,
                     color = style.colors.secondaryText,
-                    fontSize = 12.5.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
                 Text(
                     text = stringResource(R.string.view_toc),
                     color = style.colors.accent,
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .clickable(onClick = actions.onOpenToc)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
@@ -1097,7 +1095,7 @@ private fun BookInfoCatalogCard(
                         Text(
                             text = stringResource(R.string.chapter_list_empty),
                             color = style.colors.secondaryText,
-                            fontSize = 13.5.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
@@ -1132,10 +1130,10 @@ private fun CatalogRowItem(
 ) {
     val bgModifier = if (row.isVolume) {
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(style.colors.surfaceVariant.copy(alpha = 0.55f))
     } else {
-        Modifier.clip(RoundedCornerShape(8.dp))
+        Modifier.clip(MaterialTheme.shapes.small)
     }
     Row(
         modifier = Modifier
@@ -1161,7 +1159,7 @@ private fun CatalogRowItem(
         Text(
             text = row.title,
             color = if (row.isCurrent) style.colors.accent else style.colors.primaryText,
-            fontSize = if (row.isCurrent) 14.5.sp else 13.5.sp,
+            style = if (row.isCurrent) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
             fontWeight = if (row.isVolume || row.isCurrent) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1171,7 +1169,7 @@ private fun CatalogRowItem(
             Text(
                 text = row.metaText,
                 color = style.colors.secondaryText,
-                fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1
             )
         }
@@ -1203,7 +1201,7 @@ private fun BookInfoAiImagesCard(
                 Text(
                     text = stringResource(R.string.book_info_component_ai_images),
                     color = style.colors.primaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
@@ -1211,7 +1209,7 @@ private fun BookInfoAiImagesCard(
                     Text(
                         text = state.aiImageCount.toString(),
                         color = style.colors.accent,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1220,7 +1218,7 @@ private fun BookInfoAiImagesCard(
                 Text(
                     text = stringResource(R.string.book_info_component_ai_images_hint),
                     color = style.colors.secondaryText,
-                    fontSize = 12.5.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1231,7 +1229,7 @@ private fun BookInfoAiImagesCard(
                             modifier = Modifier
                                 .width(72.dp)
                                 .height(96.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .clickable(onClick = actions.onOpenAiGallery)
                         )
                     }
@@ -1321,7 +1319,7 @@ private fun BottomPillButton(
             Text(
                 text = text,
                 color = textColor,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -92,10 +92,8 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ViewBinding>() {
                         Text(
                             text = buildSummaryText(),
                             color = palette.settings.secondaryText,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
                             fontFamily = palette.settings.bodyFontFamily,
-                            style = LocalTextStyle.current.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 shadow = imageBgTextShadow(palette.settings.secondaryText)
                             ),
                             modifier = Modifier

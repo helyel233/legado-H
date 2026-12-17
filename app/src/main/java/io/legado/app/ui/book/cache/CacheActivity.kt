@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -26,7 +27,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -258,7 +258,7 @@ class CacheActivity : VMBaseActivity<ViewBinding, CacheViewModel>() {
                                             Text(
                                                 text = book.name,
                                                 color = palette.settings.primaryText,
-                                                fontSize = 15.sp,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Medium,
                                                 fontFamily = palette.settings.bodyFontFamily,
                                                 maxLines = 1,
@@ -267,7 +267,7 @@ class CacheActivity : VMBaseActivity<ViewBinding, CacheViewModel>() {
                                             Text(
                                                 text = "${getString(R.string.author_show, book.getRealAuthor())} · $progressText",
                                                 color = palette.settings.secondaryText,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 fontFamily = palette.settings.bodyFontFamily,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
@@ -294,7 +294,7 @@ class CacheActivity : VMBaseActivity<ViewBinding, CacheViewModel>() {
                                         Text(
                                             text = exportMessage,
                                             color = palette.settings.secondaryText,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontFamily = palette.settings.bodyFontFamily,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis

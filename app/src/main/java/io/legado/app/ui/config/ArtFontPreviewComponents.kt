@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,9 +103,9 @@ fun ArtTypographyPreviewCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(style.fieldSurface)
-            .border(1.dp, style.stroke, RoundedCornerShape(14.dp))
+            .border(1.dp, style.stroke, MaterialTheme.shapes.medium)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -116,14 +117,14 @@ fun ArtTypographyPreviewCard(
             Text(
                 text = "实时排版效果对比（${if (isNightPreview) "夜间槽" else "日间槽"}）",
                 color = style.primaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold
             )
             if (uiState.isLoading || titleState.isLoading) {
                 Text(
                     text = "异步解码中…",
                     color = style.accent,
-                    fontSize = 11.sp
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
@@ -144,9 +145,9 @@ fun ArtTypographyPreviewCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(previewPageBg)
-                .border(1.dp, previewStroke, RoundedCornerShape(12.dp))
+                .border(1.dp, previewStroke, MaterialTheme.shapes.medium)
         ) {
             // 1. 顶栏标题（应用 titleFont）
             Row(
@@ -161,7 +162,7 @@ fun ArtTypographyPreviewCard(
                     text = "书架 · Legado 2026",
                     color = previewTitleColor,
                     fontFamily = titleFamily,
-                    fontSize = 16.sp,
+                    fontSize = 16.sp, // visual-token-ignore: preview-canvas
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -172,7 +173,7 @@ fun ArtTypographyPreviewCard(
                     text = "共 12 本",
                     color = previewAccent,
                     fontFamily = uiFamily,
-                    fontSize = 11.sp,
+                    fontSize = 11.sp, // visual-token-ignore: preview-canvas
                     maxLines = 1
                 )
             }
@@ -189,7 +190,7 @@ fun ArtTypographyPreviewCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(previewCardBg)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,7 +204,7 @@ fun ArtTypographyPreviewCard(
                             text = "长安的荔枝",
                             color = previewTitleColor,
                             fontFamily = uiFamily,
-                            fontSize = 14.sp,
+                            fontSize = 14.sp, // visual-token-ignore: preview-canvas
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -212,7 +213,7 @@ fun ArtTypographyPreviewCard(
                             text = "第 128 章 · 98.5% · 2026/11/23",
                             color = previewSubColor,
                             fontFamily = uiFamily,
-                            fontSize = 11.sp,
+                            fontSize = 11.sp, // visual-token-ignore: preview-canvas
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -232,7 +233,7 @@ fun ArtTypographyPreviewCard(
                             text = "继续阅读 82%",
                             color = previewAccent,
                             fontFamily = uiFamily,
-                            fontSize = 11.sp,
+                            fontSize = 11.sp, // visual-token-ignore: preview-canvas
                             maxLines = 1
                         )
                     }
@@ -242,7 +243,7 @@ fun ArtTypographyPreviewCard(
                     text = "春风吹又生，青山依旧在。数字标点：0123456789 · 《阅读》「测试」— 14.2 MB",
                     color = previewBodyColor,
                     fontFamily = uiFamily,
-                    fontSize = 12.sp,
+                    fontSize = 12.sp, // visual-token-ignore: preview-canvas
                     lineHeight = 18.sp
                 )
             }
@@ -272,7 +273,7 @@ fun ArtTypographyPreviewCard(
                             text = label,
                             color = if (active) previewAccent else previewSubColor,
                             fontFamily = uiFamily,
-                            fontSize = 11.sp,
+                            fontSize = 11.sp, // visual-token-ignore: preview-canvas
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1
                         )
@@ -301,12 +302,12 @@ private fun FontSlotMetaRow(
             Text(
                 text = "$slotLabel：",
                 color = style.secondaryText,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.labelSmall
             )
             Text(
                 text = state.familyName?.takeIf { it.isNotBlank() } ?: state.displayName,
                 color = if (state.isValid) style.primaryText else style.danger,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -316,7 +317,7 @@ private fun FontSlotMetaRow(
                 Text(
                     text = size,
                     color = style.secondaryText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1
                 )
             }
@@ -330,7 +331,7 @@ private fun FontSlotMetaRow(
             Text(
                 text = state.errorReason,
                 color = style.danger,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -348,14 +349,14 @@ private fun FontSourceBadgePill(
     val fg = if (isError) style.danger else style.accent
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(bg)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
             text = text,
             color = fg,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -455,9 +456,9 @@ fun ArtFontPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(style.fieldSurface)
-                                .border(0.8.dp, style.stroke, RoundedCornerShape(10.dp))
+                                .border(0.8.dp, style.stroke, MaterialTheme.shapes.small)
                                 .clickable { embedLibraryFont = !embedLibraryFont }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -476,7 +477,7 @@ fun ArtFontPickerSheet(
                                         "仅引用字体库（@font: 省空间）"
                                     },
                                     color = style.primaryText,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
@@ -486,7 +487,7 @@ fun ArtFontPickerSheet(
                                         "仅保存 @font: 名称引用，显著减小导出包体积"
                                     },
                                     color = style.secondaryText,
-                                    fontSize = 11.sp
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                             LegadoMiuixSwitch(
@@ -500,7 +501,7 @@ fun ArtFontPickerSheet(
                             Text(
                                 text = "正在扫描字体库与包内字体…",
                                 color = style.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(vertical = 6.dp)
                             )
                         }
@@ -584,9 +585,9 @@ private fun ArtFontCandidateRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(bgColor)
-            .border(if (isSelected) 1.3.dp else 0.8.dp, borderColor, RoundedCornerShape(10.dp))
+            .border(if (isSelected) 1.3.dp else 0.8.dp, borderColor, MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -599,7 +600,7 @@ private fun ArtFontCandidateRow(
             Text(
                 text = displayTitle,
                 color = if (previewState.isValid) style.primaryText else style.danger,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -609,7 +610,7 @@ private fun ArtFontCandidateRow(
                 Text(
                     text = sizeText,
                     color = style.secondaryText,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1
                 )
             }
@@ -632,7 +633,7 @@ private fun ArtFontCandidateRow(
             Text(
                 text = item.subtitle,
                 color = style.secondaryText,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -642,7 +643,7 @@ private fun ArtFontCandidateRow(
             Text(
                 text = previewState.errorReason ?: "字体文件格式无效",
                 color = style.danger,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -656,7 +657,7 @@ private fun ArtFontCandidateRow(
                     text = "春风吹又生 · Legado 123",
                     color = style.primaryText,
                     fontFamily = previewFamily,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -666,7 +667,7 @@ private fun ArtFontCandidateRow(
                     Text(
                         text = "加载中…",
                         color = style.secondaryText,
-                        fontSize = 10.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }

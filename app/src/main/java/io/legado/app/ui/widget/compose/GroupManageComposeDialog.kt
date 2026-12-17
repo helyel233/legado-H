@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -27,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 
 @Composable
@@ -84,7 +84,7 @@ fun ComposeGroupManageDialogContent(
                             if (isEditing) R.string.group_edit else R.string.add_group
                         ),
                         color = style.primaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -168,10 +168,9 @@ private fun GroupManageTextField(
                 fontFamily = style.bodyFontFamily
             )
         },
-        textStyle = androidx.compose.ui.text.TextStyle(
+        textStyle = MaterialTheme.typography.bodyMedium.copy(
             color = style.primaryText,
-            fontFamily = style.bodyFontFamily,
-            fontSize = 14.sp
+            fontFamily = style.bodyFontFamily
         ),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(style.actionRadius),
         colors = OutlinedTextFieldDefaults.colors(
@@ -211,7 +210,7 @@ private fun GroupManageRow(
                 text = group,
                 modifier = Modifier.weight(1f),
                 color = style.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

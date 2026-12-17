@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -47,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -197,7 +197,7 @@ class BookCollectionSelectDialog() : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.add_to_collection),
                                     color = style.primaryText,
-                                    fontSize = 18.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = style.titleFontFamily,
                                     textAlign = TextAlign.Center,
@@ -215,7 +215,7 @@ class BookCollectionSelectDialog() : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.new_book_collection),
                                         color = style.accent,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = style.bodyFontFamily
                                     )
@@ -283,7 +283,7 @@ class BookCollectionSelectDialog() : ComposeDialogFragment() {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(width = 48.dp, height = 64.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .clip(MaterialTheme.shapes.small)
                                                         .background(style.fieldSurface)
                                                 ) {
                                                     if (previews.isEmpty()) {
@@ -331,7 +331,7 @@ class BookCollectionSelectDialog() : ComposeDialogFragment() {
                                                     Text(
                                                         text = collection.name,
                                                         color = style.primaryText,
-                                                        fontSize = 15.sp,
+                                                        style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.Medium,
                                                         fontFamily = style.bodyFontFamily,
                                                         maxLines = 1,
@@ -344,7 +344,7 @@ class BookCollectionSelectDialog() : ComposeDialogFragment() {
                                                             item.source.books.size + item.source.childCollections.size
                                                         ),
                                                         color = style.secondaryText,
-                                                        fontSize = 12.sp,
+                                                        style = MaterialTheme.typography.bodySmall,
                                                         fontFamily = style.bodyFontFamily,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis

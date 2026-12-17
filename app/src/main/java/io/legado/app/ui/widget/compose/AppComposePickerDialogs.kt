@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.lib.theme.composeActionRadius
 import kotlin.math.roundToInt
@@ -113,7 +112,7 @@ class ComposeNumberPickerDialog : ComposeDialogFragment() {
                                 Text(
                                     text = "${currentValue.coerceIn(safeMin, safeMax)}%",
                                     color = style.primaryText,
-                                    fontSize = 24.sp,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.fillMaxWidth(),
                                     textAlign = TextAlign.Center
@@ -182,7 +181,7 @@ class ComposeNumberPickerDialog : ComposeDialogFragment() {
                                 "${formatPickerValue(safeMin, isDecimalMode)} - ${formatPickerValue(safeMax, isDecimalMode)}"
                             },
                             color = style.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center
                         )
@@ -299,7 +298,7 @@ private fun NumberPickerStepButton(
             Text(
                 text = text,
                 color = if (enabled) palette.primaryText else palette.secondaryText.copy(alpha = 0.52f),
-                fontSize = 24.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )

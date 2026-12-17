@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -71,7 +71,7 @@ import io.legado.app.ui.book.character.BookCharacterEditActivity
 import io.legado.app.ui.book.character.BookCharacterManageActivity
 import io.legado.app.ui.main.ai.compose.AiChatRoute
 import io.legado.app.ui.main.ai.compose.AiChatScreenActions
-import io.legado.app.ui.main.ai.compose.aiComposeStyle
+import io.legado.app.ui.main.ai.compose.rememberAiComposeStyle
 import io.legado.app.ui.book.character.compose.CharacterAvatar
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
@@ -768,7 +768,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         onDismiss: () -> Unit,
         onCharacterSelected: (CharacterPickGroup, BookCharacter) -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         var query by remember(groups) { mutableStateOf("") }
         var selectedGroup by remember(groups) { mutableStateOf<CharacterPickGroup?>(null) }
         var selectedRole by remember(groups) { mutableIntStateOf(BookCharacter.ROLE_MAIN) }
@@ -802,7 +802,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                         Text(
                             text = appCtx.getString(R.string.ai_ui_add_character_assistant),
                             color = style.colors.primaryText,
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -811,7 +811,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                             text = selectedGroup?.let { "从《${it.bookName.ifBlank { it.label }}》选择角色" }
                                 ?: appCtx.getString(R.string.ai_ui_pick_book_first_then_choose),
                             color = style.colors.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp)
@@ -820,7 +820,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = appCtx.getString(R.string.jf_convert_o),
                         color = style.colors.accent,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(style.metrics.chipRadius))
                             .clickable(onClick = onDismiss)
@@ -841,7 +841,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = appCtx.getString(R.string.ai_ui_select_book),
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -897,7 +897,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = appCtx.getString(R.string.ai_ui_select_character),
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -933,7 +933,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         value: String,
         onValueChange: (String) -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Surface(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.cardSurface.copy(alpha = 0.92f),
@@ -951,17 +951,15 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = appCtx.getString(R.string.ai_ui_search_book_author_or_character),
                         color = style.colors.secondaryText.copy(alpha = 0.72f),
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = TextStyle(
-                        color = style.colors.primaryText,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = style.colors.primaryText
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -971,14 +969,14 @@ class AiChatActivity : BaseActivity<ViewBinding>(
 
     @Composable
     private fun CharacterPickerEmptyV2(text: String) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(160.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = text, color = style.colors.secondaryText, fontSize = 14.sp)
+            Text(text = text, color = style.colors.secondaryText, style = MaterialTheme.typography.bodyMedium)
         }
     }
 
@@ -987,7 +985,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         group: CharacterPickGroup,
         onClick: () -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Surface(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.cardSurface.copy(alpha = 0.94f),
@@ -1014,7 +1012,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                 Text(
                     text = group.bookName.ifBlank { group.label },
                     color = style.colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1023,7 +1021,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                 Text(
                     text = appCtx.getString(R.string.ai_ui_characters, group.characters.size),
                     color = style.colors.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1036,7 +1034,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         group: CharacterPickGroup,
         onChangeBook: () -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Surface(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.cardSurface.copy(alpha = 0.94f),
@@ -1069,7 +1067,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = group.bookName.ifBlank { group.label },
                         color = style.colors.primaryText,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1077,7 +1075,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = "${group.author.ifBlank { "未知作者" }} · ${group.characters.size} 个角色",
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 3.dp)
@@ -1086,7 +1084,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                 Text(
                     text = appCtx.getString(R.string.ai_ui_change_book),
                     color = style.colors.accent,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(style.metrics.chipRadius))
@@ -1103,7 +1101,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         selected: Boolean,
         onClick: () -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Surface(
             shape = RoundedCornerShape(style.metrics.chipRadius),
             color = if (selected) style.colors.accent.copy(alpha = 0.14f) else style.colors.cardSurface,
@@ -1114,7 +1112,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
             Text(
                 text = "${filter.label} ${filter.count}",
                 color = if (selected) style.colors.accent else style.colors.secondaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
             )
@@ -1127,7 +1125,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         added: Boolean,
         onClick: () -> Unit
     ) {
-        val style = aiComposeStyle(this@AiChatActivity)
+        val style = rememberAiComposeStyle()
         Surface(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.cardSurface.copy(alpha = 0.94f),
@@ -1155,7 +1153,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                     Text(
                         text = character.displayName(),
                         color = style.colors.primaryText,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1166,7 +1164,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                             .joinToString(" · ")
                             .ifBlank { appCtx.getString(R.string.ai_ui_character_card) },
                         color = style.colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp)
@@ -1176,7 +1174,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                         Text(
                             text = summary,
                             color = style.colors.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 6.dp)
@@ -1186,7 +1184,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                 Text(
                     text = if (added) appCtx.getString(R.string.open) else appCtx.getString(R.string.add),
                     color = if (added) style.colors.secondaryText else style.colors.accent,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 10.dp)
                 )

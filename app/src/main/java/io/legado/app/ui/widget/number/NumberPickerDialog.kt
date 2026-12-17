@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.widget.compose.AppDialogTextField
@@ -198,7 +198,7 @@ private fun NumberPickerContent(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = style.titleFontFamily,
                 maxLines = 2,
@@ -216,7 +216,7 @@ private fun NumberPickerContent(
                     Text(
                         text = "${currentValue.coerceIn(safeMin, safeMax)}%",
                         color = style.primaryText,
-                        fontSize = 24.sp,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center
@@ -259,9 +259,8 @@ private fun NumberPickerContent(
                                 else -> KeyboardType.Number
                             }
                         ),
-                        textStyle = LocalTextStyle.current.copy(
+                        textStyle = MaterialTheme.typography.headlineMedium.copy(
                             color = style.primaryText,
-                            fontSize = 24.sp,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
@@ -285,7 +284,7 @@ private fun NumberPickerContent(
                     "${formatPickerValue(safeMin, isDecimalMode)} - ${formatPickerValue(safeMax, isDecimalMode)}"
                 },
                 color = style.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
@@ -359,7 +358,7 @@ private fun StepButton(
             Text(
                 text = text,
                 color = if (enabled) palette.primaryText else palette.secondaryText.copy(alpha = 0.52f),
-                fontSize = 24.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )

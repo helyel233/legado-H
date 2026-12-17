@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
@@ -126,7 +125,7 @@ internal fun FileManageScreen(
                 Text(
                     text = stringResource(R.string.empty),
                     color = palette.secondaryText,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         } else {
@@ -199,7 +198,7 @@ private fun FileTopBar(
             Text(
                 text = title,
                 color = palette.primaryText,
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -259,7 +258,7 @@ private fun BreadcrumbBar(
             Text(
                 text = ">",
                 color = palette.secondaryText,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.labelMedium
             )
             BreadcrumbItem(
                 text = dir.name,
@@ -283,7 +282,7 @@ private fun BreadcrumbItem(
     Text(
         text = text,
         color = if (selected) headerTextColor else palette.secondaryText,
-        fontSize = 13.sp,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -337,14 +336,14 @@ private fun FileItemRow(
     ) {
         Text(
             text = iconLabel,
-            fontSize = 18.sp,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = displayName,
             color = if (isDir) palette.accent else palette.primaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = if (isDir) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

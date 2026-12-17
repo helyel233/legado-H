@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -211,7 +210,7 @@ class IllustrationEditDialog() : ComposeDialogFragment() {
                                                 },
                                                 modifier = Modifier
                                                     .size(80.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clip(MaterialTheme.shapes.small)
                                             )
                                         }
                                     }
@@ -288,7 +287,7 @@ class IllustrationEditDialog() : ComposeDialogFragment() {
                                             Text(
                                                 text = unitTitle,
                                                 color = style.primaryText,
-                                                fontSize = 14.sp,
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = FontWeight.Medium,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -312,7 +311,7 @@ class IllustrationEditDialog() : ComposeDialogFragment() {
                                                 Text(
                                                     text = previewTextOf(noteValue),
                                                     color = style.secondaryText,
-                                                    fontSize = 14.sp,
+                                                    style = MaterialTheme.typography.bodyMedium,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier

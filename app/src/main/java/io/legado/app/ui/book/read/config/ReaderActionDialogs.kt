@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -90,7 +89,7 @@ class ReaderDownloadDialog : ComposeDialogFragment() {
                             Text(
                                 text = stringResource(R.string.chapter),
                                 color = style.secondaryText,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium
                             )
                             Row(
@@ -115,7 +114,7 @@ class ReaderDownloadDialog : ComposeDialogFragment() {
                                     Text(
                                         text = stringResource(R.string.to),
                                         color = style.secondaryText,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -239,7 +238,7 @@ class SimulatedReadingDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.start_from),
                                     color = style.secondaryText,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis

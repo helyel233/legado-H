@@ -18,6 +18,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -315,7 +316,7 @@ private fun DiscoverySuiteSearchBar(
             Text(
                 text = stringResource(R.string.search),
                 color = palette.secondaryText,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontFamily = palette.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -406,18 +407,16 @@ private fun DiscoverySuiteEmptyState(
     ) {
         Text(
             text = title,
-            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.titleFontFamily,
             color = palette.primaryText,
-            style = TextStyle(shadow = imageBgTextShadow(palette.primaryText))
+            style = MaterialTheme.typography.titleMedium.copy(shadow = imageBgTextShadow(palette.primaryText))
         )
         Text(
             text = summary,
-            fontSize = 14.sp,
             fontFamily = palette.bodyFontFamily,
             color = palette.secondaryText,
-            style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
         )
         Box(
             modifier = Modifier
@@ -436,7 +435,7 @@ private fun DiscoverySuiteEmptyState(
             Text(
                 text = action,
                 fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.accent
             )
@@ -474,13 +473,12 @@ private fun DiscoverySuiteWidgetSection(
         if (showTitle) {
             Text(
                 text = widget.displayTitle(context),
-                fontSize = 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = palette.titleFontFamily,
                 color = palette.primaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(shadow = imageBgTextShadow(palette.primaryText))
+                style = MaterialTheme.typography.headlineSmall.copy(shadow = imageBgTextShadow(palette.primaryText))
             )
         }
         when {
@@ -488,10 +486,9 @@ private fun DiscoverySuiteWidgetSection(
                 if (widget.targets.isEmpty()) {
                     Text(
                         text = stringResource(R.string.discovery_suite_widget_pending),
-                        fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
-                        style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                        style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
                     )
                 } else {
                     DiscoverySuiteTagBarWidget(
@@ -505,10 +502,9 @@ private fun DiscoverySuiteWidgetSection(
                 if (widget.targets.isEmpty()) {
                     Text(
                         text = stringResource(R.string.discovery_suite_widget_pending),
-                        fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
-                        style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                        style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
                     )
                 } else {
                     DiscoverySuiteRankButtonsWidget(
@@ -524,15 +520,14 @@ private fun DiscoverySuiteWidgetSection(
                 } else if (widget.targets.isEmpty()) {
                     Text(
                         text = stringResource(R.string.discovery_suite_widget_pending),
-                        fontSize = 14.sp,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText,
-                        style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                        style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
                     )
                 } else if (isLoading && rankedBooks.isEmpty()) {
                     Text(
                         text = stringResource(R.string.discovery_suite_widget_loading),
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.secondaryText
                     )
@@ -551,10 +546,9 @@ private fun DiscoverySuiteWidgetSection(
             }
             isLoading && books.isEmpty() -> Text(
                 text = stringResource(R.string.discovery_suite_widget_loading),
-                fontSize = 14.sp,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.secondaryText,
-                style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
             )
             isFailed && books.isEmpty() -> DiscoverySuiteWidgetRetryCard(
                 errorType = errorType,
@@ -563,10 +557,9 @@ private fun DiscoverySuiteWidgetSection(
             )
             books.isEmpty() -> Text(
                 text = stringResource(R.string.discovery_suite_widget_pending),
-                fontSize = 14.sp,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.secondaryText,
-                style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
             )
             widget.type == DiscoverySuiteWidgetType.HorizontalBooks.value -> DiscoverySuiteHorizontalBooksWidget(
                 widget = widget,
@@ -693,12 +686,10 @@ private fun DiscoverySuiteWaterfallBookCard(
             modifier = Modifier.padding(top = 8.dp),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.titleFontFamily,
             color = palette.primaryText,
-            style = TextStyle(shadow = imageBgTextShadow(palette.primaryText))
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.primaryText))
         )
         val meta = listOf(book.author, book.originName)
             .filter { it.isNotBlank() }
@@ -709,10 +700,9 @@ private fun DiscoverySuiteWaterfallBookCard(
                 modifier = Modifier.padding(top = 3.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 12.sp,
                 fontFamily = palette.bodyFontFamily,
                 color = palette.secondaryText,
-                style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+                style = MaterialTheme.typography.bodySmall.copy(shadow = imageBgTextShadow(palette.secondaryText))
             )
         }
     }
@@ -836,7 +826,7 @@ private fun DiscoverySuiteTagBarWidget(
                     text = target.title.compactTagTitle(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     fontFamily = palette.bodyFontFamily,
                     color = palette.primaryText
@@ -883,7 +873,7 @@ private fun DiscoverySuiteRankButtonsWidget(
                             text = target.title.compactTagTitle(),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleSmall,
                             lineHeight = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = palette.bodyFontFamily,
@@ -972,7 +962,7 @@ private fun DiscoverySuiteRankedListWidget(
                     val selected = index == selectedTargetIndex
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable {
                                 selectedTargetIndex = index
                             }
@@ -983,7 +973,7 @@ private fun DiscoverySuiteRankedListWidget(
                             text = target.title.compactTagTitle(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = if (selected) 16.sp else 15.sp,
+                            style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             fontFamily = palette.bodyFontFamily,
                             color = if (selected) palette.primaryText else palette.secondaryText
@@ -1016,7 +1006,7 @@ private fun DiscoverySuiteRankedListWidget(
                     ) {
                         Text(
                             text = stringResource(R.string.discovery_suite_widget_pending),
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontFamily = palette.bodyFontFamily,
                             color = palette.secondaryText
                         )
@@ -1067,7 +1057,7 @@ private fun DiscoverySuiteRankedListBookRow(
         Text(
             text = rank.toString(),
             modifier = Modifier.width(32.dp),
-            fontSize = if (rank <= 3) 25.sp else 23.sp,
+            style = if (rank <= 3) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.titleFontFamily,
             color = if (rank <= 3) palette.accent else palette.primaryText.copy(alpha = 0.88f)
@@ -1100,7 +1090,7 @@ private fun DiscoverySuiteRankedListBookRow(
                 text = book.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = palette.titleFontFamily,
                 color = palette.primaryText
@@ -1114,7 +1104,7 @@ private fun DiscoverySuiteRankedListBookRow(
                     modifier = Modifier.padding(top = 3.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = palette.bodyFontFamily,
                     color = palette.secondaryText
                 )
@@ -1241,11 +1231,10 @@ private fun DiscoverySuiteWidgetRetryCard(
     ) {
         Text(
             text = text,
-            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             fontFamily = palette.bodyFontFamily,
             color = palette.secondaryText,
-            style = TextStyle(shadow = imageBgTextShadow(palette.secondaryText))
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(palette.secondaryText))
         )
     }
 }
@@ -1271,7 +1260,7 @@ private fun DiscoverySuiteRefreshButton(
     ) {
         Text(
             text = stringResource(R.string.discovery_suite_refresh_batch),
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.bodyFontFamily,
             color = palette.secondaryText
@@ -1325,13 +1314,13 @@ private fun DiscoverySuiteCoverBookItem(
                         .padding(7.dp)
                         .size(22.dp)
                         .align(Alignment.TopStart)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(Color(palette.rowColor).copy(alpha = 0.88f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = it.toString(),
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = palette.bodyFontFamily,
                         color = palette.accent

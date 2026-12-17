@@ -39,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,8 +97,8 @@ internal fun RoleAssignmentStatus(
             }
             Text(
                 text = state.roleStatusText,
-                color = if (state.roleStatusError) Color(0xFFFF8A9A) else colors.primaryText,
-                fontSize = 12.sp,
+                color = if (state.roleStatusError) readAloudDangerColor(colors) else colors.primaryText,
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 17.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -148,13 +150,13 @@ internal fun RoleAssignmentProgressDialog(
                             Text(
                                 text = appCtx.getString(R.string.ra_panel_multi_role_assignment_details),
                                 color = colors.primaryText,
-                                fontSize = 16.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = roleState.chapterTitle.ifBlank { state.chapterTitle },
                                 color = colors.subtleText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 2.dp)
@@ -199,7 +201,7 @@ private fun RoleDialogAction(
         Text(
             text = text,
             color = colors.primaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )
@@ -216,7 +218,7 @@ private fun AudioAssignmentSummary(
         Text(
             text = appCtx.getString(R.string.ra_panel_smart_audio),
             color = colors.subtleText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold
         )
         Row(
@@ -264,7 +266,7 @@ private fun AudioAssignmentSummary(
             Text(
                 text = names,
                 color = colors.secondaryText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 18.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -274,8 +276,8 @@ private fun AudioAssignmentSummary(
         if (audioInfo.error.isNotBlank()) {
             Text(
                 text = audioInfo.error,
-                color = Color(0xFFFF8A9A),
-                fontSize = 12.sp,
+                color = readAloudDangerColor(colors),
+                style = MaterialTheme.typography.bodySmall,
                 lineHeight = 18.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -362,7 +364,7 @@ private fun RoleAssignmentSummary(
     Text(
         text = playerState.roleStatusText,
         color = colors.secondaryText,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         lineHeight = 18.sp,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -371,8 +373,8 @@ private fun RoleAssignmentSummary(
     if (roleState.error.isNotBlank()) {
         Text(
             text = roleState.error,
-            color = Color(0xFFFF8A9A),
-            fontSize = 12.sp,
+            color = readAloudDangerColor(colors),
+            style = MaterialTheme.typography.bodySmall,
             lineHeight = 18.sp,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
@@ -398,8 +400,8 @@ private fun RoleSummaryChip(
 ) {
     Text(
         text = text,
-        color = if (danger) Color(0xFFFF8A9A) else colors.secondaryText,
-        fontSize = 11.sp,
+        color = if (danger) readAloudDangerColor(colors) else colors.secondaryText,
+        style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp)
     )
@@ -440,7 +442,7 @@ private fun RolePreviewList(
                         else -> appCtx.getString(R.string.ra_panel_no_assignment_details)
                     },
                     color = colors.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 19.sp
                 )
             }
@@ -489,12 +491,12 @@ private fun RolePreviewParagraphGroup(
                 Text(
                     text = appCtx.getString(R.string.ra_panel_paragraph, paragraphIndex + 1),
                     color = if (current) colors.accent else colors.subtleText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 if (current) {
-                    Text(appCtx.getString(R.string.ra_panel_now_reading), color = colors.accent, fontSize = 11.sp)
+                    Text(appCtx.getString(R.string.ra_panel_now_reading), color = colors.accent, style = MaterialTheme.typography.labelSmall)
                 }
             }
             segments.forEach { segment ->
@@ -527,11 +529,11 @@ private fun RolePreviewSegmentRow(
                 Text(
                     text = roleSpeakerLine(segment),
                     color = when {
-                        danger -> Color(0xFFFFB3BB)
-                        unboundVoice -> Color(0xFFFFC46B)
+                        danger -> readAloudDangerColor(colors)
+                        unboundVoice -> Color(0xFFFFC46B) // visual-token-ignore: semantic-role-type
                         else -> colors.secondaryText
                     },
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -540,13 +542,13 @@ private fun RolePreviewSegmentRow(
                 Text(
                     text = "${(segment.confidence * 100).roundToInt()}%",
                     color = colors.subtleText,
-                    fontSize = 11.sp
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
             Text(
                 text = segment.text.ifBlank { appCtx.getString(R.string.ra_panel_empty_segment) },
                 color = colors.primaryText,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 lineHeight = 20.sp,
                 maxLines = 5,
                 overflow = TextOverflow.Ellipsis,
@@ -616,13 +618,13 @@ internal fun RoleSegmentEditDialog(
                         Text(
                             text = appCtx.getString(R.string.ra_panel_edit_segment_assignment),
                             color = colors.primaryText,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = appCtx.getString(R.string.ra_panel_paragraph_2, segment.paragraphIndex + 1),
                             color = colors.subtleText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
@@ -631,7 +633,7 @@ internal fun RoleSegmentEditDialog(
                 Text(
                     text = segment.text,
                     color = colors.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis
@@ -672,7 +674,7 @@ internal fun RoleSegmentEditDialog(
                                     Text(
                                         text = appCtx.getString(R.string.ra_panel_no_characters_available),
                                         color = colors.secondaryText,
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.padding(vertical = 12.dp)
                                     )
                                 }
@@ -709,7 +711,7 @@ internal fun RoleSegmentEditDialog(
                         Text(
                             text = appCtx.getString(R.string.action_save),
                             color = if (canSave) colors.accent else colors.subtleText,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
                         )
@@ -736,7 +738,7 @@ private fun RoleEditChoice(
         Text(
             text = text,
             color = if (selected) colors.accent else colors.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )
@@ -771,7 +773,7 @@ private fun RoleCharacterChoiceRow(
                 Text(
                     text = character.displayName(),
                     color = colors.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -783,7 +785,7 @@ private fun RoleCharacterChoiceRow(
                     Text(
                         text = detail,
                         color = colors.secondaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp)
@@ -791,9 +793,19 @@ private fun RoleCharacterChoiceRow(
                 }
             }
             if (selected) {
-                Text(appCtx.getString(R.string.ra_panel_selected), color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(appCtx.getString(R.string.ra_panel_selected), color = colors.accent, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+@Composable
+private fun readAloudDangerColor(colors: PlayerColors): Color {
+    val base = MaterialTheme.colorScheme.error
+    return if (colors.night) {
+        Color(io.legado.app.utils.ColorUtils.blendColors(base.toArgb(), android.graphics.Color.WHITE, 0.35f))
+    } else {
+        base
     }
 }
 
@@ -804,9 +816,9 @@ private fun RoleTypeChip(
     danger: Boolean
 ) {
     val color = when {
-        danger -> Color(0xFFFF8A9A)
+        danger -> readAloudDangerColor(colors)
         roleType == "narrator" -> colors.subtleText
-        roleType == "thought" -> Color(0xFFBFA7FF)
+        roleType == "thought" -> Color(0xFFBFA7FF) // visual-token-ignore: semantic-role-type
         roleType == "character" -> colors.accent
         else -> colors.secondaryText
     }
@@ -818,7 +830,7 @@ private fun RoleTypeChip(
         Text(
             text = roleTypeLabel(roleType),
             color = color,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }

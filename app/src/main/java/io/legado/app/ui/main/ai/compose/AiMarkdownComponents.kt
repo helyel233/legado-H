@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -74,7 +74,7 @@ internal fun AiCopyTextButton(
     Text(
         text = label,
         color = style.colors.accent,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.Medium,
         modifier = modifier
             .clip(RoundedCornerShape(style.metrics.chipRadius))
@@ -114,15 +114,10 @@ internal fun AiComposeMarkdownText(
                     text = block.text,
                     style = style,
                     color = color,
-                    fontSize = when {
-                        block.level <= 2 -> 17.sp
-                        block.level == 3 -> 16.sp
-                        else -> 15.sp
-                    },
-                    lineHeight = when {
-                        block.level <= 2 -> 24.sp
-                        block.level == 3 -> 23.sp
-                        else -> 21.sp
+                    textStyle = if (block.level <= 3) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleSmall
                     },
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = if (block.level <= 2) 2.dp else 0.dp)
@@ -165,8 +160,7 @@ internal fun AiMarkdownRichText(
     style: AiComposeStyle,
     modifier: Modifier = Modifier,
     color: Color = style.colors.primaryText,
-    fontSize: TextUnit = 15.sp,
-    lineHeight: TextUnit = 21.sp,
+    textStyle: TextStyle = MaterialTheme.typography.titleSmall,
     fontWeight: FontWeight? = null
 ) {
     val context = LocalContext.current
@@ -179,8 +173,7 @@ internal fun AiMarkdownRichText(
             Text(
                 text = annotated,
                 color = color,
-                fontSize = fontSize,
-                lineHeight = lineHeight,
+                style = textStyle,
                 fontWeight = fontWeight,
                 modifier = modifier
             )
@@ -188,11 +181,9 @@ internal fun AiMarkdownRichText(
     } else {
         ClickableText(
             text = annotated,
-            style = TextStyle(
+            style = textStyle.copy(
                 color = color,
-                fontSize = fontSize,
-                lineHeight = lineHeight,
-                fontWeight = fontWeight
+                fontWeight = fontWeight ?: textStyle.fontWeight
             ),
             modifier = modifier,
             onClick = { offset ->
@@ -225,7 +216,7 @@ private fun AiMarkdownListLine(
         Text(
             text = prefix,
             color = style.colors.secondaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             lineHeight = 21.sp,
             modifier = Modifier.width(24.dp)
         )
@@ -293,7 +284,7 @@ private fun AiMarkdownCodeBlock(
                 Text(
                     text = text,
                     color = style.colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 18.sp,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier
@@ -434,8 +425,7 @@ private fun AiMarkdownTableRow(
                                         text = piece.text.trim(),
                                         style = style,
                                         color = if (header) style.colors.accent else style.colors.primaryText,
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp,
+                                        textStyle = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (header) FontWeight.SemiBold else null
                                     )
                                 }

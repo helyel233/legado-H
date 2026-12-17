@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -243,7 +244,7 @@ private fun SearchBookPreviewContent(
                     text = book.name,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 21.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     lineHeight = 25.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = palette.titleFontFamily,
@@ -257,7 +258,7 @@ private fun SearchBookPreviewContent(
                             text = meta,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontFamily = palette.bodyFontFamily,
                             color = palette.secondaryText
                         )
@@ -276,7 +277,7 @@ private fun SearchBookPreviewContent(
                 .heightIn(max = 84.dp),
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             lineHeight = 21.sp,
             fontFamily = palette.bodyFontFamily,
             softWrap = true,
@@ -333,7 +334,7 @@ private fun SearchBookPreviewAction(
             text = text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             fontFamily = palette.bodyFontFamily,
             color = if (emphatic) palette.accent else palette.primaryText

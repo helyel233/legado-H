@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.CacheManager
 import io.legado.app.help.config.AdvancedTitleConfig
@@ -187,7 +187,7 @@ class AdvancedTitleConfigDialog : ComposeDialogFragment() {
                             Text(
                                 text = stringResource(R.string.advanced_title_rule_label),
                                 color = style.secondaryText,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                             AppDialogSwitchRow(
@@ -212,7 +212,7 @@ class AdvancedTitleConfigDialog : ComposeDialogFragment() {
                             Text(
                                 text = previewText,
                                 color = style.accent,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             AppDialogTextField(
@@ -230,7 +230,7 @@ class AdvancedTitleConfigDialog : ComposeDialogFragment() {
                                 Text(
                                     text = stringResource(R.string.advanced_title_json_label),
                                     color = style.secondaryText,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -243,7 +243,7 @@ class AdvancedTitleConfigDialog : ComposeDialogFragment() {
                             Text(
                                 text = stringResource(R.string.advanced_title_json_hint),
                                 color = style.secondaryText,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     },

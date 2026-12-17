@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -135,7 +134,7 @@ class BookInfoEditActivity :
                                 modifier = Modifier
                                     .width(90.dp)
                                     .height(130.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
+                                    .clip(MaterialTheme.shapes.small),
                                 style = CoverImageView.CoverStyle.DETAIL,
                                 lifecycle = lifecycle,
                                 fillBounds = true,
@@ -169,7 +168,7 @@ class BookInfoEditActivity :
                                 Text(
                                     text = getString(R.string.book_type),
                                     color = palette.settings.primaryText,
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     fontFamily = palette.settings.bodyFontFamily,
                                     modifier = Modifier.weight(1f)
@@ -241,7 +240,7 @@ class BookInfoEditActivity :
                                 Text(
                                     text = tagsTextState,
                                     color = palette.settings.primaryText,
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontFamily = palette.settings.bodyFontFamily,
                                     modifier = Modifier.weight(1f)
                                 )

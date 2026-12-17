@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 
 private const val MAX_SAVEABLE_MULTI_CHOICE_ITEMS = 128
@@ -795,7 +794,7 @@ private fun ComposeActionListToggleRow(
                 Text(
                     text = label,
                     color = if (checked) palette.primaryText else palette.secondaryText,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -805,7 +804,7 @@ private fun ComposeActionListToggleRow(
                     Text(
                         text = it,
                         color = palette.secondaryText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

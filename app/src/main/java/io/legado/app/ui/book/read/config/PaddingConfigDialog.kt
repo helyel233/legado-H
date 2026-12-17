@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.help.config.ReadBookConfig
@@ -305,7 +305,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                     Text(
                         text = title,
                         color = style.accent,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontFamily = style.titleFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -318,7 +318,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                             text = stringResource(R.string.showLine),
                             modifier = Modifier.widthIn(max = 72.dp),
                             color = style.secondaryText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -453,7 +453,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                         text = item.label,
                         modifier = Modifier.weight(1f),
                         color = style.primaryText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -461,7 +461,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                     Text(
                         text = item.value.toString(),
                         color = style.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )

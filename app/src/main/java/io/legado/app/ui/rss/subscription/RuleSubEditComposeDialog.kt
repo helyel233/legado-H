@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.RuleSub
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -300,7 +298,7 @@ private fun RuleSubTypeRow(
         Text(
             text = stringResource(R.string.book_type),
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
         )
         Row(
@@ -325,7 +323,7 @@ private fun RuleSubTypeRow(
                     Text(
                         text = label,
                         color = if (selected) style.accent else style.primaryText,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -354,7 +352,7 @@ private fun RuleSubTextField(
         Text(
             text = label,
             color = style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
         )
         AppDialogTextField(
@@ -396,7 +394,7 @@ private fun RuleSubSwitchRow(
                     checked -> style.primaryText
                     else -> style.secondaryText
                 },
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -437,7 +435,7 @@ private fun RuleSubIntervalField(
         Text(
             text = stringResource(R.string.time_hour),
             color = if (enabled) style.primaryText else style.secondaryText.copy(alpha = 0.58f),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 14.dp)
         )
     }

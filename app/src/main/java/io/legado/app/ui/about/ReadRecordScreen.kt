@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.data.appDb
@@ -118,9 +118,9 @@ fun ReadRecordScreen(
                 null
             } else {
                 val shadowColor = if (androidx.core.graphics.ColorUtils.calculateLuminance(primaryArgb) > 0.5) {
-                    Color(0xB3000000)
+                    Color.Black.copy(alpha = 0.70f)
                 } else {
-                    Color(0xB3FFFFFF)
+                    Color.White.copy(alpha = 0.70f)
                 }
                 Shadow(color = shadowColor, offset = Offset(1f, 1f), blurRadius = 4f)
             }
@@ -141,8 +141,8 @@ fun ReadRecordScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = io.legado.app.ui.widget.compose.AppLayoutTokens.currentDetailHorizontal(),
+                    end = io.legado.app.ui.widget.compose.AppLayoutTokens.currentDetailHorizontal(),
                     top = topContentPadding + 12.dp,
                     bottom = bottomContentPadding + 24.dp
                 )
@@ -157,9 +157,8 @@ fun ReadRecordScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = state.dateText,
-                            style = TextStyle(
+                            style = MaterialTheme.typography.headlineLarge.copy(
                                 color = primaryText,
-                                fontSize = 28.sp,
                                 fontFamily = titleFont,
                                 shadow = headerShadow
                             ),
@@ -168,9 +167,8 @@ fun ReadRecordScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = state.dateHintText,
-                            style = TextStyle(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 color = secondaryText,
-                                fontSize = 13.sp,
                                 fontFamily = bodyFont,
                                 shadow = headerShadow
                             )
@@ -208,7 +206,7 @@ fun ReadRecordScreen(
                                 Text(
                                     text = stringResource(R.string.read_record_heatmap),
                                     color = primaryText,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = titleFont
                                 )
@@ -216,7 +214,7 @@ fun ReadRecordScreen(
                                 Text(
                                     text = stringResource(R.string.read_record_heatmap_range),
                                     color = secondaryText,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontFamily = bodyFont
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
@@ -227,14 +225,14 @@ fun ReadRecordScreen(
                                     Text(
                                         text = state.heatmapMonthStart,
                                         color = secondaryText,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontFamily = bodyFont,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = state.heatmapMonthCenter,
                                         color = secondaryText,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontFamily = bodyFont,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.weight(1f)
@@ -242,7 +240,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = state.heatmapMonthEnd,
                                         color = secondaryText,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontFamily = bodyFont,
                                         textAlign = TextAlign.End,
                                         modifier = Modifier.weight(1f)
@@ -263,7 +261,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_stats_waiting),
                                         color = secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontFamily = bodyFont
                                     )
                                 }
@@ -279,7 +277,7 @@ fun ReadRecordScreen(
                                 Text(
                                     text = stringResource(R.string.read_record_recent_books),
                                     color = primaryText,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = titleFont
                                 )
@@ -294,7 +292,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_empty_recent_books),
                                         color = secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontFamily = bodyFont
                                     )
                                 }
@@ -310,7 +308,7 @@ fun ReadRecordScreen(
                                 Text(
                                     text = stringResource(R.string.read_record_recent_days),
                                     color = primaryText,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = titleFont
                                 )
@@ -324,7 +322,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_empty_daily),
                                         color = secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontFamily = bodyFont
                                     )
                                 }
@@ -340,7 +338,7 @@ fun ReadRecordScreen(
                                 Text(
                                     text = stringResource(R.string.read_record_recent_covers),
                                     color = primaryText,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = titleFont
                                 )
@@ -357,7 +355,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_empty_recent_books),
                                         color = secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontFamily = bodyFont
                                     )
                                 }
@@ -377,7 +375,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_read_rank),
                                         color = primaryText,
-                                        fontSize = 16.sp,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = titleFont,
                                         modifier = Modifier.weight(1f)
@@ -402,7 +400,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_rank_empty),
                                         color = secondaryText,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontFamily = bodyFont
                                     )
                                 }
@@ -422,7 +420,7 @@ fun ReadRecordScreen(
                                     Text(
                                         text = stringResource(R.string.read_record_goal_card),
                                         color = primaryText,
-                                        fontSize = 16.sp,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = titleFont,
                                         modifier = Modifier.weight(1f)

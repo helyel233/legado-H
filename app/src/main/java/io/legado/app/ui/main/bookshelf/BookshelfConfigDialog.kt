@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -57,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.legado.app.R
@@ -492,7 +492,7 @@ private fun BookshelfConfigPanel(
                 Text(
                     text = texts.title,
                     color = style.primaryText,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = style.titleFontFamily,
                     maxLines = 1,
@@ -535,7 +535,7 @@ private fun ConfigSection(
             Text(
                 text = title,
                 color = style.accent,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = spec.compactGap),
                 maxLines = 1,
@@ -655,7 +655,7 @@ private fun BookshelfSelectTile(
                 Text(
                     text = item.label,
                     color = style.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -663,8 +663,7 @@ private fun BookshelfSelectTile(
                 Text(
                     text = selected?.label.orEmpty(),
                     color = if (expanded) style.accent else style.primaryText,
-                    fontSize = 13.sp,
-                    lineHeight = 15.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -718,7 +717,7 @@ private fun BookshelfChoicePopupPanel(
             Text(
                 text = item.label,
                 color = style.primaryText,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontFamily = style.titleFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -776,7 +775,7 @@ private fun BookshelfChoiceChip(
             Text(
                 text = option.label,
                 color = if (selected) style.accent else style.primaryText,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -837,7 +836,7 @@ private fun BookshelfDisplaySummaryCard(
                 Text(
                     text = title,
                     color = style.secondaryText,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -910,7 +909,7 @@ private fun BookshelfSummaryChip(
         Text(
             text = text,
             color = if (active) style.accent else style.secondaryText,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -952,7 +951,7 @@ private fun BookshelfDisplayPopupPanel(
             Text(
                 text = title,
                 color = style.primaryText,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontFamily = style.titleFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1003,7 +1002,7 @@ private fun BookshelfDisplaySwitchRow(
             text = item.label,
             modifier = Modifier.weight(1f),
             color = if (item.checked) style.primaryText else style.secondaryText,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (item.checked) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1078,7 +1077,7 @@ private fun BookshelfSliderRow(
                     text = title,
                     modifier = Modifier.weight(1f),
                     color = style.primaryText,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1093,7 +1092,7 @@ private fun BookshelfSliderRow(
                     Text(
                         text = value.toString(),
                         color = style.accent,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )

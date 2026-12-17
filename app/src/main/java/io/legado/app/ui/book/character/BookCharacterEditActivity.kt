@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -430,7 +430,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = appCtx.getString(R.string.all),
                                                 color = if (selected) style.accent else style.secondaryText,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 maxLines = 1
                                             )
                                         }
@@ -453,7 +453,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = group.name,
                                                 color = if (selected) style.accent else style.secondaryText,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 maxLines = 1
                                             )
                                         }
@@ -510,7 +510,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = image.name,
                                                 color = style.primaryText,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -518,7 +518,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                             Text(
                                                 text = subtitle,
                                                 color = style.secondaryText,
-                                                fontSize = 10.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -529,7 +529,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                                     stringResource(R.string.ai_image_gallery_temporary)
                                                 },
                                                 color = if (image.favorite) style.accent else style.secondaryText,
-                                                fontSize = 10.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1
                                             )
                                         }

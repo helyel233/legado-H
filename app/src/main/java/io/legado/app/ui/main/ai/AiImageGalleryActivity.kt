@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -35,7 +36,6 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -255,7 +255,7 @@ class AiImageGalleryActivity : BaseActivity<ViewBinding>() {
                                                         getString(R.string.ai_image_gallery_temporary)
                                                     },
                                                     color = if (item.favorite) palette.settings.accent else palette.settings.primaryText,
-                                                    fontSize = 11.sp,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     fontFamily = palette.settings.bodyFontFamily,
                                                     maxLines = 1,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -272,7 +272,7 @@ class AiImageGalleryActivity : BaseActivity<ViewBinding>() {
                                                     Text(
                                                         text = "✓",
                                                         color = palette.settings.accent,
-                                                        fontSize = 14.sp,
+                                                        style = MaterialTheme.typography.bodyMedium,
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                     )
@@ -283,7 +283,7 @@ class AiImageGalleryActivity : BaseActivity<ViewBinding>() {
                                         Text(
                                             text = item.name,
                                             color = palette.settings.primaryText,
-                                            fontSize = 14.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = palette.settings.bodyFontFamily,
                                             maxLines = 1,
@@ -293,7 +293,7 @@ class AiImageGalleryActivity : BaseActivity<ViewBinding>() {
                                         Text(
                                             text = buildImageSubtitle(item),
                                             color = palette.settings.secondaryText,
-                                            fontSize = 12.sp,
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontFamily = palette.settings.bodyFontFamily,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis

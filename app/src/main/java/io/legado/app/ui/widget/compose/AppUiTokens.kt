@@ -1,8 +1,14 @@
 package io.legado.app.ui.widget.compose
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.legado.app.lib.theme.SurfaceHierarchyDerivation
 
 /**
@@ -65,4 +71,31 @@ object AppLayoutTokens {
         panelRadiusDp = panelRadiusDp.value,
         basePaddingDp = base.value
     ).dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentDetailHorizontal(): Dp = LocalLayoutTokens.current.detailHorizontalDp.dp
+}
+
+/**
+ * 全 App 统一中文紧凑排版阶梯（唯一字号真源，核心 9 档均满足 lineHeight >= 1.25x fontSize）。
+ */
+object AppTypography {
+    fun create(bodyFamily: FontFamily, titleFamily: FontFamily): Typography = Typography(
+        displayLarge = TextStyle(fontFamily = titleFamily, fontSize = 36.sp, lineHeight = 44.sp),
+        displayMedium = TextStyle(fontFamily = titleFamily, fontSize = 32.sp, lineHeight = 40.sp),
+        displaySmall = TextStyle(fontFamily = titleFamily, fontSize = 28.sp, lineHeight = 36.sp),
+        headlineLarge = TextStyle(fontFamily = titleFamily, fontSize = 28.sp, lineHeight = 36.sp),
+        headlineMedium = TextStyle(fontFamily = titleFamily, fontSize = 24.sp, lineHeight = 32.sp),
+        headlineSmall = TextStyle(fontFamily = titleFamily, fontSize = 20.sp, lineHeight = 27.sp),
+        titleLarge = TextStyle(fontFamily = titleFamily, fontSize = 18.sp, lineHeight = 24.sp),
+        titleMedium = TextStyle(fontFamily = bodyFamily, fontSize = 16.sp, lineHeight = 22.sp),
+        titleSmall = TextStyle(fontFamily = bodyFamily, fontSize = 15.sp, lineHeight = 21.sp),
+        bodyLarge = TextStyle(fontFamily = bodyFamily, fontSize = 15.sp, lineHeight = 21.sp),
+        bodyMedium = TextStyle(fontFamily = bodyFamily, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = bodyFamily, fontSize = 12.sp, lineHeight = 17.sp),
+        labelLarge = TextStyle(fontFamily = bodyFamily, fontSize = 14.sp, lineHeight = 19.sp),
+        labelMedium = TextStyle(fontFamily = bodyFamily, fontSize = 13.sp, lineHeight = 18.sp),
+        labelSmall = TextStyle(fontFamily = bodyFamily, fontSize = 11.sp, lineHeight = 15.sp)
+    )
 }

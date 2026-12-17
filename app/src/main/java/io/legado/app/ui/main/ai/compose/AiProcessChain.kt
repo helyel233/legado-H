@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,7 +103,7 @@ fun AiProcessTimelineCard(
                     Text(
                         text = activeStep.title,
                         color = style.colors.primaryText,
-                        fontSize = 13.5.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -111,7 +112,7 @@ fun AiProcessTimelineCard(
                         Text(
                             text = it,
                             color = style.colors.secondaryText,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp)
@@ -172,7 +173,7 @@ private fun StepCountChip(count: Int, style: AiComposeStyle) {
         Text(
             text = appCtx.getString(R.string.ui_main_steps, count),
             color = style.colors.accent,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -214,7 +215,7 @@ private fun AiProcessTimelineRow(
                 Text(
                     text = step.title,
                     color = style.colors.primaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -234,7 +235,7 @@ private fun AiProcessTimelineRow(
                 Text(
                     text = step.subtitle,
                     color = style.colors.secondaryText,
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp)
@@ -250,7 +251,7 @@ private fun AiProcessTimelineRow(
                         Text(
                             text = step.detail.trim(),
                             color = style.colors.secondaryText,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp
                         )
                     }
@@ -332,7 +333,7 @@ private fun AiProcessStepRow(
                 Text(
                     text = step.title,
                     color = style.colors.primaryText,
-                    fontSize = 13.5.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -355,7 +356,7 @@ private fun AiProcessStepRow(
                 Text(
                     text = summary,
                     color = style.colors.secondaryText,
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     lineHeight = 17.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -372,7 +373,7 @@ private fun AiProcessStepRow(
                         Text(
                             text = step.detail.trim(),
                             color = style.colors.secondaryText,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp
                         )
                     }
@@ -444,8 +445,7 @@ private fun ProcessChip(text: String, style: AiComposeStyle) {
         Text(
             text = text,
             color = style.colors.accent,
-            fontSize = 11.sp,
-            lineHeight = 13.sp
+            style = MaterialTheme.typography.labelSmall
         )
     }
 }

@@ -71,7 +71,6 @@ object SettingsSearchIndex {
 
     private val pages = listOf(
         PageSource(ConfigTag.READING_CONFIG, ConfigTag.READING_CONFIG) { ReadingConfigFragment() },
-        PageSource(ConfigTag.BOOKSHELF_CONFIG, ConfigTag.BOOKSHELF_CONFIG) { BookshelfSettingsFragment() },
         PageSource(ConfigTag.AUDIO_CONFIG, ConfigTag.AUDIO_CONFIG) { AudioConfigFragment() },
         PageSource(ConfigTag.AUDIO_CONFIG, ConfigTag.AUDIO_CONFIG) {
             ReadAloudConfigDialog.ReadAloudPreferenceFragment().apply { indexAllGroups = true }
@@ -79,8 +78,7 @@ object SettingsSearchIndex {
         PageSource(ConfigTag.MANGA_VIDEO_CONFIG, ConfigTag.MANGA_VIDEO_CONFIG) {
             MangaVideoConfigFragment()
         },
-        // 以下设置页挂载在「外观中心」(appearanceKit) 统一入口下
-        PageSource("appearanceKit", ConfigTag.THEME_CONFIG) { ThemeConfigFragment() },
+        // 封面设置挂载在「外观中心」(appearanceKit) 统一入口下
         PageSource("appearanceKit", ConfigTag.COVER_CONFIG) { CoverConfigFragment() },
         PageSource(ConfigTag.UI_LAYOUT_CONFIG, ConfigTag.UI_LAYOUT_CONFIG) {
             UiLayoutConfigFragment()
@@ -91,12 +89,7 @@ object SettingsSearchIndex {
         PageSource(ConfigTag.NETWORK_CONFIG, ConfigTag.NETWORK_DNS_CONFIG) {
             NetworkDnsConfigFragment()
         },
-        PageSource(ConfigTag.STORAGE_CONFIG, ConfigTag.STORAGE_CONFIG) { StorageConfigFragment() },
-        PageSource(ConfigTag.ADVANCED_CONFIG, ConfigTag.ADVANCED_CONFIG) { AdvancedConfigFragment() },
-        PageSource(ConfigTag.COMMENT_CONFIG, ConfigTag.COMMENT_CONFIG) { CommentConfigFragment() },
-        PageSource(ConfigTag.UI_LAYOUT_CONFIG, ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG) {
-            DiscoverySubscriptionConfigFragment()
-        }
+        PageSource(ConfigTag.ADVANCED_CONFIG, ConfigTag.ADVANCED_CONFIG) { AdvancedConfigFragment() }
     )
 
     fun build(context: Context): List<Entry> {

@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +41,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -165,8 +164,8 @@ internal fun ColorPalettePickerDialog(
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .border(1.dp, style.stroke, RoundedCornerShape(10.dp)),
+                                    .clip(MaterialTheme.shapes.small)
+                                    .border(1.dp, style.stroke, MaterialTheme.shapes.small),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (initialParsed != null) {
@@ -208,7 +207,7 @@ internal fun ColorPalettePickerDialog(
                             palette = dialogPalette,
                             onSelected = { activeTab = it },
                             tone = SegmentedControlTone.AccentThumb,
-                            fontSize = 12.sp
+                            fontSize = MaterialTheme.typography.bodySmall.fontSize
                         )
 
                         if (activeTab == 0) {
@@ -216,7 +215,7 @@ internal fun ColorPalettePickerDialog(
                                 Text(
                                     text = "当前包色板参考（点击复用）",
                                     color = style.secondaryText,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium
                                 )
                                 FlowRow(
@@ -228,7 +227,7 @@ internal fun ColorPalettePickerDialog(
                                         val isCurrent = (selectedArgb and 0x00FFFFFF) == (refArgb and 0x00FFFFFF)
                                         Row(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                                 .background(
                                                     if (isCurrent) style.accent.copy(alpha = 0.14f)
                                                     else style.fieldSurface
@@ -236,7 +235,7 @@ internal fun ColorPalettePickerDialog(
                                                 .border(
                                                     width = if (isCurrent) 1.2.dp else 0.75.dp,
                                                     color = if (isCurrent) style.accent else style.stroke,
-                                                    shape = RoundedCornerShape(8.dp)
+                                                    shape = MaterialTheme.shapes.small
                                                 )
                                                 .clickable { selectArgb(refArgb) }
                                                 .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -253,7 +252,7 @@ internal fun ColorPalettePickerDialog(
                                             Text(
                                                 text = refLabel,
                                                 color = style.primaryText,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -265,7 +264,7 @@ internal fun ColorPalettePickerDialog(
                             Text(
                                 text = "常用纸墨与中性色",
                                 color = style.secondaryText,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             PaletteSwatchRows(
@@ -279,7 +278,7 @@ internal fun ColorPalettePickerDialog(
                             Text(
                                 text = "主色系（点选切换下方明暗色阶）",
                                 color = style.secondaryText,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             val families = ColorPaletteHelper.materialFamilies
@@ -311,7 +310,7 @@ internal fun ColorPalettePickerDialog(
                             Text(
                                 text = "${activeFamily.name} · 明暗色阶参考 (50 ~ 900)",
                                 color = style.secondaryText,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             PaletteSwatchRows(
@@ -325,7 +324,7 @@ internal fun ColorPalettePickerDialog(
                             Text(
                                 text = "拖动选择饱和度与明度",
                                 color = style.secondaryText,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             SvPickerPanel(
@@ -340,7 +339,7 @@ internal fun ColorPalettePickerDialog(
                             Text(
                                 text = "色相 (${hue.toInt()}°)",
                                 color = style.secondaryText,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium
                             )
                             HueSliderBar(
@@ -443,7 +442,7 @@ private fun SwatchCircle(
             Text(
                 text = "✓",
                 color = checkColor,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -459,7 +458,7 @@ private fun SvPickerPanel(
     onSvChanged: (Float, Float) -> Unit
 ) {
     val huePureColor = remember(hue) { Color(ColorPaletteHelper.hsvToArgb(hue, 1f, 1f)) }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.small
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -532,7 +531,7 @@ private fun HueSliderBar(
             Color(0xFFFF0000)
         )
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     Box(
         modifier = Modifier
             .fillMaxWidth()

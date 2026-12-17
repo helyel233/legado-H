@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
@@ -188,7 +189,7 @@ private fun AiProviderManageScreen(
                 Text(
                     text = stringResource(R.string.ai_provider_manage_summary),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     lineHeight = 18.sp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -255,7 +256,7 @@ private fun AiProviderCard(
                     Text(
                         text = provider.name,
                         color = palette.settings.primaryText,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -269,7 +270,7 @@ private fun AiProviderCard(
                 Text(
                     text = provider.baseUrl.ifBlank { "OpenAI compatible" },
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis
                 )
@@ -277,7 +278,7 @@ private fun AiProviderCard(
                 Text(
                     text = stringResource(R.string.ai_manage_models_summary, modelCount),
                     color = palette.settings.secondaryText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -285,7 +286,7 @@ private fun AiProviderCard(
                 Text(
                     text = stringResource(if (current) R.string.ai_current_provider else R.string.ai_provider),
                     color = if (current) palette.settings.accent else palette.settings.secondaryText,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -313,7 +314,7 @@ private fun AiProviderCurrentBadge(palette: AppManagementPalette) {
         Text(
             text = stringResource(R.string.ai_current_provider),
             color = palette.settings.accent,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -332,14 +333,14 @@ private fun AiProviderEmptyCard() {
         Text(
             text = stringResource(R.string.ai_current_provider_summary_empty),
             color = palette.settings.primaryText,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.ai_add_provider_summary),
             color = palette.settings.secondaryText,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelMedium,
             lineHeight = 18.sp
         )
     }

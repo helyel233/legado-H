@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,7 +153,7 @@ class TextDialog() : ComposeDialogFragment() {
                             Text(
                                 text = "${countdownSeconds}s",
                                 color = style.accent,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(end = 8.dp)
                             )
@@ -242,7 +243,7 @@ private fun TextDialogContent(
                     Text(
                         text = displayText,
                         color = style.secondaryText,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 20.sp,
                         fontFamily = style.bodyFontFamily
                     )
