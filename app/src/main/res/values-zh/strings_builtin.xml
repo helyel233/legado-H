@@ -37,6 +37,15 @@
     <string name="appearance_welcome_default_summary">默认欢迎页 · %1$dms</string>
     <string name="reading_decor_center_title">阅读装饰中心</string>
     <string name="reading_decor_center_summary">统一管理气泡包、高级标题、页眉页脚、EPUB 加载与分享笔记模板</string>
+    <string name="reading_decor_overview_title">视觉素材与模板</string>
+    <string name="reading_decor_section_layout">正文与版式</string>
+    <string name="reading_decor_section_templates">加载与分享</string>
+    <string name="reading_decor_bubble_desc">对话气泡与正文段落装饰</string>
+    <string name="reading_decor_advanced_title_desc">章节标题样式与装饰线</string>
+    <string name="reading_decor_header_tip_desc">阅读页顶部信息栏样式</string>
+    <string name="reading_decor_footer_tip_desc">阅读页底部进度与状态栏</string>
+    <string name="reading_decor_epub_loading_desc">EPUB 书籍打开与解析样式</string>
+    <string name="reading_decor_share_note_desc">划线与笔记分享卡片排版</string>
     <string name="reading_decor_header_tip">页眉模板包</string>
     <string name="reading_decor_footer_tip">页脚模板包</string>
     <string name="reading_decor_advanced_title">高级标题包</string>

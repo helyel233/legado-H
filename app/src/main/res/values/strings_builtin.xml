@@ -38,6 +38,15 @@
     <string name="appearance_welcome_default_summary">Default splash · %1$dms</string>
     <string name="reading_decor_center_title">Reading Decor Center</string>
     <string name="reading_decor_center_summary">Bubble packs, advanced titles, header/footer templates, EPUB loading, and note sharing</string>
+    <string name="reading_decor_overview_title">Visual Packs &amp; Templates</string>
+    <string name="reading_decor_section_layout">Text &amp; Page Layout</string>
+    <string name="reading_decor_section_templates">Loading &amp; Sharing</string>
+    <string name="reading_decor_bubble_desc">Dialogue bubbles and paragraph accents</string>
+    <string name="reading_decor_advanced_title_desc">Chapter heading styles and divider lines</string>
+    <string name="reading_decor_header_tip_desc">Top reading bar layout and styling</string>
+    <string name="reading_decor_footer_tip_desc">Bottom progress and status bar styling</string>
+    <string name="reading_decor_epub_loading_desc">EPUB opening and parsing screen style</string>
+    <string name="reading_decor_share_note_desc">Highlight and note share card layout</string>
     <string name="reading_decor_header_tip">Header Template Pack</string>
     <string name="reading_decor_footer_tip">Footer Template Pack</string>
     <string name="reading_decor_advanced_title">Advanced Title Pack</string>

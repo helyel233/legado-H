@@ -2,11 +2,14 @@ package io.legado.app.ui.config
 
 import android.os.Bundle
 import android.view.View
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,12 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
@@ -44,9 +53,9 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.help.config.AdvancedTipPackageManager
 import io.legado.app.help.config.AdvancedTipSlot
 import io.legado.app.help.config.AdvancedTitlePackageManager
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.help.config.EpubLoadingTemplateStore
-import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ShareNoteTemplateManager
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
@@ -166,6 +175,14 @@ private data class ReadingDecorSummaries(
     val shareNote: String = ""
 )
 
+private data class DecorEntrySpec(
+    @DrawableRes val iconRes: Int,
+    val title: String,
+    val subtitle: String,
+    val activeName: String,
+    val onClick: () -> Unit
+)
+
 @Composable
 private fun ReadingDecorCenterScreen(
     summaries: ReadingDecorSummaries,
@@ -178,13 +195,62 @@ private fun ReadingDecorCenterScreen(
     onOpenEpubLoading: () -> Unit,
     onOpenShareNote: () -> Unit
 ) {
-    val wallpaperVisible = rememberHasUsableBgImage() && !AppConfig.isEInkMode
+    val isEInk = AppConfig.isEInkMode
+    val wallpaperVisible = rememberHasUsableBgImage() && !isEInk
     val glassSignature = rememberGlassConfigSignature()
     val effectiveGlassSignature = glassSignature.takeIf { wallpaperVisible }
+    val density = LocalDensity.current
     val panelRadiusDp = palette.settings.panelRadiusPx.takeIf { it > 0f }?.let {
-        with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() }
+        with(density) { it.toDp() }
     } ?: (LocalLegadoTokens.current?.corners?.panelRadiusDp ?: 14f).dp
     val panelShape = RoundedCornerShape(panelRadiusDp)
+
+    val layoutEntries = listOf(
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_bubble_chart,
+            title = stringResource(R.string.bubble_manage),
+            subtitle = stringResource(R.string.reading_decor_bubble_desc),
+            activeName = summaries.bubble,
+            onClick = onOpenBubble
+        ),
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_chapter_list,
+            title = stringResource(R.string.reading_decor_advanced_title),
+            subtitle = stringResource(R.string.reading_decor_advanced_title_desc),
+            activeName = summaries.advancedTitle,
+            onClick = onOpenAdvancedTitle
+        ),
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_view_quilt,
+            title = stringResource(R.string.reading_decor_header_tip),
+            subtitle = stringResource(R.string.reading_decor_header_tip_desc),
+            activeName = summaries.headerTip,
+            onClick = onOpenHeaderTip
+        ),
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_view_column,
+            title = stringResource(R.string.reading_decor_footer_tip),
+            subtitle = stringResource(R.string.reading_decor_footer_tip_desc),
+            activeName = summaries.footerTip,
+            onClick = onOpenFooterTip
+        )
+    )
+    val templateEntries = listOf(
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_book_has,
+            title = stringResource(R.string.epub_loading_templates),
+            subtitle = stringResource(R.string.reading_decor_epub_loading_desc),
+            activeName = summaries.epubLoading,
+            onClick = onOpenEpubLoading
+        ),
+        DecorEntrySpec(
+            iconRes = R.drawable.ic_share,
+            title = stringResource(R.string.share_note_template_manage),
+            subtitle = stringResource(R.string.reading_decor_share_note_desc),
+            activeName = summaries.shareNote,
+            onClick = onOpenShareNote
+        )
+    )
 
     Column(
         modifier = Modifier
@@ -203,87 +269,117 @@ private fun ReadingDecorCenterScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .navigationBarsPadding(),
-            contentPadding = PaddingValues(horizontal = AppLayoutTokens.PageHorizontal, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(
+                start = AppLayoutTokens.PageHorizontal,
+                top = 12.dp,
+                end = AppLayoutTokens.PageHorizontal,
+                bottom = 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppLayoutTokens.SectionGap)
         ) {
-            item("summary_hint") {
-                AppSettingSectionTitle(
-                    title = stringResource(R.string.reading_decor_center_summary),
-                    palette = palette.settings,
-                    inCard = false
-                )
-            }
-            item("decor_items") {
-                val cardContent: @Composable () -> Unit = {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        DecorItemRow(
-                            title = stringResource(R.string.bubble_manage),
-                            summary = summaries.bubble.ifBlank { stringResource(R.string.bubble_manage_summary) },
+            item("hero_overview") {
+                DecorPanelCard(
+                    palette = palette,
+                    panelShape = panelShape,
+                    effectiveGlassSignature = effectiveGlassSignature
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = AppLayoutTokens.RowPaddingHorizontal,
+                                vertical = 14.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        DecorIconBadge(
+                            iconRes = R.drawable.ic_cfg_theme,
                             palette = palette,
-                            isFirst = true,
-                            onClick = onOpenBubble
+                            isEInk = isEInk,
+                            badgeSize = 40.dp,
+                            iconSize = 22.dp
                         )
-                        DecorItemRow(
-                            title = stringResource(R.string.reading_decor_advanced_title),
-                            summary = summaries.advancedTitle.ifBlank { "-" },
-                            palette = palette,
-                            onClick = onOpenAdvancedTitle
-                        )
-                        DecorItemRow(
-                            title = stringResource(R.string.reading_decor_header_tip),
-                            summary = summaries.headerTip.ifBlank { "-" },
-                            palette = palette,
-                            onClick = onOpenHeaderTip
-                        )
-                        DecorItemRow(
-                            title = stringResource(R.string.reading_decor_footer_tip),
-                            summary = summaries.footerTip.ifBlank { "-" },
-                            palette = palette,
-                            onClick = onOpenFooterTip
-                        )
-                        DecorItemRow(
-                            title = stringResource(R.string.epub_loading_templates),
-                            summary = summaries.epubLoading.ifBlank { "-" },
-                            palette = palette,
-                            onClick = onOpenEpubLoading
-                        )
-                        DecorItemRow(
-                            title = stringResource(R.string.share_note_template_manage),
-                            summary = summaries.shareNote.ifBlank { stringResource(R.string.share_note_template_manage_summary) },
-                            palette = palette,
-                            isLast = true,
-                            showDivider = false,
-                            onClick = onOpenShareNote
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reading_decor_overview_title),
+                                color = palette.settings.primaryText,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = palette.settings.titleFontFamily,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(R.string.reading_decor_center_summary),
+                                color = palette.settings.secondaryText,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                fontFamily = palette.settings.bodyFontFamily,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                if (effectiveGlassSignature != null) {
-                    GlassPanel(
-                        domain = GlassSamplingDomain.WALLPAPER,
-                        cornerRadiusPx = palette.settings.panelRadiusPx,
-                        configSignature = effectiveGlassSignature,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(panelShape)
-                    ) {
-                        cardContent()
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // 与玻璃分支保持一致地裁剪：appSettingPanelBackground 只画圆角路径、
-                            // 不限制子项绘制，行按压底色是直角矩形，不裁剪会把首/末行的圆角盖成方角。
-                            .clip(panelShape)
-                            .appSettingPanelBackground(
-                                normalColor = palette.settings.row,
-                                borderColor = palette.settings.border,
-                                panelImage = null,
-                                radiusPx = palette.settings.panelRadiusPx
-                            )
-                    ) {
-                        cardContent()
-                    }
+            }
+            item("section_layout") {
+                DecorSectionGroup(
+                    sectionTitle = stringResource(R.string.reading_decor_section_layout),
+                    entries = layoutEntries,
+                    palette = palette,
+                    isEInk = isEInk,
+                    panelShape = panelShape,
+                    effectiveGlassSignature = effectiveGlassSignature
+                )
+            }
+            item("section_templates") {
+                DecorSectionGroup(
+                    sectionTitle = stringResource(R.string.reading_decor_section_templates),
+                    entries = templateEntries,
+                    palette = palette,
+                    isEInk = isEInk,
+                    panelShape = panelShape,
+                    effectiveGlassSignature = effectiveGlassSignature
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DecorSectionGroup(
+    sectionTitle: String,
+    entries: List<DecorEntrySpec>,
+    palette: AppManagementPalette,
+    isEInk: Boolean,
+    panelShape: RoundedCornerShape,
+    effectiveGlassSignature: String?
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AppSettingSectionTitle(
+            title = sectionTitle,
+            palette = palette.settings,
+            inCard = false
+        )
+        DecorPanelCard(
+            palette = palette,
+            panelShape = panelShape,
+            effectiveGlassSignature = effectiveGlassSignature
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                entries.forEachIndexed { index, entry ->
+                    DecorItemRow(
+                        entry = entry,
+                        palette = palette,
+                        isEInk = isEInk,
+                        isFirst = index == 0,
+                        isLast = index == entries.lastIndex,
+                        showDivider = index < entries.lastIndex
+                    )
                 }
             }
         }
@@ -291,17 +387,105 @@ private fun ReadingDecorCenterScreen(
 }
 
 @Composable
-private fun DecorItemRow(
-    title: String,
-    summary: String,
+private fun DecorPanelCard(
     palette: AppManagementPalette,
+    panelShape: RoundedCornerShape,
+    effectiveGlassSignature: String?,
+    content: @Composable () -> Unit
+) {
+    val solidModifier = Modifier
+        .fillMaxWidth()
+        // 与玻璃分支保持一致地裁剪：appSettingPanelBackground 只画圆角路径、
+        // 不限制子项绘制，行按压底色是直角矩形，不裁剪会把首/末行的圆角盖成方角。
+        .clip(panelShape)
+        .appSettingPanelBackground(
+            normalColor = palette.settings.row,
+            borderColor = palette.settings.border,
+            panelImage = null,
+            radiusPx = palette.settings.panelRadiusPx
+        )
+    if (effectiveGlassSignature != null) {
+        GlassPanel(
+            domain = GlassSamplingDomain.WALLPAPER,
+            cornerRadiusPx = palette.settings.panelRadiusPx,
+            configSignature = effectiveGlassSignature,
+            requireWallpaperHost = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(panelShape),
+            fallback = solidModifier
+        ) {
+            content()
+        }
+    } else {
+        Column(modifier = solidModifier) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DecorIconBadge(
+    @DrawableRes iconRes: Int,
+    palette: AppManagementPalette,
+    isEInk: Boolean,
+    badgeSize: Dp = 36.dp,
+    iconSize: Dp = 19.dp
+) {
+    val badgeShape = RoundedCornerShape(10.dp)
+    val bgColor = if (isEInk) {
+        Color(palette.settings.slot)
+    } else {
+        palette.settings.accent.copy(alpha = 0.13f)
+    }
+    val iconTint = if (isEInk) palette.settings.primaryText else palette.settings.accent
+    Box(
+        modifier = Modifier
+            .size(badgeSize)
+            .clip(badgeShape)
+            .background(bgColor)
+            .then(
+                if (isEInk) {
+                    Modifier.border(0.75.dp, palette.settings.divider, badgeShape)
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+private fun DecorItemRow(
+    entry: DecorEntrySpec,
+    palette: AppManagementPalette,
+    isEInk: Boolean,
     isFirst: Boolean = false,
     isLast: Boolean = false,
-    showDivider: Boolean = true,
-    onClick: () -> Unit
+    showDivider: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val hasActiveName = entry.activeName.isNotBlank()
+    val pillShape = RoundedCornerShape(6.dp)
+    val pillBg = when {
+        isEInk -> Color(palette.settings.slot)
+        hasActiveName -> palette.settings.accent.copy(alpha = 0.12f)
+        else -> Color(palette.settings.slot)
+    }
+    val pillTextColor = when {
+        isEInk -> palette.settings.primaryText
+        hasActiveName -> palette.settings.accent
+        else -> palette.settings.secondaryText
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -318,7 +502,7 @@ private fun DecorItemRow(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = entry.onClick
             )
             .padding(
                 horizontal = AppLayoutTokens.RowPaddingHorizontal,
@@ -326,28 +510,60 @@ private fun DecorItemRow(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        DecorIconBadge(
+            iconRes = entry.iconRes,
+            palette = palette,
+            isEInk = isEInk
+        )
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = entry.title,
                 color = palette.settings.primaryText,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
+                fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(AppLayoutTokens.TextMetaSpacing))
             Text(
-                text = summary,
+                text = entry.subtitle,
                 color = palette.settings.secondaryText,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
+                fontFamily = palette.settings.bodyFontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = entry.activeName.ifBlank { stringResource(R.string.text_default) },
+            color = pillTextColor,
+            fontSize = 11.sp,
+            fontWeight = if (hasActiveName) FontWeight.Medium else FontWeight.Normal,
+            fontFamily = palette.settings.bodyFontFamily,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 104.dp)
+                .clip(pillShape)
+                .background(pillBg)
+                .then(
+                    if (isEInk) {
+                        Modifier.border(0.75.dp, palette.settings.divider, pillShape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
         Icon(
             painter = painterResource(R.drawable.ic_arrow_right),
             contentDescription = null,
-            tint = palette.settings.secondaryText
+            tint = palette.settings.secondaryText.copy(alpha = 0.72f),
+            modifier = Modifier.size(18.dp)
         )
     }
 }
