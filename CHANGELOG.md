@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.10.16 版（2026-12-17）
+
+统一视觉规范并全仓收口视觉 Token；设置层级精简，下级页面合并、旧入口保留兼容重定向。**仅优化 → patch + 1。**
+
+### 优化
+
+- **统一视觉规范**：新增 `docs/visual-design-system.md`；`AppTypography` 9 档字号（`lineHeight ≥ 1.25×`）并入 `LegadoComposeTheme`；新增 `AppLayoutTokens.currentDetailHorizontal()` 支持密度缩放；新增 `tools/check_visual_tokens.py`（`HARDCODED_COLOR` / `HARDCODED_RADIUS` / `HARDCODED_FONT_SIZE`）接入 CI，`--strict` 扫描 754 文件 0 待核查项（25 条显式豁免），`visual_token_baseline.json` 清零 `{}`
+- **全仓 Token 清零**：225 个文件硬编码颜色 / 圆角 / 字号收口到 `ResolvedThemeTokens` / `MaterialTheme.typography` / `UiCorner`；`ui/widget/compose/` 共享底座纳入门禁；`AiComposeTheme` 抽离 `resolveAiComposeColors(tokens)` + `rememberAiComposeStyle()` 并接入 E-Ink / 日夜
+- **设置层级精简**：发现与订阅并入 `UiLayoutConfigFragment`（按模式联动显隐），书架 / 评论缓存并入 `ReadingConfigFragment`，存储 / 清理并入 `AdvancedConfigFragment`；删除 5 个旧 Fragment 与 `menu/theme_config.xml`，`ConfigActivity` 保留 5 个旧 `ConfigTag` 兼容重定向
+- **搜索与门禁**：`SettingsSearchIndex` PageSource 16→11；`check_settings_mapping.py` 自动识别兼容重定向 Tag；新增 `AppTypographyAndLayoutTokensTest` / `AiComposeThemeTokensTest` 单测
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 9 项静态门禁全绿（`check_visual_tokens --strict` 0 违规，`check_ui_layout_tokens --baseline` 新增 0，`check_file_size` 1711 文件 / 59 基线 / 0 违规）
+- `:app:testAppDebugUnitTest` → **434 个测试类、2814 例、0 失败、0 错误、0 跳过**
+
 ## 3.10.15 版（2026-12-17）
 
 界面细节打磨：阅读装饰中心改版、发现与订阅设置入口归位、发现页 RSS 源两列改横排紧凑卡片。**仅优化 → patch + 1。**
