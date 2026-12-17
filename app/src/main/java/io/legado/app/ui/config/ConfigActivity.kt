@@ -212,7 +212,7 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             ConfigTag.AI_CONFIG -> listOf(R.string.config_category_ai_automation)
             ConfigTag.BACKUP_CONFIG -> listOf(R.string.config_category_network_sync)
             ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
-                listOf(R.string.config_category_content)
+                listOf(R.string.config_category_appearance, R.string.ui_layout_config_title)
 
             else -> return null
         }

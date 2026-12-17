@@ -169,6 +169,18 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                     title = str(R.string.ui_layout_section_structure),
                     items = listOf(
                         SettingActionSpec(
+                            key = KEY_DISCOVERY_SUBSCRIPTION,
+                            navigates = true,
+                            title = str(R.string.discovery_subscription_settings_title),
+                            summary = str(R.string.discovery_subscription_settings_summary),
+                            searchKeys = listOf("发现与订阅", "发现页模式", "订阅页模式", "discovery", "subscription"),
+                            onClick = {
+                                startActivity<ConfigActivity> {
+                                    putExtra("configTag", ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG)
+                                }
+                            }
+                        ),
+                        SettingActionSpec(
                             key = KEY_DISCOVERY_SUITE,
                             navigates = true,
                             title = str(R.string.ui_layout_discovery_suite),
@@ -331,6 +343,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
         private const val DEFAULT_LAUNCHER_ICON = "ic_launcher"
         private const val KEY_HOMEPAGE_VISIBLE = "ui_layout_homepage_visible"
         private const val KEY_STATS_VISIBLE = "ui_layout_stats_visible"
+        private const val KEY_DISCOVERY_SUBSCRIPTION = "ui_layout_discovery_subscription"
         private const val KEY_DISCOVERY_SUITE = "ui_layout_discovery_suite"
         private const val KEY_BOOK_INFO_MANAGE = "ui_layout_book_info_manage"
     }

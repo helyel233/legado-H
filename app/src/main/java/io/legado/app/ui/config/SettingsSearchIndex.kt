@@ -94,7 +94,7 @@ object SettingsSearchIndex {
         PageSource(ConfigTag.STORAGE_CONFIG, ConfigTag.STORAGE_CONFIG) { StorageConfigFragment() },
         PageSource(ConfigTag.ADVANCED_CONFIG, ConfigTag.ADVANCED_CONFIG) { AdvancedConfigFragment() },
         PageSource(ConfigTag.COMMENT_CONFIG, ConfigTag.COMMENT_CONFIG) { CommentConfigFragment() },
-        PageSource(ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG, ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG) {
+        PageSource(ConfigTag.UI_LAYOUT_CONFIG, ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG) {
             DiscoverySubscriptionConfigFragment()
         }
     )

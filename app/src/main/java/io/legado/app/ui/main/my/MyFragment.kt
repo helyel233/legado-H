@@ -320,7 +320,6 @@ class MyFragment : BaseFragment(0),
             ConfigTag.STORAGE_CONFIG,
             ConfigTag.ADVANCED_CONFIG,
             ConfigTag.COVER_CONFIG,
-            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG,
             ConfigTag.COMMENT_CONFIG,
             ConfigTag.BOOKSHELF_CONFIG,
             ConfigTag.AUDIO_CONFIG,
@@ -391,14 +390,6 @@ class MyFragment : BaseFragment(0),
                     actionRow(
                         "rssSourceManage", R.string.rss_source_manage,
                         R.string.rss_source_manage_summary, R.drawable.ic_bottom_rss_feed_e
-                    ),
-                    // 发现/订阅页的形态（入口显隐、页面模式、合并发现）改的是「内容怎么呈现」，
-                    // 与书源/订阅源同属内容域；三处页面布局已归拢到「外观与界面 › 界面布局与系统栏」。
-                    actionRow(
-                        ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG,
-                        R.string.discovery_subscription_settings_title,
-                        R.string.discovery_subscription_settings_summary,
-                        R.drawable.ic_bottom_explore_e
                     ),
                     actionRow(
                         "replaceManage", R.string.replace_purify,
