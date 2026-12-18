@@ -17,7 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppFieldQuickJumpBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppRuleSwitchRow
@@ -37,7 +42,10 @@ import io.legado.app.ui.widget.compose.AppRuleTabRow
 import io.legado.app.ui.widget.compose.AppRuleTextField
 import io.legado.app.ui.widget.compose.ComposeKeyboardToolBar
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.QuickJumpFieldItem
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.resolveQuickJumpListIndex
+import kotlinx.coroutines.launch
 
 internal data class JumpFieldRequest(
     val nonce: Long,
@@ -97,9 +105,21 @@ internal fun BookSourceEditScreen(
         bookSourceFieldSpecs.filter { it.tab == state.selectedTab }
     }
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val focusRequesters = remember {
         bookSourceFieldSpecs.associate { it.id to FocusRequester() }
     }
+    var selectedJumpId by remember(state.selectedTab) { mutableStateOf<String?>(null) }
+    val quickJumpItems = visibleSpecs.map { spec ->
+        QuickJumpFieldItem(
+            id = spec.id,
+            label = spec.literalLabel ?: stringResource(spec.labelRes),
+            hasValue = state.fields[spec.id]?.text?.isNotBlank() == true
+        )
+    }
+    val activeJumpId = state.focusedFieldKey
+        ?.takeIf { key -> quickJumpItems.any { it.id == key } }
+        ?: selectedJumpId
 
     LaunchedEffect(state.selectedTab) {
         if (jumpRequest == null) {
@@ -111,6 +131,7 @@ internal fun BookSourceEditScreen(
         val tabSpecs = bookSourceFieldSpecs.filter { it.tab == request.tabIndex }
         val specIndex = tabSpecs.indexOfFirst { it.id == request.fieldId }
         if (specIndex >= 0) {
+            selectedJumpId = request.fieldId
             val listIndex = specIndex + if (request.tabIndex == BookSourceEditState.TAB_BASE) 1 else 0
             listState.scrollToItem(listIndex)
             withFrameNanos {}
@@ -150,6 +171,26 @@ internal fun BookSourceEditScreen(
             selectedIndex = state.selectedTab,
             onSelected = { onStateChange(state.selectTab(it)) },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+        AppFieldQuickJumpBar(
+            items = quickJumpItems,
+            activeId = activeJumpId,
+            onSelect = { fieldId ->
+                selectedJumpId = fieldId
+                val targetIndex = resolveQuickJumpListIndex(
+                    items = quickJumpItems,
+                    targetId = fieldId,
+                    headerItemCount = if (state.selectedTab == BookSourceEditState.TAB_BASE) 1 else 0
+                )
+                if (targetIndex >= 0) {
+                    coroutineScope.launch {
+                        listState.animateScrollToItem(targetIndex)
+                        withFrameNanos {}
+                        runCatching { focusRequesters[fieldId]?.requestFocus() }
+                    }
+                }
+            },
+            modifier = Modifier.padding(bottom = 4.dp)
         )
         LazyColumn(
             state = listState,

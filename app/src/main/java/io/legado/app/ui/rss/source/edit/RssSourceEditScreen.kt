@@ -12,11 +12,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppFieldQuickJumpBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppRuleSwitchRow
@@ -31,7 +41,10 @@ import io.legado.app.ui.widget.compose.AppRuleTabRow
 import io.legado.app.ui.widget.compose.AppRuleTextField
 import io.legado.app.ui.widget.compose.ComposeKeyboardToolBar
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.QuickJumpFieldItem
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.resolveQuickJumpListIndex
+import kotlinx.coroutines.launch
 
 /** 表单字段定义：Tab 归属 + 标签 + 是否为开关行，顺序与原 XML 版一致。 */
 private data class RssFieldSpec(
@@ -159,13 +172,57 @@ internal fun RssSourceEditScreen(
                 )
             )
         )
+        val listState = rememberLazyListState()
+        val coroutineScope = rememberCoroutineScope()
+        val focusRequesters = remember {
+            rssFieldSpecs.filterNot { it.checkBox }.associate { it.key to FocusRequester() }
+        }
+        var selectedJumpId by remember(state.selectedTab) { mutableStateOf<String?>(null) }
+        val quickJumpItems = visibleSpecs.map { spec ->
+            QuickJumpFieldItem(
+                id = spec.key,
+                label = spec.literalLabel ?: stringResource(spec.labelRes),
+                hasValue = if (spec.checkBox) {
+                    state.checkBoxValue(spec.key)
+                } else {
+                    state.fields[spec.key]?.text?.isNotBlank() == true
+                }
+            )
+        }
+        val activeJumpId = state.focusedFieldKey
+            ?.takeIf { key -> quickJumpItems.any { it.id == key } }
+            ?: selectedJumpId
+        LaunchedEffect(state.selectedTab) {
+            listState.scrollToItem(0)
+        }
         AppRuleTabRow(
             tabs = tabs,
             selectedIndex = state.selectedTab,
             onSelected = { onStateChange(state.selectTab(it)) },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
+        AppFieldQuickJumpBar(
+            items = quickJumpItems,
+            activeId = activeJumpId,
+            onSelect = { fieldId ->
+                selectedJumpId = fieldId
+                val targetIndex = resolveQuickJumpListIndex(
+                    items = quickJumpItems,
+                    targetId = fieldId,
+                    headerItemCount = if (state.selectedTab == TAB_BASE) 1 else 0
+                )
+                if (targetIndex >= 0) {
+                    coroutineScope.launch {
+                        listState.animateScrollToItem(targetIndex)
+                        withFrameNanos {}
+                        runCatching { focusRequesters[fieldId]?.requestFocus() }
+                    }
+                }
+            },
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -222,6 +279,7 @@ internal fun RssSourceEditScreen(
                         value = state.fields[spec.key] ?: androidx.compose.ui.text.input.TextFieldValue(""),
                         onValueChange = { onStateChange(state.updateField(spec.key, it)) },
                         label = label,
+                        focusRequester = focusRequesters[spec.key],
                         onFocused = { onStateChange(state.focus(spec.key)) },
                         onOpenEditor = { onFullEdit(spec.key) }
                     )
