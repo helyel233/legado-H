@@ -44,6 +44,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.QuickJumpFieldItem
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.resolveQuickJumpListIndex
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** 表单字段定义：Tab 归属 + 标签 + 是否为开关行，顺序与原 XML 版一致。 */
@@ -174,6 +175,7 @@ internal fun RssSourceEditScreen(
         )
         val listState = rememberLazyListState()
         val coroutineScope = rememberCoroutineScope()
+        var jumpJob by remember { mutableStateOf<Job?>(null) }
         val focusRequesters = remember {
             rssFieldSpecs.filterNot { it.checkBox }.associate { it.key to FocusRequester() }
         }
@@ -212,7 +214,8 @@ internal fun RssSourceEditScreen(
                     headerItemCount = if (state.selectedTab == TAB_BASE) 1 else 0
                 )
                 if (targetIndex >= 0) {
-                    coroutineScope.launch {
+                    jumpJob?.cancel()
+                    jumpJob = coroutineScope.launch {
                         listState.animateScrollToItem(targetIndex)
                         withFrameNanos {}
                         runCatching { focusRequesters[fieldId]?.requestFocus() }

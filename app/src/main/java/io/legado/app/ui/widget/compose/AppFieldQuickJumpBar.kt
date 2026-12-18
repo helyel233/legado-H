@@ -53,8 +53,9 @@ internal fun AppFieldQuickJumpBar(
 ) {
     if (!shouldShowFieldQuickJumpBar(items)) return
     val listState = rememberLazyListState()
-    LaunchedEffect(activeId, items) {
-        val targetIndex = activeId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+    val itemIds = items.map { it.id }
+    LaunchedEffect(activeId, itemIds) {
+        val targetIndex = activeId?.let { id -> itemIds.indexOf(id) } ?: -1
         if (targetIndex >= 0) {
             listState.animateScrollToItem(targetIndex)
         }
