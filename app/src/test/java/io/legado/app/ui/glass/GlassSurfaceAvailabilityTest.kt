@@ -75,6 +75,35 @@ class GlassSurfaceAvailabilityTest {
         )
     }
 
+    /** 透明无玻璃档：墨水屏必须判否（走实底），非墨水屏低内存允许保持半透明壳。 */
+    @Test
+    fun clearModeBlockedOnEInkAndAllowedOnLowRam() {
+        assertFalse(
+            glassSurfaceAvailable(
+                domain = GlassSamplingDomain.WALLPAPER,
+                mode = GlassMaterialPreset.CLEAR,
+                isEInk = true,
+                isLowRam = false
+            )
+        )
+        assertFalse(
+            glassSurfaceAvailable(
+                domain = GlassSamplingDomain.WALLPAPER,
+                mode = GlassMaterialPreset.CLEAR,
+                isEInk = true,
+                isLowRam = true
+            )
+        )
+        assertTrue(
+            glassSurfaceAvailable(
+                domain = GlassSamplingDomain.WALLPAPER,
+                mode = GlassMaterialPreset.CLEAR,
+                isEInk = false,
+                isLowRam = true
+            )
+        )
+    }
+
     /** 面板域 / 内容域：壁纸采样本身就是错的，任何设备、任何档位都不可用。 */
     @Test
     fun nonWallpaperDomainIsNeverAvailable() {

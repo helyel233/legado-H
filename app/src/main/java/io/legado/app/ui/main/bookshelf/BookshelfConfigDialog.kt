@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,7 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.legado.app.R
+import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppElevationTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -74,7 +76,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import splitties.init.appCtx
 
-private const val BOOKSHELF_PANEL_ANIMATION_MS = 160
+private const val BOOKSHELF_PANEL_ANIMATION_MS = AppMotionTokens.NormalMs
 private const val BOOKSHELF_PANEL_DISMISS_MS = BOOKSHELF_PANEL_ANIMATION_MS + 20L
 
 data class BookshelfConfigValues(
@@ -561,7 +563,7 @@ private fun BookshelfOptionGrid(
         val version = ++transitionVersion
         panelVisible = false
         scope.launch {
-            delay(BOOKSHELF_PANEL_DISMISS_MS)
+            if (!AppConfig.isEInkMode) delay(BOOKSHELF_PANEL_DISMISS_MS)
             if (transitionVersion == version) {
                 expandedKey = null
             }
@@ -691,7 +693,7 @@ private fun BookshelfChoicePopupPanel(
 ) {
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = BOOKSHELF_PANEL_ANIMATION_MS),
+        animationSpec = AppMotionTokens.currentTween(BOOKSHELF_PANEL_ANIMATION_MS),
         label = "bookshelfChoicePopup"
     )
     val columns = 2
@@ -708,7 +710,7 @@ private fun BookshelfChoicePopupPanel(
         color = style.surface,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp
+        shadowElevation = AppElevationTokens.Overlay
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -798,14 +800,14 @@ private fun BookshelfDisplaySummaryCard(
     val activeItems = items.filter { it.checked }
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = BOOKSHELF_PANEL_ANIMATION_MS),
+        animationSpec = AppMotionTokens.currentTween(BOOKSHELF_PANEL_ANIMATION_MS),
         label = "bookshelfDisplayArrow"
     )
     fun dismissPanel() {
         val version = ++transitionVersion
         panelVisible = false
         scope.launch {
-            delay(BOOKSHELF_PANEL_DISMISS_MS)
+            if (!AppConfig.isEInkMode) delay(BOOKSHELF_PANEL_DISMISS_MS)
             if (transitionVersion == version) {
                 expanded = false
             }
@@ -929,7 +931,7 @@ private fun BookshelfDisplayPopupPanel(
 ) {
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = BOOKSHELF_PANEL_ANIMATION_MS),
+        animationSpec = AppMotionTokens.currentTween(BOOKSHELF_PANEL_ANIMATION_MS),
         label = "bookshelfDisplayPopup"
     )
     Surface(
@@ -945,7 +947,7 @@ private fun BookshelfDisplayPopupPanel(
         color = style.surface,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp
+        shadowElevation = AppElevationTokens.Overlay
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(

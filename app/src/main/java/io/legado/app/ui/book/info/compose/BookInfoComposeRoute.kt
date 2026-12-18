@@ -79,9 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,7 +105,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppBottomSheetFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.BookCoverImage
@@ -142,7 +142,6 @@ import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.help.GlideImageGetter
 import io.legado.app.help.TextViewTagHandler
 import io.legado.app.utils.ColorUtils
-import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.setHtml
@@ -813,7 +812,7 @@ private fun BookInfoMetricBox(
     Box(
         modifier = modifier
             .heightIn(min = 72.dp)
-            .shadow(2.dp, shape, clip = false)
+            .shadow(AppElevationTokens.Subtle, shape, clip = false)
             .clip(shape)
             // 第四轮：Compose 详情页状态条玻璃面。alpha 让位 + 1dp 描边，非玻璃档逐值不变。
             .background(
@@ -935,27 +934,27 @@ private fun BookInfoMetricPreviewOverlay(
     val maxX = (rootWidthPx - popupWidthPx - paddingPx).coerceAtLeast(paddingPx)
     val x = (anchor.center.x - popupWidthPx / 2f).coerceIn(paddingPx, maxX)
     val animatedX by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 170, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewX"
     ) { shown -> if (shown) x else anchor.left }
     val animatedY by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 170, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewY"
     ) { shown -> if (shown) y else anchor.top }
     val animatedWidth by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 170, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewWidth"
     ) { shown -> if (shown) popupWidthPx else anchor.width }
     val animatedHeight by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 170, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewHeight"
     ) { shown -> if (shown) preferredHeightPx else anchor.height }
     val contentAlpha by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 120, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.FastMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewAlpha"
     ) { shown -> if (shown) 1f else 0f }
     val previewProgress by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 170, easing = FastOutSlowInEasing) },
+        transitionSpec = { AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = AppConfig.isEInkMode) },
         label = "metricPreviewProgress"
     ) { shown -> if (shown) 1f else 0f }
     Box(modifier = modifier) {
@@ -985,7 +984,7 @@ private fun BookInfoMetricPreviewCard(
     val shape = RoundedCornerShape(style.metrics.panelRadius)
     Box(
         modifier = modifier
-            .shadow(14.dp, shape, clip = false)
+            .shadow(AppElevationTokens.Overlay, shape, clip = false)
             .clip(shape)
             // 第四轮：Compose 详情页浮动卡玻璃面。alpha 让位 + 1dp 描边，非玻璃档逐值不变。
             .background(
@@ -2080,7 +2079,7 @@ private fun BookInfoActionButton(
     Box(
         modifier = modifier
             .heightIn(min = AppLayoutTokens.ControlHeightProminent)
-            .shadow(if (primary) 7.dp else 4.dp, RoundedCornerShape(style.metrics.actionRadius), clip = false)
+            .shadow(if (primary) AppElevationTokens.Floating else AppElevationTokens.Card, RoundedCornerShape(style.metrics.actionRadius), clip = false)
             .clip(RoundedCornerShape(style.metrics.actionRadius))
             .background(background)
             .clickable(onClick = onClick)

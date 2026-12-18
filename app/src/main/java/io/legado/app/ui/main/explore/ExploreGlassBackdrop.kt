@@ -378,10 +378,10 @@ object ExploreGlassBackdrop {
             return solidShellDrawable(context, cornerRadiusPx)
         }
         // 透明无玻璃：只把表面变成半透明主题色，透出背后但不模糊、不折射、无色散。
-        // 与 solid 同在设备降级判定之前——它同样不采样壁纸，墨水屏 / 低内存也应一致。
+        // 低内存设备无模糊开销可放行，但墨水屏强制回退实底（与 glassSurfaceAvailable 同源）。
         if (config.mode == EXPLORE_GLASS_MODE_CLEAR) {
             GlassPositionTracker.detach(host)
-            return clearShellDrawable(context, cornerRadiusPx)
+            return if (AppConfig.isEInkMode) null else clearShellDrawable(context, cornerRadiusPx)
         }
         // 墨水屏 / 低内存设备自动降级为关闭，牺牲少量视觉换取滚动流畅（架构 T03 验收项）
         if (AppConfig.isEInkMode || isLowRamDevice(context)) {

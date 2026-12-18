@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read
 
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.idsOfChecked
 import android.content.Intent
@@ -92,6 +93,7 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeMultiChoiceDialog
 import io.legado.app.ui.config.AiWorldBookManageActivity
 import io.legado.app.ui.glass.LiquidGlassSpec
+import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.applyLiquidGlassSpec
 import io.legado.app.ui.glass.contentLiquidGlassSpec
 import io.legado.app.ui.main.GlassMaterialPreset
@@ -172,6 +174,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     private var imeBottomInset = 0
     private var savedWindowState: FloatingWindowState? = null
     private var panelGlass by mutableStateOf<AiPanelGlass?>(null)
+    private var panelClearMode by mutableStateOf(false)
 
     private var messages by mutableStateOf<List<ReadAiMessage>>(emptyList())
     private var historySessions by mutableStateOf<List<ReadAiSession>>(emptyList())
@@ -188,10 +191,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         clipChildren = false
         clipToPadding = false
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        addView(
-            composeView,
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        )
+        addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         composeView.setContent {
             LegadoComposeTheme {
             ReadAiPanelContent(
@@ -203,6 +203,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                 modelLabel = modelLabel,
                 fullscreen = fullscreen,
                 panelGlass = panelGlass,
+                panelClear = panelClearMode,
                 timeFormat = timeFormat,
                 onTopDrag = ::handleDrag,
                 onToggleFullscreen = ::toggleFullscreen,
@@ -246,6 +247,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
      * 不再额外叠不透明底（叠了就看不见玻璃）。
      */
     private fun refreshGlass() {
+        panelClearMode = GlassSurface.dialogClearAllowed(context)
         val source = (parent as? ViewGroup)
             ?.findViewById<ViewGroup>(R.id.read_view)
             ?.takeIf { it.isShown && it.width > 0 && it.height > 0 }
@@ -300,6 +302,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         }
         updateRequestingState()
         panelGlass = null
+        panelClearMode = false
         visibility = GONE
     }
 
@@ -1331,6 +1334,7 @@ private fun ReadAiPanelContent(
     modelLabel: String,
     fullscreen: Boolean,
     panelGlass: AiPanelGlass?,
+    panelClear: Boolean,
     timeFormat: SimpleDateFormat,
     onTopDrag: (MotionEvent) -> Boolean,
     onToggleFullscreen: () -> Unit,
@@ -1353,15 +1357,11 @@ private fun ReadAiPanelContent(
     val style = rememberAiComposeStyle()
     var menuExpanded by remember { mutableStateOf(false) }
     val panelShape = RoundedCornerShape(if (fullscreen) 0.dp else 20.dp)
-    val panelModifier = if (fullscreen) {
-        Modifier.fillMaxSize()
-    } else {
-        Modifier.fillMaxWidth()
-    }
+    val panelModifier = if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     Surface(
         modifier = panelModifier.clip(panelShape),
         shape = panelShape,
-        color = if (panelGlass != null) Color.Transparent else style.colors.background,
+        color = if (panelGlass != null) Color.Transparent else if (!fullscreen && panelClear) style.colors.background.copy(alpha = GlassMaterialPreset.CLEAR_SURFACE_ALPHA) else style.colors.background,
         shadowElevation = 0.dp,
         border = if (fullscreen) null else BorderStroke(style.metrics.strokeWidth, style.colors.stroke)
     ) {
@@ -1572,7 +1572,7 @@ private fun ReadAiTopMenu(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.composerSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+            shadowElevation = AppElevationTokens.Floating,
             modifier = Modifier.widthIn(min = 132.dp)
         ) {
             Column(modifier = Modifier.padding(6.dp)) {
@@ -1950,7 +1950,7 @@ private fun ReadAiComposer(
         shape = RoundedCornerShape(style.metrics.cardRadius),
         color = style.colors.composerSurface,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp
+        shadowElevation = AppElevationTokens.Floating
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

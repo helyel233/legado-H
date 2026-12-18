@@ -121,7 +121,7 @@ internal fun buildContentGlassBackdrop(
     val rawTintBase = tintBaseColor ?: host?.contentGlassTintBaseColor() ?: context.dialogSurfaceColor
     val tint = ColorUtils.blendColors(rawTintBase, context.dialogSurfaceColor, CONTENT_TINT_THEME_WEIGHT)
     if (mode == GlassMaterialPreset.CLEAR) {
-        if (!includeClearShell) return null
+        if (!includeClearShell || !GlassSurface.dialogClearAllowed(context, modeOverride)) return null
         return ContentGlassBackdropResult(
             drawable = GlassMaterialPreset.createSolidShellDrawable(
                 fillColor = GlassMaterialPreset.clearSurfaceColor(tint),

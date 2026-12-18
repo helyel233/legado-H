@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -29,6 +30,10 @@ import io.legado.app.lib.theme.ThemeTokenCompiler
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.ui.glass.LiquidGlassSpec
+import io.legado.app.ui.glass.applyLiquidGlassSpec
+import io.legado.app.ui.glass.contentLiquidGlassSpec
+import io.legado.app.ui.main.explore.ExploreGlassBackdrop
 import io.legado.app.ui.widget.StableLiquidGlassView
 import io.legado.app.ui.widget.compose.ComposeThemeImageLayer
 import io.legado.app.ui.widget.compose.ComposeThemeImageState
@@ -241,6 +246,7 @@ internal class MainBottomBarController(
             }
             // 材质档位单一事实来源：优先消费 BOTTOM_BAR Scope 覆写，否则与发现页 / 顶栏 / 设置页共用全局档位。
             val bottomScope = currentBottomScopeTokens()
+            val isLowRam = ExploreGlassBackdrop.isLowRamDevice(context)
             val effectMode = MainBottomBarPolicy.resolveEffectMode(
                 isCustomOverride = bottomScope.isCustomOverride,
                 materialMode = bottomScope.materialMode,
@@ -273,7 +279,8 @@ internal class MainBottomBarController(
                         applyStandardBottomTopDivider(visible = true, color = borderColor)
                     }
                     GlassMaterialPreset.GLASS, GlassMaterialPreset.FROSTED -> {
-                        if (wallpaper != null) {
+                        // 低内存不启用液态玻璃，直接回落到实底壳（避免 API 33+ 无 fallbackBoost 时只剩极淡透明壳）。
+                        if (wallpaper != null || isLowRam) {
                             bottomNavigationGlassView.bind(null)
                             bottomNavigationGlassView.visibility = View.GONE
                             val fillColor = if (bottomScope.isCustomOverride) {
@@ -293,12 +300,19 @@ internal class MainBottomBarController(
                             )
                         } else {
                             val material = GlassMaterialPreset.current(effectMode)
+                            val spec = contentLiquidGlassSpec(
+                                params = material,
+                                density = resources.displayMetrics.density,
+                                sdkInt = Build.VERSION.SDK_INT,
+                                sourceAvailable = true,
+                                isLowRam = false,
+                                isEInk = host.isEInk
+                            )
                             val surfaceColor = if (AppColorUtils.isColorLight(context.bottomBackground)) {
                                 Color.WHITE
                             } else {
                                 Color.rgb(22, 24, 28)
                             }
-                            bottomNavigationGlassView.visibility = View.VISIBLE
                             bottomNavigationShellOverlay.background = createStandardLiquidGlassShellDrawable(
                                 material = material,
                                 topRadius = topRadius
@@ -310,6 +324,12 @@ internal class MainBottomBarController(
                                     material.shell.stroke.coerceAtMost(GlassMaterialPreset.MAX_STROKE_ALPHA)
                                 )
                             )
+                            if (spec == null) {
+                                bottomNavigationGlassView.bind(null)
+                                bottomNavigationGlassView.visibility = View.GONE
+                                return
+                            }
+                            bottomNavigationGlassView.visibility = View.VISIBLE
                             if (!liquidGlassReady || !contentContainer.isLaidOut || !bottomControls.isLaidOut) {
                                 contentContainer.doOnPreDraw {
                                     liquidGlassReady = true
@@ -320,11 +340,7 @@ internal class MainBottomBarController(
                             setupLiquidGlassView(
                                 liquidGlassView = bottomNavigationGlassView,
                                 cornerRadius = topRadius,
-                                refractionHeight = material.refractionHeightDp.dpToPx(),
-                                refractionOffset = material.refractionOffsetDp.dpToPx(),
-                                blurRadius = material.blurDp.dpToPx(),
-                                dispersion = material.dispersion,
-                                tintAlpha = material.tintAlpha,
+                                spec = spec,
                                 elasticEnabled = false,
                                 touchEffectEnabled = false,
                                 pixelSafePill = false,
@@ -358,7 +374,9 @@ internal class MainBottomBarController(
             applyStandardBottomTopDivider(visible = false)
             bottomNavigationWallpaper.isVisible = false
             val clearMode = effectMode == GlassMaterialPreset.CLEAR
-            if (effectMode == "solid" || clearMode) {
+            // 低内存不启用液态玻璃，直接走实底壳与可见实底指示器。
+            val lowRamSolidFallback = !clearMode && effectMode != "solid" && isLowRam
+            if (effectMode == "solid" || clearMode || lowRamSolidFallback) {
                 // 两者都不绑定 LiquidGlass：CLEAR 若继续走玻璃分支，StableLiquidGlassView
                 // 会把 0 折射/0 模糊钳回非零下限，且壳层 alpha=0 →「纯透明 + 折射、无主题色」。
                 bottomNavigationGlassView.bind(null)
@@ -417,16 +435,16 @@ internal class MainBottomBarController(
             bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
             searchButton.setBackgroundResource(R.drawable.bg_main_search_button)
             syncSearchButtonTint()
-            bottomNavigationGlassView.visibility = View.VISIBLE
-            bottomNavigationIndicatorGlassView.visibility = View.VISIBLE
-            searchButtonGlassView.visibility = View.VISIBLE
-            // 三档材质的唯一参数来源；发现页「跟随底栏材质」复用同一份预设。
+            // 三档材质的唯一参数来源；与顶栏 / 阅读菜单 / 发现页共用 contentLiquidGlassSpec。
             val material = GlassMaterialPreset.current(effectMode)
-            val blurRadius = material.blurDp.dpToPx()
-            val tintAlpha = material.tintAlpha
-            val dispersion = material.dispersion
-            val refractionHeight = material.refractionHeightDp.dpToPx()
-            val refractionOffset = material.refractionOffsetDp.dpToPx()
+            val spec = contentLiquidGlassSpec(
+                params = material,
+                density = resources.displayMetrics.density,
+                sdkInt = Build.VERSION.SDK_INT,
+                sourceAvailable = true,
+                isLowRam = false,
+                isEInk = host.isEInk
+            )
             bottomNavigationShellOverlay.background = createLiquidGlassShellDrawable(
                 material = material,
                 cornerRadius = bottomPillRadius,
@@ -448,6 +466,23 @@ internal class MainBottomBarController(
                 selected = true,
                 scope = bottomScope
             )
+            if (spec == null) {
+                bottomNavigationGlassView.bind(null)
+                bottomNavigationGlassView.visibility = View.GONE
+                bottomNavigationIndicatorGlassView.bind(null)
+                bottomNavigationIndicatorGlassView.visibility = View.GONE
+                searchButtonGlassView.bind(null)
+                searchButtonGlassView.visibility = View.GONE
+                updateBottomNavigationIndicator(
+                    selectedItemId = selectedItemId,
+                    pagePosition = pagePosition,
+                    animate = false
+                )
+                return
+            }
+            bottomNavigationGlassView.visibility = View.VISIBLE
+            bottomNavigationIndicatorGlassView.visibility = View.VISIBLE
+            searchButtonGlassView.visibility = View.VISIBLE
             if (!liquidGlassReady || !contentContainer.isLaidOut || !bottomControls.isLaidOut) {
                 contentContainer.doOnPreDraw {
                     liquidGlassReady = true
@@ -458,11 +493,7 @@ internal class MainBottomBarController(
             setupLiquidGlassView(
                 liquidGlassView = bottomNavigationGlassView,
                 cornerRadius = bottomPillRadius,
-                refractionHeight = refractionHeight,
-                refractionOffset = refractionOffset,
-                blurRadius = blurRadius,
-                dispersion = dispersion,
-                tintAlpha = tintAlpha,
+                spec = spec,
                 elasticEnabled = true,
                 touchEffectEnabled = true,
                 pixelSafePill = true
@@ -470,11 +501,7 @@ internal class MainBottomBarController(
             setupLiquidGlassView(
                 liquidGlassView = searchButtonGlassView,
                 cornerRadius = searchPillRadius,
-                refractionHeight = refractionHeight,
-                refractionOffset = refractionOffset,
-                blurRadius = blurRadius,
-                dispersion = (dispersion + 0.04f).coerceAtMost(1f),
-                tintAlpha = tintAlpha,
+                spec = spec.copy(dispersion = (spec.dispersion + 0.04f).coerceAtMost(1f)),
                 elasticEnabled = true,
                 touchEffectEnabled = true,
                 pixelSafePill = false
@@ -482,11 +509,13 @@ internal class MainBottomBarController(
             setupLiquidGlassView(
                 liquidGlassView = bottomNavigationIndicatorGlassView,
                 cornerRadius = indicatorPillRadius,
-                refractionHeight = (refractionHeight * 0.9f).coerceAtLeast(16f.dpToPx()),
-                refractionOffset = (refractionOffset * 0.72f).coerceAtLeast(46f.dpToPx()),
-                blurRadius = (blurRadius * 0.78f).coerceAtLeast(5f.dpToPx()),
-                dispersion = (dispersion + 0.08f).coerceAtMost(1f),
-                tintAlpha = (tintAlpha + 0.05f).coerceAtMost(0.28f),
+                spec = spec.copy(
+                    refractionHeightPx = (spec.refractionHeightPx * 0.9f).coerceAtLeast(16f.dpToPx()),
+                    refractionOffsetPx = (spec.refractionOffsetPx * 0.72f).coerceAtLeast(46f.dpToPx()),
+                    blurPx = (spec.blurPx * 0.78f).coerceAtLeast(5f.dpToPx()),
+                    dispersion = (spec.dispersion + 0.08f).coerceAtMost(1f),
+                    tintAlpha = (spec.tintAlpha + 0.05f).coerceAtMost(0.28f)
+                ),
                 elasticEnabled = true,
                 touchEffectEnabled = true,
                 pixelSafePill = false
@@ -787,11 +816,7 @@ internal class MainBottomBarController(
     private fun setupLiquidGlassView(
         liquidGlassView: StableLiquidGlassView,
         cornerRadius: Float,
-        refractionHeight: Float,
-        refractionOffset: Float,
-        blurRadius: Float,
-        dispersion: Float,
-        tintAlpha: Float,
+        spec: LiquidGlassSpec,
         elasticEnabled: Boolean,
         touchEffectEnabled: Boolean,
         pixelSafePill: Boolean = false,
@@ -800,11 +825,7 @@ internal class MainBottomBarController(
         liquidGlassView.bind(binding.contentContainer)
         liquidGlassView.setTopCornersOnly(topCornersOnly)
         liquidGlassView.setCornerRadius(cornerRadius)
-        liquidGlassView.setRefractionHeight(refractionHeight)
-        liquidGlassView.setRefractionOffset(refractionOffset)
-        liquidGlassView.setDispersion(dispersion)
-        liquidGlassView.setBlurRadius(blurRadius)
-        liquidGlassView.setTintAlpha(tintAlpha)
+        liquidGlassView.applyLiquidGlassSpec(spec)
         liquidGlassView.setTintColorRed(1f)
         liquidGlassView.setTintColorGreen(1f)
         liquidGlassView.setTintColorBlue(1f)

@@ -41,8 +41,9 @@ import io.legado.app.lib.theme.titleTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.glass.LIQUID_GLASS_MIN_SDK
 import io.legado.app.ui.glass.applyLiquidGlassSpec
-import io.legado.app.ui.glass.liquidGlassSpec
+import io.legado.app.ui.glass.contentLiquidGlassSpec
 import io.legado.app.ui.main.GlassMaterialPreset
+import io.legado.app.ui.main.explore.ExploreGlassBackdrop
 import io.legado.app.ui.main.explore.resolveExploreGlassMode
 import io.legado.app.ui.widget.compose.ComposeThemeImageLayer
 import io.legado.app.ui.widget.compose.ComposeThemeImageCrop
@@ -273,9 +274,11 @@ class MainTopBarView @JvmOverloads constructor(
         return isRegularStyle()
     }
 
-    /** 设备是否支持背景毛玻璃(液态玻璃着色器需 API 33+);宿主据此决定覆盖式 or 非覆盖兜底。 */
+    /** 设备是否支持背景毛玻璃(液态玻璃着色器需 API 33+ 且排除墨水屏与低内存);宿主据此决定覆盖式 or 非覆盖兜底。 */
     fun supportsBackdropBlur(): Boolean {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !AppConfig.isEInkMode &&
+            !ExploreGlassBackdrop.isLowRamDevice(context)
     }
 
     /**
@@ -299,32 +302,31 @@ class MainTopBarView @JvmOverloads constructor(
         val safeSource = source?.takeIf {
             topBarLiquidSourceAllowed(this, it) { node -> (node as? View)?.parent }
         }
-        val active = safeSource != null && supportsBackdropBlur()
-        backdropGlassActive = active
-        if (active) {
-            val spec = liquidGlassSpec(
-                GlassMaterialPreset.current(resolvedTopBarGlassMode()),
-                resources.displayMetrics.density
-            )
-            if (spec != null) {
-                val config = TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
-                val chrome = floatingChrome(config)
-                val radius = when {
-                    chrome.floating -> chrome.radiusPx
-                    isRegularStyle() -> TopBarConfig.cornerRadius(context, config)
-                    else -> 0f
-                }
-                backdropGlass.visibility = View.VISIBLE
-                backdropGlass.setCornerRadius(radius)
-                backdropGlass.applyLiquidGlassSpec(spec)
-                backdropGlass.bind(safeSource)
-            } else {
-                // solid 档：不激活玻璃层,顶栏实底由既有 overlayOpaqueBackground 分支兜住
-                backdropGlassActive = false
-                backdropGlass.visibility = View.GONE
-                backdropGlass.bind(null)
+        val spec = contentLiquidGlassSpec(
+            params = GlassMaterialPreset.current(resolvedTopBarGlassMode()),
+            density = resources.displayMetrics.density,
+            sdkInt = Build.VERSION.SDK_INT,
+            sourceAvailable = safeSource != null && supportsBackdropBlur(),
+            isLowRam = ExploreGlassBackdrop.isLowRamDevice(context),
+            isEInk = AppConfig.isEInkMode
+        )
+        if (spec != null && safeSource != null) {
+            backdropGlassActive = true
+            val config = TopBarConfig.currentConfig(context, AppConfig.isNightTheme)
+            val chrome = floatingChrome(config)
+            val radius = when {
+                chrome.floating -> chrome.radiusPx
+                isRegularStyle() -> TopBarConfig.cornerRadius(context, config)
+                else -> 0f
             }
+            backdropGlass.visibility = View.VISIBLE
+            backdropGlass.setCornerRadius(radius)
+            backdropGlass.applyLiquidGlassSpec(spec)
+            backdropGlass.bind(safeSource)
         } else {
+            // solid / clear / API<33 / 低内存 / 墨水屏 / 无合法源：不激活玻璃层，
+            // 顶栏实底由既有 overlayOpaqueBackground 分支兜住。
+            backdropGlassActive = false
             backdropGlass.visibility = View.GONE
             backdropGlass.bind(null)
         }

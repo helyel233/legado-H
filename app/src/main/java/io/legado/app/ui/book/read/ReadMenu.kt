@@ -16,7 +16,6 @@ import android.widget.FrameLayout
 import android.widget.SeekBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -95,6 +94,7 @@ import io.legado.app.model.ReadBook
 import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.glass.GlassPanelRect
+import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.applyLiquidGlassSpec
 import io.legado.app.ui.glass.contentLiquidGlassSpec
 import io.legado.app.ui.glass.glassPanelFillYielded
@@ -106,6 +106,7 @@ import io.legado.app.ui.main.explore.resolvedExploreGlassMode
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.StableLiquidGlassView
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.utils.activity
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.dpToPx
@@ -436,6 +437,7 @@ class ReadMenu @JvmOverloads constructor(
     private var replaceRulesSupported by mutableStateOf(false)
     private var customButtonMetadata by mutableStateOf(emptyMap<Long, ReadMenuCustomButton>())
     private var bottomMenuBounds by mutableStateOf<RectF?>(null)
+    private var clearMenuSurface by mutableStateOf(false)
     private var colorTick by mutableIntStateOf(0)
     // endregion
 
@@ -492,6 +494,7 @@ class ReadMenu @JvmOverloads constructor(
      * 时两处都保持原有实底菜单，不做任何布局改动。
      */
     private fun refreshMenuGlass() {
+        clearMenuSurface = GlassSurface.dialogClearAllowed(context)
         val source = liquidGlassSource
             ?.takeIf { !directReader && it.isShown && it.width > 0 && it.height > 0 }
         val spec = contentLiquidGlassSpec(
@@ -716,11 +719,11 @@ class ReadMenu @JvmOverloads constructor(
                 modifier = Modifier.align(Alignment.TopCenter),
                 enter = slideInVertically(
                     initialOffsetY = { -it },
-                    animationSpec = if (AppConfig.isEInkMode) snap() else tween(150)
+                    animationSpec = if (AppConfig.isEInkMode) snap() else AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs)
                 ),
                 exit = slideOutVertically(
                     targetOffsetY = { -it },
-                    animationSpec = if (AppConfig.isEInkMode) snap() else tween(150)
+                    animationSpec = if (AppConfig.isEInkMode) snap() else AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs)
                 )
             ) {
                 val statusBarHeight = WindowInsets.statusBars
@@ -734,11 +737,7 @@ class ReadMenu @JvmOverloads constructor(
                 // 顶栏玻璃与底部菜单同一纪律：只有玻璃层真正定位过才让出底色，
                 // 否则会露出一块透明空面板。
                 val topGlassYielded = glassPanelFillYielded(topGlassActive, topGlassGeometried)
-                val topStyle = if (topGlassYielded) {
-                    style.copy(surface = Color.Transparent)
-                } else {
-                    style
-                }
+                val topStyle = if (topGlassYielded) style.copy(surface = Color.Transparent) else if (clearMenuSurface) style.copy(surface = style.clearSurface) else style
                 val barStyle = if (chrome.floating && !topGlassYielded) {
                     topStyle.copy(surface = Color.Transparent)
                 } else {
@@ -894,11 +893,11 @@ class ReadMenu @JvmOverloads constructor(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(
                     initialOffsetY = { it },
-                    animationSpec = if (AppConfig.isEInkMode) snap() else tween(150)
+                    animationSpec = if (AppConfig.isEInkMode) snap() else AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs)
                 ),
                 exit = slideOutVertically(
                     targetOffsetY = { it },
-                    animationSpec = if (AppConfig.isEInkMode) snap() else tween(150)
+                    animationSpec = if (AppConfig.isEInkMode) snap() else AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs)
                 )
             ) {
                 ReadMenuBottomPanel(style = style)
@@ -941,7 +940,7 @@ class ReadMenu @JvmOverloads constructor(
             // 阅读页中心弹出的底部菜单栏：边框统一取主题包「边框线色」(style.stroke)。
             border = BorderStroke(1.dp, style.stroke),
             // 玻璃层只有真正定位过（拿到面板矩形）才让出底色：没定位就让出会得到一块透明空面板。
-            color = if (bottomGlassYielded) Color.Transparent else style.surface,
+            color = if (bottomGlassYielded) Color.Transparent else if (clearMenuSurface) style.clearSurface else style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
             // Surface 的阴影不随透明填充消失；玻璃接管背景时必须同步移除，否则外缘会留黑边。

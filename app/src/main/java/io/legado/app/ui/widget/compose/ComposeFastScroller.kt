@@ -72,7 +72,7 @@ private val ScrollbarHandleBorderWidth = 0.5.dp
 private val ScrollbarChevronSize = 16.dp
 private val ScrollbarChevronSpacing = 2.dp
 private val ScrollbarVerticalPadding = 8.dp
-private val ScrollbarHandleShadowElevation = 2.dp
+private val ScrollbarHandleShadowElevation = AppElevationTokens.Subtle
 
 private const val SCROLLBAR_HANDLE_BLEND_LIGHT = 0.06f
 private const val SCROLLBAR_HANDLE_BLEND_DARK = 0.12f
@@ -315,7 +315,7 @@ private fun ScrollbarHandle(
                     .height(ScrollbarHandleHeight)
                     .graphicsLayer { this.alpha = alpha }
                     .shadow(
-                        elevation = if (isEInk) 0.dp else ScrollbarHandleShadowElevation,
+                        elevation = AppElevationTokens.resolve(ScrollbarHandleShadowElevation, suppressed = isEInk),
                         shape = handleShape,
                         clip = false,
                         ambientColor = shadowColor,

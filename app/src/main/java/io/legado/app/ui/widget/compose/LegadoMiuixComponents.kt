@@ -4,7 +4,6 @@ import android.os.Build
 import android.view.View
 import android.widget.ImageView
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -108,7 +107,7 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.SwitchDefaults as MiuixSwitchDefaults
 
-private const val MIUIX_PANEL_ANIMATION_MS = 160
+private const val MIUIX_PANEL_ANIMATION_MS = AppMotionTokens.NormalMs
 private const val MIUIX_PANEL_DISMISS_MS = MIUIX_PANEL_ANIMATION_MS + 20L
 
 @Immutable
@@ -381,7 +380,7 @@ fun LegadoMiuixSwitch(
     enabled: Boolean = true
 ) {
     val switchModifier = modifier.shadow(
-        elevation = if (enabled) 3.dp else 1.dp,
+        elevation = if (enabled) AppElevationTokens.Subtle else 0.dp,
         shape = RoundedCornerShape(50),
         clip = false
     )
@@ -613,7 +612,7 @@ fun AppThemedStepperSlider(
             },
             contentColor = palette.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = if (enabled) 1.dp else 0.dp
+            shadowElevation = if (enabled) AppElevationTokens.Subtle else 0.dp
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -646,7 +645,7 @@ fun AppThemedStepperSlider(
                     color = if (enabled) palette.surface else palette.surface.copy(alpha = 0.62f),
                     contentColor = palette.primaryText,
                     tonalElevation = 0.dp,
-                    shadowElevation = if (enabled) 3.dp else 0.dp
+                    shadowElevation = if (enabled) AppElevationTokens.Subtle else 0.dp
                 ) {}
             }
         }
@@ -687,7 +686,7 @@ fun LegadoMiuixFloatingPanel(
     val resolvedCornerRadius = cornerRadius ?: palette.panelRadius ?: LocalContext.current.composePanelRadius()
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = MIUIX_PANEL_ANIMATION_MS),
+        animationSpec = AppMotionTokens.currentTween(MIUIX_PANEL_ANIMATION_MS),
         label = "legadoMiuixFloatingPanel"
     )
     Surface(
@@ -703,7 +702,7 @@ fun LegadoMiuixFloatingPanel(
         color = palette.surface,
         contentColor = palette.primaryText,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp
+        shadowElevation = AppElevationTokens.Overlay
     ) {
         CompositionLocalProvider(LocalMiuixContainerSurfaceColor provides palette.surface) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -937,7 +936,7 @@ fun <T> LegadoMiuixSelectField(
         val version = ++transitionVersion
         panelVisible = false
         scope.launch {
-            delay(MIUIX_PANEL_DISMISS_MS)
+            if (!AppConfig.isEInkMode) delay(MIUIX_PANEL_DISMISS_MS)
             if (transitionVersion == version) {
                 expanded = false
             }

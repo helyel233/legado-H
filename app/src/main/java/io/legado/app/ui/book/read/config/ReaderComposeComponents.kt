@@ -60,6 +60,7 @@ import io.legado.app.ui.glass.BackdropCropGravity
 import io.legado.app.ui.glass.ContentGlassBackdropResult
 import io.legado.app.ui.glass.buildContentGlassBackdrop
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
@@ -96,6 +97,7 @@ fun rememberReaderMenuDialogStyle(bgColor: Int): AppDialogStyle {
     val palette = ReaderSheetStyle.resolve(context, bgColor)
     return base.copy(
         surface = Color(palette.surface),
+        clearSurface = Color(GlassMaterialPreset.clearSurfaceColor(palette.surface)),
         fieldSurface = Color(palette.panel),
         primaryText = Color(palette.textColor),
         secondaryText = Color(palette.secondaryTextColor),

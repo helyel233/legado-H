@@ -52,7 +52,7 @@ fun LegadoComposeTheme(content: @Composable () -> Unit) {
     val targetColorScheme = remember(tokens.signature) { tokens.toMaterialColorScheme() }
     val animatedColorScheme = animateColorScheme(
         target = targetColorScheme,
-        durationMs = tokens.transitionDurationMs(180)
+        durationMs = tokens.transitionDurationMs(AppMotionTokens.NormalMs)
     )
     val shapes = remember(tokens.corners) { tokens.toMaterialShapes() }
     val themedTypography = remember(bodyFamily, titleFamily) {

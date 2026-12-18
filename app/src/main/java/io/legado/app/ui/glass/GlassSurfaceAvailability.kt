@@ -21,8 +21,7 @@ fun glassSurfaceAvailable(
     isLowRam: Boolean
 ): Boolean = glassSurfaceDrawableAllowed(domain) &&
     (
-        // solid（不透明实底）与 clear（半透明无玻璃）都不采样壁纸，
-        // 不受墨水屏 / 低内存降级影响，始终按「非玻璃表面」参与组合。
-        mode == GlassMaterialPreset.SOLID || mode == GlassMaterialPreset.CLEAR ||
-            !(isEInk || isLowRam)
+        // solid 不透明实底始终可用；clear 不采样壁纸（低内存可放行），但墨水屏必须回退实底。
+        mode == GlassMaterialPreset.SOLID ||
+            (!isEInk && (mode == GlassMaterialPreset.CLEAR || !isLowRam))
         )

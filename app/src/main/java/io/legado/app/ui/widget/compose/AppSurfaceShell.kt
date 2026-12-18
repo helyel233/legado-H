@@ -41,6 +41,7 @@ import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.buildContentGlassBackdrop
 import io.legado.app.ui.glass.findContentBackdropHost
+import io.legado.app.ui.glass.rememberGlassAvailability
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 
 enum class AppSurfaceDomain {
@@ -79,7 +80,7 @@ internal fun resolveAppSurfaceDecision(
     val shadow = when {
         tokens.env.isEInk -> 0.dp
         scope.isCustomOverride -> scope.shadowElevationDp.coerceAtLeast(0).dp
-        else -> 14.dp
+        else -> AppElevationTokens.Overlay
     }
     return AppSurfaceDecision(mode = mode, shadow = shadow)
 }
@@ -125,11 +126,21 @@ fun rememberAppSurfaceState(
     val style = rememberAppDialogStyle()
     val glassSignature = rememberGlassConfigSignature()
 
-    val wallpaperGlassAllowed = remember(context, glassSignature, dialogScope.materialMode, tokens.env.isEInk, allowWallpaperGlass) {
-        allowWallpaperGlass && !tokens.env.isEInk && GlassSurface.dialogGlassAllowed(context)
+    val dialogModeOverride = dialogScope.materialMode.takeIf { dialogScope.isCustomOverride }
+    val wallpaperGlassAllowed = rememberGlassAvailability(
+        allowWallpaperGlass,
+        dialogModeOverride,
+        tokens.env.isEInk
+    ) {
+        allowWallpaperGlass && !tokens.env.isEInk &&
+            GlassSurface.dialogGlassAllowed(context, dialogModeOverride)
     }
-    val clearAllowed = remember(context, glassSignature, dialogScope.materialMode, dialogScope.isCustomOverride, tokens.env.isEInk) {
-        !tokens.env.isEInk && GlassSurface.dialogClearAllowed(context)
+    val clearAllowed = rememberGlassAvailability(
+        dialogModeOverride,
+        dialogScope.isCustomOverride,
+        tokens.env.isEInk
+    ) {
+        !tokens.env.isEInk && GlassSurface.dialogClearAllowed(context, dialogModeOverride)
     }
     val backdropHost = remember(context) { context.findContentBackdropHost() }
 
@@ -254,6 +265,7 @@ fun AppSurfaceShell(
                     configSignature = "${state.glassSignature}|dlg=${dialogScope.materialMode}:${dialogScope.alphaPercent}:${dialogScope.panelRadiusDp}",
                     // 独立窗口按屏幕对齐采样；底抽屉如全屏宽度，屏幕对齐与窗口对齐一致。
                     screenAligned = true,
+                    modeOverride = dialogScope.materialMode.takeIf { dialogScope.isCustomOverride },
                     modifier = modifier.clip(frameShape)
                 ) {
                     ShellBodyContainer(

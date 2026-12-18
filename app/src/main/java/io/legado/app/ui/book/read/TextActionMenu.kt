@@ -63,6 +63,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.service.BaseReadAloudService
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.installViewTreeOwnersFrom
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
@@ -490,7 +491,7 @@ private fun TextActionMenuContent(
         modifier = Modifier
             .width(widthDp)
             .height(heightDp)
-            .shadow(12.dp, shape, clip = false)
+            .shadow(AppElevationTokens.Overlay, shape, clip = false)
             .clip(shape)
             .background(style.surface)
             .border(1.dp, style.stroke, shape)

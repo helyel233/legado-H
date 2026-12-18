@@ -35,6 +35,7 @@ import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.about.ReadRecordWidgetStore
 import io.legado.app.ui.about.loadReadRecordAvatar
+import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.applyLiquidGlassSpec
 import io.legado.app.ui.glass.contentLiquidGlassSpec
 import io.legado.app.ui.glass.sidebarGlassFillYielded
@@ -656,10 +657,21 @@ internal class MainSidebarController(
     fun createSideNavigationPanelDrawable(): GradientDrawable {
         val baseColor = context.bottomBackground
         val translucentSurface = sideNavigationTranslucentSurface
+        val hasCustomBackground = !NavigationBarIconConfig
+            .currentSidebarBackgroundPath(AppConfig.isNightTheme)
+            .isNullOrBlank()
+        val clearSurface = !translucentSurface && !hasCustomBackground &&
+            GlassSurface.dialogClearAllowed(context)
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 0f
-            setColor(if (translucentSurface) Color.TRANSPARENT else baseColor)
+            setColor(
+                when {
+                    translucentSurface -> Color.TRANSPARENT
+                    clearSurface -> GlassMaterialPreset.clearSurfaceColor(baseColor)
+                    else -> baseColor
+                }
+            )
             if (translucentSurface) {
                 setStroke(0, Color.TRANSPARENT)
             } else {

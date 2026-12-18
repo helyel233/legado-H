@@ -2,7 +2,6 @@ package io.legado.app.ui.config.compose
 
 import android.view.View
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -68,6 +67,7 @@ import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.AppSettingSectionTitle
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
@@ -413,7 +413,9 @@ private fun SettingRow(
     }
     val highlightAlpha by animateFloatAsState(
         targetValue = if (isHighlighted) 1f else 0f,
-        animationSpec = tween(durationMillis = if (isHighlighted) 120 else 700)
+        animationSpec = AppMotionTokens.currentTween(
+            tierMs = if (isHighlighted) AppMotionTokens.FastMs else AppMotionTokens.HighlightFadeMs
+        )
     )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -618,7 +620,9 @@ private fun SettingSliderRow(
     val sliderValue = item.value.coerceIn(item.valueRange)
     val highlightAlpha by animateFloatAsState(
         targetValue = if (isHighlighted) 1f else 0f,
-        animationSpec = tween(durationMillis = if (isHighlighted) 120 else 700)
+        animationSpec = AppMotionTokens.currentTween(
+            tierMs = if (isHighlighted) AppMotionTokens.FastMs else AppMotionTokens.HighlightFadeMs
+        )
     )
     Column(
         modifier = Modifier

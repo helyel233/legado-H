@@ -6,7 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -131,8 +131,8 @@ fun AiProcessTimelineCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(tween(90)) + expandVertically(tween(140)),
-                exit = shrinkVertically(tween(110)) + fadeOut(tween(70))
+                enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.FastMs)) + expandVertically(AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
+                exit = shrinkVertically(AppMotionTokens.currentTween(AppMotionTokens.FastMs)) + fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
             ) {
                 Column(modifier = Modifier.padding(top = 8.dp)) {
                 steps.forEachIndexed { index, step ->

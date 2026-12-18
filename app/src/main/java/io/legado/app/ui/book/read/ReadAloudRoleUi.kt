@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +57,8 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelShape
 import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppElevationTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -72,10 +72,10 @@ internal fun RoleAssignmentStatus(
 ) {
     AnimatedVisibility(
         visible = state.roleStatusVisible,
-        enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                expandVertically(tween(180, easing = FastOutSlowInEasing)),
-        exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) +
-                fadeOut(tween(140, easing = FastOutSlowInEasing))
+        enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                expandVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)),
+        exit = shrinkVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
     ) {
         Row(
             modifier = Modifier
@@ -120,10 +120,10 @@ internal fun RoleAssignmentProgressDialog(
     PlayerBackHandler(enabled = state.roleDetailVisible, onBack = onHide)
     AnimatedVisibility(
         visible = state.roleDetailVisible,
-        enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.96f),
-        exit = scaleOut(tween(150, easing = FastOutSlowInEasing), targetScale = 0.98f) +
-                fadeOut(tween(140, easing = FastOutSlowInEasing)),
+        enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                scaleIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs), initialScale = 0.96f),
+        exit = scaleOut(AppMotionTokens.currentTween(AppMotionTokens.NormalMs), targetScale = 0.98f) +
+                fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -142,7 +142,7 @@ internal fun RoleAssignmentProgressDialog(
                 shape = shape,
                 color = colors.panelStrong.copy(alpha = 0.96f),
                 border = BorderStroke(1.dp, colors.panelBorder),
-                shadowElevation = 14.dp
+                shadowElevation = AppElevationTokens.Overlay
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -610,7 +610,7 @@ internal fun RoleSegmentEditDialog(
             shape = LocalContext.current.composePanelShape(),
             color = colors.panelStrong.copy(alpha = 0.98f),
             border = BorderStroke(1.dp, colors.panelBorder),
-            shadowElevation = 16.dp
+            shadowElevation = AppElevationTokens.Overlay
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

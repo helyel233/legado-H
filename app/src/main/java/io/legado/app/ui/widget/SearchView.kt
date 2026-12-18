@@ -27,7 +27,6 @@ import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.glassSurfaceDrawableAllowed
 import io.legado.app.ui.glass.wallpaperGlassSignature
 import io.legado.app.ui.main.GlassMaterialPreset
-import io.legado.app.ui.main.explore.resolvedExploreGlassMode
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.printOnDebug
 
@@ -146,7 +145,7 @@ class SearchView @JvmOverloads constructor(
         // 壳是纯色静态 drawable，不挂位置跟踪，此前若挂过必须解绑（与判否同责）。
         if (
             glassSurfaceDrawableAllowed(glassDomain) &&
-            resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR
+            GlassSurface.dialogClearAllowed(context)
         ) {
             GlassSurface.releaseBackgroundTracking(this)
             return GlassMaterialPreset.createSolidShellDrawable(

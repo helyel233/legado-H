@@ -19,7 +19,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -107,6 +106,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.AppElevationTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.LegadoMiuixSlider
 import io.legado.app.ui.widget.compose.releaseComposeImage
@@ -193,33 +194,25 @@ internal fun ReadAloudPlayerContent(
     PlayerBackHandler(enabled = sceneFullscreenActive) {
         sceneFullscreen = false
     }
-    val sheetEnter = if (animatePanelChanges) {
-        fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                slideInVertically(tween(240, easing = FastOutSlowInEasing)) { height -> height / 6 } +
-                expandVertically(
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Top
-                )
-    } else {
-        fadeIn(tween(1)) + expandVertically(tween(1), expandFrom = Alignment.Top)
-    }
-    val sheetExit = if (animatePanelChanges) {
-        shrinkVertically(
-            animationSpec = tween(240, easing = FastOutSlowInEasing),
-            shrinkTowards = Alignment.Top
-        ) +
-                slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { height -> height / 8 } +
-                fadeOut(tween(170, easing = FastOutSlowInEasing))
-    } else {
-        shrinkVertically(tween(1), shrinkTowards = Alignment.Top) + fadeOut(tween(1))
-    }
+    val sheetEnter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs, disabled = !animatePanelChanges)) +
+            slideInVertically(AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animatePanelChanges)) { height -> height / 6 } +
+            expandVertically(
+                animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animatePanelChanges),
+                expandFrom = Alignment.Top
+            )
+    val sheetExit = shrinkVertically(
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animatePanelChanges),
+        shrinkTowards = Alignment.Top
+    ) +
+            slideOutVertically(AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animatePanelChanges)) { height -> height / 8 } +
+            fadeOut(AppMotionTokens.currentTween(AppMotionTokens.NormalMs, disabled = !animatePanelChanges))
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = state.panelPhase == ReadAloudPlayerPanel.PanelPhase.Expanded,
-            enter = slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it } +
-                    fadeIn(tween(260, easing = FastOutSlowInEasing)),
-            exit = slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { it } +
-                    fadeOut(tween(180, easing = FastOutSlowInEasing))
+            enter = slideInVertically(AppMotionTokens.currentTween(AppMotionTokens.EmphasisMs)) { it } +
+                    fadeIn(AppMotionTokens.currentTween(AppMotionTokens.PanelMs)),
+            exit = slideOutVertically(AppMotionTokens.currentTween(AppMotionTokens.EmphasisMs)) { it } +
+                    fadeOut(AppMotionTokens.currentTween(AppMotionTokens.NormalMs))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 CoverAtmosphereBackdrop(
@@ -248,10 +241,10 @@ internal fun ReadAloudPlayerContent(
             ) {
                 AnimatedVisibility(
                     visible = !sceneFullscreenActive,
-                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                            expandVertically(tween(180, easing = FastOutSlowInEasing)),
-                    exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) +
-                            fadeOut(tween(140, easing = FastOutSlowInEasing))
+                    enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                            expandVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)),
+                    exit = shrinkVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                            fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         MinimalHeader(
@@ -304,10 +297,10 @@ internal fun ReadAloudPlayerContent(
                 }
                 AnimatedVisibility(
                     visible = !sceneFullscreenActive,
-                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                            expandVertically(tween(180, easing = FastOutSlowInEasing)),
-                    exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) +
-                            fadeOut(tween(140, easing = FastOutSlowInEasing))
+                    enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                            expandVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)),
+                    exit = shrinkVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                            fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(modifier = Modifier.height(if (veryShort) 8.dp else 14.dp))
@@ -379,8 +372,8 @@ internal fun ReadAloudPlayerContent(
             }
             AnimatedVisibility(
                 visible = sceneFullscreenActive,
-                enter = fadeIn(tween(160, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(130, easing = FastOutSlowInEasing))
+                enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)),
+                exit = fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
             ) {
                 SceneFullscreenTopBar(
                     title = state.chapterTitle,
@@ -636,12 +629,12 @@ internal fun ReadAloudCapsule(
         }
         val animatedX by animateFloatAsState(
             targetValue = clampedBaseX,
-            animationSpec = tween(if (dragging) 1 else 260, easing = FastOutSlowInEasing),
+            animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = dragging),
             label = "readAloudCapsuleX"
         )
         val animatedY by animateFloatAsState(
             targetValue = displayOffsetY,
-            animationSpec = tween(if (dragging) 1 else 260, easing = FastOutSlowInEasing),
+            animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = dragging),
             label = "readAloudCapsuleY"
         )
         val renderedX = if (dragging) clampedBaseX else animatedX
@@ -732,7 +725,7 @@ internal fun ReadAloudCapsuleSurface(
     modifier: Modifier = Modifier,
     coverRotation: Float = 0f,
     horizontalPadding: Dp = 6.dp,
-    shadowElevation: Dp = 12.dp
+    shadowElevation: Dp = AppElevationTokens.Overlay
 ) {
     val coverButtonSize = 42.dp
     val playButtonSize = 38.dp
@@ -1374,10 +1367,10 @@ private fun ScenePlayerStage(
     ) {
         AnimatedVisibility(
             visible = !fullscreen,
-            enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                    expandVertically(tween(180, easing = FastOutSlowInEasing)),
-            exit = shrinkVertically(tween(150, easing = FastOutSlowInEasing)) +
-                    fadeOut(tween(120, easing = FastOutSlowInEasing))
+            enter = fadeIn(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                    expandVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)),
+            exit = shrinkVertically(AppMotionTokens.currentTween(AppMotionTokens.NormalMs)) +
+                    fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs))
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 BookIdentity(
@@ -1631,7 +1624,7 @@ private fun SceneBubble(
         modifier = modifier
             .widthIn(max = maxWidth)
             .shadow(
-                elevation = if (current) 8.dp else 4.dp,
+                elevation = if (current) AppElevationTokens.Floating else AppElevationTokens.Card,
                 shape = actionShape,
                 clip = false
             )
@@ -1871,18 +1864,14 @@ private fun FocusSentenceBody(
         targetState = focus,
         transitionSpec = {
             val direction = if (targetState.sequence >= initialState.sequence) 1 else -1
-            if (animateTextChanges) {
-                ((slideInVertically(tween(320)) { height -> height * direction / 3 } +
-                        fadeIn(tween(220)) +
-                        scaleIn(tween(320), initialScale = 0.98f)) togetherWith
-                        (slideOutVertically(tween(240)) { height -> -height * direction / 4 } +
-                                fadeOut(tween(160)) +
-                                scaleOut(tween(240), targetScale = 1.02f)))
-                    .using(SizeTransform(clip = false))
-            } else {
-                (fadeIn(tween(1)) togetherWith fadeOut(tween(1)))
-                    .using(SizeTransform(clip = false))
-            }
+            val disabled = !animateTextChanges || AppConfig.isEInkMode
+            ((slideInVertically(AppMotionTokens.tweenSpec(AppMotionTokens.EmphasisMs, disabled = disabled)) { height -> height * direction / 3 } +
+                    fadeIn(AppMotionTokens.tweenSpec(AppMotionTokens.PanelMs, disabled = disabled)) +
+                    scaleIn(AppMotionTokens.tweenSpec(AppMotionTokens.EmphasisMs, disabled = disabled), initialScale = 0.98f)) togetherWith
+                    (slideOutVertically(AppMotionTokens.tweenSpec(AppMotionTokens.PanelMs, disabled = disabled)) { height -> -height * direction / 4 } +
+                            fadeOut(AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = disabled)) +
+                            scaleOut(AppMotionTokens.tweenSpec(AppMotionTokens.PanelMs, disabled = disabled), targetScale = 1.02f)))
+                .using(SizeTransform(clip = false))
         },
         modifier = modifier,
         label = "readAloudFocusText"
@@ -2036,7 +2025,7 @@ private fun LyricCueLine(
 ) {
     val emphasis by animateFloatAsState(
         targetValue = if (current) 1f else 0f,
-        animationSpec = tween(if (animate) 220 else 1),
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animate),
         label = "readAloudCueEmphasis"
     )
     Text(
@@ -2064,7 +2053,7 @@ private fun LyricParagraphLine(
 ) {
     val emphasis by animateFloatAsState(
         targetValue = if (paragraph.current) 1f else 0f,
-        animationSpec = tween(if (animate) 220 else 1),
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animate),
         label = "readAloudLyricEmphasis"
     )
     val fontSize = when {
@@ -2191,7 +2180,7 @@ private fun PlayerControlDock(
                 modifier = Modifier.size(68.dp),
                 shape = CircleShape,
                 color = Color.White.copy(alpha = 0.92f),
-                shadowElevation = 16.dp
+                shadowElevation = AppElevationTokens.Overlay
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (state.playbackBusy) {
@@ -2313,7 +2302,7 @@ private fun FeaturePill(
         shape = actionShape,
         color = if (selected) colors.accent else colors.panel,
         border = BorderStroke(1.dp, colors.panelBorder),
-        shadowElevation = if (selected) 8.dp else 0.dp
+        shadowElevation = if (selected) AppElevationTokens.Floating else 0.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp),
@@ -2362,7 +2351,7 @@ private fun PlayerSheetPanel(
         shape = panelShape,
         color = colors.panelStrong,
         border = BorderStroke(1.dp, colors.panelBorder),
-        shadowElevation = 12.dp
+        shadowElevation = AppElevationTokens.Overlay
     ) {
         Box(
             modifier = Modifier.clickable(
@@ -2374,11 +2363,12 @@ private fun PlayerSheetPanel(
             AnimatedContent(
                 targetState = sheet,
                 transitionSpec = {
-                    (fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 10 })
+                    val disabled = AppConfig.isEInkMode
+                    (fadeIn(AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = disabled)) +
+                            slideInVertically(AppMotionTokens.tweenSpec(AppMotionTokens.NormalMs, disabled = disabled)) { it / 10 })
                         .togetherWith(
-                            fadeOut(tween(120, easing = FastOutSlowInEasing)) +
-                                    slideOutVertically(tween(140, easing = FastOutSlowInEasing)) { -it / 12 }
+                            fadeOut(AppMotionTokens.tweenSpec(AppMotionTokens.FastMs, disabled = disabled)) +
+                                    slideOutVertically(AppMotionTokens.tweenSpec(AppMotionTokens.FastMs, disabled = disabled)) { -it / 12 }
                         )
                         .using(SizeTransform(clip = false))
                 },

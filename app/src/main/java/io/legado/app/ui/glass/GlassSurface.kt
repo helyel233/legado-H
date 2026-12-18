@@ -75,7 +75,7 @@ object GlassSurface {
         // CLEAR 不采样壁纸，只铺主题包底色的半透明壳；即使宿主页面不露壁纸（阅读 /
         // 详情等内容域），也要让对话框 / 弹出菜单与底栏、阅读弹窗同一质感，
         // 不能因为 pageGlassAllowed 的壁纸前提而落回不透明实底。
-        if (resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
+        if (dialogClearAllowed(host.context)) {
             return ExploreGlassBackdrop.panelBackground(host, cornerRadiusPx, screenAligned = true)
         }
         if (!dialogGlassAllowed(host.context)) return null
@@ -94,7 +94,10 @@ object GlassSurface {
      *   透明无玻璃档（clear）不在此列——它不采样壁纸，直接铺主题包取色的半透明壳；
      * - 墨水屏 / 低内存：由 [isAvailable] 的设备判定统一否决。
      */
-    fun dialogGlassAllowed(context: Context): Boolean = wallpaperHostAllowed(context)
+    fun dialogGlassAllowed(
+        context: Context,
+        modeOverride: String? = null
+    ): Boolean = wallpaperHostAllowed(context, modeOverride)
 
     /**
      * Compose 弹窗 CLEAR 档是否要走主题色半透明壳。
@@ -108,8 +111,14 @@ object GlassSurface {
      * 调用方拿到 true 后不采样壁纸，直接用 [GlassMaterialPreset.clearSurfaceColor]
      * 给主题表面色上固定 alpha（与底栏 / 阅读弹窗同一份口径）。
      */
-    fun dialogClearAllowed(context: Context): Boolean =
-        resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR
+    fun dialogClearAllowed(
+        context: Context,
+        modeOverride: String? = null
+    ): Boolean {
+        if (AppConfig.isEInkMode) return false
+        val mode = modeOverride?.takeIf { it in GlassMaterialPreset.modes } ?: resolvedExploreGlassMode()
+        return mode == GlassMaterialPreset.CLEAR
+    }
 
     /**
      * 页面内卡片能否铺壁纸域玻璃（与对话框同一份壁纸可见性口径）。

@@ -24,6 +24,10 @@ from pathlib import Path
 
 FIXED_HEIGHT_DP = re.compile(r"\.height\(\s*(\d+(?:\.\d+)?)\.dp\s*\)")
 SPACER_8DP = re.compile(r"Spacer\s*\([^)]*\.height\(\s*8\.dp\s*\)")
+SHADOW_ELEVATION_ASSIGN = re.compile(r"\bshadowElevation\s*(?::\s*Dp\s*)?=")
+MODIFIER_SHADOW_CALL = re.compile(r"\.shadow\s*\(")
+DP_LITERAL = re.compile(r"\b(\d+(?:\.\d+)?)\.dp\b")
+SHADOW_ELEVATION_ARG = re.compile(r"^elevation\s*=\s*(.+)$", re.DOTALL)
 
 # 小于等于 28dp 通常是分割线/进度条/小图标；较大尺寸或明确非文本容器（Spacer/图标/滑杆/封面预览）放行
 EXEMPT_LINE_KEYWORDS = (
@@ -45,6 +49,105 @@ SUSPECT_CONTROL_HEIGHT_MIN = 30.0
 SUSPECT_CONTROL_HEIGHT_MAX = 80.0
 
 
+def _strip_line_comment(line: str) -> str:
+    idx = line.find("//")
+    return line[:idx] if idx >= 0 else line
+
+
+def _has_nonzero_dp(expr: str) -> bool:
+    return any(float(m.group(1)) > 0.0 for m in DP_LITERAL.finditer(expr))
+
+
+def _split_top_level_args(text: str) -> list[str]:
+    args: list[str] = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth > 0:
+                depth -= 1
+        elif ch == "," and depth == 0:
+            args.append(text[start:i].strip())
+            start = i + 1
+    tail = text[start:].strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
+def _extract_balanced_call_args(lines: list[str], start_idx: int, open_paren_col: int) -> str:
+    buf: list[str] = []
+    depth = 0
+    for offset in range(0, min(8, len(lines) - start_idx)):
+        segment = _strip_line_comment(lines[start_idx + offset])
+        if offset == 0:
+            segment = segment[open_paren_col:]
+        for ch in segment:
+            if ch == "(":
+                depth += 1
+                if depth == 1:
+                    continue
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return "".join(buf)
+            if depth >= 1:
+                buf.append(ch)
+        buf.append(" ")
+    return "".join(buf)
+
+
+def _extract_elevation_from_shadow_call(args_text: str) -> str:
+    args = _split_top_level_args(args_text)
+    if not args:
+        return ""
+    for arg in args:
+        m = SHADOW_ELEVATION_ARG.match(arg)
+        if m:
+            return m.group(1).strip()
+    return args[0]
+
+
+def _extract_assignment_rhs(lines: list[str], start_idx: int, eq_end_col: int) -> str:
+    buf: list[str] = []
+    depth = 0
+    end_idx = min(len(lines), start_idx + 8)
+    for line_idx in range(start_idx, end_idx):
+        segment = _strip_line_comment(lines[line_idx])
+        if line_idx == start_idx:
+            segment = segment[eq_end_col:]
+        segment = segment.strip()
+        if not segment:
+            continue
+        for ch in segment:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    return "".join(buf).strip()
+                depth -= 1
+            elif ch == "," and depth == 0:
+                return "".join(buf).strip()
+            buf.append(ch)
+        buf.append(" ")
+        if depth > 0:
+            continue
+        if segment.endswith("else") or re.match(r"^(?:else\s+)?if\s*\(.*\)$", segment):
+            continue
+        next_non_empty = ""
+        for peek_idx in range(line_idx + 1, end_idx):
+            peek = _strip_line_comment(lines[peek_idx]).strip()
+            if peek:
+                next_non_empty = peek
+                break
+        if next_non_empty.startswith("else"):
+            continue
+        break
+    return "".join(buf).strip()
+
+
 def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
     findings: list[tuple[int, str, str, str]] = []
     try:
@@ -56,12 +159,39 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
     in_config_or_my = (
         "/ui/config/" in rel_posix or "/ui/main/my/" in rel_posix
     )
+    check_shadow = rel.name != "AppUiTokens.kt"
 
     for idx, line in enumerate(lines, start=1):
         stripped = line.strip()
         if stripped.startswith("//") or stripped.startswith("*"):
             continue
         window = "\n".join(lines[max(0, idx - 3) : min(len(lines), idx + 2)])
+
+        if check_shadow and "ui-token-ignore" not in window:
+            code_line = _strip_line_comment(line)
+            shadow_hit = False
+            m_assign = SHADOW_ELEVATION_ASSIGN.search(code_line)
+            if m_assign:
+                rhs = _extract_assignment_rhs(lines, idx - 1, m_assign.end())
+                if _has_nonzero_dp(rhs):
+                    shadow_hit = True
+            if not shadow_hit:
+                for m_call in MODIFIER_SHADOW_CALL.finditer(code_line):
+                    args_text = _extract_balanced_call_args(lines, idx - 1, m_call.end() - 1)
+                    elev_expr = _extract_elevation_from_shadow_call(args_text)
+                    if _has_nonzero_dp(elev_expr):
+                        shadow_hit = True
+                        break
+            if shadow_hit:
+                findings.append(
+                    (
+                        idx,
+                        "HARDCODED_SHADOW_DP",
+                        stripped,
+                        f"{stripped}  (非零硬编码阴影高度，请统一改用 AppElevationTokens.Subtle/Card/Floating/Overlay 或 resolve())",
+                    )
+                )
+
         if any(kw in window for kw in EXEMPT_LINE_KEYWORDS):
             if in_config_or_my and SPACER_8DP.search(stripped) and "ui-token-ignore" not in window:
                 findings.append(

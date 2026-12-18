@@ -78,6 +78,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import androidx.core.content.ContextCompat
 import io.legado.app.R
@@ -389,7 +390,7 @@ private fun CharacterRoleBottomTabs(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .shadow(12.dp, RoundedCornerShape(style.radius), clip = false),
+            .shadow(AppElevationTokens.Overlay, RoundedCornerShape(style.radius), clip = false),
         color = style.colors.card,
         shape = RoundedCornerShape(style.radius)
     ) {
@@ -460,7 +461,7 @@ private fun CharacterSummaryHeader(count: Int, onAdd: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(style.radius), clip = false),
+            .shadow(AppElevationTokens.Floating, RoundedCornerShape(style.radius), clip = false),
         color = style.colors.cardAlt,
         shape = RoundedCornerShape(style.radius)
     ) {
@@ -1276,7 +1277,7 @@ private fun CharacterGraph(
         visibleCharacters.joinToString("|") { it.id.toString() }
     }
     Surface(
-        modifier = modifier.shadow(8.dp, RoundedCornerShape(style.radius), clip = false),
+        modifier = modifier.shadow(AppElevationTokens.Floating, RoundedCornerShape(style.radius), clip = false),
         color = style.colors.card,
         shape = RoundedCornerShape(style.radius)
     ) {
@@ -1513,7 +1514,7 @@ private fun CharacterGraphNode(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            modifier = Modifier.shadow(if (isCenter) 14.dp else 8.dp, CircleShape, clip = false),
+            modifier = Modifier.shadow(if (isCenter) AppElevationTokens.Overlay else AppElevationTokens.Floating, CircleShape, clip = false),
             shape = CircleShape,
             color = if (isCenter) style.colors.accent.copy(alpha = 0.18f) else style.colors.page.copy(alpha = 0.96f),
             border = androidx.compose.foundation.BorderStroke(
@@ -1793,7 +1794,7 @@ private fun RelationListPanel(
     Surface(
         color = style.colors.page.copy(alpha = 0.96f),
         shape = RoundedCornerShape(style.radius),
-        shadowElevation = 10.dp,
+        shadowElevation = AppElevationTokens.Floating,
         modifier = modifier
             .fillMaxWidth()
             .height(panelHeight)

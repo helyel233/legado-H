@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import kotlin.math.roundToInt
 
 /**
@@ -106,7 +107,7 @@ fun DebugFloatingBall(
                     .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
                     .size(ballSize)
                     .shadow(
-                        elevation = 12.dp,
+                        elevation = AppElevationTokens.Overlay,
                         shape = CircleShape,
                         ambientColor = startColor,
                         spotColor = endColor

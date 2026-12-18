@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,9 +69,6 @@ data class SearchBookPreviewState(
     val originBounds: Rect? = null
 )
 
-private val SearchBookPreviewEmphasizedEasing = CubicBezierEasing(0.20f, 0.00f, 0.00f, 1.00f)
-private val SearchBookPreviewStandardEasing = CubicBezierEasing(0.20f, 0.00f, 0.20f, 1.00f)
-
 @Composable
 fun SearchBookPreviewOverlay(
     state: SearchBookPreviewState?,
@@ -94,7 +89,11 @@ fun SearchBookPreviewOverlay(
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 280, easing = SearchBookPreviewEmphasizedEasing)
+            animationSpec = AppMotionTokens.tweenSpec(
+                tierMs = AppMotionTokens.PanelMs,
+                easing = AppMotionTokens.EmphasizedEasing,
+                disabled = AppConfig.isEInkMode
+            )
         )
     }
     fun dismiss() {
@@ -103,7 +102,10 @@ fun SearchBookPreviewOverlay(
         scope.launch {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 190, easing = SearchBookPreviewStandardEasing)
+                animationSpec = AppMotionTokens.tweenSpec(
+                    tierMs = AppMotionTokens.NormalMs,
+                    disabled = AppConfig.isEInkMode
+                )
             )
             onDismissed()
         }

@@ -377,7 +377,7 @@ object BookInfoBackdropSurface {
         // isAllowed 判否回全透明，就成了同档里唯一没有壳的表面。这里按同一份
         // clearSurfaceColor 口径铺壳；底色仍取黑（顶栏白字恒定的对比度前提），
         // alpha 由 CLEAR_SURFACE_ALPHA 统一，描边与卡片同一份 glass_stroke。
-        if (resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
+        if (GlassSurface.dialogClearAllowed(context)) {
             return UiCorner.opaqueRoundedStroke(
                 GlassMaterialPreset.clearSurfaceColor(android.graphics.Color.BLACK),
                 cornerRadiusPx,
@@ -411,7 +411,7 @@ object BookInfoBackdropSurface {
         // CLEAR 档：与卡片 CLEAR 壳同一份口径（accent 色相 × CLEAR alpha + 描边），
         // 只把填充换成半透明壳；判否回实底的路径不动。按压态沿用 darken 增量，
         // 同样过 clearSurfaceColor，两态只差色深不差 alpha。
-        if (resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
+        if (GlassSurface.dialogClearAllowed(context)) {
             return Selector.shapeBuild()
                 .setCornerRadius(radiusPx.toInt())
                 .setDefaultBgColor(GlassMaterialPreset.clearSurfaceColor(accent))
@@ -442,7 +442,7 @@ object BookInfoBackdropSurface {
      * 两处各写一份迟早失配。
      */
     internal fun readButtonFillAlpha(): Float =
-        if (resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
+        if (!AppConfig.isEInkMode && resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
             GlassMaterialPreset.CLEAR_SURFACE_ALPHA
         } else {
             panelAlpha()
@@ -497,7 +497,7 @@ object BookInfoBackdropSurface {
      * 命中返回 drawable，其余档返回 null 交给原玻璃判定链路。
      */
     private fun clearDrawableIfApplicable(context: Context, radiusPx: Float): Drawable? {
-        if (resolvedExploreGlassMode() != GlassMaterialPreset.CLEAR) return null
+        if (!GlassSurface.dialogClearAllowed(context)) return null
         return GlassMaterialPreset.createSolidShellDrawable(
             fillColor = GlassMaterialPreset.clearSurfaceColor(context.themeCardColorOrDefault()),
             borderColor = glassStrokeColor(context),

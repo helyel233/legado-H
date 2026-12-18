@@ -81,6 +81,7 @@ import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.glass.BackdropCropGravity
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
@@ -425,7 +426,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
             color = style.fieldSurface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
@@ -498,7 +499,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
             color = if (danger) style.danger.copy(alpha = 0.11f) else style.fieldSurface,
             contentColor = if (danger) style.danger else style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -633,7 +634,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
             color = style.fieldSurface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Column(
                 modifier = Modifier
@@ -675,7 +676,7 @@ class BgTextConfigDialog : ComposeDialogFragment() {
             color = style.fieldSurface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(

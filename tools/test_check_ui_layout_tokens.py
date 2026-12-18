@@ -113,7 +113,61 @@ def main() -> int:
         assert res.returncode == 0, res.stdout + res.stderr
         assert "发现 0 条待核查项" in res.stdout, res.stdout
 
-    print("[PASS] tools/test_check_ui_layout_tokens.py: all 7 cases passed.")
+        # 8. HARDCODED_SHADOW_DP catches single/multi-line .shadow(), default param, and multi-line if/else.
+        write_sample(
+            root,
+            """
+            @Composable
+            fun Demo(selected: Boolean, shadowElevation: Dp = 12.dp) {
+                val a = Modifier.shadow(8.dp, RoundedCornerShape(12.dp))
+                val b = Modifier.shadow(
+                    elevation = 4.dp,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Surface(
+                    shadowElevation = if (selected) {
+                        8.dp
+                    } else {
+                        0.dp
+                    }
+                ) {}
+                Surface(
+                    shadowElevation = if (selected) 0.dp
+                        else 6.dp
+                ) {}
+            }
+            """,
+            rel_name="ShadowViolations.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 1, res.stdout + res.stderr
+        assert res.stdout.count("[REPORT][HARDCODED_SHADOW_DP]") == 5, res.stdout
+
+        # 9. HARDCODED_SHADOW_DP allows 0.dp, token + RoundedCornerShape(12.dp), next-line dp, AppUiTokens.kt, and ui-token-ignore.
+        write_sample(
+            root,
+            """
+            @Composable
+            fun CleanDemo(selected: Boolean) {
+                val a = Modifier.shadow(AppElevationTokens.Card, RoundedCornerShape(12.dp))
+                val shadowElevation = 0.dp
+                val next = Modifier.padding(12.dp)
+                // ui-token-ignore: test
+                Surface(shadowElevation = 8.dp) {}
+            }
+            """,
+            rel_name="ShadowViolations.kt",
+        )
+        write_sample(
+            root,
+            "object AppElevationTokens { val Card = 4.dp; fun demo(shadowElevation: Dp = 4.dp) {} }\n",
+            rel_name="widget/compose/AppUiTokens.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 0, res.stdout + res.stderr
+        assert "发现 0 条待核查项" in res.stdout, res.stdout
+
+    print("[PASS] tools/test_check_ui_layout_tokens.py: all 9 cases passed.")
     return 0
 
 

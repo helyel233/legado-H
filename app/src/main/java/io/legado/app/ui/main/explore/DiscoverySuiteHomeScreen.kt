@@ -1,8 +1,6 @@
 package io.legado.app.ui.main.explore
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +55,7 @@ import io.legado.app.ui.common.UiErrorMapper
 import io.legado.app.ui.common.UiErrorType
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.AppManagementMoreActionButton
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.imageBgTextShadow
@@ -70,7 +69,6 @@ import kotlinx.coroutines.flow.first
 import splitties.init.appCtx
 
 private const val BOOK_COVER_ASPECT_RATIO = 0.75f
-private val DiscoverySuiteEmphasizedEasing = CubicBezierEasing(0.20f, 0.00f, 0.00f, 1.00f)
 
 /** 套件发现首页的进程内滚动位置快照（落盘数据走 DiscoverySuitePageSnapshot，此处仅浏览位置）。 */
 data class SuiteScrollPosition(
@@ -263,7 +261,11 @@ private fun DiscoverySuiteAnimatedWidgetContainer(
         } else {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 260, easing = DiscoverySuiteEmphasizedEasing)
+                animationSpec = AppMotionTokens.tweenSpec(
+                    tierMs = AppMotionTokens.PanelMs,
+                    easing = AppMotionTokens.EmphasizedEasing,
+                    disabled = AppConfig.isEInkMode
+                )
             )
         }
     }
@@ -1181,7 +1183,11 @@ private fun DiscoverySuiteFlippingCoverBookItem(
         rotation.snapTo(0f)
         rotation.animateTo(
             targetValue = 180f,
-            animationSpec = tween(durationMillis = 560, easing = DiscoverySuiteEmphasizedEasing)
+            animationSpec = AppMotionTokens.tweenSpec(
+                tierMs = 560,
+                easing = AppMotionTokens.EmphasizedEasing,
+                disabled = AppConfig.isEInkMode
+            )
         )
         frontBook = book
         backBook = null

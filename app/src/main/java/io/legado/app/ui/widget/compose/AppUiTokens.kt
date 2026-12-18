@@ -1,5 +1,12 @@
 package io.legado.app.ui.widget.compose
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -75,6 +82,74 @@ object AppLayoutTokens {
     @Composable
     @ReadOnlyComposable
     fun currentDetailHorizontal(): Dp = LocalLayoutTokens.current.detailHorizontalDp.dp
+}
+
+/**
+ * 全 App 统一立体阴影四档契约（与颜色/圆角/间距 Token 并列）。
+ * 保留偏立体卡片投影风格，同时收敛零散硬编码 dp 值。
+ */
+object AppElevationTokens {
+    /** 轻量微投影：开关/滑块 thumb、紧凑内嵌控件（收敛原 1–3dp） */
+    val Subtle: Dp = 2.dp
+    /** 卡片投影：普通立体卡片、次要按钮、列表项（收敛原 4–6dp） */
+    val Card: Dp = 4.dp
+    /** 悬浮投影：浮动面板、主操作按钮、选中态突出控件（收敛原 7–10dp） */
+    val Floating: Dp = 8.dp
+    /** 顶层浮层投影：弹窗壳、气泡菜单、抽屉卡片、悬浮球、焦点大头像（收敛原 12–18dp） */
+    val Overlay: Dp = 14.dp
+
+    /** 液态玻璃让位态或墨水屏态统一归零，实体态保留对应立体档位 */
+    fun resolve(tier: Dp, suppressed: Boolean = false): Dp =
+        if (suppressed) 0.dp else tier
+}
+
+/**
+ * 全 App 统一动效时长与缓动契约（与空间/阴影/排版 Token 并列）。
+ * 收口零散硬编码 tween 时长，并通过 [durationMs] / [tweenSpec] / [currentTween] 统一兜底墨水屏 0ms 红线。
+ */
+object AppMotionTokens {
+    /** 微交互 / 图标 / 淡出 / 紧凑反馈（收敛原 70–140ms） */
+    const val FastMs: Int = 120
+    /** 标准控件 / 面板展开 / 主题切色 / 弹出菜单（收敛原 150–190ms） */
+    const val NormalMs: Int = 180
+    /** 较大面板滑入 / 抽屉 / 预览弹层（收敛原 220–280ms） */
+    const val PanelMs: Int = 240
+    /** 强调转场 / 全屏入场 / 卡片切页（收敛原 300–420ms） */
+    const val EmphasisMs: Int = 320
+    /** 搜索定位高亮淡出（刻意慢退，供视觉追踪定位项） */
+    const val HighlightFadeMs: Int = 700
+
+    /** 标准进出缓动 */
+    val StandardEasing: Easing = FastOutSlowInEasing
+    /** 入场减速缓动（抽屉 / 浮层展开） */
+    val EnterEasing: Easing = LinearOutSlowInEasing
+    /** 退场加速缓动（抽屉 / 浮层收起） */
+    val ExitEasing: Easing = FastOutLinearInEasing
+    /** 强调减速曲线（预览弹层 / 卡片切入） */
+    val EmphasizedEasing: Easing = CubicBezierEasing(0.20f, 0.00f, 0.00f, 1.00f)
+
+    /** 墨水屏或显式关闭动效时统一归零 */
+    fun durationMs(tierMs: Int, disabled: Boolean = false): Int =
+        if (disabled) 0 else tierMs.coerceAtLeast(0)
+
+    /** 构建带墨水屏 0ms 兜底的统一 TweenSpec（纯 Kotlin，可用于 transitionSpec / 协程） */
+    fun <T> tweenSpec(
+        tierMs: Int = NormalMs,
+        easing: Easing = StandardEasing,
+        disabled: Boolean = false
+    ): TweenSpec<T> = tween(durationMillis = durationMs(tierMs, disabled), easing = easing)
+
+    /** 组合期读取当前主题 E-Ink 状态，返回兜底 0ms 的 TweenSpec */
+    @Composable
+    @ReadOnlyComposable
+    fun <T> currentTween(
+        tierMs: Int = NormalMs,
+        easing: Easing = StandardEasing,
+        disabled: Boolean = false
+    ): TweenSpec<T> {
+        val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
+        return tweenSpec(tierMs = tierMs, easing = easing, disabled = disabled || isEInk)
+    }
 }
 
 /**

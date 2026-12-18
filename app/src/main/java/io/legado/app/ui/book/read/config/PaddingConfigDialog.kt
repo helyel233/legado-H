@@ -51,6 +51,7 @@ import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
@@ -352,7 +353,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
             color = if (checked) style.accent.copy(alpha = 0.86f) else style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 2.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -377,7 +378,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
                     color = style.surface,
                     contentColor = style.primaryText,
                     tonalElevation = 0.dp,
-                    shadowElevation = 5.dp
+                    shadowElevation = AppElevationTokens.Card
                 ) {}
             }
         }
@@ -437,7 +438,7 @@ class PaddingConfigDialog : ComposeDialogFragment() {
             color = style.surface,
             contentColor = style.primaryText,
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Column(
                 modifier = Modifier

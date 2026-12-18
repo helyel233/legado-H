@@ -9,7 +9,6 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -576,12 +575,12 @@ private fun AppManagementSelectionSlot(
     val targetWidth = if (visible || reserveSpace) 36.dp else 0.dp
     val width by animateDpAsState(
         targetValue = targetWidth,
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs),
         label = "managementSelectionSlotWidth"
     )
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs),
         label = "managementSelectionSlot"
     )
     Box(
@@ -611,7 +610,7 @@ private fun AppManagementCheckbox(
 ) {
     val checkedProgress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs),
         label = "managementCheckboxChecked"
     )
     Box(

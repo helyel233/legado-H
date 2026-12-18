@@ -8,10 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -92,6 +89,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.AppElevationTokens
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -205,9 +204,10 @@ private class AiCompanionDrawerController {
             animate(
                 initialValue = progress,
                 targetValue = clampedTarget,
-                animationSpec = tween(
-                    durationMillis = if (opening) 220 else 170,
-                    easing = if (opening) LinearOutSlowInEasing else FastOutLinearInEasing
+                animationSpec = AppMotionTokens.tweenSpec(
+                    tierMs = if (opening) AppMotionTokens.PanelMs else AppMotionTokens.NormalMs,
+                    easing = if (opening) AppMotionTokens.EnterEasing else AppMotionTokens.ExitEasing,
+                    disabled = AppConfig.isEInkMode
                 )
             ) { value, _ ->
                 progress = value
@@ -585,13 +585,13 @@ fun AiChatScreen(
             AnimatedVisibility(
                 visible = jumpButtonsVisible,
                 enter = slideInHorizontally(
-                    animationSpec = tween(180, easing = LinearOutSlowInEasing),
+                    animationSpec = AppMotionTokens.currentTween(AppMotionTokens.NormalMs, AppMotionTokens.EnterEasing),
                     initialOffsetX = { it + 24 }
-                ) + fadeIn(tween(100)),
+                ) + fadeIn(AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
                 exit = slideOutHorizontally(
-                    animationSpec = tween(150, easing = FastOutLinearInEasing),
+                    animationSpec = AppMotionTokens.currentTween(AppMotionTokens.NormalMs, AppMotionTokens.ExitEasing),
                     targetOffsetX = { it + 24 }
-                ) + fadeOut(tween(90)),
+                ) + fadeOut(AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
@@ -785,7 +785,7 @@ private fun AiModernTopMenu(
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.composerSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+            shadowElevation = AppElevationTokens.Floating,
             modifier = Modifier.widthIn(min = 132.dp)
         ) {
             Column(modifier = Modifier.padding(6.dp)) {
@@ -876,7 +876,7 @@ private fun AiCompanionDrawer(
             shape = RoundedCornerShape(0.dp),
             color = style.colors.composerSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 18.dp,
+            shadowElevation = AppElevationTokens.Overlay,
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(0.88f)
@@ -974,12 +974,12 @@ private fun AiCompanionDrawer(
                                 visible = expanded,
                                 enter = expandVertically(
                                     expandFrom = Alignment.Top,
-                                    animationSpec = tween(durationMillis = 170, easing = LinearOutSlowInEasing)
-                                ) + fadeIn(animationSpec = tween(durationMillis = 110)),
+                                    animationSpec = AppMotionTokens.currentTween(AppMotionTokens.NormalMs, AppMotionTokens.EnterEasing)
+                                ) + fadeIn(animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
                                 exit = shrinkVertically(
                                     shrinkTowards = Alignment.Top,
-                                    animationSpec = tween(durationMillis = 130, easing = FastOutLinearInEasing)
-                                ) + fadeOut(animationSpec = tween(durationMillis = 90))
+                                    animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs, AppMotionTokens.ExitEasing)
+                                ) + fadeOut(animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs))
                             ) {
                                 AiCompanionSessionPanel(
                                     sessions = companionSessions,
@@ -1288,7 +1288,7 @@ private fun AiEmptyState(style: AiComposeStyle) {
             shape = RoundedCornerShape(style.metrics.cardRadius),
             color = style.colors.cardSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 2.dp
+            shadowElevation = AppElevationTokens.Subtle
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1808,7 +1808,7 @@ private fun AiJumpButton(
         onClick = onClick,
         shape = CircleShape,
         color = style.colors.cardSurface,
-        shadowElevation = 6.dp,
+        shadowElevation = AppElevationTokens.Card,
         modifier = Modifier.size(40.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1853,7 +1853,7 @@ private fun AiComposer(
         shape = RoundedCornerShape(style.metrics.cardRadius),
         color = style.colors.composerSurface,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp
+        shadowElevation = AppElevationTokens.Floating
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

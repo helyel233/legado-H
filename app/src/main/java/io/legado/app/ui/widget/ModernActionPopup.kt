@@ -14,9 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.MenuRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +67,7 @@ import io.legado.app.ui.glass.overlayGlassFillYielded
 import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.main.explore.ExploreGlassBackdrop
 import io.legado.app.ui.main.explore.resolvedExploreGlassMode
+import io.legado.app.ui.widget.compose.AppMotionTokens
 import io.legado.app.ui.widget.compose.LegadoMiuixChoiceRow
 import io.legado.app.ui.widget.compose.installViewTreeOwnersFrom
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
@@ -112,7 +111,7 @@ object ModernActionPopup {
             backCallback?.remove()
             anchor.removeOnAttachStateChangeListener(anchorDetachListener)
             host.removeOnAttachStateChangeListener(hostDetachListener)
-            val delay = if (AppConfig.isEInkMode) 0L else 170L
+            val delay = if (AppConfig.isEInkMode) 0L else AppMotionTokens.NormalMs + 20L
             overlay.postDelayed({
                 if (overlay.parent === host) {
                     host.removeView(overlay)
@@ -229,7 +228,7 @@ object ModernActionPopup {
         // CLEAR 档不需要采样源：直接复用壁纸域宿主，由 glassDrawable() 早退成
         // 「主题包取色的半透明无玻璃壳」。若按内容域判定，liquidGlassSpec 对 CLEAR
         // 返回 null → 弹层落回不透明 Surface，真机就是「右上角菜单没有透明效果」。
-        if (resolvedExploreGlassMode() == GlassMaterialPreset.CLEAR) {
+        if (GlassSurface.dialogClearAllowed(host.context)) {
             return PopupGlass.Wallpaper
         }
         val wallpaperRequested = when (domain) {
@@ -642,9 +641,9 @@ object ModernActionPopup {
         val glassRadiusPx = with(density) { style.panelRadius.toPx() }
         val progress by animateFloatAsState(
             targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(
-                durationMillis = if (AppConfig.isEInkMode) 0 else 150,
-                easing = FastOutSlowInEasing
+            animationSpec = AppMotionTokens.tweenSpec(
+                tierMs = AppMotionTokens.NormalMs,
+                disabled = AppConfig.isEInkMode
             ),
             label = "modernActionPopup"
         )

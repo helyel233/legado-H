@@ -162,6 +162,22 @@ class GlassSurfaceModeTest {
         assertFalse(GlassSurface.pageGlassAllowed(context))
     }
 
+    /** 弹窗 CLEAR 判定遵守 modeOverride 且在墨水屏下强制关闭。 */
+    @Test
+    fun `dialogClearAllowed respects modeOverride and blocks on e ink`() {
+        putMode(GlassMaterialPreset.SOLID)
+        assertFalse(GlassSurface.dialogClearAllowed(context))
+        assertTrue(GlassSurface.dialogClearAllowed(context, GlassMaterialPreset.CLEAR))
+
+        putMode(GlassMaterialPreset.CLEAR)
+        assertTrue(GlassSurface.dialogClearAllowed(context))
+        assertFalse(GlassSurface.dialogClearAllowed(context, GlassMaterialPreset.SOLID))
+
+        AppConfig.isEInkMode = true
+        assertFalse(GlassSurface.dialogClearAllowed(context))
+        assertFalse(GlassSurface.dialogClearAllowed(context, GlassMaterialPreset.CLEAR))
+    }
+
     // endregion
 
     // region 配置签名：REBUILD / KEEP 的触发源
