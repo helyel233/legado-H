@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.10.17 版（2026-12-18）
+
+视觉层级 / 玻璃材质 / 动效 Token 统一收口（VIS-ELEV / VIS-GLASS / VIS-MOTION）。**仅优化 → patch + 1。**
+
+### 优化
+
+- **层级与阴影**：`AppUiTokens.kt` 新增 `AppElevationTokens`（`Subtle=2.dp` / `Card=4.dp` / `Floating=8.dp` / `Overlay=14.dp`，`resolve(tier, suppressed)` 在玻璃让位 / 墨水屏归零）；13 文件 38 处硬编码 `shadowElevation` / `Modifier.shadow`（1–18dp 十余种取值）收口；`check_ui_layout_tokens.py --strict` 启用 `HARDCODED_SHADOW_DP`（754 文件 0 违规）
+- **跨页玻璃与模糊材质**：7 处 `StableLiquidGlassView` 全部改走 `contentLiquidGlassSpec` + `applyLiquidGlassSpec`，补 API < 33 / 低内存回退；`GlassSurface` / `GlassSurfaceAvailability` / `ExploreGlassBackdrop` 等补 E-Ink `CLEAR` 红线；阅读菜单 / 阅读 AI 浮窗 / 侧边栏对齐 `CLEAR` 档半透明表面；`AppSurfaceShell` 透传材质覆写
+- **动效**：`AppUiTokens.kt` 新增 `AppMotionTokens`（120 / 180 / 240 / 320 / 700ms + 4 组缓动，`tweenSpec` / `currentTween` 自动 E-Ink 0ms）；14 文件 84 处过渡 `tween` 收口；翻卡 560ms 补 `disabled = AppConfig.isEInkMode`
+- **测试与门禁**：新增 `AppElevationAndMotionTokensTest`、`GlassSurfaceAvailabilityTest`、`GlassSurfaceModeTest`；`tools/test_check_ui_layout_tokens.py` 9 用例；恢复脚本可执行位
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 754 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 754 文件 0 条 / 0 基线 / 0 新增；`check_file_size` 1711 文件 59 基线 0 违规）
+- `:app:testAppDebugUnitTest` → **435 个测试类、2819 例、0 失败、0 错误、0 跳过**
+
 ## 3.10.16 版（2026-12-17）
 
 统一视觉规范并全仓收口视觉 Token；设置层级精简，下级页面合并、旧入口保留兼容重定向。**仅优化 → patch + 1。**

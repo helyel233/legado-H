@@ -4,6 +4,13 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.10.17 · 2026/12/18**
+
+- 新增 AppElevationTokens 四档阴影层级（2 / 4 / 8 / 14dp），13 个界面文件 38 处硬编码阴影收口，墨水屏与玻璃让位自动归零
+- 玻璃材质统一：底栏 / 顶栏 / 阅读菜单 / 浮窗 / 侧边栏收口到 LiquidGlassSpec，补 E-Ink CLEAR 红线、低内存与 Android 12 及以下回退
+- 新增 AppMotionTokens 过渡时长与缓动，14 个界面文件 84 处零散动效统一，墨水屏自动 0ms
+- 新增阴影静态门禁（HARDCODED_SHADOW_DP）与 AppElevationTokens 单测
+
 **vH.3.10.16 · 2026/12/17**
 
 - 统一视觉规范落地：字号、圆角、颜色全部走主题 Token（AppTypography / UiCorner / ResolvedThemeTokens），新增视觉 Token 静态门禁并全仓清零
