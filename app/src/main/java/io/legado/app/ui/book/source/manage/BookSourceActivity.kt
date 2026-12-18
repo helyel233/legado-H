@@ -412,7 +412,8 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
             marked(R.string.no_group),
             marked(R.string.enabled_explore),
             marked(R.string.disabled_explore),
-            marked(R.string.duplicate_book_source)
+            marked(R.string.duplicate_book_source),
+            marked(R.string.not_in_bookshelf)
         )
         fun groupLabel(group: String): String =
             if (query == "group:$group") group + currentMark else group
@@ -432,7 +433,8 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
                     5 -> updateSearchQuery(getString(R.string.enabled_explore))
                     6 -> updateSearchQuery(getString(R.string.disabled_explore))
                     7 -> updateSearchQuery(getString(R.string.duplicate_book_source))
-                    8 -> showSourceGroupFilterDialog()
+                    8 -> updateSearchQuery(getString(R.string.not_in_bookshelf))
+                    9 -> showSourceGroupFilterDialog()
                 }
             }
             return
@@ -453,6 +455,7 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
                 5 -> updateSearchQuery(getString(R.string.enabled_explore))
                 6 -> updateSearchQuery(getString(R.string.disabled_explore))
                 7 -> updateSearchQuery(getString(R.string.duplicate_book_source))
+                8 -> updateSearchQuery(getString(R.string.not_in_bookshelf))
                 else -> updateSearchQuery("group:${groupSnapshot[index - fixedLabels.size]}")
             }
         }
@@ -543,49 +546,36 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
     private fun upBookSource(searchKey: String? = null) {
         val duplicateMode = isDuplicateFilter(searchKey)
         sourceFlowJob?.cancel()
+        val filterLabels = BookSourceFilterLabels(
+            enabled = getString(R.string.enabled),
+            disabled = getString(R.string.disabled),
+            needLogin = getString(R.string.need_login),
+            noGroup = getString(R.string.no_group),
+            enabledExplore = getString(R.string.enabled_explore),
+            disabledExplore = getString(R.string.disabled_explore),
+            notInBookshelf = getString(R.string.not_in_bookshelf),
+        )
         sourceFlowJob = lifecycleScope.launch {
-            when {
-                searchKey.isNullOrEmpty() -> {
-                    appDb.bookSourceDao.flowAll()
+            val sourceFlow = if (duplicateMode) {
+                appDb.bookSourceDao.flowAll()
+            } else {
+                when (resolveBookSourceBuiltInFilter(searchKey, filterLabels)) {
+                    BookSourceBuiltInFilter.ALL -> appDb.bookSourceDao.flowAll()
+                    BookSourceBuiltInFilter.ENABLED -> appDb.bookSourceDao.flowEnabled()
+                    BookSourceBuiltInFilter.DISABLED -> appDb.bookSourceDao.flowDisabled()
+                    BookSourceBuiltInFilter.NEED_LOGIN -> appDb.bookSourceDao.flowLogin()
+                    BookSourceBuiltInFilter.NO_GROUP -> appDb.bookSourceDao.flowNoGroup()
+                    BookSourceBuiltInFilter.ENABLED_EXPLORE -> appDb.bookSourceDao.flowEnabledExplore()
+                    BookSourceBuiltInFilter.DISABLED_EXPLORE -> appDb.bookSourceDao.flowDisabledExplore()
+                    BookSourceBuiltInFilter.NOT_IN_BOOKSHELF -> appDb.bookSourceDao.flowNotInBookshelf()
+                    BookSourceBuiltInFilter.GROUP -> {
+                        val key = searchKey!!.substringAfter("group:")
+                        appDb.bookSourceDao.flowGroupSearch(key)
+                    }
+                    BookSourceBuiltInFilter.SEARCH -> appDb.bookSourceDao.flowSearch(searchKey!!)
                 }
-
-                searchKey == getString(R.string.enabled) -> {
-                    appDb.bookSourceDao.flowEnabled()
-                }
-
-                searchKey == getString(R.string.disabled) -> {
-                    appDb.bookSourceDao.flowDisabled()
-                }
-
-                searchKey == getString(R.string.need_login) -> {
-                    appDb.bookSourceDao.flowLogin()
-                }
-
-                searchKey == getString(R.string.no_group) -> {
-                    appDb.bookSourceDao.flowNoGroup()
-                }
-
-                searchKey == getString(R.string.enabled_explore) -> {
-                    appDb.bookSourceDao.flowEnabledExplore()
-                }
-
-                searchKey == getString(R.string.disabled_explore) -> {
-                    appDb.bookSourceDao.flowDisabledExplore()
-                }
-
-                duplicateMode -> {
-                    appDb.bookSourceDao.flowAll()
-                }
-
-                searchKey.startsWith("group:") -> {
-                    val key = searchKey.substringAfter("group:")
-                    appDb.bookSourceDao.flowGroupSearch(key)
-                }
-
-                else -> {
-                    appDb.bookSourceDao.flowSearch(searchKey)
-                }
-            }.map { data ->
+            }
+            sourceFlow.map { data ->
                 hostMap.clear()
                 if (duplicateMode) {
                     val result = BookSourceDuplicateFilter.analyze(

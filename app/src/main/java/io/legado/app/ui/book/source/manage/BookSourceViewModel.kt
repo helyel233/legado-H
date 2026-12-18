@@ -234,43 +234,29 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
             )
             return result.orderedSources.mapNotNull { byUrl[it.bookSourceUrl] }
         }
-        return when {
-            searchKey.isNullOrEmpty() -> {
-                appDb.bookSourceDao.all
-            }
-
-            searchKey == appCtx.getString(R.string.enabled) -> {
-                appDb.bookSourceDao.allEnabled
-            }
-
-            searchKey == appCtx.getString(R.string.disabled) -> {
-                appDb.bookSourceDao.allDisabled
-            }
-
-            searchKey == appCtx.getString(R.string.need_login) -> {
-                appDb.bookSourceDao.allLogin
-            }
-
-            searchKey == appCtx.getString(R.string.no_group) -> {
-                appDb.bookSourceDao.allNoGroup
-            }
-
-            searchKey == appCtx.getString(R.string.enabled_explore) -> {
-                appDb.bookSourceDao.allEnabledExplore
-            }
-
-            searchKey == appCtx.getString(R.string.disabled_explore) -> {
-                appDb.bookSourceDao.allDisabledExplore
-            }
-
-            searchKey.startsWith("group:") -> {
-                val key = searchKey.substringAfter("group:")
+        val filterLabels = BookSourceFilterLabels(
+            enabled = appCtx.getString(R.string.enabled),
+            disabled = appCtx.getString(R.string.disabled),
+            needLogin = appCtx.getString(R.string.need_login),
+            noGroup = appCtx.getString(R.string.no_group),
+            enabledExplore = appCtx.getString(R.string.enabled_explore),
+            disabledExplore = appCtx.getString(R.string.disabled_explore),
+            notInBookshelf = appCtx.getString(R.string.not_in_bookshelf),
+        )
+        return when (resolveBookSourceBuiltInFilter(searchKey, filterLabels)) {
+            BookSourceBuiltInFilter.ALL -> appDb.bookSourceDao.all
+            BookSourceBuiltInFilter.ENABLED -> appDb.bookSourceDao.allEnabled
+            BookSourceBuiltInFilter.DISABLED -> appDb.bookSourceDao.allDisabled
+            BookSourceBuiltInFilter.NEED_LOGIN -> appDb.bookSourceDao.allLogin
+            BookSourceBuiltInFilter.NO_GROUP -> appDb.bookSourceDao.allNoGroup
+            BookSourceBuiltInFilter.ENABLED_EXPLORE -> appDb.bookSourceDao.allEnabledExplore
+            BookSourceBuiltInFilter.DISABLED_EXPLORE -> appDb.bookSourceDao.allDisabledExplore
+            BookSourceBuiltInFilter.NOT_IN_BOOKSHELF -> appDb.bookSourceDao.allNotInBookshelf
+            BookSourceBuiltInFilter.GROUP -> {
+                val key = searchKey!!.substringAfter("group:")
                 appDb.bookSourceDao.groupSearch(key)
             }
-
-            else -> {
-                appDb.bookSourceDao.search(searchKey)
-            }
+            BookSourceBuiltInFilter.SEARCH -> appDb.bookSourceDao.search(searchKey!!)
         }.let { data ->
             if (sortAscending) when (sort) {
                 BookSourceSort.Weight -> data.sortedBy { it.weight }
@@ -350,4 +336,43 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
         }
     }
 
+}
+
+internal enum class BookSourceBuiltInFilter {
+    ALL,
+    ENABLED,
+    DISABLED,
+    NEED_LOGIN,
+    NO_GROUP,
+    ENABLED_EXPLORE,
+    DISABLED_EXPLORE,
+    NOT_IN_BOOKSHELF,
+    GROUP,
+    SEARCH,
+}
+
+internal data class BookSourceFilterLabels(
+    val enabled: String,
+    val disabled: String,
+    val needLogin: String,
+    val noGroup: String,
+    val enabledExplore: String,
+    val disabledExplore: String,
+    val notInBookshelf: String,
+)
+
+internal fun resolveBookSourceBuiltInFilter(
+    searchKey: String?,
+    labels: BookSourceFilterLabels,
+): BookSourceBuiltInFilter = when {
+    searchKey.isNullOrEmpty() -> BookSourceBuiltInFilter.ALL
+    searchKey == labels.enabled -> BookSourceBuiltInFilter.ENABLED
+    searchKey == labels.disabled -> BookSourceBuiltInFilter.DISABLED
+    searchKey == labels.needLogin -> BookSourceBuiltInFilter.NEED_LOGIN
+    searchKey == labels.noGroup -> BookSourceBuiltInFilter.NO_GROUP
+    searchKey == labels.enabledExplore -> BookSourceBuiltInFilter.ENABLED_EXPLORE
+    searchKey == labels.disabledExplore -> BookSourceBuiltInFilter.DISABLED_EXPLORE
+    searchKey == labels.notInBookshelf -> BookSourceBuiltInFilter.NOT_IN_BOOKSHELF
+    searchKey.startsWith("group:") -> BookSourceBuiltInFilter.GROUP
+    else -> BookSourceBuiltInFilter.SEARCH
 }

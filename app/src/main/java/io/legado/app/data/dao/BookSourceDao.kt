@@ -104,6 +104,9 @@ interface BookSourceDao {
     @Query("select * from book_sources_part where enabledExplore = 0 order by customOrder asc")
     fun flowDisabledExplore(): Flow<List<BookSourcePart>>
 
+    @Query("select * from book_sources_part where bookSourceUrl not in (select origin from books) order by customOrder asc")
+    fun flowNotInBookshelf(): Flow<List<BookSourcePart>>
+
     @Query(
         """select * from book_sources_part 
         where enabledExplore = 1 
@@ -220,6 +223,9 @@ interface BookSourceDao {
 
     @get:Query("select * from book_sources where enabledExplore = 0 order by customOrder")
     val allDisabledExplore: List<BookSource>
+
+    @get:Query("select * from book_sources where bookSourceUrl not in (select origin from books) order by customOrder")
+    val allNotInBookshelf: List<BookSource>
 
     @get:Query("select * from book_sources where loginUrl is not null and loginUrl != ''")
     val allLogin: List<BookSource>
