@@ -258,6 +258,7 @@
 | 2026-12-18 | antigravity:16aff3a9 | VIS-ELEV / VIS-GLASS / VIS-MOTION | [角色合并] 2026-12-18 用户明确授权 antigravity:16aff3a9 自审（命中 R-1/R-7，已告知风险）；按 `/ponytail-review` 修复 6 项生产问题（`MainTopBarView.supportsBackdropBlur` 补 E-Ink/低内存守卫、`BookInfoBackdropSurface`/`SearchView` 5 处 `CLEAR` 切 `dialogClearAllowed`、`MainBottomBarController` 复用 `isLowRam` 并在 API<33 悬浮早退前定位指示器、`ReadMenu`/`ReadAiFloatingPanel` 改为响应式 `clearMenuSurface`/`panelClearMode` 状态、`MainSidebarController` 复用 `dialogClearAllowed`、`DiscoverySuiteHomeScreen` 去死参）；`:app:compileAppDebugKotlin --offline` PASS（4m37s）+ 11 项静态门禁全绿；状态保持待评审，第 5 项单测补充、全量单测、真机抽查与提交待测试/评审方 |
 
 | 2026-12-18 | dsh:lead | VIS-ELEV-W1..W3 / VIS-GLASS-W1..W3 / VIS-MOTION-W1..W3 | 独立评审（/ponytail-review）：无 Must fix；2 条 Nice to have 已按用户「全部修复」修掉（`tools/test_check_ui_layout_tokens.py` 恢复 100755，`DiscoverySuiteHomeScreen.kt` 翻卡 560ms `tweenSpec` 补 `disabled = AppConfig.isEInkMode`）；待评审 → 完成，提交 772ea14be；compile RC=0 + 13 项静态门禁全绿 + 全量 435 类 2819 例 0 失败 0 错误 0 跳过 |
+| 2026-12-18 | dsh:lead | VIS-ELEV / VIS-GLASS / VIS-MOTION | 3.10.17 发版安全网复核：`:app:compileAppDebugKotlin` RC=0（首轮 Gradle daemon 崩溃，`./gradlew --stop` 后重试通过）；13 项静态门禁全绿（`check_visual_tokens --strict` 754 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 754 文件 0 条 / 0 基线 / 0 新增；`check_file_size` 1711 文件 59 基线 0 违规；`check_work_ledger` 75 项）；全量单测 435 类 2819 例 0 失败 0 错误 0 跳过 |
 
 ## 6. 机器校验
 
