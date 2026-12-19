@@ -318,22 +318,20 @@ class OkHttpStreamFetcher(
             Coroutine.async(coroutineScope, executeContext = IO) {
                 var validBytes: ByteArray? = null
                 try {
-                    val raw = responseBody?.bytes()
-                    val decoded = if (raw != null) {
-                        runCatching {
-                            runScriptWithContext(coroutineContext) {
-                                ImageUtils.decode(
-                                    url.toString(),
-                                    raw,
-                                    isCover = false,
-                                    source,
-                                    ReadManga.book
-                                )
-                            }
-                        }.onFailure {
-                            it.printOnDebug()
-                        }.getOrNull()
-                    } else null
+                    val decoded = runCatching {
+                        val raw = responseBody?.bytes() ?: return@runCatching null
+                        runScriptWithContext(coroutineContext) {
+                            ImageUtils.decode(
+                                url.toString(),
+                                raw,
+                                isCover = false,
+                                source,
+                                ReadManga.book
+                            )
+                        }
+                    }.onFailure {
+                        it.printOnDebug()
+                    }.getOrNull()
                     if (decoded != null && isValidMangaImageBytes(decoded)) {
                         writeBookCache(decoded)
                         validBytes = decoded
