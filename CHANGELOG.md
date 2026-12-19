@@ -1,5 +1,31 @@
 # 更新日志
 
+## 3.11.1 版（2026-12-19）
+
+移植 Legado_Max Wave 2 四项能力（WebDAV 备份过滤、书源「未加入书架」筛选、源编辑页字段快捷定位栏、漫画预加载与宽高比占位），并清理已完成的历史计划文档。**含新特性与修复 → minor + 1、patch 定 1。**
+
+### 新特性
+
+- **书源「未加入书架」筛选**：书源管理新增内置筛选分组「未加入书架」（`BookSourceDao` 查询、`BookSourceViewModel`、`BookSourceActivity` 菜单 + 4 语言文案）
+- **源编辑页字段快捷定位栏**：书源 / 订阅源编辑页新增 Compose 原生 `AppFieldQuickJumpBar`，快速跳转到规则字段（`BookSourceEditScreen` / `RssSourceEditScreen`）
+- **漫画预加载**：漫画图片下载与书籍缓存合流（`BookHelp` / `OkHttpModelLoader` / `OkHttpStreamFetcher`），新增队列式 `MangaImagePrefetcher`（`concurrency` 可配、`inFlight` 去重、`mangaPreDownloadNum = 0` 关闭预取）；已知宽高比占位 `MangaRatios`（2048 LRU 上限）
+
+### 修复
+
+- **WebDAV 备份恢复列表**：只保留 `.zip` 文件，排除 manifest 等非压缩包
+- **漫画缓存**：`responseBody` 读取异常在 Glide 回调前捕获；缓存下载交接加锁、预取切换清理、VH 监听与预取开关边界修复；取消/同步异常不再锁泄漏；`BookHelp.writeImageFile` 锁外写临时文件
+- **源编辑页**：点击开关类 Chip 时清除 `focusedFieldKey` 以更新高亮；快捷定位滚动 key 收窄并取消被覆盖的跳转任务
+
+### 文档
+
+- 清理 8 份已完成 / 已合并的历史实施计划文档；`docs/agent-work-ledger.md` 同步来源引用
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 757 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 757 文件 0 条；`check_file_size` 1714 文件 59 基线 0 违规；`check_work_ledger` 79 项）
+- `:app:testAppDebugUnitTest` → **440 个测试类、2837 例、0 失败、0 错误、0 跳过**
+
 ## 3.10.17 版（2026-12-18）
 
 视觉层级 / 玻璃材质 / 动效 Token 统一收口（VIS-ELEV / VIS-GLASS / VIS-MOTION）。**仅优化 → patch + 1。**
