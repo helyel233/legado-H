@@ -15,10 +15,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.integration.recyclerview.RecyclerViewPreloader
-import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
-import com.bumptech.glide.util.FixedPreloadSizeProvider
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -88,12 +86,13 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
         MangaAdapter(this)
     }
 
-    private val mSizeProvider by lazy {
-        FixedPreloadSizeProvider<Any>(resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
-    }
-
     private val mPagerSnapHelper: PagerSnapHelper by lazy {
         PagerSnapHelper()
+    }
+
+    /** 图片预取：直接写书籍图片缓存，与页面显示共用同一份数据 */
+    private val mImagePrefetcher by lazy {
+        MangaImagePrefetcher(lifecycleScope)
     }
 
     private lateinit var mMangaFooterConfig: MangaFooterConfig
@@ -117,13 +116,15 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
         R.id.menu_gray_manga
     )
 
-    private var mRecyclerViewPreloader: RecyclerViewPreloader<Any>? = null
-
     private val networkChangedListener by lazy {
         NetworkChangedListener(this)
     }
 
     private var justInitData: Boolean = false
+    /** 上次的首个可见项位置，用于判断阅读方向 */
+    private var lastFirstVisibleItem = -1
+    /** 页面比例缓存当前归属的书 */
+    private var ratiosBookUrl: String? = null
     private var syncDialog: ComposeConfirmDialog? = null
     private val shelfExitRequestGate = ShelfExitRequestGate()
     private val mScrollTimer by lazy {
@@ -274,9 +275,15 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
             itemAnimator = null
             layoutManager = mLayoutManager
             setHasFixedSize(true)
+            // 多留几页在 ViewHolder 缓存里，配合图片内存缓存，回看时不必重新绑定+解码
+            setItemViewCacheSize(4)
             setDisableClickScroll(mangaDisableClickScroll)
             setDisableMangaScale(mangaDisableScale)
-            setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    prefetchByScroll()
+                }
+            })
             setPreScrollListener { _, _, _, position ->
                 if (mAdapter.isNotEmpty()) {
                     val item = mAdapter.getItem(position)
@@ -335,7 +342,15 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
             val list = data.items
             val curFinish = data.curFinish
             val nextFinish = data.nextFinish
+            val bookUrl = ReadManga.book?.bookUrl
+            if (bookUrl != null && bookUrl != ratiosBookUrl) {
+                MangaRatios.clear()
+                ratiosBookUrl = bookUrl
+            }
             mAdapter.submitList(list) {
+                if (curFinish) {
+                    prefetchFirstScreen(pos)
+                }
                 if (loadingViewVisible && curFinish) {
                     binding.infobar.isVisible = true
                     upInfoBar(list[pos])
@@ -481,6 +496,8 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
 
     override fun onDestroy() {
         ReadManga.unregister(this)
+        mImagePrefetcher.clear()
+        binding.recyclerView.adapter = null
         super.onDestroy()
     }
 
@@ -588,7 +605,7 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
                 ) {
                     AppConfig.mangaPreDownloadNum = it
                     item.title = getString(R.string.pre_download_m, it)
-                    setRecyclerViewPreloader(it)
+                    mImagePrefetcher.clear()
                 }
             }
 
@@ -758,14 +775,26 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
         return super.dispatchKeyEvent(event)
     }
 
-    private fun setRecyclerViewPreloader(maxPreload: Int) {
-        if (mRecyclerViewPreloader != null) {
-            binding.recyclerView.removeOnScrollListener(mRecyclerViewPreloader!!)
+    private fun prefetchByScroll() {
+        if (mAdapter.isEmpty()) return
+        val first = mLayoutManager.findFirstVisibleItemPosition()
+        val last = mLayoutManager.findLastVisibleItemPosition()
+        if (first < 0 || last < 0) return
+        val forward = lastFirstVisibleItem < 0 || first >= lastFirstVisibleItem
+        lastFirstVisibleItem = first
+        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
+        val positions = if (forward) {
+            (last + 1)..(last + count)
+        } else {
+            (first - 1) downTo (first - count)
         }
-        mRecyclerViewPreloader = RecyclerViewPreloader(
-            Glide.with(this), mAdapter, mSizeProvider, maxPreload
-        )
-        binding.recyclerView.addOnScrollListener(mRecyclerViewPreloader!!)
+        mImagePrefetcher.prefetch(mAdapter.getItems(), positions)
+    }
+
+    private fun prefetchFirstScreen(pos: Int) {
+        val count = AppConfig.mangaPreDownloadNum.coerceIn(1, 5)
+        lastFirstVisibleItem = pos
+        mImagePrefetcher.prefetch(mAdapter.getItems(), pos until (pos + count))
     }
 
     private fun setHorizontalScroll(enable: Boolean) {

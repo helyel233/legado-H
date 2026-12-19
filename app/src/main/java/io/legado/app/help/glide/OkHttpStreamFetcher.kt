@@ -1,6 +1,6 @@
 package io.legado.app.help.glide
 
-import io.legado.app.help.http.dns.DnsScope
+import android.graphics.BitmapFactory
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.HttpException
@@ -11,9 +11,11 @@ import com.bumptech.glide.util.ContentLengthInputStream
 import com.script.rhino.runScriptWithContext
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.addHeaders
+import io.legado.app.help.http.dns.DnsScope
 import io.legado.app.help.http.imageHttpClient as okHttpClient
 import io.legado.app.help.http.okHttpClientManga
 import io.legado.app.help.source.SourceHelp
@@ -21,15 +23,19 @@ import io.legado.app.model.ReadManga
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.utils.ImageUtils
 import io.legado.app.utils.isWifiConnect
+import io.legado.app.utils.printOnDebug
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
 import splitties.init.appCtx
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.LinkedHashMap
@@ -91,7 +97,6 @@ internal class FailedUrlCache(
     }
 }
 
-
 class OkHttpStreamFetcher(
     private val url: GlideUrl,
     private val options: Options,
@@ -106,21 +111,95 @@ class OkHttpStreamFetcher(
     private val coroutineScope = CoroutineScope(coroutineContext)
     private lateinit var analyzedUrl: GlideUrl
 
+    /** 漫画图片在书籍缓存目录里的落盘路径，null 表示不参与文件缓存 */
+    private val cachePath: String? =
+        if (manga) options.get(OkHttpModelLoader.mangaImageCacheOption) else null
+
+    /** 本次数据来自书籍缓存文件（而非网络） */
+    private var fromBookCache = false
+
+    /** 本请求是否登记为这张图的下载方（决定失败/完成时谁负责唤醒等待者） */
+    private var ownsDownload = false
+
+    /** Glide 已取消本次加载 */
+    @Volatile
+    private var isCancelled = false
+
     @Volatile
     private var call: Call? = null
 
     companion object {
         // loadData 在 Glide 线程读取，onResponse/onFailure 在 OkHttp 回调线程写入，需有界 TTL LRU 缓存
         internal val failUrl = FailedUrlCache()
+
+        /** 单张图片下载的最长等待时间：等同一文件的下载落盘 */
+        private const val WAIT_DOWNLOAD_MS = 10_000L
     }
 
     override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in InputStream>) {
+        this.callback = callback
+        // 书籍图片缓存命中就直接读本地：预取写下的同一份文件，页面显示时不再重复下载
+        val cached = readBookCache()
+        if (cached != null) {
+            deliverBookCache(cached)
+            return
+        }
+        // 同一张图已有别的请求在下载：异步等待落盘，不占住 Glide 的取数线程
+        val other = registerOrAwaitDownload()
+        if (other != null) {
+            Coroutine.async(coroutineScope, executeContext = IO) {
+                withTimeoutOrNull(WAIT_DOWNLOAD_MS) { other.await() }
+                readBookCache()?.let {
+                    deliverBookCache(it)
+                    return@async
+                }
+                if (isCancelled) return@async
+                val retry = registerOrAwaitDownload()
+                if (retry != null) {
+                    withTimeoutOrNull(WAIT_DOWNLOAD_MS) { retry.await() }
+                    readBookCache()?.let {
+                        deliverBookCache(it)
+                        return@async
+                    }
+                }
+                if (!isCancelled) {
+                    startNetworkRequest()
+                }
+            }
+            return
+        }
+        startNetworkRequest()
+    }
+
+    private fun deliverBookCache(input: InputStream) {
+        if (isCancelled) {
+            runCatching { input.close() }
+            return
+        }
+        fromBookCache = true
+        stream = input
+        callback?.onDataReady(input)
+    }
+
+    private fun registerOrAwaitDownload(): CompletableDeferred<Unit>? {
+        val path = cachePath ?: return null
+        val other = BookHelp.registerImageDownload(File(path))
+        if (other == null) {
+            ownsDownload = true
+        }
+        return other
+    }
+
+    private fun startNetworkRequest() {
+        val callback = callback ?: return
         if (failUrl.contains(url.toStringUrl())) {
+            finishDownload()
             callback.onLoadFailed(NoStackTraceException("跳过加载失败的图片"))
             return
         }
         val loadOnlyWifi = options.get(OkHttpModelLoader.loadOnlyWifiOption) ?: false
         if (loadOnlyWifi && !appCtx.isWifiConnect) {
+            finishDownload()
             callback.onLoadFailed(NoStackTraceException("只在wifi加载图片"))
             return
         }
@@ -151,7 +230,6 @@ class OkHttpStreamFetcher(
             }
         }
         val request: Request = requestBuilder.build()
-        this.callback = callback
         call = if (manga) {
             okHttpClientManga.newCall(request)
         } else {
@@ -161,28 +239,67 @@ class OkHttpStreamFetcher(
     }
 
     override fun cleanup() {
+        isCancelled = true
         kotlin.runCatching {
             stream?.close()
         }
         responseBody?.close()
         coroutineContext.cancel()
+        finishDownload()
         callback = null
     }
 
     override fun cancel() {
+        isCancelled = true
         call?.cancel()
         coroutineContext.cancel()
+        finishDownload()
     }
 
-    override fun getDataClass(): Class<InputStream> {
-        return InputStream::class.java
+    override fun getDataClass(): Class<InputStream> = InputStream::class.java
+
+    override fun getDataSource(): DataSource =
+        if (fromBookCache) DataSource.LOCAL else DataSource.REMOTE
+
+    private fun readBookCache(): InputStream? {
+        val path = cachePath ?: return null
+        val file = File(path)
+        if (file.length() <= 0) return null
+        return runCatching { file.inputStream() }.onFailure { it.printOnDebug() }.getOrNull()
     }
 
-    override fun getDataSource(): DataSource {
-        return DataSource.REMOTE
+    private fun finishDownload() {
+        val path = cachePath ?: return
+        if (!ownsDownload) return
+        ownsDownload = false
+        BookHelp.finishImageDownload(File(path))
+    }
+
+    private fun writeBookCache(bytes: ByteArray) {
+        val path = cachePath ?: return
+        runCatching {
+            BookHelp.writeImageFile(File(path), bytes)
+        }.onFailure { it.printOnDebug() }
+        finishDownload()
+    }
+
+    /**
+     * 严格校验漫画图片字节，拒绝 <?xml 错误页写入共享缓存（防止固化为永久坏图）。
+     */
+    private fun isValidMangaImageBytes(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        val decodeOpts = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+        if (decodeOpts.outWidth > 0 && decodeOpts.outHeight > 0) return true
+        val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
+            .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        return head.startsWith("<svg", ignoreCase = true)
     }
 
     override fun onFailure(call: Call, e: IOException) {
+        finishDownload()
         callback?.onLoadFailed(e)
     }
 
@@ -192,7 +309,35 @@ class OkHttpStreamFetcher(
             if (!manga) {
                 failUrl.add(url.toStringUrl())
             }
+            finishDownload()
             callback?.onLoadFailed(HttpException(response.message, response.code))
+            return
+        }
+        // 漫画图片要落到书籍缓存文件，必须整段读出并通过真图校验
+        if (manga && cachePath != null) {
+            Coroutine.async(coroutineScope, executeContext = IO) {
+                val bytes = runCatching {
+                    val raw = responseBody!!.bytes()
+                    runScriptWithContext(coroutineContext) {
+                        ImageUtils.decode(
+                            url.toString(),
+                            raw,
+                            isCover = false,
+                            source,
+                            ReadManga.book
+                        )
+                    }
+                }.onFailure {
+                    it.printOnDebug()
+                }.getOrNull()
+                val valid = bytes != null && isValidMangaImageBytes(bytes)
+                if (valid) {
+                    writeBookCache(bytes!!)
+                } else {
+                    finishDownload()
+                }
+                onStreamReady(if (valid) bytes!!.inputStream() else null)
+            }
             return
         }
         if (ImageUtils.skipDecode(source, !manga)) {
@@ -237,5 +382,4 @@ class OkHttpStreamFetcher(
             callback?.onDataReady(stream)
         }
     }
-
 }

@@ -35,6 +35,7 @@ import io.legado.app.utils.getFile
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.onEachParallel
 import io.legado.app.utils.postEvent
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -68,6 +70,9 @@ object BookHelp {
     private const val cacheImageFolderName = "images"
     private const val cacheEpubFolderName = "epub"
     private val downloadImages = ConcurrentHashMap<String, Mutex>()
+    /** 正在下载并准备落盘的图片文件：绝对路径 → 完成信号，合并预取/下载/阅读页的并发下载 */
+    private val imageDownloads = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    private const val IMAGE_DOWNLOAD_WAIT_MS = 15_000L
 
     val cachePath = FileUtils.getPath(downloadDir, cacheFolderName)
 
@@ -370,16 +375,26 @@ object BookHelp {
         if (AppPattern.isVirtualImageSrc(src)) {
             return
         }
-        if (isImageExist(book, src)) {
+        val target = getImage(book, src)
+        if (target.length() > 0) {
             return
         }
         val mutex = synchronized(this) {
             downloadImages.getOrPut(src) { Mutex() }
         }
         mutex.lock()
+        var registered = false
         try {
-            if (isImageExist(book, src)) {
+            if (target.length() > 0) {
                 return
+            }
+            val existing = registerImageDownload(target)
+            if (existing != null) {
+                withTimeoutOrNull(IMAGE_DOWNLOAD_WAIT_MS) { existing.await() }
+                if (target.length() > 0) return
+                registered = registerImageDownload(target) == null
+            } else {
+                registered = true
             }
             val analyzeUrl = AnalyzeUrl(
                 dnsScope = DnsScope.IMAGE,
@@ -398,13 +413,16 @@ object BookHelp {
                     // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
                     if (book.isImage) return@let
                 }
-                writeImage(book, src, it)
+                writeImageFile(target, it)
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             val msg = "${book.name} ${chapter?.title} 图片 $src 下载失败\n${e.localizedMessage}"
             AppLog.put(msg, e)
         } finally {
+            if (registered) {
+                finishImageDownload(target)
+            }
             downloadImages.remove(src)
             mutex.unlock()
         }
@@ -421,7 +439,41 @@ object BookHelp {
 
     @Synchronized
     fun writeImage(book: Book, src: String, bytes: ByteArray) {
-        getImage(book, src).createFileIfNotExist().writeBytes(bytes)
+        writeImageFile(getImage(book, src), bytes)
+    }
+
+    /**
+     * 原子写入图片缓存：先写临时文件再重命名，避免其他读取者读到半截文件。
+     * 目标已有非空文件时不重复覆盖。
+     */
+    @Synchronized
+    fun writeImageFile(target: File, bytes: ByteArray): Boolean {
+        if (target.length() > 0) return false
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, "${target.name}.${System.nanoTime()}.tmp")
+        return try {
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(target)) {
+                target.writeBytes(bytes)
+            }
+            true
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
+    }
+
+    /**
+     * 登记正在下载的图片文件。若已有其他路径在下载同一文件，返回对方信号供等待；
+     * 返回 null 表示本次调用已成为下载方，结束时必须调用 [finishImageDownload]。
+     */
+    fun registerImageDownload(target: File): CompletableDeferred<Unit>? {
+        val signal = CompletableDeferred<Unit>()
+        return imageDownloads.putIfAbsent(target.absolutePath, signal)
+    }
+
+    /** 结束图片下载并唤醒所有等待该文件的调用方 */
+    fun finishImageDownload(target: File) {
+        imageDownloads.remove(target.absolutePath)?.complete(Unit)
     }
 
     @Synchronized

@@ -25,6 +25,7 @@ import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.Book
 import io.legado.app.help.CacheManager
 import io.legado.app.help.DefaultData
+import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.BlurTransformation
 import io.legado.app.help.glide.ImageLoader
@@ -37,6 +38,7 @@ import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
+import io.legado.app.utils.isAbsUrl
 import kotlinx.coroutines.currentCoroutineContext
 import splitties.init.appCtx
 import java.io.File
@@ -153,10 +155,13 @@ object BookCover {
         if (sourceOrigin != null) {
             options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
         }
-        return ImageLoader.load(context, path)
+        options = mangaCacheOptions(options, path, sourceOrigin)
+        // 漫画页可能在 Activity 销毁后的回调中继续触发加载，使用 appCtx 避免 Glide 绑定已销毁的 Activity
+        return ImageLoader.load(appCtx, path)
             .apply(options)
             .override(context.resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
-            .diskCacheStrategy(DiskCacheStrategy.ALL)
+            // 图片已由 fetcher 落到书籍缓存目录，关闭 Glide 磁盘重复副本，保留内存缓存供回看复用
+            .diskCacheStrategy(DiskCacheStrategy.NONE)
             .let {
                 if (transformation != null) {
                     it.transform(transformation)
@@ -166,21 +171,21 @@ object BookCover {
             }
     }
 
-    fun preloadManga(
-        context: Context,
+    /**
+     * 把书籍图片缓存路径挂到请求上，使预取与页面显示共用同一份文件。
+     */
+    private fun mangaCacheOptions(
+        options: RequestOptions,
         path: String?,
-        loadOnlyWifi: Boolean = false,
-        sourceOrigin: String? = null,
-    ): RequestBuilder<File?> {
-        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
-            .set(OkHttpModelLoader.mangaOption, true)
-        if (sourceOrigin != null) {
-            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
-        }
-        return Glide.with(context)
-            .downloadOnly()
-            .apply(options)
-            .load(path)
+        sourceOrigin: String?,
+    ): RequestOptions {
+        val book = ReadManga.book ?: return options
+        if (path.isNullOrEmpty() || !path.isAbsUrl()) return options
+        if (sourceOrigin != null && sourceOrigin != book.origin) return options
+        return options.set(
+            OkHttpModelLoader.mangaImageCacheOption,
+            BookHelp.getImage(book, path).absolutePath,
+        )
     }
 
     /**
