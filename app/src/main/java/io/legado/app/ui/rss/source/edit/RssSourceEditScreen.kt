@@ -208,6 +208,9 @@ internal fun RssSourceEditScreen(
             activeId = activeJumpId,
             onSelect = { fieldId ->
                 selectedJumpId = fieldId
+                if (focusRequesters[fieldId] == null && state.focusedFieldKey != null) {
+                    onStateChange(state.focus(null))
+                }
                 val targetIndex = resolveQuickJumpListIndex(
                     items = quickJumpItems,
                     targetId = fieldId,
