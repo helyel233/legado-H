@@ -1,6 +1,5 @@
 package io.legado.app.help.glide
 
-import android.graphics.BitmapFactory
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.HttpException
@@ -24,6 +23,7 @@ import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.utils.ImageUtils
 import io.legado.app.utils.isWifiConnect
 import io.legado.app.utils.printOnDebug
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
@@ -163,9 +163,11 @@ class OkHttpStreamFetcher(
                         return@async
                     }
                 }
-                if (!isCancelled) {
-                    startNetworkRequest()
+                if (isCancelled) {
+                    finishDownload()
+                    return@async
                 }
+                startNetworkRequest()
             }
             return
         }
@@ -183,16 +185,24 @@ class OkHttpStreamFetcher(
     }
 
     private fun registerOrAwaitDownload(): CompletableDeferred<Unit>? {
+        if (isCancelled) return null
         val path = cachePath ?: return null
         val other = BookHelp.registerImageDownload(File(path))
         if (other == null) {
             ownsDownload.set(true)
+            // 防止登记与 cancel() 交错导致取消方错过释放
+            if (isCancelled) {
+                finishDownload()
+            }
         }
         return other
     }
 
     private fun startNetworkRequest() {
-        val callback = callback ?: return
+        val callback = callback ?: run {
+            finishDownload()
+            return
+        }
         if (failUrl.contains(url.toStringUrl())) {
             finishDownload()
             callback.onLoadFailed(NoStackTraceException("跳过加载失败的图片"))
@@ -205,38 +215,50 @@ class OkHttpStreamFetcher(
             return
         }
 
-        options.get(OkHttpModelLoader.sourceOriginOption)?.let { sourceUrl ->
-            source = SourceHelp.getSource(sourceUrl)
-        }
-
-        analyzedUrl = AnalyzeUrl(
-            url.toString(),
-            dnsScope = DnsScope.IMAGE,
-            source = source,
-            coroutineContext = coroutineContext
-        ).getGlideUrl()
-
-        val requestBuilder = Request.Builder().url(analyzedUrl.toStringUrl())
-        requestBuilder.addHeaders(analyzedUrl.headers)
-        // 兜底:部分图床(CDN/WAF)会校验浏览器请求头,缺失时补默认 Accept 与 User-Agent
-        analyzedUrl.headers?.let { headerMap ->
-            if (headerMap.keys.none { it.equals("Accept", true) }) {
-                requestBuilder.header(
-                    "Accept",
-                    "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
-                )
+        try {
+            options.get(OkHttpModelLoader.sourceOriginOption)?.let { sourceUrl ->
+                source = SourceHelp.getSource(sourceUrl)
             }
-            if (headerMap.keys.none { it.equals("User-Agent", true) }) {
-                requestBuilder.header("User-Agent", AppConfig.userAgent)
+
+            analyzedUrl = AnalyzeUrl(
+                url.toString(),
+                dnsScope = DnsScope.IMAGE,
+                source = source,
+                coroutineContext = coroutineContext
+            ).getGlideUrl()
+
+            val requestBuilder = Request.Builder().url(analyzedUrl.toStringUrl())
+            requestBuilder.addHeaders(analyzedUrl.headers)
+            // 兜底:部分图床(CDN/WAF)会校验浏览器请求头,缺失时补默认 Accept 与 User-Agent
+            analyzedUrl.headers?.let { headerMap ->
+                if (headerMap.keys.none { it.equals("Accept", true) }) {
+                    requestBuilder.header(
+                        "Accept",
+                        "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+                    )
+                }
+                if (headerMap.keys.none { it.equals("User-Agent", true) }) {
+                    requestBuilder.header("User-Agent", AppConfig.userAgent)
+                }
             }
+            val request: Request = requestBuilder.build()
+            if (isCancelled) {
+                finishDownload()
+                return
+            }
+            call = if (manga) {
+                okHttpClientManga.newCall(request)
+            } else {
+                okHttpClient.newCall(request)
+            }
+            call?.enqueue(this)
+        } catch (e: CancellationException) {
+            finishDownload()
+            throw e
+        } catch (e: Exception) {
+            finishDownload()
+            callback.onLoadFailed(e)
         }
-        val request: Request = requestBuilder.build()
-        call = if (manga) {
-            okHttpClientManga.newCall(request)
-        } else {
-            okHttpClient.newCall(request)
-        }
-        call?.enqueue(this)
     }
 
     override fun cleanup() {
@@ -283,21 +305,6 @@ class OkHttpStreamFetcher(
         finishDownload()
     }
 
-    /**
-     * 严格校验漫画图片字节，拒绝 <?xml 错误页写入共享缓存（防止固化为永久坏图）。
-     */
-    private fun isValidMangaImageBytes(bytes: ByteArray): Boolean {
-        if (bytes.isEmpty()) return false
-        val decodeOpts = BitmapFactory.Options().apply {
-            inJustDecodeBounds = true
-        }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-        if (decodeOpts.outWidth > 0 && decodeOpts.outHeight > 0) return true
-        val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
-            .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
-        return head.startsWith("<svg", ignoreCase = true)
-    }
-
     override fun onFailure(call: Call, e: IOException) {
         finishDownload()
         callback?.onLoadFailed(e)
@@ -330,16 +337,19 @@ class OkHttpStreamFetcher(
                             )
                         }
                     }.onFailure {
+                        if (it is CancellationException) throw it
                         it.printOnDebug()
                     }.getOrNull()
-                    if (decoded != null && isValidMangaImageBytes(decoded)) {
+                    if (decoded != null && BookHelp.checkImage(decoded)) {
                         writeBookCache(decoded)
                         validBytes = decoded
                     }
                 } finally {
                     finishDownload()
                 }
-                onStreamReady(validBytes?.inputStream())
+                if (!isCancelled) {
+                    onStreamReady(validBytes?.inputStream())
+                }
             }
             return
         }

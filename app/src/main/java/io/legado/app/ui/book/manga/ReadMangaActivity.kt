@@ -779,12 +779,13 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
 
     private fun prefetchByScroll() {
         if (mAdapter.isEmpty()) return
+        val count = AppConfig.mangaPreDownloadNum
+        if (count <= 0) return
         val first = mLayoutManager.findFirstVisibleItemPosition()
         val last = mLayoutManager.findLastVisibleItemPosition()
         if (first < 0 || last < 0) return
         val forward = lastFirstVisibleItem < 0 || first >= lastFirstVisibleItem
         lastFirstVisibleItem = first
-        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
         val positions = if (forward) {
             (last + 1)..(last + count)
         } else {
@@ -794,7 +795,8 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
     }
 
     private fun prefetchFirstScreen(pos: Int) {
-        val count = AppConfig.mangaPreDownloadNum.coerceIn(1, 5)
+        val count = AppConfig.mangaPreDownloadNum.coerceAtMost(5)
+        if (count <= 0) return
         lastFirstVisibleItem = pos
         mImagePrefetcher.prefetch(mAdapter.getItems(), pos until (pos + count))
     }

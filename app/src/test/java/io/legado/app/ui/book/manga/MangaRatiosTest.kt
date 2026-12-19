@@ -2,6 +2,7 @@ package io.legado.app.ui.book.manga
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -61,5 +62,19 @@ class MangaRatiosTest {
         MangaRatios.clear()
         assertNull(MangaRatios.get("https://img/tall.jpg"))
         assertEquals(MangaRatios.DEFAULT_RATIO, MangaRatios.bookRatio("book://tall"), 0.0001f)
+    }
+
+    @Test
+    fun put_evictsLeastRecentlyUsedEntriesBeyondMaxEntries() {
+        for (i in 0 until MangaRatios.MAX_ENTRIES) {
+            MangaRatios.put("https://img/$i.jpg", "book://lru", 1000, 1500)
+        }
+        // 访问 0.jpg 使其成为最近使用项，下一条溢出应淘汰 1.jpg
+        assertNotNull(MangaRatios.get("https://img/0.jpg"))
+        MangaRatios.put("https://img/overflow.jpg", "book://lru", 1000, 1500)
+
+        assertNotNull(MangaRatios.get("https://img/0.jpg"))
+        assertNull(MangaRatios.get("https://img/1.jpg"))
+        assertNotNull(MangaRatios.get("https://img/overflow.jpg"))
     }
 }

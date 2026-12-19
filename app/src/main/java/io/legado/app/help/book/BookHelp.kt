@@ -442,26 +442,27 @@ object BookHelp {
         )
     }
 
-    @Synchronized
     fun writeImage(book: Book, src: String, bytes: ByteArray) {
         writeImageFile(getImage(book, src), bytes)
     }
 
     /**
-     * 原子写入图片缓存：先写临时文件再重命名，避免其他读取者读到半截文件。
+     * 原子写入图片缓存：先在锁外写临时文件，再在锁内检查并重命名，避免大文件磁盘 I/O 阻塞全局锁。
      * 目标已有非空文件时不重复覆盖。
      */
-    @Synchronized
     fun writeImageFile(target: File, bytes: ByteArray): Boolean {
         if (target.length() > 0) return false
         target.parentFile?.mkdirs()
         val tmp = File(target.parentFile, "${target.name}.${System.nanoTime()}.tmp")
         return try {
             tmp.writeBytes(bytes)
-            if (!tmp.renameTo(target)) {
-                target.writeBytes(bytes)
+            synchronized(this) {
+                if (target.length() > 0) return false
+                if (!tmp.renameTo(target)) {
+                    target.writeBytes(bytes)
+                }
+                true
             }
-            true
         } finally {
             if (tmp.exists()) tmp.delete()
         }
@@ -596,7 +597,8 @@ object BookHelp {
         return ret
     }
 
-    private fun checkImage(bytes: ByteArray): Boolean {
+    internal fun checkImage(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
         val op = BitmapFactory.Options()
         op.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, op)

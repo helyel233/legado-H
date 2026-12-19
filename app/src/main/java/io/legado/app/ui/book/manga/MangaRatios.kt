@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.manga
 
+import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -13,13 +14,19 @@ object MangaRatios {
     /** 兜底比例：约等于常见漫画单页的长宽比 */
     internal const val DEFAULT_RATIO = 1.45f
 
+    /** 有界 LRU 上限，防止单会话连续阅读数千话时内存无限增长 */
+    internal const val MAX_ENTRIES = 2048
+
     /** 图片地址 → 高宽比 */
-    private val ratios = ConcurrentHashMap<String, Float>()
+    private val ratios = object : LinkedHashMap<String, Float>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean =
+            size > MAX_ENTRIES
+    }
 
     /** 书 → [比例之和, 数量]，用于算本书的平均页面比例 */
     private val bookStats = ConcurrentHashMap<String, FloatArray>()
 
-    fun get(url: String): Float? = ratios[url]
+    fun get(url: String): Float? = synchronized(ratios) { ratios[url] }
 
     /** 本书已读页面的平均比例；没有数据时用默认值 */
     fun bookRatio(bookUrl: String?): Float {
@@ -33,7 +40,8 @@ object MangaRatios {
         if (width <= 0 || height <= 0) return
         val ratio = height.toFloat() / width
         if (ratio !in 0.1f..20f) return
-        if (ratios.put(url, ratio) == null && bookUrl != null) {
+        val isNew = synchronized(ratios) { ratios.put(url, ratio) == null }
+        if (isNew && bookUrl != null) {
             bookStats.compute(bookUrl) { _, old ->
                 if (old == null) floatArrayOf(ratio, 1f) else floatArrayOf(old[0] + ratio, old[1] + 1f)
             }
@@ -41,7 +49,7 @@ object MangaRatios {
     }
 
     fun clear() {
-        ratios.clear()
+        synchronized(ratios) { ratios.clear() }
         bookStats.clear()
     }
 }

@@ -77,6 +77,14 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         loadingImageUrl = null
     }
 
+    private fun releaseProgressListener(url: String, listener: OnProgressListener) {
+        ProgressManager.removeListener(url, listener)
+        if (progressListener === listener) {
+            progressListener = null
+            loadingImageUrl = null
+        }
+    }
+
     @SuppressLint("CheckResult")
     fun loadImageWithRetry(
         imageUrl: String,
@@ -93,7 +101,7 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         mRetry?.isGone = true
         mProgress.isVisible = true
         ProgressManager.removeListener(imageUrl)
-        // 保存引用：失败回调晚到时按身份移除，避免误删重试注册的新 listener
+        // 保存引用：失败或缓存命中完成时按身份移除，避免误删重试注册的新 listener
         val listener: OnProgressListener = { _, percentage, _, _ ->
             @SuppressLint("SetTextI18n")
             mProgress.text = "$percentage%"
@@ -103,16 +111,17 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         ProgressManager.addListener(imageUrl, listener)
         try {
             mImage.tag = imageUrl
+            // 快照当前书：迟到的回调可能已经在另一本书里，比例与坏图清理都不能作用于新书
+            val book = ReadManga.book
+            val bookUrl = book?.bookUrl
             if (!isHorizontal) {
                 // 绑定时就按已知比例把高度占好，图到了不再触发列表跳动
-                applyPageHeight(imageUrl, if (isLastImage) minHeight else 0)
+                applyPageHeight(imageUrl, if (isLastImage) minHeight else 0, bookUrl)
             }
-            // 快照当前书：迟到的回调可能已经在另一本书里，比例不能记错账
-            val bookUrl = ReadManga.book?.bookUrl
             BookCover.loadManga(
                 context,
                 imageUrl,
-                sourceOrigin = ReadManga.book?.origin,
+                sourceOrigin = book?.origin,
                 transformation = transformation
             ).addListener(object : RequestListener<Drawable> {
                 override fun onLoadFailed(
@@ -121,15 +130,12 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                     target: Target<Drawable>,
                     isFirstResource: Boolean,
                 ): Boolean {
-                    // 加载失败时进度回调不会再走到 100%，listener（持有本 VH 的引用链）
-                    // 会一直留在 ProgressManager 里；VH 回收路径只在 onViewRecycled 触发，
-                    // 这里必须主动移除（按身份，防止误删重试注册的新 listener）
-                    progressListener?.let { ProgressManager.removeListener(imageUrl, it) }
+                    releaseProgressListener(imageUrl, listener)
                     // 解码失败说明缓存文件本身是坏的（错误页/半截文件/未解密）：删掉让它下次重下，
                     // 否则「文件存在即有效」会让这一页永远打不开
-                    ReadManga.book?.let { book ->
-                        if (!book.isLocal) {
-                            BookHelp.getImage(book, imageUrl).takeIf { it.length() > 0 }?.delete()
+                    book?.let { currentBook ->
+                        if (!currentBook.isLocal) {
+                            BookHelp.getImage(currentBook, imageUrl).takeIf { it.length() > 0 }?.delete()
                         }
                     }
                     mFlProgress.isVisible = true
@@ -149,11 +155,19 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                     dataSource: DataSource,
                     isFirstResource: Boolean,
                 ): Boolean {
+                    releaseProgressListener(imageUrl, listener)
                     mFlProgress.isGone = true
                     // 解码后的尺寸就是页面真实比例，记下来供后续绑定时占位
                     MangaRatios.put(imageUrl, bookUrl, resource.intrinsicWidth, resource.intrinsicHeight)
                     if (!isHorizontal) {
-                        val pageHeight = computePageHeight(imageUrl)
+                        // 直接按解码后的真实宽高定高，避免超长条漫或极扁横幅被 MangaRatios 过滤后遭 FIT_XY 畸变
+                        val pageHeight = if (resource.intrinsicWidth > 0 && resource.intrinsicHeight > 0) {
+                            (context.resources.displayMetrics.widthPixels *
+                                (resource.intrinsicHeight.toFloat() / resource.intrinsicWidth))
+                                .toInt().coerceAtLeast(1)
+                        } else {
+                            computePageHeight(imageUrl, bookUrl)
+                        }
                         itemView.updateLayoutParams<ViewGroup.LayoutParams> {
                             height = if (isLastImage) pageHeight.coerceAtLeast(minHeight) else pageHeight
                         }
@@ -183,13 +197,13 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
     }
 
     /** 按页面宽高比计算条目高度，未读页回退本书平均比例 */
-    private fun computePageHeight(url: String): Int {
-        val ratio = MangaRatios.get(url) ?: MangaRatios.bookRatio(ReadManga.book?.bookUrl)
+    private fun computePageHeight(url: String, bookUrl: String?): Int {
+        val ratio = MangaRatios.get(url) ?: MangaRatios.bookRatio(bookUrl)
         return (context.resources.displayMetrics.widthPixels * ratio).toInt()
     }
 
-    private fun applyPageHeight(url: String, minPageHeight: Int) {
-        val height = computePageHeight(url).coerceAtLeast(minPageHeight)
+    private fun applyPageHeight(url: String, minPageHeight: Int, bookUrl: String?) {
+        val height = computePageHeight(url, bookUrl).coerceAtLeast(minPageHeight)
         itemView.updateLayoutParams<ViewGroup.LayoutParams> {
             this.height = height
         }

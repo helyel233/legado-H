@@ -15,8 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 漫画图片预取器。
@@ -40,15 +39,18 @@ class MangaImagePrefetcher(
     },
 ) {
 
-    private val semaphore = Semaphore(concurrency)
+    private val maxWorkers = concurrency.coerceAtLeast(1)
     private val pending = LinkedHashSet<String>()
+    private val inFlight = HashSet<String>()
+    private val workers = HashSet<Job>()
     private val lock = Any()
-    private var worker: Job? = null
+    private var activeWorkers = 0
+    private var generation = 0
 
     /**
      * 预取给定位置区间内的图片，位置顺序即优先级（越靠前越先下）。
      *
-     * 已在队列里的页不会重复入队；已落盘的页在出队时跳过。
+     * 已在队列或下载中的页不会重复入队；已落盘的页在出队时补记比例并跳过下载。
      */
     fun prefetch(items: List<Any>, positions: IntProgression) {
         val book = ReadManga.book ?: return
@@ -61,53 +63,98 @@ class MangaImagePrefetcher(
 
     internal fun enqueueUrls(book: Book, source: BookSource?, urls: List<String>) {
         if (urls.isEmpty()) return
-        synchronized(lock) {
+        val (gen, toSpawn) = synchronized(lock) {
             urls.forEach { url ->
-                if (pending.size < MAX_PENDING) {
+                if (url !in inFlight && pending.size < MAX_PENDING) {
                     pending.add(url)
                 }
             }
+            val needed = minOf(maxWorkers - activeWorkers, pending.size).coerceAtLeast(0)
+            activeWorkers += needed
+            generation to needed
         }
-        restartWorkerIfNeeded(book, source)
+        repeat(toSpawn) {
+            val released = AtomicBoolean(false)
+            val job = scope.launch(dispatcher) { drain(book, source, gen, released) }
+            val cancelNow = synchronized(lock) {
+                if (gen != generation) {
+                    true
+                } else {
+                    if (job.isActive) workers.add(job)
+                    false
+                }
+            }
+            if (cancelNow) {
+                job.cancel()
+            }
+            job.invokeOnCompletion {
+                releaseWorkerSlot(gen, released)
+                synchronized(lock) { workers.remove(job) }
+            }
+        }
     }
 
     /** 停止预取（退出阅读页、切书、改配置时调用） */
     fun clear() {
-        worker?.cancel()
-        worker = null
-        synchronized(lock) { pending.clear() }
+        val toCancel = synchronized(lock) {
+            generation++
+            activeWorkers = 0
+            pending.clear()
+            inFlight.clear()
+            workers.toList().also { workers.clear() }
+        }
+        toCancel.forEach { it.cancel() }
     }
 
     internal fun pendingCount(): Int = synchronized(lock) { pending.size }
 
-    private fun restartWorkerIfNeeded(book: Book, source: BookSource?) {
-        val current = worker
-        if (current != null && current.isActive) {
-            return
-        }
-        worker = scope.launch(dispatcher) { drain(book, source) }
-    }
-
-    private suspend fun drain(book: Book, source: BookSource?) {
-        seedRatios(book)
-        while (true) {
-            val url = synchronized(lock) { pending.firstOrNull()?.also { pending.remove(it) } }
-                ?: return
-            if (isCached(book, url)) {
-                continue
+    private fun releaseWorkerSlot(gen: Int, released: AtomicBoolean) {
+        if (released.compareAndSet(false, true)) {
+            synchronized(lock) {
+                if (gen == generation) {
+                    activeWorkers = (activeWorkers - 1).coerceAtLeast(0)
+                }
             }
-            semaphore.withPermit { download(book, url, source) }
         }
     }
 
-    /**
-     * 已缓存但还没显示过的页面：从文件头读宽高，先把比例记下来。
-     */
-    private fun seedRatios(book: Book) {
-        val urls = synchronized(lock) { pending.toList() }
-        urls.forEach { url ->
-            if (MangaRatios.get(url) != null) return@forEach
-            seedRatioForUrl(book, url)
+    private suspend fun drain(
+        book: Book,
+        source: BookSource?,
+        gen: Int,
+        released: AtomicBoolean,
+    ) {
+        while (true) {
+            // 取任务与空队退出在同一把锁内完成，避免与 enqueueUrls 交错饿死队列
+            val url = synchronized(lock) {
+                if (gen != generation) return@synchronized null
+                val next = pending.firstOrNull()
+                if (next == null) {
+                    if (released.compareAndSet(false, true)) {
+                        activeWorkers = (activeWorkers - 1).coerceAtLeast(0)
+                    }
+                    null
+                } else {
+                    pending.remove(next)
+                    inFlight.add(next)
+                    next
+                }
+            } ?: return
+            try {
+                if (isCached(book, url)) {
+                    if (MangaRatios.get(url) == null) {
+                        seedRatioForUrl(book, url)
+                    }
+                } else {
+                    download(book, url, source)
+                }
+            } finally {
+                synchronized(lock) {
+                    if (gen == generation) {
+                        inFlight.remove(url)
+                    }
+                }
+            }
         }
     }
 
