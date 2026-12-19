@@ -345,6 +345,7 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
             val bookUrl = ReadManga.book?.bookUrl
             if (bookUrl != null && bookUrl != ratiosBookUrl) {
                 MangaRatios.clear()
+                mImagePrefetcher.clear()
                 ratiosBookUrl = bookUrl
             }
             mAdapter.submitList(list) {
@@ -497,6 +498,7 @@ class ReadMangaActivity : VMBaseActivity<ReadMangaViews, ReadMangaViewModel>(),
     override fun onDestroy() {
         ReadManga.unregister(this)
         mImagePrefetcher.clear()
+        MangaRatios.clear()
         binding.recyclerView.adapter = null
         super.onDestroy()
     }

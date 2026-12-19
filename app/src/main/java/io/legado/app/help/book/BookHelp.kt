@@ -379,52 +379,57 @@ object BookHelp {
         if (target.length() > 0) {
             return
         }
-        val mutex = synchronized(this) {
-            downloadImages.getOrPut(src) { Mutex() }
-        }
-        mutex.lock()
         var registered = false
         try {
-            if (target.length() > 0) {
-                return
-            }
             val existing = registerImageDownload(target)
             if (existing != null) {
                 withTimeoutOrNull(IMAGE_DOWNLOAD_WAIT_MS) { existing.await() }
                 if (target.length() > 0) return
-                registered = registerImageDownload(target) == null
             } else {
                 registered = true
             }
-            val analyzeUrl = AnalyzeUrl(
-                dnsScope = DnsScope.IMAGE,
-                mUrl = src, source = bookSource, coroutineContext = currentCoroutineContext()
-            )
-            val bytes = analyzeUrl.getByteArrayAwait()
-            //某些图片被加密，需要进一步解密
-            runScriptWithContext {
-                ImageUtils.decode(
-                    src, bytes, isCover = false, bookSource, book
-                )
-            }?.let {
-                if (!checkImage(it)) {
-                    // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
-                    AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
-                    // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
-                    if (book.isImage) return@let
-                }
-                writeImageFile(target, it)
+            val mutex = synchronized(this) {
+                downloadImages.getOrPut(src) { Mutex() }
             }
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            val msg = "${book.name} ${chapter?.title} 图片 $src 下载失败\n${e.localizedMessage}"
-            AppLog.put(msg, e)
+            mutex.lock()
+            try {
+                if (target.length() > 0) {
+                    return
+                }
+                if (!registered) {
+                    registered = registerImageDownload(target) == null
+                }
+                val analyzeUrl = AnalyzeUrl(
+                    dnsScope = DnsScope.IMAGE,
+                    mUrl = src, source = bookSource, coroutineContext = currentCoroutineContext()
+                )
+                val bytes = analyzeUrl.getByteArrayAwait()
+                //某些图片被加密，需要进一步解密
+                runScriptWithContext {
+                    ImageUtils.decode(
+                        src, bytes, isCover = false, bookSource, book
+                    )
+                }?.let {
+                    if (!checkImage(it)) {
+                        // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
+                        AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+                        // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
+                        if (book.isImage) return@let
+                    }
+                    writeImageFile(target, it)
+                }
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                val msg = "${book.name} ${chapter?.title} 图片 $src 下载失败\n${e.localizedMessage}"
+                AppLog.put(msg, e)
+            } finally {
+                downloadImages.remove(src)
+                mutex.unlock()
+            }
         } finally {
             if (registered) {
                 finishImageDownload(target)
             }
-            downloadImages.remove(src)
-            mutex.unlock()
         }
     }
 

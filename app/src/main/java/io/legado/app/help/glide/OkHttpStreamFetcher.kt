@@ -39,6 +39,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.LinkedHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class FailedUrlCache(
     private val maxEntries: Int = DEFAULT_MAX_FAIL_URLS,
@@ -119,7 +120,7 @@ class OkHttpStreamFetcher(
     private var fromBookCache = false
 
     /** 本请求是否登记为这张图的下载方（决定失败/完成时谁负责唤醒等待者） */
-    private var ownsDownload = false
+    private val ownsDownload = AtomicBoolean(false)
 
     /** Glide 已取消本次加载 */
     @Volatile
@@ -185,7 +186,7 @@ class OkHttpStreamFetcher(
         val path = cachePath ?: return null
         val other = BookHelp.registerImageDownload(File(path))
         if (other == null) {
-            ownsDownload = true
+            ownsDownload.set(true)
         }
         return other
     }
@@ -270,8 +271,7 @@ class OkHttpStreamFetcher(
 
     private fun finishDownload() {
         val path = cachePath ?: return
-        if (!ownsDownload) return
-        ownsDownload = false
+        if (!ownsDownload.compareAndSet(true, false)) return
         BookHelp.finishImageDownload(File(path))
     }
 
@@ -316,27 +316,32 @@ class OkHttpStreamFetcher(
         // 漫画图片要落到书籍缓存文件，必须整段读出并通过真图校验
         if (manga && cachePath != null) {
             Coroutine.async(coroutineScope, executeContext = IO) {
-                val bytes = runCatching {
-                    val raw = responseBody!!.bytes()
-                    runScriptWithContext(coroutineContext) {
-                        ImageUtils.decode(
-                            url.toString(),
-                            raw,
-                            isCover = false,
-                            source,
-                            ReadManga.book
-                        )
+                var validBytes: ByteArray? = null
+                try {
+                    val raw = responseBody?.bytes()
+                    val decoded = if (raw != null) {
+                        runCatching {
+                            runScriptWithContext(coroutineContext) {
+                                ImageUtils.decode(
+                                    url.toString(),
+                                    raw,
+                                    isCover = false,
+                                    source,
+                                    ReadManga.book
+                                )
+                            }
+                        }.onFailure {
+                            it.printOnDebug()
+                        }.getOrNull()
+                    } else null
+                    if (decoded != null && isValidMangaImageBytes(decoded)) {
+                        writeBookCache(decoded)
+                        validBytes = decoded
                     }
-                }.onFailure {
-                    it.printOnDebug()
-                }.getOrNull()
-                val valid = bytes != null && isValidMangaImageBytes(bytes)
-                if (valid) {
-                    writeBookCache(bytes!!)
-                } else {
+                } finally {
                     finishDownload()
                 }
-                onStreamReady(if (valid) bytes!!.inputStream() else null)
+                onStreamReady(validBytes?.inputStream())
             }
             return
         }

@@ -84,6 +84,10 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         isLastImage: Boolean,
         transformation: Transformation<Bitmap>?
     ) {
+        releaseProgressListener()
+        if (context is Activity && (context.isDestroyed || context.isFinishing)) {
+            return
+        }
         mFlProgress.isVisible = true
         mLoading.isVisible = true
         mRetry?.isGone = true
@@ -102,9 +106,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
             if (!isHorizontal) {
                 // 绑定时就按已知比例把高度占好，图到了不再触发列表跳动
                 applyPageHeight(imageUrl, if (isLastImage) minHeight else 0)
-            }
-            if (context is Activity && (context.isDestroyed || context.isFinishing)) {
-                return
             }
             // 快照当前书：迟到的回调可能已经在另一本书里，比例不能记错账
             val bookUrl = ReadManga.book?.bookUrl
