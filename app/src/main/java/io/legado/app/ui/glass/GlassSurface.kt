@@ -45,9 +45,10 @@ object GlassSurface {
         domain: GlassSamplingDomain,
         cornerRadiusPx: Float,
         screenAligned: Boolean = false,
-        modeOverride: String? = null
+        modeOverride: String? = null,
+        strokeAlphaFraction: Float = 1f
     ): Drawable? = wallpaperDrawable(host, domain) {
-        ExploreGlassBackdrop.panelBackground(host, cornerRadiusPx, screenAligned, modeOverride)
+        ExploreGlassBackdrop.panelBackground(host, cornerRadiusPx, screenAligned, modeOverride, strokeAlphaFraction)
     }
 
     /** 列表行背景。非壁纸域返回 null（调用方保留默认透明背景）。 */

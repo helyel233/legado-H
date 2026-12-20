@@ -391,8 +391,9 @@ object UiCorner {
             val bounds = bounds
             if (bounds.isEmpty || bitmap.isRecycled) return
             rect.set(bounds)
+            val clampedRadius = radius.coerceIn(0f, minOf(rect.width(), rect.height()) / 2f)
             path.reset()
-            path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+            path.addRoundRect(rect, clampedRadius, clampedRadius, Path.Direction.CW)
             val saveCount = canvas.save()
             canvas.clipPath(path)
             drawTransformedBitmap(
@@ -437,24 +438,28 @@ object UiCorner {
             }
         }
         private val rect = RectF()
+        private val strokeRect = RectF()
 
         override fun draw(canvas: Canvas) {
             val bounds = bounds
             if (bounds.isEmpty) return
-            val strokeInset = 0.5f
-            rect.set(
-                bounds.left + strokeInset,
-                bounds.top + strokeInset,
-                bounds.right - strokeInset,
-                bounds.bottom - strokeInset
-            )
-            canvas.drawRoundRect(rect, radius, radius, fillPaint)
+            rect.set(bounds)
+            val clampedRadius = radius.coerceIn(0f, minOf(rect.width(), rect.height()) / 2f)
+            canvas.drawRoundRect(rect, clampedRadius, clampedRadius, fillPaint)
             panelImage?.let {
                 it.bounds = bounds
                 it.draw(canvas)
             }
-            strokePaint?.let {
-                canvas.drawRoundRect(rect, radius, radius, it)
+            strokePaint?.let { paint ->
+                val strokeInset = paint.strokeWidth / 2f
+                val strokeRadius = (clampedRadius - strokeInset).coerceAtLeast(0f)
+                strokeRect.set(
+                    rect.left + strokeInset,
+                    rect.top + strokeInset,
+                    (rect.right - strokeInset).coerceAtLeast(rect.left + strokeInset),
+                    (rect.bottom - strokeInset).coerceAtLeast(rect.top + strokeInset)
+                )
+                canvas.drawRoundRect(strokeRect, strokeRadius, strokeRadius, paint)
             }
         }
 

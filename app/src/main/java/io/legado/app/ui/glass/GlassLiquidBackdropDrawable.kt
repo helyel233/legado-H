@@ -207,9 +207,10 @@ internal class GlassLiquidBackdropDrawable(
             }
             // 1. 真 AGSL 玻璃：折射 + 色散 + GPU 模糊。
             //    与底栏 / 发现页行共用同一颗 shader 与同一组材质参数。
+            val clampedRadius = cornerRadiusPx.coerceIn(0f, minOf(w, h) / 2f)
             drewLiquid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 liquid?.draw(
-                    canvas, usableBackdrop, blurSigmaPx, boundsF, cornerRadiusPx, matrix, drawableAlpha,
+                    canvas, usableBackdrop, blurSigmaPx, boundsF, clampedRadius, matrix, drawableAlpha,
                     colorFilter
                 ) ?: false
             } else {
@@ -275,9 +276,10 @@ internal class GlassLiquidBackdropDrawable(
 
     override fun getOutline(outline: Outline) {
         if (bounds.isEmpty) return
+        val clampedRadius = cornerRadiusPx.coerceIn(0f, minOf(bounds.width(), bounds.height()) / 2f)
         when (corners) {
             SurfaceCorners.NONE -> outline.setRect(bounds)
-            SurfaceCorners.ALL -> outline.setRoundRect(bounds, cornerRadiusPx)
+            SurfaceCorners.ALL -> outline.setRoundRect(bounds, clampedRadius)
             SurfaceCorners.TOP -> outline.setConvexPath(path)
         }
         outline.alpha = Color.alpha(tintColor) / 255f

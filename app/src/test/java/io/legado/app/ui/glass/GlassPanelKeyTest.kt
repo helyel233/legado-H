@@ -82,6 +82,11 @@ class GlassPanelKeyTest {
             base,
             glassPanelBindKey("s", GlassSamplingDomain.WALLPAPER, 12f, true, true)
         )
+        assertNotEquals(
+            "作用域边框透明度变化必须重绑",
+            base,
+            glassPanelBindKey("s", GlassSamplingDomain.WALLPAPER, 12f, false, true, strokeAlphaFraction = 0f)
+        )
     }
 
     @Test

@@ -261,6 +261,7 @@ internal class FrostedGlassDrawable(
     override fun draw(canvas: Canvas) {
         val bd = backdrop
         rect.set(bounds)
+        val clampedRadius = radiusPx.coerceIn(0f, minOf(rect.width(), rect.height()) / 2f)
         // A2 本帧是否真的画出了玻璃层：决定后面要不要让位/叠加既有层。
         var drewLiquidGlass = false
         // 先筛掉已回收 / 空位图：两条管线各自取源，任一缺失都不允许透出清晰壁纸。
@@ -326,7 +327,7 @@ internal class FrostedGlassDrawable(
                         canvas, glassBitmap,
                         // raw 走 GPU 高斯；只有退回 blurred 时才不额外模糊。
                         if (raw != null) blurPx else 0f,
-                        rect, radiusPx, shaderMatrix,
+                        rect, clampedRadius, shaderMatrix,
                         glassPaint.alpha, glassPaint.colorFilter
                     )
                     drewGlass = drewLiquidGlass
@@ -334,7 +335,7 @@ internal class FrostedGlassDrawable(
                 if (!drewGlass && activeLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     // 硬件管线：把这一层录进独立 RenderNode，GPU 做真高斯。
                     drewGlass = activeLayer.draw(
-                        canvas, glassBitmap, rect, radiusPx, shaderMatrix,
+                        canvas, glassBitmap, rect, clampedRadius, shaderMatrix,
                         glassPaint.alpha, glassPaint.colorFilter
                     )
                     if (!drewGlass && canvas.isHardwareAccelerated) {
@@ -355,14 +356,14 @@ internal class FrostedGlassDrawable(
                         glassPaint.shader = shader
                     }
                     shader?.setLocalMatrix(shaderMatrix)
-                    canvas.drawRoundRect(rect, radiusPx, radiusPx, glassPaint)
+                    canvas.drawRoundRect(rect, clampedRadius, clampedRadius, glassPaint)
                 }
             }
         }
         // 静态降级路径没有着色器，tint 由这一层补上；液态成功时着色器已经完成
         // tint，再叠一层会比底栏更白，因此只在此让位。
         if (!drewLiquidGlass) {
-            canvas.drawRoundRect(rect, radiusPx, radiusPx, tintPaint)
+            canvas.drawRoundRect(rect, clampedRadius, clampedRadius, tintPaint)
         }
         if (rect.height() >= 1f) {
             val shaderHeight = rect.height().toInt().coerceAtLeast(1)
@@ -373,13 +374,11 @@ internal class FrostedGlassDrawable(
                 material.shell.end
             )
             shellPaint.alpha = (255 * alphaFactor).toInt()
-            canvas.drawRoundRect(rect, radiusPx, radiusPx, shellPaint)
+            canvas.drawRoundRect(rect, clampedRadius, clampedRadius, shellPaint)
         }
         // 描边：内缩半线宽并做同心圆角半径扣减，贴合外层圆角裁剪且不被裁掉外半边。
         applyStrokeColor(alphaFactor, strokeBaseRatio)
         val halfStroke = strokePaint.strokeWidth / 2f
-        val maxRadius = minOf(rect.width(), rect.height()) / 2f
-        val clampedRadius = radiusPx.coerceIn(0f, maxRadius)
         val strokeRadius = (clampedRadius - halfStroke).coerceAtLeast(0f)
         strokeRect.set(
             rect.left + halfStroke,

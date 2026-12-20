@@ -207,13 +207,14 @@ object ExploreGlassBackdrop {
      */
     private fun solidShellDrawable(
         context: Context,
-        cornerRadiusPx: Float = context.resources.getDimension(R.dimen.ui_panel_radius)
+        cornerRadiusPx: Float = context.resources.getDimension(R.dimen.ui_panel_radius),
+        strokeAlphaFraction: Float = 1f
     ): GradientDrawable {
         val navConfig = NavigationBarIconConfig.currentEntry(AppConfig.isNightTheme).config
         return withExploreSolidShellSpec(
             baseColor = ThemeStore.bottomBackground(context),
             iconOpacity = navConfig.opacity,
-            borderColor = glassStrokeColor(context),
+            borderColor = glassStrokeColor(context, strokeAlphaFraction),
             cornerRadiusPx = cornerRadiusPx,
             strokeWidthPx = 1.dpToPx()
         ) { spec ->
@@ -234,10 +235,11 @@ object ExploreGlassBackdrop {
      */
     private fun clearShellDrawable(
         context: Context,
-        cornerRadiusPx: Float = context.resources.getDimension(R.dimen.ui_panel_radius)
+        cornerRadiusPx: Float = context.resources.getDimension(R.dimen.ui_panel_radius),
+        strokeAlphaFraction: Float = 1f
     ): GradientDrawable = GlassMaterialPreset.createSolidShellDrawable(
         fillColor = GlassMaterialPreset.clearSurfaceColor(ThemeStore.bottomBackground(context)),
-        borderColor = glassStrokeColor(context),
+        borderColor = glassStrokeColor(context, strokeAlphaFraction),
         cornerRadiusPx = cornerRadiusPx,
         oval = false,
         strokeWidthPx = 1.dpToPx()
@@ -245,9 +247,16 @@ object ExploreGlassBackdrop {
 
     /**
      * 描边色：统一取主题包「边框线色」（[UiCorner.borderLineColor]，跟随强调色或选色）。
-     * 这样玻璃行 / 壳层 / 底栏描边与其他卡片 / 弹窗 / 按钮共用同一份取色口径。
+     * [strokeAlphaFraction] 用于作用域覆写（如 TOP_BAR / BOTTOM_BAR 的 borderAlphaFraction）；
+     * 返回 TRANSPARENT 而不是 null，避免 FrostedGlassDrawable 回退默认壳层描边。
      */
-    fun glassStrokeColor(context: Context): Int? = UiCorner.borderLineColor(context)
+    fun glassStrokeColor(context: Context, strokeAlphaFraction: Float = 1f): Int? {
+        val base = UiCorner.borderLineColor(context)
+        val factor = strokeAlphaFraction.coerceIn(0f, 1f)
+        if (factor >= 1f) return base
+        val alpha = ((base ushr 24) * factor).toInt().coerceIn(0, 255)
+        return (base and 0x00ff_ffff) or (alpha shl 24)
+    }
 
     /**
      * 底栏 / 面板玻璃背景（选择模式底栏等与主底栏同语义的表面）。
@@ -279,8 +288,9 @@ object ExploreGlassBackdrop {
         host: View,
         cornerRadiusPx: Float,
         screenAligned: Boolean = false,
-        modeOverride: String? = null
-    ): Drawable? = glassDrawable(host, cornerRadiusPx, screenAligned, modeOverride)
+        modeOverride: String? = null,
+        strokeAlphaFraction: Float = 1f
+    ): Drawable? = glassDrawable(host, cornerRadiusPx, screenAligned, modeOverride, strokeAlphaFraction)
 
     /** 返回毛玻璃行背景；设备降级时返回 null，调用方保留默认透明背景。 */
     fun rowBackground(host: View): Drawable? = panelBackground(host)
@@ -361,7 +371,8 @@ object ExploreGlassBackdrop {
         host: View,
         cornerRadiusPx: Float,
         screenAligned: Boolean = false,
-        modeOverride: String? = null
+        modeOverride: String? = null,
+        strokeAlphaFraction: Float = 1f
     ): Drawable? {
         val context = host.context
         val baseConfig = readExploreGlassConfig(context)
@@ -375,13 +386,13 @@ object ExploreGlassBackdrop {
         // 所有非玻璃分支都主动解绑上一份 tracker，避免切档后监听与旧 drawable 滞留。
         if (config.mode == EXPLORE_GLASS_MODE_SOLID) {
             GlassPositionTracker.detach(host)
-            return solidShellDrawable(context, cornerRadiusPx)
+            return solidShellDrawable(context, cornerRadiusPx, strokeAlphaFraction)
         }
         // 透明无玻璃：只把表面变成半透明主题色，透出背后但不模糊、不折射、无色散。
         // 低内存设备无模糊开销可放行，但墨水屏强制回退实底（与 glassSurfaceAvailable 同源）。
         if (config.mode == EXPLORE_GLASS_MODE_CLEAR) {
             GlassPositionTracker.detach(host)
-            return if (AppConfig.isEInkMode) null else clearShellDrawable(context, cornerRadiusPx)
+            return if (AppConfig.isEInkMode) null else clearShellDrawable(context, cornerRadiusPx, strokeAlphaFraction)
         }
         // 墨水屏 / 低内存设备自动降级为关闭，牺牲少量视觉换取滚动流畅（架构 T03 验收项）
         if (AppConfig.isEInkMode || isLowRamDevice(context)) {
@@ -395,7 +406,7 @@ object ExploreGlassBackdrop {
         val density = context.resources.displayMetrics.density
         val blurPx = exploreHardwareBlurPx(material.blurDp, density)
         val baseColor = ThemeStore.bottomBackground(context)
-        val strokeColor = glassStrokeColor(context)
+        val strokeColor = glassStrokeColor(context, strokeAlphaFraction)
         val effectiveBlurPx = if (useHardware) blurPx else 0f
         val useLiquid = rowLiquidCapability(
             sdkInt = Build.VERSION.SDK_INT,

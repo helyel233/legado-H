@@ -15,7 +15,7 @@ import androidx.annotation.MenuRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -702,6 +702,13 @@ object ModernActionPopup {
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = style.bodyFontFamily)
             ) {
+                // 壁纸域玻璃层（FrostedGlassDrawable / clearShellDrawable）已自带 1dp 同心圆角描边，
+                // 不再在 Surface 上叠加第二层边框；实底与内容域玻璃统一走 Surface.border 确保绘制在填充与裁剪之后。
+                val surfaceBorder = if (hasPanelBorder && glassLayer !is PopupGlass.Wallpaper) {
+                    BorderStroke(1.dp, style.stroke)
+                } else {
+                    null
+                }
                 Surface(
                     modifier = Modifier
                         .offset { panelOffset }
@@ -716,15 +723,11 @@ object ModernActionPopup {
                             scaleY = 0.96f + 0.04f * progress
                             translationY = (if (panelOffset.y >= snapshot.anchorBottom) -6f else 6f) *
                                 (1f - progress)
-                        }
-                        // 边框放在 graphicsLayer 之后，随弹出动画一起淡入，不再先于动画整条显示。
-                        .then(
-                            if (hasPanelBorder) Modifier.border(1.dp, style.stroke, panelShape)
-                            else Modifier
-                        ),
+                        },
                     shape = panelShape,
                     color = if (glassLayer != null) Color.Transparent else style.surface,
                     contentColor = style.primaryText,
+                    border = surfaceBorder,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {

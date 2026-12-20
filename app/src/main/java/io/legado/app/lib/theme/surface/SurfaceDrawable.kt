@@ -26,7 +26,9 @@ class SurfaceDrawable(
 ) : Drawable() {
 
     private val path = Path()
+    private val strokePath = Path()
     private val boundsF = RectF()
+    private val strokeBoundsF = RectF()
     private val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = this@SurfaceDrawable.style.tintColor
@@ -81,7 +83,7 @@ class SurfaceDrawable(
         if (style.strokeWidthPx > 0f && android.graphics.Color.alpha(style.strokeColor) > 0) {
             strokePaint.alpha = (android.graphics.Color.alpha(style.strokeColor) * drawableAlpha / 255f)
                 .roundToInt()
-            canvas.drawPath(path, strokePaint)
+            canvas.drawPath(strokePath, strokePaint)
         }
     }
 
@@ -117,9 +119,10 @@ class SurfaceDrawable(
 
     override fun getOutline(outline: Outline) {
         if (bounds.isEmpty) return
+        val clampedRadius = style.cornerRadiusPx.coerceIn(0f, minOf(bounds.width(), bounds.height()) / 2f)
         when (style.corners) {
             SurfaceCorners.NONE -> outline.setRect(bounds)
-            SurfaceCorners.ALL -> outline.setRoundRect(bounds, style.cornerRadiusPx)
+            SurfaceCorners.ALL -> outline.setRoundRect(bounds, clampedRadius)
             SurfaceCorners.TOP -> outline.setConvexPath(path)
         }
         outline.alpha = android.graphics.Color.alpha(style.tintColor) / 255f
@@ -145,13 +148,32 @@ class SurfaceDrawable(
     private fun rebuildPath(bounds: Rect) {
         boundsF.set(bounds)
         path.reset()
-        val radius = style.cornerRadiusPx.coerceAtLeast(0f)
+        val maxRadius = minOf(boundsF.width(), boundsF.height()) / 2f
+        val radius = style.cornerRadiusPx.coerceIn(0f, maxRadius)
         when (style.corners) {
             SurfaceCorners.NONE -> path.addRect(boundsF, Path.Direction.CW)
             SurfaceCorners.ALL -> path.addRoundRect(boundsF, radius, radius, Path.Direction.CW)
             SurfaceCorners.TOP -> path.addRoundRect(
                 boundsF,
                 floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f),
+                Path.Direction.CW
+            )
+        }
+        strokePath.reset()
+        val halfStroke = (style.strokeWidthPx / 2f).coerceAtLeast(0f)
+        strokeBoundsF.set(
+            boundsF.left + halfStroke,
+            boundsF.top + halfStroke,
+            (boundsF.right - halfStroke).coerceAtLeast(boundsF.left + halfStroke),
+            (boundsF.bottom - halfStroke).coerceAtLeast(boundsF.top + halfStroke)
+        )
+        val strokeRadius = (radius - halfStroke).coerceAtLeast(0f)
+        when (style.corners) {
+            SurfaceCorners.NONE -> strokePath.addRect(strokeBoundsF, Path.Direction.CW)
+            SurfaceCorners.ALL -> strokePath.addRoundRect(strokeBoundsF, strokeRadius, strokeRadius, Path.Direction.CW)
+            SurfaceCorners.TOP -> strokePath.addRoundRect(
+                strokeBoundsF,
+                floatArrayOf(strokeRadius, strokeRadius, strokeRadius, strokeRadius, 0f, 0f, 0f, 0f),
                 Path.Direction.CW
             )
         }

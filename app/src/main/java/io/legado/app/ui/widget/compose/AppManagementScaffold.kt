@@ -169,14 +169,12 @@ fun AppComposeTopBar(
     val topScope = tokens.topBar
     val borderColor = Color(UiCorner.borderLineColor(context))
     // 栏位边框统一取主题包「边框线色」，支持 TOP_BAR Scope 覆写透明度
-    val barBorder = BorderStroke(
-        1.dp,
-        if (!tokens.env.isEInk && topScope.isCustomOverride) {
-            borderColor.copy(alpha = borderColor.alpha * topScope.borderAlphaFraction)
-        } else {
-            borderColor
-        }
-    )
+    val topStrokeAlphaFraction = if (!tokens.env.isEInk && topScope.isCustomOverride) {
+        topScope.borderAlphaFraction
+    } else {
+        1f
+    }
+    val barBorder = BorderStroke(1.dp, borderColor.copy(alpha = borderColor.alpha * topStrokeAlphaFraction))
     val baseTopBarColor = if (AppConfig.immersiveManageBar) {
         context.backgroundColor
     } else {
@@ -334,19 +332,16 @@ fun AppComposeTopBar(
             // 悬浮：整卡内缩，圆角不再留缺口，取顶栏包半径（半高钳制在 spec 层，0f=不钳，卡高含搜索框足够）。
             cornerRadiusPx = if (floating) chrome.radiusPx else 0f,
             // chrome 与 topScope 进签名：半径 / 悬浮态 / 作用域覆写变化必须重绑玻璃。
-            configSignature = "$glassSignature|chrome=$floating|${chrome.radiusPx}|top=${topScope.materialMode}:${topScope.alphaPercent}:${topScope.panelRadiusDp}",
+            configSignature = "$glassSignature|chrome=$floating|${chrome.radiusPx}|top=${topScope.materialMode}:${topScope.alphaPercent}:${topScope.panelRadiusDp}|sa=$topStrokeAlphaFraction",
+            strokeAlphaFraction = topStrokeAlphaFraction,
             modifier = modifier
                 .fillMaxWidth()
                 .then(surfaceInsets)
-                .then(if (floating) Modifier.clip(chromeShape) else Modifier)
-                .then(
-                    if (floating) Modifier.border(barBorder, chromeShape)
-                    else Modifier.border(barBorder)
-                ),
+                .then(if (floating) Modifier.clip(chromeShape) else Modifier),
             fallback = if (floating) {
-                Modifier.clip(chromeShape).background(chromeColor)
+                Modifier.clip(chromeShape).background(chromeColor).border(barBorder, chromeShape)
             } else {
-                Modifier.background(topBarColor)
+                Modifier.background(topBarColor).border(barBorder)
             }
         ) {
             topBarContent()
@@ -534,14 +529,12 @@ private fun AppManagementSelectionBottomBar(
     val tokens = LocalLegadoTokens.current ?: rememberResolvedThemeTokens()
     val bottomScope = tokens.bottomBar
     val borderColor = Color(UiCorner.borderLineColor(context))
-    val barBorder = BorderStroke(
-        1.dp,
-        if (!tokens.env.isEInk && bottomScope.isCustomOverride) {
-            borderColor.copy(alpha = borderColor.alpha * bottomScope.borderAlphaFraction)
-        } else {
-            borderColor
-        }
-    )
+    val bottomStrokeAlphaFraction = if (!tokens.env.isEInk && bottomScope.isCustomOverride) {
+        bottomScope.borderAlphaFraction
+    } else {
+        1f
+    }
+    val barBorder = BorderStroke(1.dp, borderColor.copy(alpha = borderColor.alpha * bottomStrokeAlphaFraction))
     val barBgColor = if (!tokens.env.isEInk && bottomScope.isClearMode) {
         Color(GlassMaterialPreset.clearSurfaceColor(palette.settings.bottomBar))
     } else {
@@ -610,11 +603,10 @@ private fun AppManagementSelectionBottomBar(
             GlassPanel(
                 domain = GlassSamplingDomain.WALLPAPER,
                 cornerRadiusPx = 0f,
-                configSignature = "$glassSignature|bot=${bottomScope.materialMode}:${bottomScope.alphaPercent}",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(barBorder),
-                fallback = Modifier.background(barBgColor)
+                configSignature = "$glassSignature|bot=${bottomScope.materialMode}:${bottomScope.alphaPercent}|sa=$bottomStrokeAlphaFraction",
+                strokeAlphaFraction = bottomStrokeAlphaFraction,
+                modifier = Modifier.fillMaxWidth(),
+                fallback = Modifier.background(barBgColor).border(barBorder)
             ) {
                 barContent()
             }

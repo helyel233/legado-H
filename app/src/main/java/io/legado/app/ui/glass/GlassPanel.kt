@@ -58,6 +58,8 @@ fun GlassPanel(
     requireWallpaperHost: Boolean = false,
     /** 可选区域材质覆写（如 `UiScope.BOOKSHELF_CARD`）；null 时沿用全局材质档位。 */
     modeOverride: String? = null,
+    /** 可选描边透明度倍率（如 `TOP_BAR` / `BOTTOM_BAR` 的 `borderAlphaFraction`）；默认 1f。 */
+    strokeAlphaFraction: Float = 1f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -95,7 +97,8 @@ fun GlassPanel(
                         signature = configSignature,
                         screenAligned = screenAligned,
                         wallpaperGlassAllowed = wallpaperGlassAllowed,
-                        modeOverride = modeOverride
+                        modeOverride = modeOverride,
+                        strokeAlphaFraction = strokeAlphaFraction
                     )
                 },
                 modifier = Modifier.matchParentSize()
@@ -180,10 +183,12 @@ internal fun glassPanelBindKey(
     cornerRadiusPx: Float,
     screenAligned: Boolean,
     wallpaperGlassAllowed: Boolean,
-    modeOverride: String? = null
+    modeOverride: String? = null,
+    strokeAlphaFraction: Float = 1f
 ): String {
     val base = "$signature|${domain.name}|$cornerRadiusPx|$screenAligned|$wallpaperGlassAllowed"
-    return if (modeOverride.isNullOrBlank()) base else "$base|$modeOverride"
+    val withMode = if (modeOverride.isNullOrBlank()) base else "$base|$modeOverride"
+    return if (strokeAlphaFraction == 1f) withMode else "$withMode|sa=$strokeAlphaFraction"
 }
 
 /**
@@ -240,7 +245,8 @@ private class GlassPanelHost(context: Context) : FrameLayout(context) {
         signature: String,
         screenAligned: Boolean,
         wallpaperGlassAllowed: Boolean,
-        modeOverride: String? = null
+        modeOverride: String? = null,
+        strokeAlphaFraction: Float = 1f
     ) {
         val key = glassPanelBindKey(
             signature = signature,
@@ -248,13 +254,21 @@ private class GlassPanelHost(context: Context) : FrameLayout(context) {
             cornerRadiusPx = cornerRadiusPx,
             screenAligned = screenAligned,
             wallpaperGlassAllowed = wallpaperGlassAllowed,
-            modeOverride = modeOverride
+            modeOverride = modeOverride,
+            strokeAlphaFraction = strokeAlphaFraction
         )
         if (key == bindKey) return
         bindKey = key
         // 壁纸不可用时显式清空：宿主复用（AndroidView 不重建）时不能把旧玻璃留在身上
         background = if (wallpaperGlassAllowed) {
-            GlassSurface.panelBackground(this, domain, cornerRadiusPx, screenAligned, modeOverride)
+            GlassSurface.panelBackground(
+                this,
+                domain,
+                cornerRadiusPx,
+                screenAligned,
+                modeOverride,
+                strokeAlphaFraction
+            )
         } else {
             null
         }

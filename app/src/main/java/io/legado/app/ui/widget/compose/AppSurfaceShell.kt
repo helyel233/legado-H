@@ -1,7 +1,7 @@
 package io.legado.app.ui.widget.compose
 
 import android.graphics.Rect as AndroidRect
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -308,9 +308,8 @@ fun AppSurfaceShell(
                     shape = frameShape,
                     surfaceColor = state.surfaceColor,
                     contentPadding = contentPadding,
-                    modifier = modifier
-                        .then(shadowModifier)
-                        .border(1.dp, style.stroke, frameShape),
+                    border = BorderStroke(1.dp, style.stroke),
+                    modifier = modifier.then(shadowModifier),
                     content = content
                 )
             }
@@ -324,36 +323,26 @@ private fun ShellBodyContainer(
     shape: Shape,
     surfaceColor: Color,
     contentPadding: PaddingValues,
+    border: BorderStroke? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (state.corners == SurfaceCorners.ALL) {
-        LegadoMiuixCard(
-            modifier = modifier.fillMaxWidth(),
-            color = surfaceColor,
-            contentColor = state.style.primaryText,
-            cornerRadius = state.style.panelRadius,
-            insidePadding = contentPadding,
-            outline = false,
-            content = content
-        )
-    } else {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            color = surfaceColor,
-            contentColor = state.style.primaryText,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            CompositionLocalProvider(LocalContentColor provides state.style.primaryText) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(contentPadding),
-                    content = content
-                )
-            }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = surfaceColor,
+        contentColor = state.style.primaryText,
+        border = border,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        CompositionLocalProvider(LocalContentColor provides state.style.primaryText) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                content = content
+            )
         }
     }
 }
