@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.11.3 版（2026-12-20）
+
+描边贴合续修：统一把描边画在裁剪内（填充全尺寸、描边按半线宽内缩 + 同心圆角），并把顶栏 / 底栏的作用域边框透明度透传到玻璃描边、去掉重复边框。**仅修复 → patch + 1。**
+
+### 修复
+
+- **描边不再被圆角裁剪**：`UiCorner.PanelInsetStrokeDrawable` 填充改为全尺寸、描边单独按半线宽内缩并 clamp 半径；`SurfaceDrawable` 新增内缩 `strokePath`；`GlassLiquidBackdropDrawable`（含 AGSL 液体路径与 `getOutline`）和 `FrostedGlassDrawable` 把圆角半径 clamp 到 `min(w, h) / 2`
+- **作用域描边透明度**：`GlassPanel` / `GlassSurface` / `ExploreGlassBackdrop` 新增 `strokeAlphaFraction`（进入 `glassPanelBindKey` 与配置签名，变化会重绑）；`glassStrokeColor(context, fraction)` 按 TOP_BAR / BOTTOM_BAR 的 `borderAlphaFraction` 调整玻璃描边透明度
+- **去重边框**：`AppManagementScaffold` 顶栏 / 选择底栏不再在玻璃外叠 `Modifier.border`（回退实底保留 border）；`ModernActionPopup` 壁纸玻璃层不再叠第二层 Surface 边框，非壁纸走 `Surface.border`
+- **`AppSurfaceShell`**：`ShellBodyContainer` 统一走 `Surface`（含边框），去掉 `LegadoMiuixCard` 分支
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 757 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 757 文件 0 条；`check_file_size` 1714 文件 59 基线 0 违规；`check_work_ledger` 81 项）
+- `:app:testAppDebugUnitTest` → **440 个测试类、2837 例、0 失败、0 错误、0 跳过**
+
 ## 3.11.2 版（2026-12-20）
 
 圆角描边贴合修复：玻璃与设置面板的描边改为按半线宽内缩并同心圆角，卡片统一走标准 Surface 圆角描边。**仅修复 → patch + 1。**

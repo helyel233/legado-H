@@ -4,6 +4,12 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.11.3 · 2026/12/20**
+
+- 描边统一内缩贴合圆角（UiCorner / SurfaceDrawable / 玻璃 Drawable），不再被圆角裁剪
+- 顶栏 / 底栏作用域边框透明度透传到玻璃描边，去掉重复边框
+- AppSurfaceShell 统一 Surface 绘制，ModernActionPopup 玻璃层不再叠第二层边框
+
 **vH.3.11.2 · 2026/12/20**
 
 - 修复玻璃与设置面板描边被圆角裁剪切掉半线宽的问题，改为内缩同心圆角
