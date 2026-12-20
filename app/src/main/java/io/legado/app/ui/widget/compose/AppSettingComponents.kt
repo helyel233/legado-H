@@ -807,11 +807,26 @@ fun Modifier.appSettingPanelBackground(
     radiusPx: Float
 ): Modifier {
     return drawWithCache {
-        val path = Path()
+        val clampedRadius = radiusPx.coerceIn(0f, minOf(size.width, size.height) / 2f)
+        val fillPath = Path().apply {
+            addRoundRect(RectF(0f, 0f, size.width, size.height), clampedRadius, clampedRadius, Path.Direction.CW)
+        }
         val strokeWidth = 1f
         val inset = strokeWidth / 2f
-        val rect = RectF(inset, inset, size.width - inset, size.height - inset)
-        path.addRoundRect(rect, radiusPx, radiusPx, Path.Direction.CW)
+        val strokeRadius = (clampedRadius - inset).coerceAtLeast(0f)
+        val strokePath = Path().apply {
+            addRoundRect(
+                RectF(
+                    inset,
+                    inset,
+                    (size.width - inset).coerceAtLeast(inset),
+                    (size.height - inset).coerceAtLeast(inset)
+                ),
+                strokeRadius,
+                strokeRadius,
+                Path.Direction.CW
+            )
+        }
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             color = normalColor
@@ -826,12 +841,12 @@ fun Modifier.appSettingPanelBackground(
         onDrawBehind {
             drawIntoCanvas { canvas ->
                 val nativeCanvas = canvas.nativeCanvas
-                nativeCanvas.drawPath(path, fillPaint)
+                nativeCanvas.drawPath(fillPath, fillPaint)
                 panelImage?.let { drawable ->
                     drawable.bounds = Rect(0, 0, size.width.toInt(), size.height.toInt())
                     drawable.draw(nativeCanvas)
                 }
-                strokePaint?.let { nativeCanvas.drawPath(path, it) }
+                strokePaint?.let { nativeCanvas.drawPath(strokePath, it) }
             }
         }
     }

@@ -57,9 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,8 +98,6 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -218,40 +214,19 @@ fun LegadoMiuixCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val borderColor = if (outline) Color(UiCorner.borderLineColor(context)) else Color.Transparent
-    val borderModifier = if (outline) {
-        modifier.drawWithContent {
-            drawContent()
-            val w = 1.dp.toPx()
-            drawRoundRect(
-                color = borderColor,
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                    cornerRadius.toPx(), cornerRadius.toPx()
-                ),
-                style = Stroke(width = w)
-            )
-        }
+    val borderStroke = if (outline) {
+        BorderStroke(1.dp, Color(UiCorner.borderLineColor(context)))
     } else {
-        modifier
+        null
     }
-    if (canUseRealMiuix()) {
-        MiuixCard(
-            modifier = borderModifier,
-            cornerRadius = cornerRadius,
-            insideMargin = insidePadding,
-            colors = MiuixCardDefaults.defaultColors(
-                color = color,
-                contentColor = contentColor
-            ),
-            content = content
-        )
-        return
-    }
+    // 统一用标准圆角 Surface 绘制填充、裁剪与内缩描边，避免 MiuixCard G2 超椭圆与
+    // RoundedCornerShape / drawRoundRect 圆弧在四角错位分离。
     Surface(
-        modifier = borderModifier,
+        modifier = modifier,
         shape = RoundedCornerShape(cornerRadius),
         color = color,
         contentColor = contentColor,
+        border = borderStroke,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {

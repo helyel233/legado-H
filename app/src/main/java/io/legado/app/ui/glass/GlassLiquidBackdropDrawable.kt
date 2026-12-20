@@ -114,7 +114,9 @@ internal class GlassLiquidBackdropDrawable(
     }
 
     private val path = Path()
+    private val strokePath = Path()
     private val boundsF = RectF()
+    private val strokeBoundsF = RectF()
     private val matrix = Matrix()
     private val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -134,13 +136,32 @@ internal class GlassLiquidBackdropDrawable(
         super.onBoundsChange(bounds)
         boundsF.set(bounds)
         path.reset()
-        val radius = cornerRadiusPx.coerceAtLeast(0f)
+        val maxRadius = minOf(boundsF.width(), boundsF.height()) / 2f
+        val radius = cornerRadiusPx.coerceIn(0f, maxRadius)
         when (corners) {
             SurfaceCorners.NONE -> path.addRect(boundsF, Path.Direction.CW)
             SurfaceCorners.ALL -> path.addRoundRect(boundsF, radius, radius, Path.Direction.CW)
             SurfaceCorners.TOP -> path.addRoundRect(
                 boundsF,
                 floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f),
+                Path.Direction.CW
+            )
+        }
+        strokePath.reset()
+        val halfStroke = (strokeWidthPx / 2f).coerceAtLeast(0f)
+        strokeBoundsF.set(
+            boundsF.left + halfStroke,
+            boundsF.top + halfStroke,
+            (boundsF.right - halfStroke).coerceAtLeast(boundsF.left + halfStroke),
+            (boundsF.bottom - halfStroke).coerceAtLeast(boundsF.top + halfStroke)
+        )
+        val strokeRadius = (radius - halfStroke).coerceAtLeast(0f)
+        when (corners) {
+            SurfaceCorners.NONE -> strokePath.addRect(strokeBoundsF, Path.Direction.CW)
+            SurfaceCorners.ALL -> strokePath.addRoundRect(strokeBoundsF, strokeRadius, strokeRadius, Path.Direction.CW)
+            SurfaceCorners.TOP -> strokePath.addRoundRect(
+                strokeBoundsF,
+                floatArrayOf(strokeRadius, strokeRadius, strokeRadius, strokeRadius, 0f, 0f, 0f, 0f),
                 Path.Direction.CW
             )
         }
@@ -224,11 +245,11 @@ internal class GlassLiquidBackdropDrawable(
         }
         canvas.restoreToCount(save)
 
-        // 4. 描边：全 App 同一份 glass_stroke，画在裁剪外，保住边界辨识度。
+        // 4. 描边：按内缩半线宽与同心圆角路径绘制，完整贴合外层圆角裁剪。
         if (strokeWidthPx > 0f && Color.alpha(strokeColor) > 0) {
             strokePaint.alpha = (Color.alpha(strokeColor) * drawableAlpha / 255f).roundToInt()
             strokePaint.colorFilter = colorFilter
-            canvas.drawPath(path, strokePaint)
+            canvas.drawPath(strokePath, strokePaint)
         }
     }
 

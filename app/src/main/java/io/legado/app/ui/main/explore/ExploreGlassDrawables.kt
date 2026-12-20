@@ -118,6 +118,7 @@ internal class FrostedGlassDrawable(
     private val location = IntArray(2)
     private val rootLocation = IntArray(2)
     private val rect = RectF()
+    private val strokeRect = RectF()
     private var shader: BitmapShader? = null
     private var shaderBitmap: Bitmap? = null
     /** 最近一次「已同步到绘制」的屏幕坐标；用于判断位置变化是否需要重录内容。 */
@@ -374,9 +375,19 @@ internal class FrostedGlassDrawable(
             shellPaint.alpha = (255 * alphaFactor).toInt()
             canvas.drawRoundRect(rect, radiusPx, radiusPx, shellPaint)
         }
-        // 描边：与底栏同一份 shell.stroke，液态与静态路径不再各有一套系数。
+        // 描边：内缩半线宽并做同心圆角半径扣减，贴合外层圆角裁剪且不被裁掉外半边。
         applyStrokeColor(alphaFactor, strokeBaseRatio)
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, strokePaint)
+        val halfStroke = strokePaint.strokeWidth / 2f
+        val maxRadius = minOf(rect.width(), rect.height()) / 2f
+        val clampedRadius = radiusPx.coerceIn(0f, maxRadius)
+        val strokeRadius = (clampedRadius - halfStroke).coerceAtLeast(0f)
+        strokeRect.set(
+            rect.left + halfStroke,
+            rect.top + halfStroke,
+            (rect.right - halfStroke).coerceAtLeast(rect.left + halfStroke),
+            (rect.bottom - halfStroke).coerceAtLeast(rect.top + halfStroke)
+        )
+        canvas.drawRoundRect(strokeRect, strokeRadius, strokeRadius, strokePaint)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -399,7 +410,8 @@ internal class FrostedGlassDrawable(
     override fun getOutline(outline: Outline) {
         super.getOutline(outline)
         if (bounds.width() > 0 && bounds.height() > 0) {
-            outline.setRoundRect(bounds, radiusPx)
+            val clampedRadius = radiusPx.coerceIn(0f, minOf(bounds.width(), bounds.height()) / 2f)
+            outline.setRoundRect(bounds, clampedRadius)
         }
     }
 
