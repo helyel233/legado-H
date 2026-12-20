@@ -4,6 +4,12 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.11.5 · 2026/12/20**
+
+- UI 系统统一收口：新增描边 Token 与动态骨架密度
+- 按钮 / 卡片 / 空态 / 弹窗 / 搜索框 / 独立工具页顶栏统一走共享组件
+- 135 处硬编码描边清零，30 处裸弹窗迁 AppDialogFrame
+
 **vH.3.11.4 · 2026/12/20**
 
 - RSS 源卡片圆角统一取面板 panelRadius（缺省 12dp），点击波纹裁剪与卡片半径保持一致

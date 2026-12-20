@@ -1,5 +1,23 @@
 # 更新日志
 
+## 3.11.5 版（2026-12-20）
+
+UI 系统统一收口（Wave 1–4）：新增描边 Token 与动态骨架密度，按钮 / 卡片 / 空态 / 弹窗 / 搜索框 / 独立工具页顶栏统一走共享组件。**以重构与样式收口为主 → patch + 1。**
+
+### 优化
+
+- **描边 Token**：新增 `AppStrokeTokens`（`Hairline 0.5dp` / `Standard 1dp` / `Emphasis 1.5dp`，E-Ink 下强制 ≥ `Standard`）与 `AppLayoutTokens.current*()` 动态骨架密度读取入口；`docs/visual-design-system.md` 补充描边三档契约与共享组件选型表
+- **组件收口**：135 处硬编码描边宽度收口到 `AppStrokeTokens`（0 违规）；24 个文件的 68 处 M3 `TextButton` → `LegadoMiuixActionButton`；5 处空态 → `ListStatePlaceholder`；1 处标准 `Surface` → `LegadoMiuixCard`；`AppSettingComponents` / `BookSourceActivity` / `Explore*` / `HomepageScreen` 接入动态骨架密度
+- **弹窗**：30 处裸 Compose 弹窗（18 文件）迁到 `AppDialogFrame`，`tools/ui_layout_baseline.json` 清零为 `{}`
+- **搜索框与顶栏**：`TocSearchField` 复用 `AppSearchField`；`QrCodeActivity` / `CodeEdit*` / `AudioPlay*` 迁 `ComposeView + AppComposeTopBar`；`styles.xml::ToolbarTitle` 20sp → 18sp，与 `TitleBar` 48dp 最小高度对齐
+- **门禁**：`check_ui_layout_tokens.py` 新增硬编码描边与裸弹窗规则，`test_check_ui_layout_tokens.py` 11/11 通过
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 757 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 757 文件 0/0/0；`check_compose_theme_coverage` 203/203；`check_file_size` 1714 文件 59 基线 0 违规；`check_work_ledger` 83 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.11.4 版（2026-12-20）
 
 RSS 源卡片圆角修正：点击波纹的裁剪形状与卡片圆角统一取面板 `panelRadius`（缺省 12dp）。**仅修复 → patch + 1。**
