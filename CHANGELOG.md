@@ -1,5 +1,19 @@
 # 更新日志
 
+## 3.11.4 版（2026-12-20）
+
+RSS 源卡片圆角修正：点击波纹的裁剪形状与卡片圆角统一取面板 `panelRadius`（缺省 12dp）。**仅修复 → patch + 1。**
+
+### 修复
+
+- `ui/main/rss/RssMainScreen.kt` 的 `RssSourceCard`：新增 `cardRadius = palette.miuix.panelRadius ?: 12.dp` 与 `cardShape = RoundedCornerShape(cardRadius)`；`.clip(MaterialTheme.shapes.medium)` 改为 `.clip(cardShape)`，`LegadoMiuixCard.cornerRadius` 由固定 `12.dp` 改为 `cardRadius`，避免面板圆角被改成其他值时点击波纹裁剪与卡片圆角不一致
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 757 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 757 文件 0/0/0；`check_file_size` 1714 文件 59 基线 0 违规；`check_work_ledger` 82 项）
+- `:app:testAppDebugUnitTest` → **440 个测试类、2837 例、0 失败、0 错误、0 跳过**
+
 ## 3.11.3 版（2026-12-20）
 
 描边贴合续修：统一把描边画在裁剪内（填充全尺寸、描边按半线宽内缩 + 同心圆角），并把顶栏 / 底栏的作用域边框透明度透传到玻璃描边、去掉重复边框。**仅修复 → patch + 1。**

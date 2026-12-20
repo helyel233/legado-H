@@ -4,6 +4,10 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.11.4 · 2026/12/20**
+
+- RSS 源卡片圆角统一取面板 panelRadius（缺省 12dp），点击波纹裁剪与卡片半径保持一致
+
 **vH.3.11.3 · 2026/12/20**
 
 - 描边统一内缩贴合圆角（UiCorner / SurfaceDrawable / 玻璃 Drawable），不再被圆角裁剪
