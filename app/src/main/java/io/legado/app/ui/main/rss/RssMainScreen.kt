@@ -140,19 +140,21 @@ private fun RssSourceCard(
         columns == 2 -> PaddingValues(horizontal = 10.dp, vertical = 10.dp)
         else -> PaddingValues(horizontal = 8.dp, vertical = 10.dp)
     }
+    val cardRadius = palette.miuix.panelRadius ?: 12.dp
+    val cardShape = RoundedCornerShape(cardRadius)
     // 单列/两列横排垂直居中（两列更紧凑且省略右侧箭头）；三列竖排居中
     // 整张卡片短按进列表、长按弹操作菜单，与历史 RssAdapter 交互保持一致
     LegadoMiuixCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(cardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onMenuClick
             ),
         color = rowColor,
         contentColor = palette.settings.primaryText,
-        cornerRadius = 12.dp,
+        cornerRadius = cardRadius,
         insidePadding = cardPadding
     ) {
         if (isHorizontal) {
