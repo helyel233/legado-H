@@ -162,6 +162,8 @@ fun AppComposeTopBar(
     onBack: (() -> Unit)? = null,
     wallpaperVisible: Boolean = rememberHasUsableBgImage() && !AppConfig.isEInkMode,
     glassSignature: String = rememberGlassConfigSignature(),
+    transparentOverlay: Boolean = false,
+    contentColorOverride: Color? = null,
     onChromeResolved: ((TopBarChromeSpec.Chrome) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -174,7 +176,7 @@ fun AppComposeTopBar(
     } else {
         1f
     }
-    val barBorder = BorderStroke(1.dp, borderColor.copy(alpha = borderColor.alpha * topStrokeAlphaFraction))
+    val barBorder = BorderStroke(AppStrokeTokens.Standard, borderColor.copy(alpha = borderColor.alpha * topStrokeAlphaFraction))
     val baseTopBarColor = if (AppConfig.immersiveManageBar) {
         context.backgroundColor
     } else {
@@ -191,7 +193,7 @@ fun AppComposeTopBar(
             }
         }
     }
-    val topBarContentColor = Color(context.titleTextColor)
+    val topBarContentColor = contentColorOverride ?: Color(context.titleTextColor)
     // 悬浮 chrome 几何：与 A/B 两系共用 TopBarChromeSpec 单一真相源（方案 I′：只共享数，
     // 不共享渲染——GlassPanel 本就是 Compose 侧唯一玻璃渲染入口，radius 是既有参数）。
     val isNight = AppConfig.isNightTheme
@@ -219,7 +221,7 @@ fun AppComposeTopBar(
             }
         }
     }
-    val effectiveWallpaperVisible = wallpaperVisible &&
+    val effectiveWallpaperVisible = !transparentOverlay && wallpaperVisible &&
         !tokens.env.isEInk &&
         topScope.usesGlassSampling
     if (onChromeResolved != null) {
@@ -227,7 +229,7 @@ fun AppComposeTopBar(
             onChromeResolved(chrome)
         }
     }
-    val floating = chrome.floating
+    val floating = !transparentOverlay && chrome.floating
     val density = LocalDensity.current
     val radiusDp = with(density) { chrome.radiusPx.toDp() }
     val chromeShape = RoundedCornerShape(radiusDp)
@@ -325,7 +327,11 @@ fun AppComposeTopBar(
             }
         }
     }
-    if (effectiveWallpaperVisible) {
+    if (transparentOverlay) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            topBarContent()
+        }
+    } else if (effectiveWallpaperVisible) {
         GlassPanel(
             domain = GlassSamplingDomain.WALLPAPER,
             // 非悬浮：贴边全宽、四角直角（玻璃层单一半径会在屏幕顶角留缺口），取 0；
@@ -534,7 +540,7 @@ private fun AppManagementSelectionBottomBar(
     } else {
         1f
     }
-    val barBorder = BorderStroke(1.dp, borderColor.copy(alpha = borderColor.alpha * bottomStrokeAlphaFraction))
+    val barBorder = BorderStroke(AppStrokeTokens.Standard, borderColor.copy(alpha = borderColor.alpha * bottomStrokeAlphaFraction))
     val barBgColor = if (!tokens.env.isEInk && bottomScope.isClearMode) {
         Color(GlassMaterialPreset.clearSurfaceColor(palette.settings.bottomBar))
     } else {

@@ -43,8 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -55,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Immutable
 data class ArtTypographyPreviewColors(
@@ -105,7 +104,7 @@ fun ArtTypographyPreviewCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(style.fieldSurface)
-            .border(1.dp, style.stroke, MaterialTheme.shapes.medium)
+            .border(AppStrokeTokens.Standard, style.stroke, MaterialTheme.shapes.medium)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -147,7 +146,7 @@ fun ArtTypographyPreviewCard(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
                 .background(previewPageBg)
-                .border(1.dp, previewStroke, MaterialTheme.shapes.medium)
+                .border(AppStrokeTokens.Standard, previewStroke, MaterialTheme.shapes.medium)
         ) {
             // 1. 顶栏标题（应用 titleFont）
             Row(
@@ -225,6 +224,7 @@ fun ArtTypographyPreviewCard(
                             .heightIn(min = 30.dp)
                             .clip(RoundedCornerShape(50))
                             .background(previewAccent.copy(alpha = 0.14f))
+                            // ui-token-ignore: preview-canvas
                             .border(0.8.dp, previewAccent.copy(alpha = 0.4f), RoundedCornerShape(50))
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center
@@ -425,19 +425,12 @@ fun ArtFontPickerSheet(
         buildPickerItems(embeddedAssetPaths, libraryEntries)
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = title,
-                scrollContent = false,
-                content = {
+        title = title,
+        scrollContent = false,
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -458,7 +451,7 @@ fun ArtFontPickerSheet(
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.small)
                                 .background(style.fieldSurface)
-                                .border(0.8.dp, style.stroke, MaterialTheme.shapes.small)
+                                .border(AppStrokeTokens.Standard, style.stroke, MaterialTheme.shapes.small)
                                 .clickable { embedLibraryFont = !embedLibraryFont }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -552,8 +545,6 @@ fun ArtFontPickerSheet(
                     )
                 }
             )
-        }
-    }
 }
 
 @Composable
@@ -587,7 +578,7 @@ private fun ArtFontCandidateRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .background(bgColor)
-            .border(if (isSelected) 1.3.dp else 0.8.dp, borderColor, MaterialTheme.shapes.small)
+            .border(if (isSelected) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard, borderColor, MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)

@@ -373,6 +373,7 @@ class TitleBar @JvmOverloads constructor(
         }
         toolbar = Toolbar(toolbarContext).apply {
             id = R.id.toolbar
+            minimumHeight = (48f * context.resources.displayMetrics.density).toInt()
             setTitleTextAppearance(toolbarContext, R.style.ToolbarTitle)
             popupTheme = R.style.AppTheme_PopupOverlay
         }

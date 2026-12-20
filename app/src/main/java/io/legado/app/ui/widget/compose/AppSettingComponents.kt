@@ -243,10 +243,8 @@ fun AppManagementLazyColumn(
     state: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
-        AppLayoutTokens.pageContentPadding(
-            horizontal = LocalLayoutTokens.current.pageHorizontalDp.dp
-        ),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(AppListSpacing.Normal),
+        AppLayoutTokens.currentPageContentPadding(),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(AppLayoutTokens.currentCardGap()),
     showFastScroller: Boolean = true,
     reserveFastScrollerSpace: Boolean = false,
     content: LazyListScope.() -> Unit
@@ -308,7 +306,7 @@ fun AppManagementCard(
     val panelRadiusDp = with(density) { panelRadiusPx.toDp() }
     val resolvedInsidePadding = insidePadding ?: PaddingValues(
         horizontal = AppLayoutTokens.concentricCardHorizontalPadding(panelRadiusDp),
-        vertical = AppLayoutTokens.CardPaddingVertical
+        vertical = AppLayoutTokens.currentCardPaddingVertical()
     )
     val panelImage = if (drawPanelImage) {
         remember(context, panelRadiusPx, palette.settings.themeSignature) {
@@ -429,8 +427,8 @@ fun AppManagementListRow(
         palette = palette,
         modifier = modifier.fillMaxWidth(),
         insidePadding = PaddingValues(
-            horizontal = AppLayoutTokens.CardPaddingHorizontal,
-            vertical = AppLayoutTokens.CardPaddingVertical
+            horizontal = AppLayoutTokens.currentCardPaddingHorizontal(),
+            vertical = AppLayoutTokens.currentCardPaddingVertical()
         ),
         drawPanelImage = drawPanelImage,
         glassSurface = glassSurface,
@@ -619,7 +617,7 @@ private fun AppManagementCheckbox(
             .clip(MaterialTheme.shapes.small)
             .background(palette.settings.accent.copy(alpha = checkedProgress))
             .border(
-                width = 1.2.dp,
+                width = AppStrokeTokens.Emphasis,
                 color = if (selected) {
                     palette.settings.accent
                 } else {

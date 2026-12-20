@@ -99,10 +99,10 @@ fun PackageActionRow(
                 else -> Color(palette.settings.slot)
             }
             val borderStroke = when {
-                item.selected -> BorderStroke(1.dp, palette.settings.accent.copy(alpha = 0.55f))
-                item.accent -> BorderStroke(0.75.dp, palette.settings.accent.copy(alpha = 0.32f))
+                item.selected -> BorderStroke(AppStrokeTokens.Standard, palette.settings.accent.copy(alpha = 0.55f))
+                item.accent -> BorderStroke(AppStrokeTokens.Standard, palette.settings.accent.copy(alpha = 0.32f))
                 else -> BorderStroke(
-                    0.75.dp,
+                    AppStrokeTokens.Standard,
                     palette.settings.border?.let(::Color) ?: palette.settings.divider
                 )
             }
@@ -148,7 +148,7 @@ fun PackageActionRow(
                     shape = actionShape,
                     color = Color(palette.settings.slot),
                     border = BorderStroke(
-                        0.75.dp,
+                        AppStrokeTokens.Standard,
                         palette.settings.border?.let(::Color) ?: palette.settings.divider
                     ),
                     tonalElevation = 0.dp,

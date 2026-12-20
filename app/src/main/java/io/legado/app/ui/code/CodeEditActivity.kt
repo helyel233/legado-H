@@ -4,11 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
@@ -29,6 +29,10 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.theme.themeCardColorOrDefault
+import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.code.config.ChangeThemeDialog
@@ -57,19 +61,57 @@ class CodeEditActivity :
     private val editor: CodeEditor by lazy { binding.editText }
     private val editorSearcher: EditorSearcher by lazy { editor.searcher }
     private var searchOptions: SearchOptions? = null
-    private var menuSaveBtn: MenuItem? = null
+    private val topBarTitleState = mutableStateOf("")
+    private val topBarWritableState = mutableStateOf(true)
+    private val topBarAutoWrapState = mutableStateOf(AppConfig.editAutoWrap)
 
     private val isDark
         get() = AppConfig.editThemeAuto && ThemeConfig.isDarkTheme()
     private var themeIndex = -1
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        topBarTitleState.value = getString(R.string.edit_code)
+        binding.titleBar.setContent {
+            LegadoComposeTheme {
+                val actions = buildList {
+                    add(AppManagementAction(text = stringResource(R.string.search), iconRes = R.drawable.ic_search, onClick = { search() }))
+                    if (topBarWritableState.value) {
+                        add(AppManagementAction(text = stringResource(R.string.action_save), iconRes = R.drawable.ic_save, onClick = { save(false) }))
+                    }
+                    add(
+                        AppManagementAction(
+                            text = stringResource(R.string.more),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                listOf(
+                                    AppManagementMenuAction(text = getString(R.string.change_theme)) { showDialogFragment(ChangeThemeDialog()) },
+                                    AppManagementMenuAction(text = getString(R.string.format_code)) { viewModel.formatCode(editor) },
+                                    AppManagementMenuAction(text = getString(R.string.config_settings)) { showDialogFragment(SettingsDialog()) },
+                                    AppManagementMenuAction(text = getString(R.string.auto_wrap), checked = topBarAutoWrapState.value) {
+                                        val next = !AppConfig.editAutoWrap
+                                        topBarAutoWrapState.value = next
+                                        upEdit(autoWarp = next)
+                                        putPrefBoolean(PreferKey.editAutoWrap, next)
+                                    },
+                                    AppManagementMenuAction(text = getString(R.string.log)) { showDialogFragment<AppLogDialog>() }
+                                )
+                            }
+                        )
+                    )
+                }
+                AppComposeTopBar(
+                    title = topBarTitleState.value,
+                    onBack = { finish() },
+                    actions = actions
+                )
+            }
+        }
         softKeyboardTool.attachToWindow(window)
         editor.colorScheme = TextMateColorScheme2.create(ThemeRegistry.getInstance()) //先设置颜色,避免一开始的白屏
         viewModel.initData(intent) {
             editor.apply {
                 viewModel.title?.let {
-                    binding.titleBar.title = it
+                    topBarTitleState.value = it
                 }
                 // IME 组合态和提交态同时触发配对时会出现 `())` 这类重复闭合
                 getProps().autoCompletionOnComposing = false
@@ -78,7 +120,7 @@ class CodeEditActivity :
                 upEdit(AppConfig.editFontScale, null, AppConfig.editAutoWrap)
                 setText(viewModel.initialText)
                 editable = viewModel.writable
-                menuSaveBtn?.isVisible = viewModel.writable
+                topBarWritableState.value = viewModel.writable
                 requestFocus()
                 postDelayed({
                     val pos = cursor.indexer.getCharPosition(viewModel.cursorPosition)
@@ -194,19 +236,6 @@ class CodeEditActivity :
             editor.setEditorLanguage(viewModel.language) //每次更改颜色后需要再执行一次语言设置,防止切换主题后高亮颜色不正确
             themeIndex = index
         }
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.code_edit_activity, menu)
-        menuSaveBtn = menu.findItem(R.id.menu_save).apply {
-            isVisible = viewModel.writable
-        }
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        menu.findItem(R.id.menu_auto_wrap)?.isChecked = AppConfig.editAutoWrap
-        return super.onPrepareOptionsMenu(menu)
     }
 
     private fun setSearchOptions() {
@@ -326,23 +355,6 @@ class CodeEditActivity :
             binding.tvSearchResult.text =
                 "${if (currentPosition > 0) "$currentPosition/" else ""}$totalResults"
         }
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_search -> search()
-            R.id.menu_save -> save(false)
-            R.id.menu_format_code -> viewModel.formatCode(editor)
-            R.id.menu_change_theme -> showDialogFragment(ChangeThemeDialog())
-            R.id.menu_config_settings -> showDialogFragment(SettingsDialog())
-            R.id.menu_auto_wrap -> {
-                item.isChecked = !AppConfig.editAutoWrap
-                upEdit(autoWarp = !AppConfig.editAutoWrap)
-                putPrefBoolean(PreferKey.editAutoWrap, !AppConfig.editAutoWrap)
-            }
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     override fun finish() {

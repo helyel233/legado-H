@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class BookCharacterEditActivity : BaseActivity<ViewBinding>(
     fullScreen = false,
@@ -420,7 +421,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                                 .clip(chipShape)
                                                 .background(if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface)
                                                 .border(
-                                                    1.dp,
+                                                    AppStrokeTokens.Standard,
                                                     if (selected) style.accent.copy(alpha = 0.45f) else style.stroke,
                                                     chipShape
                                                 )
@@ -443,7 +444,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                                 .clip(chipShape)
                                                 .background(if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface)
                                                 .border(
-                                                    1.dp,
+                                                    AppStrokeTokens.Standard,
                                                     if (selected) style.accent.copy(alpha = 0.45f) else style.stroke,
                                                     chipShape
                                                 )
@@ -480,7 +481,7 @@ class GalleryAvatarPickerDialog : ComposeDialogFragment() {
                                             modifier = Modifier
                                                 .clip(cardShape)
                                                 .background(style.fieldSurface)
-                                                .border(1.dp, style.stroke, cardShape)
+                                                .border(AppStrokeTokens.Standard, style.stroke, cardShape)
                                                 .clickable {
                                                     dismissAllowingStateLoss()
                                                     onPick?.invoke(image)

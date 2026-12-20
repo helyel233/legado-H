@@ -82,6 +82,61 @@ object AppLayoutTokens {
     @Composable
     @ReadOnlyComposable
     fun currentDetailHorizontal(): Dp = LocalLayoutTokens.current.detailHorizontalDp.dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentPageHorizontal(): Dp = LocalLayoutTokens.current.pageHorizontalDp.dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentCardGap(): Dp = LocalLayoutTokens.current.cardGapDp.dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentSectionGap(): Dp = LocalLayoutTokens.current.sectionGapDp.dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentCardPaddingHorizontal(): Dp =
+        (CardPaddingHorizontal.value * LocalLayoutTokens.current.densityScale).dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentCardPaddingVertical(): Dp =
+        (CardPaddingVertical.value * LocalLayoutTokens.current.densityScale).dp
+
+    @Composable
+    @ReadOnlyComposable
+    fun currentPageContentPadding(
+        top: Dp = 0.dp,
+        bottom: Dp = 24.dp
+    ): PaddingValues = pageContentPadding(
+        top = top,
+        bottom = bottom,
+        horizontal = currentPageHorizontal()
+    )
+}
+
+/**
+ * 全 App 统一描边宽度三档契约（与颜色/圆角/间距/阴影 Token 并列）。
+ * 墨水屏模式下低于 [Standard] 的微描边自动抬升至 [Standard]，保障高对比轮廓清晰可见。
+ */
+object AppStrokeTokens {
+    /** 分割线、次级微描边（收敛原 0.5 / 0.6dp） */
+    val Hairline: Dp = 0.5.dp
+    /** 卡片、输入框、弹窗、顶底栏标准描边（收敛原 0.75 / 0.8 / 1dp） */
+    val Standard: Dp = 1.dp
+    /** 选中态、焦点态、强强调边框（收敛原 1.2 / 1.5 / 2dp） */
+    val Emphasis: Dp = 1.5.dp
+
+    /** 墨水屏下强制 >= Standard */
+    fun resolve(tier: Dp, isEInk: Boolean = false): Dp =
+        if (isEInk && tier < Standard) Standard else tier
+
+    @Composable
+    @ReadOnlyComposable
+    fun current(tier: Dp = Standard): Dp =
+        resolve(tier = tier, isEInk = LocalLegadoTokens.current?.env?.isEInk == true)
 }
 
 /**

@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 internal fun RoleAssignmentStatus(
@@ -141,7 +142,7 @@ internal fun RoleAssignmentProgressDialog(
                     .widthIn(max = 620.dp),
                 shape = shape,
                 color = colors.panelStrong.copy(alpha = 0.96f),
-                border = BorderStroke(1.dp, colors.panelBorder),
+                border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
                 shadowElevation = AppElevationTokens.Overlay
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -196,7 +197,7 @@ private fun RoleDialogAction(
         onClick = onClick,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = colors.panel.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Text(
             text = text,
@@ -421,7 +422,7 @@ private fun RolePreviewList(
             modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
             color = colors.panel.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, colors.panelBorder)
+            border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
@@ -484,7 +485,7 @@ private fun RolePreviewParagraphGroup(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = if (current) colors.accent.copy(alpha = 0.12f) else colors.panel.copy(alpha = 0.52f),
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -521,7 +522,7 @@ private fun RolePreviewSegmentRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = colors.panelStrong.copy(alpha = 0.58f),
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -609,7 +610,7 @@ internal fun RoleSegmentEditDialog(
                 .widthIn(max = 560.dp),
             shape = LocalContext.current.composePanelShape(),
             color = colors.panelStrong.copy(alpha = 0.98f),
-            border = BorderStroke(1.dp, colors.panelBorder),
+            border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
             shadowElevation = AppElevationTokens.Overlay
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -706,7 +707,7 @@ internal fun RoleSegmentEditDialog(
                         },
                         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
                         color = if (canSave) colors.accent.copy(alpha = 0.20f) else colors.panel.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, if (canSave) colors.accent.copy(alpha = 0.35f) else colors.panelBorder)
+                        border = BorderStroke(AppStrokeTokens.Standard, if (canSave) colors.accent.copy(alpha = 0.35f) else colors.panelBorder)
                     ) {
                         Text(
                             text = appCtx.getString(R.string.action_save),
@@ -733,7 +734,7 @@ private fun RoleEditChoice(
         onClick = onClick,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = if (selected) colors.accent.copy(alpha = 0.18f) else colors.panel.copy(alpha = 0.58f),
-        border = BorderStroke(1.dp, if (selected) colors.accent.copy(alpha = 0.35f) else colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent.copy(alpha = 0.35f) else colors.panelBorder)
     ) {
         Text(
             text = text,
@@ -762,7 +763,7 @@ private fun RoleCharacterChoiceRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.panel.copy(alpha = 0.52f),
-        border = BorderStroke(1.dp, if (selected) colors.accent.copy(alpha = 0.36f) else colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent.copy(alpha = 0.36f) else colors.panelBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -825,7 +826,7 @@ private fun RoleTypeChip(
     Surface(
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
         color = color.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, Color(UiCorner.borderLineColor(LocalContext.current)))
+        border = BorderStroke(AppStrokeTokens.Standard, Color(UiCorner.borderLineColor(LocalContext.current)))
     ) {
         Text(
             text = roleTypeLabel(roleType),

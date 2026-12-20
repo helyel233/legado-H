@@ -29,7 +29,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -90,6 +89,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import androidx.viewbinding.ViewBinding
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class SpeakerGroupManageActivity : BaseActivity<ViewBinding>(
     fullScreen = false,
@@ -487,7 +487,7 @@ private fun SpeakerGroupManageScreen(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                TextButton(onClick = actions::close) { Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText) }
+                LegadoMiuixActionButton(text = appCtx.getString(R.string.jf_convert_o), palette = rememberAppDialogStyle().toMiuixPalette(), minWidth = 0.dp, onClick = actions::close)
             }
             Row(
                 modifier = Modifier.padding(top = 12.dp),
@@ -584,7 +584,7 @@ private fun SpeakerGroupCard(
         modifier = Modifier.fillMaxWidth(),
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composePanelRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -647,7 +647,7 @@ private fun SpeakerItemRow(
     Surface(
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         val blocked = SpeechVoiceGroupRepository.isBlockedItem(item)
         val isSystemDefault = SpeechRoute.isSystemDefaultEngine(item.engineType, item.engineValue)
@@ -675,7 +675,7 @@ private fun SpeakerItemRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = onDelete) { Text(appCtx.getString(R.string.ra_cfg_remove), color = colors.danger, style = MaterialTheme.typography.bodySmall) }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.ra_cfg_remove), palette = rememberAppDialogStyle().toMiuixPalette(), danger = true, minWidth = 0.dp, onClick = onDelete)
         }
     }
 }
@@ -690,9 +690,9 @@ private fun GroupEditorDialog(
     var name by remember(group?.id) { mutableStateOf(group?.name.orEmpty()) }
     var enabled by remember(group?.id) { mutableStateOf(group?.enabled ?: true) }
     val switchPalette = rememberAppDialogStyle().toMiuixPalette()
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = if (group == null) appCtx.getString(R.string.ra_cfg_new_group_2) else appCtx.getString(R.string.group_edit),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = if (group == null) appCtx.getString(R.string.ra_cfg_new_group_2) else appCtx.getString(R.string.group_edit),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppDialogTextField(
@@ -727,7 +727,6 @@ private fun GroupEditorDialog(
                 )
             }
         )
-    }
 }
 
 @Composable
@@ -756,9 +755,9 @@ private fun SpeakerMultiSelectDialog(
             expandedGroupKeys = sourceGroups.firstOrNull()?.let { setOf(it.key) }.orEmpty()
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = appCtx.getString(R.string.ra_cfg_add_speaker),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = appCtx.getString(R.string.ra_cfg_add_speaker),
             message = targetGroup.displayName(),
             scrollContent = false,
             content = {
@@ -881,7 +880,6 @@ private fun SpeakerMultiSelectDialog(
                 )
             }
         )
-    }
 }
 
 private data class SpeakerSourceGroupUi(
@@ -907,7 +905,7 @@ private fun SpeakerSourceGroupHeaderRow(
         modifier = Modifier.fillMaxWidth(),
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -935,17 +933,14 @@ private fun SpeakerSourceGroupHeaderRow(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            TextButton(
+            LegadoMiuixActionButton(
+                text = if (allSelected) appCtx.getString(R.string.ra_cfg_deselect_all) else appCtx.getString(R.string.select_all),
+                palette = rememberAppDialogStyle().toMiuixPalette(),
+                prominentOutline = selectableCount > 0,
                 enabled = selectableCount > 0,
+                minWidth = 0.dp,
                 onClick = onSelectToggle
-            ) {
-                Text(
-                    if (allSelected) appCtx.getString(R.string.ra_cfg_deselect_all) else appCtx.getString(R.string.select_all),
-                    color = if (selectableCount > 0) colors.accent else colors.subText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            )
         }
     }
 }
@@ -967,7 +962,7 @@ private fun SpeakerOptionSelectRow(
             else -> colors.card
         },
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -999,9 +994,9 @@ private fun ConfirmDeleteGroupDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = appCtx.getString(R.string.ra_cfg_delete_group),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = appCtx.getString(R.string.ra_cfg_delete_group),
             message = appCtx.getString(R.string.ra_cfg_delete_original_tts_engine_kept, group.displayName()),
             content = {},
             actions = {
@@ -1020,7 +1015,6 @@ private fun ConfirmDeleteGroupDialog(
                 )
             }
         )
-    }
 }
 
 @Composable
@@ -1034,7 +1028,7 @@ private fun EngineChip(
         onClick = onClick,
         color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
     ) {
         Text(
             title,
@@ -1080,7 +1074,7 @@ private fun SpeakerSubActionButton(
         modifier = modifier.heightIn(min = 42.dp),
         color = if (danger) colors.danger.copy(alpha = 0.10f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (danger) colors.danger.copy(alpha = 0.28f) else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (danger) colors.danger.copy(alpha = 0.28f) else colors.stroke)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(text, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)

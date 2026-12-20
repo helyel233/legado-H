@@ -76,6 +76,7 @@ import io.legado.app.utils.share
 import io.legado.app.utils.toastOnUi
 import kotlin.math.ceil
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @SuppressLint("RestrictedApi")
 class TextActionMenu(private val context: Context, private val callBack: CallBack) :
@@ -494,7 +495,7 @@ private fun TextActionMenuContent(
             .shadow(AppElevationTokens.Overlay, shape, clip = false)
             .clip(shape)
             .background(style.surface)
-            .border(1.dp, style.stroke, shape)
+            .border(AppStrokeTokens.Standard, style.stroke, shape)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -580,7 +581,7 @@ private fun TextActionChip(
             .padding(horizontal = 3.dp)
             .clip(MaterialTheme.shapes.small)
             .background(background)
-            .border(1.dp, accent.copy(alpha = 0.16f), MaterialTheme.shapes.small)
+            .border(AppStrokeTokens.Standard, accent.copy(alpha = 0.16f), MaterialTheme.shapes.small)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick

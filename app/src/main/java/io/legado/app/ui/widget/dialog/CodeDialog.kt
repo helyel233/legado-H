@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -97,8 +98,14 @@ class CodeDialog() : ComposeDialogFragment() {
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
+                                val palette = style.toMiuixPalette()
                                 if (!disableEdit) {
-                                    TextButton(
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.action_save),
+                                        palette = palette,
+                                        primary = true,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
                                         onClick = {
                                             val code = codeViewRef?.text?.toString()
                                             if (code != null) {
@@ -108,19 +115,15 @@ class CodeDialog() : ComposeDialogFragment() {
                                             }
                                             dismissAllowingStateLoss()
                                         }
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.action_save),
-                                            color = style.accent
-                                        )
-                                    }
-                                }
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(
-                                        text = stringResource(R.string.close),
-                                        color = style.secondaryText
                                     )
                                 }
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             AndroidView(
                                 factory = { ctx ->

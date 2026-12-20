@@ -5,10 +5,11 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.widget.SeekBar
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -35,6 +36,10 @@ import io.legado.app.ui.book.cache.CacheManageViewModel
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.login.SourceLoginActivity
+import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.AppManagementMenuAction
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextFormDialog
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
@@ -107,7 +112,8 @@ class AudioPlayActivity :
     private val lyricViewX by lazy { binding.lyricViewX }
     private var lyricOn = false
     private var oldLyric: String? = null
-    private var menuCustomBtn: MenuItem? = null
+    private val topBarTitleState = mutableStateOf("")
+    private val topBarCustomBtnVisibleState = mutableStateOf(false)
     private val shelfExitRequestGate = ShelfExitRequestGate()
 
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
@@ -127,102 +133,113 @@ class AudioPlayActivity :
         }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.setBackgroundResource(R.color.transparent)
+        binding.titleBar.setContent {
+            LegadoComposeTheme {
+                val actions = buildList {
+                    if (topBarCustomBtnVisibleState.value) {
+                        add(
+                            AppManagementAction(
+                                text = stringResource(R.string.custom_button),
+                                iconRes = R.drawable.ic_custom,
+                                onClick = {
+                                    AudioPlay.bookSource?.let { source ->
+                                        AudioPlay.book?.let { book ->
+                                            SourceCallBack.callBackBtn(
+                                                this@AudioPlayActivity,
+                                                SourceCallBack.CLICK_CUSTOM_BUTTON,
+                                                source,
+                                                book,
+                                                AudioPlay.durChapter,
+                                                BookType.audio
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+                        )
+                    }
+                    add(
+                        AppManagementAction(
+                            text = stringResource(R.string.change_origin),
+                            iconRes = R.drawable.ic_exchange,
+                            onClick = {
+                                AudioPlay.book?.let { showDialogFragment(ChangeBookSourceDialog(it.name, it.author)) }
+                            }
+                        )
+                    )
+                    add(
+                        AppManagementAction(
+                            text = stringResource(R.string.more),
+                            iconRes = R.drawable.ic_more_vert,
+                            menuActions = {
+                                buildList {
+                                    if (!AudioPlay.bookSource?.loginUrl.isNullOrBlank()) {
+                                        add(AppManagementMenuAction(text = getString(R.string.login)) {
+                                            AudioPlay.bookSource?.let {
+                                                startActivity<SourceLoginActivity> { putExtra("bookType", BookType.audio) }
+                                            }
+                                        })
+                                    }
+                                    add(AppManagementMenuAction(text = getString(R.string.copy_play_url)) {
+                                        AudioPlay.book?.let {
+                                            val url = AudioPlayService.url
+                                            SourceCallBack.callBackBtn(
+                                                this@AudioPlayActivity,
+                                                SourceCallBack.CLICK_COPY_PLAY_URL,
+                                                AudioPlay.bookSource,
+                                                it,
+                                                AudioPlay.durChapter,
+                                                BookType.audio,
+                                                url
+                                            ) { sendToClip(url) }
+                                        }
+                                    })
+                                    add(AppManagementMenuAction(text = getPlayModeTitle(playMode)) { AudioPlay.changePlayMode() })
+                                    add(AppManagementMenuAction(text = getString(R.string.edit_book_source)) {
+                                        AudioPlay.bookSource?.let {
+                                            sourceEditResult.launch { putExtra("sourceUrl", it.bookSourceUrl) }
+                                        }
+                                    })
+                                    add(AppManagementMenuAction(text = getString(R.string.audio_play_wake_lock), checked = AppConfig.audioPlayUseWakeLock) {
+                                        AppConfig.audioPlayUseWakeLock = !AppConfig.audioPlayUseWakeLock
+                                    })
+                                    add(AppManagementMenuAction(text = getString(R.string.skip_book_credits)) {
+                                        AudioPlay.book?.let { showDialogFragment(AudioSkipCredits.newInstance(it)) }
+                                    })
+                                    add(AppManagementMenuAction(text = getString(R.string.log)) { showDialogFragment<AppLogDialog>() })
+                                }
+                            }
+                        )
+                    )
+                }
+                AppComposeTopBar(
+                    title = topBarTitleState.value,
+                    onBack = { finish() },
+                    actions = actions,
+                    transparentOverlay = true,
+                    contentColorOverride = Color.White
+                )
+            }
+        }
         AudioPlay.register(this)
         viewModel.titleData.observe(this) { name ->
-            binding.titleBar.title = name
+            topBarTitleState.value = name
             val lyric = AudioPlay.durChapter?.getVariable("lyric")?.takeIf { it.isNotBlank() }
             upLyric(lyric ?: AudioPlay.durLyric)
         }
         viewModel.coverData.observe(this) {
             upCover(it)
         }
-        viewModel.customBtnListData.observe(this) { menuCustomBtn?.isVisible = it }
+        viewModel.customBtnListData.observe(this) { topBarCustomBtnVisibleState.value = it }
         viewModel.initData(intent) {
             initListener()
         }
         initView()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.audio_play, menu)
-        menuCustomBtn = menu.findItem(R.id.menu_custom_btn)?.also {
-            it.isVisible = viewModel.customBtnListData.value == true
-        }
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !AudioPlay.bookSource?.loginUrl.isNullOrBlank()
-        menu.findItem(R.id.menu_wake_lock)?.isChecked = AppConfig.audioPlayUseWakeLock
-        menu.findItem(R.id.menu_play_mode)?.title = getPlayModeTitle(playMode)
-        return super.onMenuOpened(featureId, menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_custom_btn -> {
-                AudioPlay.bookSource?.let {source ->
-                    AudioPlay.book?.let { book ->
-                        SourceCallBack.callBackBtn(
-                            this,
-                            SourceCallBack.CLICK_CUSTOM_BUTTON,
-                            source,
-                            book,
-                            AudioPlay.durChapter,
-                            BookType.audio
-                        )
-                    }
-                }
-            }
-            R.id.menu_change_source -> AudioPlay.book?.let {
-                showDialogFragment(ChangeBookSourceDialog(it.name, it.author))
-            }
-
-            R.id.menu_login -> AudioPlay.bookSource?.let {
-                startActivity<SourceLoginActivity> {
-                    putExtra("bookType", BookType.audio)
-                }
-            }
-
-            R.id.menu_wake_lock -> AppConfig.audioPlayUseWakeLock = !AppConfig.audioPlayUseWakeLock
-            R.id.menu_copy_audio_url -> {
-                AudioPlay.book?.let {
-                    val url = AudioPlayService.url
-                    SourceCallBack.callBackBtn(
-                        this,
-                        SourceCallBack.CLICK_COPY_PLAY_URL,
-                        AudioPlay.bookSource,
-                        it,
-                        AudioPlay.durChapter,
-                        BookType.audio,
-                        url
-                    ) {
-                        sendToClip(url)
-                    }
-                }
-            }
-            R.id.menu_play_mode -> AudioPlay.changePlayMode()
-            R.id.menu_edit_source -> AudioPlay.bookSource?.let {
-                sourceEditResult.launch {
-                    putExtra("sourceUrl", it.bookSourceUrl)
-                }
-            }
-
-            /* 跳过片头片尾设定按钮 */
-            R.id.menu_skip_credits -> AudioPlay.book?.let {
-                showDialogFragment(AudioSkipCredits.newInstance(it))
-            }
-
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
-        }
-        return super.onCompatOptionsItemSelected(item)
-    }
-
     private fun initView() {
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
-            updatePlayModeIcon()
         }
         binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -315,10 +332,6 @@ class AudioPlayActivity :
                 }
             }
         )
-    }
-
-    private fun updatePlayModeIcon() {
-        invalidateOptionsMenu()
     }
 
     private fun getPlayModeTitle(mode: AudioPlay.PlayMode): String {

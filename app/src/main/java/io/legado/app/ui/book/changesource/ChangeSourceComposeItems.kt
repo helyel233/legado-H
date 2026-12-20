@@ -20,7 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,12 +110,13 @@ internal fun ChangeSourceHeader(
                     tint = style.primaryText
                 )
             }
-            TextButton(onClick = onOpenMoreMenu) {
-                Text(
-                    text = stringResource(R.string.more),
-                    color = style.secondaryText
-                )
-            }
+            LegadoMiuixActionButton(
+                text = stringResource(R.string.more),
+                palette = style.toMiuixPalette(),
+                minWidth = 0.dp,
+                cornerRadius = style.actionRadius,
+                onClick = onOpenMoreMenu
+            )
         }
         if (showSearch) {
             AppSearchField(

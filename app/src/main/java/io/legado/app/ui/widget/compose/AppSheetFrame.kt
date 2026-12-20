@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -168,6 +169,94 @@ private fun BottomSheetBody(
                     )
                 }
                 content()
+            }
+        }
+    }
+}
+
+/**
+ * 统一模态对话框外壳（标准标题/内容/操作栏结构）：托管 [Dialog] 窗口、宽度档位与墨水屏去暗化。
+ */
+@Composable
+fun AppDialogFrame(
+    onDismissRequest: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    size: AppDialogSize = AppDialogSize.Form,
+    scrollContent: Boolean = true,
+    messageInContent: Boolean = false,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable () -> Unit,
+    actions: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        DisableDialogDimInEInk()
+        AppDialogFrame(
+            title = title,
+            modifier = modifier
+                .fillMaxWidth(size.widthFraction)
+                .widthIn(max = size.maxWidthDp.dp),
+            message = message,
+            scrollContent = scrollContent,
+            messageInContent = messageInContent,
+            content = content,
+            actions = actions
+        )
+    }
+}
+
+/**
+ * 统一模态对话框外壳（自定义内容体结构）：托管 [Dialog] 窗口与 [AppSurfaceShell] 材质外壳。
+ */
+@Composable
+fun AppDialogFrame(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: AppDialogSize = AppDialogSize.Management,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        DisableDialogDimInEInk()
+        AppSurfaceShell(
+            state = surfaceState,
+            modifier = modifier
+                .fillMaxWidth(size.widthFraction)
+                .widthIn(max = size.maxWidthDp.dp),
+            contentPadding = contentPadding,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun DisableDialogDimInEInk() {
+    val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
+    val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        if (isEInk) {
+            dialogWindow?.let { window ->
+                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window.setDimAmount(0f)
             }
         }
     }

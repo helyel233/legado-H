@@ -41,6 +41,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.RssSource
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
@@ -77,19 +78,15 @@ internal fun RssClassicScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         if (sources.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (emptyVisible) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(R.string.rss_source_empty),
-                        color = palette.settings.secondaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
+            if (emptyVisible) {
+                ListStatePlaceholder(
+                    text = androidx.compose.ui.res.stringResource(R.string.rss_source_empty),
+                    textColor = palette.settings.secondaryText,
+                    accentColor = palette.settings.accent,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize())
             }
             return@PullToRefreshBox
         }

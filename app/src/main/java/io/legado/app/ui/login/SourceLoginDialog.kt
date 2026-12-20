@@ -93,6 +93,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import kotlin.math.roundToInt
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 internal data class FlexItemSpec(
     val index: Int,
@@ -809,7 +810,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
-                        .border(1.dp, style.stroke, shape)
+                        .border(AppStrokeTokens.Standard, style.stroke, shape)
                         .clickable {
                             requireContext().showComposeChoiceListDialog(
                                 title = label,
@@ -864,7 +865,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
-                        .border(1.dp, style.stroke, shape)
+                        .border(AppStrokeTokens.Standard, style.stroke, shape)
                         .combinedClickable(
                             onClick = {
                                 val now = System.currentTimeMillis()
@@ -922,7 +923,7 @@ class SourceLoginDialog : ComposeDialogFragment(),
                         .heightIn(min = 42.dp)
                         .clip(shape)
                         .background(style.fieldSurface)
-                        .border(1.dp, style.stroke, shape)
+                        .border(AppStrokeTokens.Standard, style.stroke, shape)
                         .combinedClickable(
                             onClick = { toggleAndDispatch(false) },
                             onLongClick = { toggleAndDispatch(true) }

@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,7 +74,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppElevationTokens
@@ -111,6 +109,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Immutable
 data class CharacterColors(
@@ -251,9 +250,7 @@ fun CharacterScaffold(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) {
-                Text(appCtx.getString(R.string.text_return), color = style.colors.text)
-            }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.text_return), palette = style.toCharacterMiuixPalette(), minWidth = 0.dp, onClick = onBack)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -305,7 +302,7 @@ fun CharacterManageScreen(
         subtitle = bookName,
         onBack = onBack,
         actions = {
-            TextButton(onClick = onOpenRelations) { Text(appCtx.getString(R.string.bchar_relationship_graph), color = style.colors.accent) }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.bchar_relationship_graph), palette = style.toCharacterMiuixPalette(), prominentOutline = true, minWidth = 0.dp, onClick = onOpenRelations)
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -551,9 +548,7 @@ fun CharacterListCard(
                 }
             }
             var expanded by remember { mutableStateOf(false) }
-            TextButton(onClick = { expanded = true }) {
-                Text(appCtx.getString(R.string.more), color = style.colors.subText)
-            }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.more), palette = style.toCharacterMiuixPalette(), minWidth = 0.dp, onClick = { expanded = true })
             if (expanded) {
                 CharacterMoreDialog(
                     character = character,
@@ -581,9 +576,9 @@ private fun CharacterMoreDialog(
 ) {
     val style = rememberCharacterStyle()
     val palette = style.toCharacterMiuixPalette()
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = character.displayName(),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = character.displayName(),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     MoreActionRow(appCtx.getString(R.string.bchar_edit_character), appCtx.getString(R.string.bchar_change_avatar_identity_skills_biography), onEdit)
@@ -599,7 +594,6 @@ private fun CharacterMoreDialog(
                 )
             }
         )
-    }
 }
 
 @Composable
@@ -638,9 +632,7 @@ fun CharacterCardScreen(
         subtitle = character?.displayName().orEmpty(),
         onBack = onBack,
         actions = {
-            TextButton(onClick = onEdit, enabled = character != null) {
-                Text(appCtx.getString(R.string.edit), color = if (character == null) style.colors.subText else style.colors.accent)
-            }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.edit), palette = style.toCharacterMiuixPalette(), prominentOutline = character != null, enabled = character != null, minWidth = 0.dp, onClick = onEdit)
         }
     ) {
         if (character == null) {
@@ -692,7 +684,7 @@ private fun CharacterHeroCard(
                 Surface(
                     color = style.colors.page.copy(alpha = 0.72f),
                     shape = CircleShape,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
+                    border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
                 ) {
                     CharacterAvatar(character.avatar, character.displayName(), 96)
                 }
@@ -743,7 +735,7 @@ private fun CharacterHeroCard(
                                 .fillMaxHeight(),
                             color = style.colors.page.copy(alpha = 0.58f),
                             shape = RoundedCornerShape(style.smallRadius),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
+                            border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(label, color = style.colors.subText, style = MaterialTheme.typography.bodySmall)
@@ -782,7 +774,7 @@ private fun CharacterSpeechRouteQuickSwitch(
     Surface(
         color = style.colors.page.copy(alpha = 0.58f),
         shape = RoundedCornerShape(style.smallRadius),
-        border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
+        border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
     ) {
         Row(
             modifier = Modifier
@@ -825,7 +817,7 @@ private fun InfoPill(text: String, maxWidth: androidx.compose.ui.unit.Dp) {
         modifier = Modifier.widthIn(max = maxWidth),
         color = style.colors.page.copy(alpha = 0.60f),
         shape = RoundedCornerShape(style.smallRadius),
-        border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
+        border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
     ) {
         Text(
             text = text,
@@ -884,7 +876,7 @@ fun CharacterEditScreen(
         title = title,
         onBack = onBack,
         actions = {
-            TextButton(onClick = onSave) { Text(appCtx.getString(R.string.action_save), color = style.colors.accent) }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.action_save), palette = style.toCharacterMiuixPalette(), primary = true, minWidth = 0.dp, onClick = onSave)
         }
     ) {
         LazyColumn(
@@ -1018,7 +1010,7 @@ private fun GenderSelector(gender: String, onGenderChange: (String) -> Unit) {
                             .clickable { onGenderChange(value) },
                         color = if (selected) style.colors.accent.copy(alpha = 0.16f) else style.colors.page,
                         shape = RoundedCornerShape(style.smallRadius),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) style.colors.accent else style.colors.stroke)
+                        border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, if (selected) style.colors.accent else style.colors.stroke)
                     ) {
                         Box(
                             modifier = Modifier
@@ -1065,7 +1057,7 @@ private fun RoleSelector(role: Int, onRoleChange: (Int) -> Unit) {
                             .clickable { onRoleChange(value) },
                         color = if (selected) style.colors.accent.copy(alpha = 0.16f) else style.colors.page,
                         shape = RoundedCornerShape(style.smallRadius),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) style.colors.accent else style.colors.stroke)
+                        border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, if (selected) style.colors.accent else style.colors.stroke)
                     ) {
                         Box(
                             modifier = Modifier
@@ -1153,7 +1145,7 @@ fun CharacterRelationScreen(
         subtitle = appCtx.getString(R.string.bchar_protagonist_view_characters_relations, graphCharacters.size, relations.size),
         onBack = onBack,
         actions = {
-            TextButton(onClick = onAddRelation) { Text(appCtx.getString(R.string.bchar_add_relation), color = style.colors.accent) }
+            LegadoMiuixActionButton(text = appCtx.getString(R.string.bchar_add_relation), palette = style.toCharacterMiuixPalette(), prominentOutline = true, minWidth = 0.dp, onClick = onAddRelation)
         }
     ) {
         Column(
@@ -1518,7 +1510,7 @@ private fun CharacterGraphNode(
             shape = CircleShape,
             color = if (isCenter) style.colors.accent.copy(alpha = 0.18f) else style.colors.page.copy(alpha = 0.96f),
             border = androidx.compose.foundation.BorderStroke(
-                if (isCenter) 2.dp else 1.dp,
+                if (isCenter) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard,
                 if (isCenter) style.colors.accent else style.colors.stroke
             )
         ) {
@@ -1842,8 +1834,8 @@ private fun RelationListPanel(
                                     Text("$from → $to", color = style.colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                                     Text(relation.displayName(), color = style.colors.subText, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                 }
-                                TextButton(onClick = { onEdit(relation) }) { Text(appCtx.getString(R.string.edit), color = style.colors.accent) }
-                                TextButton(onClick = { onDelete(relation) }) { Text(appCtx.getString(R.string.delete), color = style.colors.danger) }
+                                LegadoMiuixActionButton(text = appCtx.getString(R.string.edit), palette = style.toCharacterMiuixPalette(), prominentOutline = true, minWidth = 0.dp, onClick = { onEdit(relation) })
+                                LegadoMiuixActionButton(text = appCtx.getString(R.string.delete), palette = style.toCharacterMiuixPalette(), danger = true, minWidth = 0.dp, onClick = { onDelete(relation) })
                             }
                         }
                     }
@@ -1864,9 +1856,9 @@ private fun RelationDetailDialog(
     val palette = style.toCharacterMiuixPalette()
     val from = characters.firstOrNull { it.id == relation.fromCharacterId }?.displayName().orEmpty()
     val to = characters.firstOrNull { it.id == relation.toCharacterId }?.displayName().orEmpty()
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = relation.displayName(),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = relation.displayName(),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("$from → $to", color = style.colors.text)
@@ -1893,7 +1885,6 @@ private fun RelationDetailDialog(
                 )
             }
         )
-    }
 }
 
 @Composable
@@ -2046,7 +2037,7 @@ private fun CharacterSelectField(
                 .clickable(onClick = onClick),
             color = style.colors.card,
             shape = RoundedCornerShape(style.smallRadius),
-            border = androidx.compose.foundation.BorderStroke(1.dp, style.colors.stroke)
+            border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
         ) {
             Row(
                 modifier = Modifier.padding(12.dp),
@@ -2092,9 +2083,9 @@ private fun CharacterSelectDialog(
 ) {
     val style = rememberCharacterStyle()
     val palette = style.toCharacterMiuixPalette()
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = title,
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = title,
             scrollContent = false,
             content = {
                 LazyColumn(
@@ -2110,7 +2101,7 @@ private fun CharacterSelectDialog(
                             color = if (selected) style.colors.accent.copy(alpha = 0.14f) else style.colors.page,
                             shape = RoundedCornerShape(style.smallRadius),
                             border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
+                                AppStrokeTokens.Standard,
                                 if (selected) style.colors.accent else style.colors.stroke
                             )
                         ) {
@@ -2156,7 +2147,6 @@ private fun CharacterSelectDialog(
                 )
             }
         )
-    }
 }
 
 @Composable

@@ -140,24 +140,25 @@ class VerificationCodeDialog() : ComposeDialogFragment() {
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.disable_source),
+                                        palette = palette,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
                                         onClick = {
                                             viewModel.disableSource {
                                                 dismissAllowingStateLoss()
                                             }
                                         }
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.disable_source),
-                                            color = style.secondaryText
-                                        )
-                                    }
-                                    TextButton(onClick = ::confirmDeleteSource) {
-                                        Text(
-                                            text = stringResource(R.string.delete_source),
-                                            color = style.danger
-                                        )
-                                    }
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.delete_source),
+                                        palette = palette,
+                                        danger = true,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
+                                        onClick = ::confirmDeleteSource
+                                    )
                                 }
                             }
                         },

@@ -29,8 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.help.config.ThemeConfig
@@ -49,6 +47,7 @@ import io.legado.app.ui.widget.compose.toMiuixPalette
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 enum class ThemeEditImageTarget {
     MAIN,
@@ -86,18 +85,12 @@ internal fun ThemePackageEditDialog(
     val titleText = stringResource(
         if (draft.editingEntryDirName == null) R.string.theme_manual_add else R.string.theme_edit
     )
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = { if (!isSaving) callbacks.onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = titleText,
-                content = {
+        title = titleText,
+        dismissOnClickOutside = false,
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -169,8 +162,6 @@ internal fun ThemePackageEditDialog(
                     }
                 }
             )
-        }
-    }
 }
 
 data class ThemeEditColorIds(
@@ -544,7 +535,7 @@ private fun ThemeEditOptionRow(
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(swatchColor)
-                        .border(1.dp, style.stroke, CircleShape)
+                        .border(AppStrokeTokens.Standard, style.stroke, CircleShape)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }

@@ -23,7 +23,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.legado.app.R
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -48,12 +48,14 @@ import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
 
@@ -105,9 +107,14 @@ class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(stringResource(R.string.close), color = style.secondaryText)
-                                }
+                                val palette = style.toMiuixPalette()
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             LazyColumn(
                                 modifier = Modifier
@@ -116,67 +123,44 @@ class SelectionSearchEngineManageDialog() : ComposeDialogFragment() {
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 itemsIndexed(engines, key = { _, engine -> engine.id }) { index, engine ->
-                                    Surface(
-                                        shape = RoundedCornerShape(style.panelRadius),
+                                    LegadoMiuixCard(
                                         color = style.fieldSurface,
-                                        border = BorderStroke(1.dp, style.stroke)
+                                        contentColor = style.primaryText,
+                                        cornerRadius = style.panelRadius,
+                                        insidePadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        ) {
+                                        Text(
+                                            text = engine.name,
+                                            color = style.primaryText,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = engine.url,
+                                            color = style.secondaryText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        )
+                                        if (!engine.hideCss.isNullOrBlank()) {
                                             Text(
-                                                text = engine.name,
-                                                color = style.primaryText,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = engine.url,
-                                                color = style.secondaryText,
+                                                text = stringResource(R.string.selection_search_engine_hide_css_enabled),
+                                                color = style.accent,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.padding(top = 4.dp)
                                             )
-                                            if (!engine.hideCss.isNullOrBlank()) {
-                                                Text(
-                                                    text = stringResource(R.string.selection_search_engine_hide_css_enabled),
-                                                    color = style.accent,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(top = 4.dp)
-                                                )
-                                            }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.End,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                TextButton(
-                                                    onClick = { moveEngine(index, index - 1) },
-                                                    enabled = index > 0
-                                                ) {
-                                                    Text(
-                                                        text = "↑",
-                                                        color = if (index > 0) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                                    )
-                                                }
-                                                TextButton(
-                                                    onClick = { moveEngine(index, index + 1) },
-                                                    enabled = index < engines.lastIndex
-                                                ) {
-                                                    Text(
-                                                        text = "↓",
-                                                        color = if (index < engines.lastIndex) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                                    )
-                                                }
-                                                TextButton(onClick = { openEditor(engine) }) {
-                                                    Text(stringResource(R.string.edit), color = style.accent)
-                                                }
-                                                TextButton(onClick = { confirmDelete(engine) }) {
-                                                    Text(stringResource(R.string.delete), color = style.danger)
-                                                }
-                                            }
+                                        }
+                                        val itemPalette = style.toMiuixPalette()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            LegadoMiuixActionButton(text = "↑", palette = itemPalette, enabled = index > 0, minWidth = 0.dp, cornerRadius = style.actionRadius, onClick = { moveEngine(index, index - 1) })
+                                            LegadoMiuixActionButton(text = "↓", palette = itemPalette, enabled = index < engines.lastIndex, minWidth = 0.dp, cornerRadius = style.actionRadius, onClick = { moveEngine(index, index + 1) })
+                                            LegadoMiuixActionButton(text = stringResource(R.string.edit), palette = itemPalette, prominentOutline = true, minWidth = 0.dp, cornerRadius = style.actionRadius, onClick = { openEditor(engine) })
+                                            LegadoMiuixActionButton(text = stringResource(R.string.delete), palette = itemPalette, danger = true, minWidth = 0.dp, cornerRadius = style.actionRadius, onClick = { confirmDelete(engine) })
                                         }
                                     }
                                 }
@@ -312,9 +296,9 @@ private fun SearchEngineEditorDialog(
     var url by remember(initial) { mutableStateOf(initial?.url.orEmpty()) }
     var hideCss by remember(initial) { mutableStateOf(initial?.hideCss.orEmpty()) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = stringResource(if (initial == null) R.string.add else R.string.edit),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = stringResource(if (initial == null) R.string.add else R.string.edit),
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AppDialogTextField(
@@ -368,5 +352,4 @@ private fun SearchEngineEditorDialog(
                 )
             }
         )
-    }
 }

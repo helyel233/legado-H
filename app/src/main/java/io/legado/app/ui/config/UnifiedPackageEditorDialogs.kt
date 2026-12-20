@@ -47,8 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.config.pkg.ArtPackagePayload
@@ -107,9 +105,9 @@ internal fun PackageNamePromptDialog(
         !UnifiedPackageRepository.isPackageNameUnique(existingNames, trimmed)
     val isValid = trimmed.isNotBlank() && !isDuplicate
 
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = title,
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = title,
             message = subtitle,
             content = {
                 Column(
@@ -149,7 +147,6 @@ internal fun PackageNamePromptDialog(
                 )
             }
         )
-    }
 }
 
 @Composable
@@ -166,9 +163,9 @@ internal fun DeletePackageConfirmDialog(
     } else {
         "「$packageName」当前正被 [${mountedSlots.joinToString("、")}] 使用。\n确认删除后，对应槽位将自动安全回退至默认包。"
     }
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = "删除包确认",
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = "删除包确认",
             message = message,
             content = {},
             actions = {
@@ -186,7 +183,6 @@ internal fun DeletePackageConfirmDialog(
                 )
             }
         )
-    }
 }
 
 /**
@@ -312,18 +308,11 @@ internal fun ArtPackageEditorDialog(
         )
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = "编辑美术资源包",
-                content = {
+        title = "编辑美术资源包",
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -593,8 +582,6 @@ internal fun ArtPackageEditorDialog(
                     )
                 }
             )
-        }
-    }
 
     pickingFontSlot?.let { slot ->
         val isUiSlot = slot == "ui"
@@ -699,7 +686,7 @@ private fun ArtFontSlotSelectorRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .background(style.fieldSurface)
-            .border(0.75.dp, style.stroke, MaterialTheme.shapes.small)
+            .border(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, style.stroke, MaterialTheme.shapes.small)
             .clickable(onClick = onSelectClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1048,18 +1035,11 @@ internal fun ParamPackageEditorDialog(
         )
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = handleDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-            title = "编辑参数设置包",
-            content = {
+        title = "编辑参数设置包",
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1083,7 +1063,7 @@ internal fun ParamPackageEditorDialog(
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = dialogPalette.accent.copy(alpha = 0.08f),
-                            border = BorderStroke(0.75.dp, dialogPalette.accent.copy(alpha = 0.42f))
+                            border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, dialogPalette.accent.copy(alpha = 0.42f))
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1142,7 +1122,7 @@ internal fun ParamPackageEditorDialog(
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = Color(mgmtPalette.settings.slot),
-                            border = BorderStroke(0.75.dp, mgmtPalette.settings.divider)
+                            border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, mgmtPalette.settings.divider)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -1213,7 +1193,7 @@ internal fun ParamPackageEditorDialog(
                                     Surface(
                                         shape = CircleShape,
                                         color = dialogPalette.accent.copy(alpha = 0.12f),
-                                        border = BorderStroke(0.75.dp, dialogPalette.accent.copy(alpha = 0.5f)),
+                                        border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, dialogPalette.accent.copy(alpha = 0.5f)),
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable {
@@ -1260,7 +1240,7 @@ internal fun ParamPackageEditorDialog(
                                             Color(mgmtPalette.settings.slot)
                                         },
                                         border = BorderStroke(
-                                            width = if (isSelected) 1.5.dp else 0.75.dp,
+                                            width = if (isSelected) io.legado.app.ui.widget.compose.AppStrokeTokens.Emphasis else io.legado.app.ui.widget.compose.AppStrokeTokens.Standard,
                                             color = if (isSelected) dialogPalette.accent else mgmtPalette.settings.divider
                                         ),
                                         modifier = Modifier
@@ -1285,7 +1265,7 @@ internal fun ParamPackageEditorDialog(
                                                     .size(8.dp)
                                                     .clip(CircleShape)
                                                     .background(swatchFill)
-                                                    .border(0.75.dp, dialogPalette.accent.copy(alpha = 0.55f), CircleShape)
+                                                    .border(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, dialogPalette.accent.copy(alpha = 0.55f), CircleShape)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
@@ -1672,13 +1652,11 @@ internal fun ParamPackageEditorDialog(
                 )
             }
             )
-        }
-    }
 
     if (showDiscardConfirm) {
-        Dialog(onDismissRequest = { showDiscardConfirm = false }) {
-            AppDialogFrame(
-                title = "存在未保存的改动",
+        AppDialogFrame(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = "存在未保存的改动",
                 content = {
                     Text(
                         text = "当前对「${trimmedName.ifBlank { entry.manifest.name }}」的参数调整尚未保存，请选择如何处理：",
@@ -1721,7 +1699,6 @@ internal fun ParamPackageEditorDialog(
                     )
                 }
             )
-        }
     }
 }
 
@@ -1752,7 +1729,7 @@ private fun ColorFieldRow(
                 .size(30.dp)
                 .clip(CircleShape)
                 .background(parsedColor ?: style.fieldSurface)
-                .border(1.dp, style.stroke, CircleShape)
+                .border(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, style.stroke, CircleShape)
                 .clickable { showPicker = true },
             contentAlignment = Alignment.Center
         ) {
@@ -1970,18 +1947,11 @@ internal fun CoverSlotPackageEditorDialog(
         )
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = "编辑书架封面包",
-                content = {
+        title = "编辑书架封面包",
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -2261,8 +2231,6 @@ internal fun CoverSlotPackageEditorDialog(
                     )
                 }
             )
-        }
-    }
 }
 
 @Composable
@@ -2275,7 +2243,7 @@ private fun CoverSlotTargetHintBanner(
     Surface(
         shape = shape,
         color = style.fieldSurface,
-        border = BorderStroke(0.75.dp, style.stroke),
+        border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, style.stroke),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -2350,7 +2318,7 @@ private fun CoverGalleryThumbItem(
         modifier = modifier
             .clip(shape)
             .background(style.fieldSurface)
-            .border(0.75.dp, style.stroke, shape)
+            .border(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, style.stroke, shape)
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -2435,7 +2403,7 @@ private fun CoverAssetThumbnail(
         modifier = modifier
             .clip(shape)
             .background(style.fieldSurface)
-            .border(0.75.dp, style.stroke, shape),
+            .border(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, style.stroke, shape),
         contentAlignment = Alignment.Center
     ) {
         val image = bitmap

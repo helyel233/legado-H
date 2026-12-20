@@ -66,6 +66,7 @@ import io.noties.markwon.image.glide.GlideImagesPlugin
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 词典
@@ -142,7 +143,7 @@ class DictDialog() : ComposeDialogFragment() {
                                                 shape = RoundedCornerShape(style.actionRadius),
                                                 color = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
                                                 border = BorderStroke(
-                                                    1.dp,
+                                                    AppStrokeTokens.Standard,
                                                     if (selected) style.accent else style.stroke
                                                 )
                                             ) {

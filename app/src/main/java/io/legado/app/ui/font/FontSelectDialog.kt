@@ -25,7 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -197,26 +199,30 @@ class FontSelectDialog : ComposeDialogFragment() {
                                     fontFamily = style.titleFontFamily,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = ::openDefaultFontPicker) {
-                                    Text(stringResource(R.string.default_font), color = style.accent)
-                                }
-                                TextButton(onClick = ::openMoreActions) {
-                                    Text(stringResource(R.string.more), color = style.secondaryText)
-                                }
+                                val palette = style.toMiuixPalette()
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.default_font),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = ::openDefaultFontPicker
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.more),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = ::openMoreActions
+                                )
                             }
                             if (fontItems.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.empty),
-                                        color = style.secondaryText,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+                                ListStatePlaceholder(
+                                    text = stringResource(R.string.empty),
+                                    textColor = style.secondaryText,
+                                    accentColor = style.accent,
+                                    modifier = Modifier.fillMaxWidth().weight(1f)
+                                )
                             } else {
                                 LazyColumn(
                                     modifier = Modifier

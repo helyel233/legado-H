@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +108,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.io.File
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * TTS 引擎管理。
@@ -407,7 +408,7 @@ private fun SpeakEngineScreen(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = actions::close) { Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText) }
+                LegadoMiuixActionButton(text = appCtx.getString(R.string.jf_convert_o), palette = rememberAppDialogStyle().toMiuixPalette(), minWidth = 0.dp, onClick = actions::close)
             }
             Text(
                 text = speechRouteSummary(currentRoute, groups, defaultText = appCtx.getString(R.string.ra_cfg_system_default)),
@@ -559,7 +560,7 @@ private fun ImportChoiceRow(
         modifier = Modifier.fillMaxWidth(),
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)) {
             Text(title, color = colors.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -583,7 +584,7 @@ private fun EngineGroupRow(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         color = if (selected) colors.accent.copy(alpha = 0.15f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -635,7 +636,7 @@ private fun CompactEngineAction(
         modifier = modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -714,7 +715,7 @@ private fun EngineDetail(
                     Surface(
                         color = colors.page,
                         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-                        border = BorderStroke(1.dp, colors.stroke)
+                        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
                     ) {
                         Text(emotion.emotionName, color = colors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                     }
@@ -736,7 +737,7 @@ private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: ReadAloudDialogC
     Surface(
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp),
@@ -771,7 +772,7 @@ private fun InfoPill(text: String, colors: ReadAloudDialogColors) {
     Surface(
         color = colors.page,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Text(text, color = colors.subText, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
@@ -779,9 +780,7 @@ private fun InfoPill(text: String, colors: ReadAloudDialogColors) {
 
 @Composable
 private fun InlineEngineAction(text: String, color: Color, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 32.dp)) {
-        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
-    }
+    LegadoMiuixActionButton(text = text, palette = rememberAppDialogStyle().toMiuixPalette(), minWidth = 0.dp, onClick = onClick)
 }
 
 @Composable
@@ -790,7 +789,7 @@ private fun DetailEngineAction(text: String, color: Color, onClick: () -> Unit) 
         modifier = Modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = color.copy(alpha = 0.10f),
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.28f))
+        border = BorderStroke(AppStrokeTokens.Standard, color.copy(alpha = 0.28f))
     ) {
         Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             Text(text, color = color, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -804,7 +803,7 @@ private fun SmallEngineAction(text: String, onClick: () -> Unit, colors: ReadAlo
         modifier = Modifier.heightIn(min = 34.dp).clickable(onClick = onClick),
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall)

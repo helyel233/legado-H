@@ -45,6 +45,7 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class ChangeThemeDialog : ComposeDialogFragment() {
 
@@ -191,7 +192,7 @@ private fun ThemeOptionChip(
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(style.actionRadius),
         color = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
-        border = BorderStroke(1.dp, if (selected) style.accent else style.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) style.accent else style.stroke)
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),

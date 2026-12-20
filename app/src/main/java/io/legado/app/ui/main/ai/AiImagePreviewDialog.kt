@@ -101,12 +101,13 @@ class AiImagePreviewDialog() : ComposeDialogFragment() {
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(
-                                        text = stringResource(R.string.close),
-                                        color = style.secondaryText
-                                    )
-                                }
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             if (target != null) {
                                 AndroidView(

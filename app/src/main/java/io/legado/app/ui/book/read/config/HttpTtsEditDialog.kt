@@ -27,7 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,7 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class HttpTtsEditDialog() : ComposeDialogFragment() {
 
@@ -354,9 +357,10 @@ private fun HttpTtsEditScreen(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onFullEdit) { Text(appCtx.getString(R.string.full_screen), color = colors.accent) }
-                TextButton(onClick = onSave) { Text(appCtx.getString(R.string.action_save), color = colors.accent) }
-                TextButton(onClick = onClose) { Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText) }
+                val actionPalette = rememberAppDialogStyle().toMiuixPalette()
+                LegadoMiuixActionButton(text = appCtx.getString(R.string.full_screen), palette = actionPalette, prominentOutline = true, minWidth = 0.dp, onClick = onFullEdit)
+                LegadoMiuixActionButton(text = appCtx.getString(R.string.action_save), palette = actionPalette, primary = true, minWidth = 0.dp, onClick = onSave)
+                LegadoMiuixActionButton(text = appCtx.getString(R.string.jf_convert_o), palette = actionPalette, minWidth = 0.dp, onClick = onClose)
             }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
@@ -409,7 +413,7 @@ private fun HeaderAction(text: String, colors: ReadAloudDialogColors, onClick: (
         onClick = onClick,
         color = colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
     ) {
         Text(text, color = colors.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }

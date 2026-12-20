@@ -73,7 +73,7 @@ import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixActionRow
-import io.legado.app.ui.widget.compose.LocalLayoutTokens
+import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.replaceByIndex
 import io.legado.app.ui.widget.compose.replaceFirst
@@ -306,7 +306,7 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(
-                                        horizontal = LocalLayoutTokens.current.pageHorizontalDp.dp,
+                                        horizontal = AppLayoutTokens.currentPageHorizontal(),
                                         vertical = 6.dp
                                     ),
                                 horizontalArrangement = Arrangement.End

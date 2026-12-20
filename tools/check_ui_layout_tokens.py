@@ -26,6 +26,10 @@ FIXED_HEIGHT_DP = re.compile(r"\.height\(\s*(\d+(?:\.\d+)?)\.dp\s*\)")
 SPACER_8DP = re.compile(r"Spacer\s*\([^)]*\.height\(\s*8\.dp\s*\)")
 SHADOW_ELEVATION_ASSIGN = re.compile(r"\bshadowElevation\s*(?::\s*Dp\s*)?=")
 MODIFIER_SHADOW_CALL = re.compile(r"\.shadow\s*\(")
+BORDER_STROKE_CALL = re.compile(r"\bBorderStroke\s*\(")
+MODIFIER_BORDER_CALL = re.compile(r"\.border\s*\(")
+STROKE_WIDTH_ARG = re.compile(r"^width\s*=\s*(.+)$", re.DOTALL)
+RAW_DIALOG_CALL = re.compile(r"(?<![.\w])(?:AlertDialog|Dialog)\s*\(")
 DP_LITERAL = re.compile(r"\b(\d+(?:\.\d+)?)\.dp\b")
 SHADOW_ELEVATION_ARG = re.compile(r"^elevation\s*=\s*(.+)$", re.DOTALL)
 
@@ -110,6 +114,20 @@ def _extract_elevation_from_shadow_call(args_text: str) -> str:
     return args[0]
 
 
+def _extract_width_from_stroke_call(args_text: str) -> str:
+    args = _split_top_level_args(args_text)
+    if not args:
+        return ""
+    for arg in args:
+        m = STROKE_WIDTH_ARG.match(arg)
+        if m:
+            return m.group(1).strip()
+    first = args[0]
+    if first.startswith("border") or "BorderStroke" in first:
+        return ""
+    return first
+
+
 def _extract_assignment_rhs(lines: list[str], start_idx: int, eq_end_col: int) -> str:
     buf: list[str] = []
     depth = 0
@@ -160,6 +178,8 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
         "/ui/config/" in rel_posix or "/ui/main/my/" in rel_posix
     )
     check_shadow = rel.name != "AppUiTokens.kt"
+    check_stroke = rel.name != "AppUiTokens.kt"
+    check_raw_dialog = rel.name != "AppSheetFrame.kt"
 
     for idx, line in enumerate(lines, start=1):
         stripped = line.strip()
@@ -189,6 +209,40 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
                         "HARDCODED_SHADOW_DP",
                         stripped,
                         f"{stripped}  (非零硬编码阴影高度，请统一改用 AppElevationTokens.Subtle/Card/Floating/Overlay 或 resolve())",
+                    )
+                )
+
+        if check_stroke and "ui-token-ignore" not in window:
+            code_line = _strip_line_comment(line)
+            stroke_hit = False
+            for pat in (BORDER_STROKE_CALL, MODIFIER_BORDER_CALL):
+                for m_call in pat.finditer(code_line):
+                    args_text = _extract_balanced_call_args(lines, idx - 1, m_call.end() - 1)
+                    width_expr = _extract_width_from_stroke_call(args_text)
+                    if width_expr and _has_nonzero_dp(width_expr):
+                        stroke_hit = True
+                        break
+                if stroke_hit:
+                    break
+            if stroke_hit:
+                findings.append(
+                    (
+                        idx,
+                        "HARDCODED_STROKE_DP",
+                        stripped,
+                        f"{stripped}  (硬编码描边宽度，请统一改用 AppStrokeTokens.Hairline/Standard/Emphasis 或 current())",
+                    )
+                )
+
+        if check_raw_dialog and "ui-token-ignore" not in window:
+            code_line = _strip_line_comment(line)
+            if RAW_DIALOG_CALL.search(code_line):
+                findings.append(
+                    (
+                        idx,
+                        "RAW_COMPOSE_DIALOG",
+                        stripped,
+                        f"{stripped}  (业务层裸 Dialog/AlertDialog，请改用 AppDialogFrame 或 AppBottomSheetFrame)",
                     )
                 )
 

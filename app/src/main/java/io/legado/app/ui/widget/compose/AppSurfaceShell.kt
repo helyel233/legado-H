@@ -308,7 +308,7 @@ fun AppSurfaceShell(
                     shape = frameShape,
                     surfaceColor = state.surfaceColor,
                     contentPadding = contentPadding,
-                    border = BorderStroke(1.dp, style.stroke),
+                    border = BorderStroke(AppStrokeTokens.Standard, style.stroke),
                     modifier = modifier.then(shadowModifier),
                     content = content
                 )

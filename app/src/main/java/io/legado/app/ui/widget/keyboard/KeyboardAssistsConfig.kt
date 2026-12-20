@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,12 +117,22 @@ class KeyboardAssistsConfig() : ComposeDialogFragment() {
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
                                 }
-                                TextButton(onClick = { editKey(null) }) {
-                                    Text(stringResource(R.string.add), color = style.accent)
-                                }
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(stringResource(R.string.close), color = style.secondaryText)
-                                }
+                                val palette = style.toMiuixPalette()
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.add),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { editKey(null) }
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             LazyColumn(
                                 modifier = Modifier
@@ -161,27 +172,31 @@ class KeyboardAssistsConfig() : ComposeDialogFragment() {
                                                 )
                                             }
                                         }
-                                        TextButton(
-                                            onClick = { moveItem(index, index - 1) },
-                                            enabled = index > 0
-                                        ) {
-                                            Text(
-                                                text = "↑",
-                                                color = if (index > 0) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                            )
-                                        }
-                                        TextButton(
-                                            onClick = { moveItem(index, index + 1) },
-                                            enabled = index < items.lastIndex
-                                        ) {
-                                            Text(
-                                                text = "↓",
-                                                color = if (index < items.lastIndex) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                            )
-                                        }
-                                        TextButton(onClick = { deleteItem(item) }) {
-                                            Text(stringResource(R.string.delete), color = style.danger)
-                                        }
+                                        val itemPalette = style.toMiuixPalette()
+                                        LegadoMiuixActionButton(
+                                            text = "↑",
+                                            palette = itemPalette,
+                                            enabled = index > 0,
+                                            minWidth = 0.dp,
+                                            cornerRadius = style.actionRadius,
+                                            onClick = { moveItem(index, index - 1) }
+                                        )
+                                        LegadoMiuixActionButton(
+                                            text = "↓",
+                                            palette = itemPalette,
+                                            enabled = index < items.lastIndex,
+                                            minWidth = 0.dp,
+                                            cornerRadius = style.actionRadius,
+                                            onClick = { moveItem(index, index + 1) }
+                                        )
+                                        LegadoMiuixActionButton(
+                                            text = stringResource(R.string.delete),
+                                            palette = itemPalette,
+                                            danger = true,
+                                            minWidth = 0.dp,
+                                            cornerRadius = style.actionRadius,
+                                            onClick = { deleteItem(item) }
+                                        )
                                     }
                                     HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
                                 }

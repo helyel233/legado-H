@@ -40,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
@@ -70,6 +69,7 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 internal fun AppearanceStudioScreen(
@@ -301,7 +301,7 @@ private fun CoverSlotFollowModeBanner(
             .fillMaxWidth()
             .clip(bannerShape)
             .background(Color(palette.settings.slot))
-            .border(0.75.dp, palette.settings.divider, bannerShape)
+            .border(AppStrokeTokens.Standard, palette.settings.divider, bannerShape)
             .clickable { onToggleLocked(!coverSlotLocked) }
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -533,7 +533,7 @@ private fun PackageEntryCard(
     Surface(
         shape = cardShape,
         color = containerColor,
-        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, borderColor),
+        border = BorderStroke(if (isSelected) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
@@ -660,7 +660,7 @@ private fun PackageSwatchDot(
                 .size(22.dp)
                 .clip(RoundedCornerShape(5.dp))
                 .background(palette.settings.accent.copy(alpha = 0.16f))
-                .border(1.dp, palette.settings.accent.copy(alpha = 0.45f), RoundedCornerShape(5.dp)),
+                .border(AppStrokeTokens.Standard, palette.settings.accent.copy(alpha = 0.45f), RoundedCornerShape(5.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -686,7 +686,7 @@ private fun PackageSwatchDot(
             .size(22.dp)
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, palette.settings.divider, CircleShape),
+            .border(AppStrokeTokens.Standard, palette.settings.divider, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Row {
@@ -848,9 +848,9 @@ internal fun ParamImportLayerDialog(
     val palette = style.toMiuixPalette()
     var applySurface by remember { mutableStateOf(true) }
     var applyLayout by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = stringResource(R.string.appearance_kit_import),
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.appearance_kit_import),
             content = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -904,5 +904,4 @@ internal fun ParamImportLayerDialog(
                 )
             }
         )
-    }
 }

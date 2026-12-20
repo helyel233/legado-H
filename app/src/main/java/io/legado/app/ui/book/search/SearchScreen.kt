@@ -64,6 +64,7 @@ import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 搜索页统一 Compose 屏幕：承接顶部搜索框 + 溢出菜单、进度条、
@@ -325,7 +326,7 @@ private fun SearchSourceGroupChip(
             .widthIn(min = 52.dp)
             .clip(shape)
             .background(bgColor, shape)
-            .border(1.dp, borderColor, shape)
+            .border(AppStrokeTokens.Standard, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center

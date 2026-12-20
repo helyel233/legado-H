@@ -64,20 +64,42 @@
 ## 4. 间距与密度契约
 
 1. **动态密度入口**：`LegadoComposeTheme` 已通过 `LocalLayoutTokens` 注入 `ResolvedLayoutTokens`（按主题 `@layout densityScale` 在 `[0.8f, 1.3f]` 区间钳位缩放）。
-   - Compose 页面可使用 `AppLayoutTokens.currentDetailHorizontal()` 或直接读取 `LocalLayoutTokens.current.*Dp.dp` 获取密度联动边距与间距。
-   - 保留静态常量 `AppLayoutTokens.PageHorizontal` 等以兼容非 Compose 场景。
+   - Compose 页面骨架间距（页面外边距、卡片间距、分区间距、卡片内边距）统一使用 `AppLayoutTokens.currentPageHorizontal()`、`currentCardGap()`、`currentSectionGap()`、`currentCardPaddingHorizontal()`、`currentCardPaddingVertical()`、`currentPageContentPadding()`、`currentDetailHorizontal()`。
+   - 控件内部微距（`4~8.dp`）保持静态不变；保留静态常量 `AppLayoutTokens.PageHorizontal` 等以兼容非 Compose 场景。
 2. **大字号防裁切**：
    - 行高与控件最小高度遵守 `AppLayoutTokens.RowMinHeight`（`56.dp`）、`ControlHeightCompact`（`32.dp`）、`ControlHeightRegular`（`44.dp`）、`ControlHeightProminent`（`48.dp`）。
    - 含文字的交互控件必须使用 `.heightIn(min = ...)` 或 `.defaultMinSize(minHeight = ...)`，严禁改回固定 `.height(...)`，保持 `tools/check_ui_layout_tokens.py` 0 违规。
 
+## 4.1 描边三档契约（`AppStrokeTokens`）
+
+所有 Compose 描边宽度（`BorderStroke` / `Modifier.border`）统一取自 `AppStrokeTokens`（`AppUiTokens.kt`），禁止在业务层手写非零 dp 描边字面量：
+
+| 档位 | 值 | 适用场景 | 收编旧写法 |
+|---|---|---|---|
+| `AppStrokeTokens.Hairline` | `0.5.dp` | 分割线、次级微描边（E-Ink 下经 `resolve()`/`current()` 抬升至 `Standard`） | `0.5.dp` / `0.6.dp` |
+| `AppStrokeTokens.Standard` | `1.dp` | 卡片、输入框、弹窗、顶底栏标准描边 | `0.75.dp` / `0.8.dp` / `1.dp` |
+| `AppStrokeTokens.Emphasis` | `1.5.dp` | 选中态、焦点态、强强调边框 | `1.2.dp` / `1.5.dp` / `2.dp` |
+
+E-Ink 模式下调用 `AppStrokeTokens.resolve(tier, isEInk)` 或 `AppStrokeTokens.current(tier)`，确保描边宽度 `>= Standard`。
+
 ---
 
-## 5. 通用页面模板规范
+## 5. 通用页面模板与共享组件唯一选型表
 
-1. **列表页**：`AppManagementScaffold` / `AppSurfaceShell` 外壳 + `AppLayoutTokens.pageContentPadding()` + `Arrangement.spacedBy(AppLayoutTokens.CardGap)` + `MaterialTheme.shapes.medium` 卡片 + `titleSmall`/`bodySmall` 双行信息结构。
-2. **设置页**：`AppSettingSection` 分区标题（`labelMedium` / `titleSmall`）+ 卡片容器（`MaterialTheme.shapes.medium`）+ `AppLayoutTokens.RowMinHeight` 最小行高 + `bodyMedium` 主标题与 `bodySmall` 说明。
-3. **Hero 概览页**：顶部 Hero 卡片（`MaterialTheme.shapes.medium`、`titleLarge` 标题、`headlineSmall`/`headlineMedium` 关键指标）+ 分区卡片流（`AppLayoutTokens.SectionGap`）。
-4. **弹窗 / 底部面板**：统一通过 `AppDialogFrame` / `AppBottomSheetFrame` / `AppSheetFrame` 承载，`titleMedium` 标题、`bodyMedium` 内容、`MaterialTheme.shapes.small` 操作按钮与输入框。
+| 界面角色 | 唯一目标组件 | 说明 |
+|---|---|---|
+| 顶栏 | `AppComposeTopBar` | 二级管理页与独立工具页统一使用；主壳 Tab、播放器浮层与 WebView 壳保留 View `TitleBar` 并对齐高度/字号/描边 |
+| 搜索框 | `AppSearchField` | 单行列表/页面搜索统一复用；多行消息输入框保留编辑语义并对齐 token |
+| 卡片 | `LegadoMiuixCard` | 统一标准圆角、`outline` 描边与内边距 |
+| 按钮 | `LegadoMiuixActionButton` | 统一主/次/危险/强调描边按钮语义，禁止业务层直用 M3 `Button`/`TextButton`/`OutlinedButton`/`FilledTonalButton` |
+| 弹窗 | `AppDialogFrame` | 居中模态窗口统一走 `AppDialogFrame`，禁止业务层直用裸 `AlertDialog(`/`Dialog(` |
+| 底部抽屉 | `AppBottomSheetFrame` | 贴底面板与轻预览抽屉统一走 `AppBottomSheetFrame` |
+| 空态 | `ListStatePlaceholder` | 列表空态/错误态与可选重试动作统一复用 |
+
+1. **列表页**：`AppManagementScaffold` / `AppSurfaceShell` 外壳 + `AppLayoutTokens.currentPageContentPadding()` + `Arrangement.spacedBy(AppLayoutTokens.currentCardGap())` + `LegadoMiuixCard` + `titleSmall`/`bodySmall` 双行信息结构。
+2. **设置页**：`AppSettingSection` 分区标题（`labelMedium` / `titleSmall`）+ `LegadoMiuixCard` / `MaterialTheme.shapes.medium` + `AppLayoutTokens.RowMinHeight` 最小行高 + `bodyMedium` 主标题与 `bodySmall` 说明。
+3. **Hero 概览页**：顶部 Hero 卡片（`MaterialTheme.shapes.medium`、`titleLarge` 标题、`headlineSmall`/`headlineMedium` 关键指标）+ 分区卡片流（`AppLayoutTokens.currentSectionGap()`）。
+4. **弹窗 / 底部面板**：统一通过 `AppDialogFrame` / `AppBottomSheetFrame` 承载，`titleMedium`/`titleLarge` 标题、`bodyMedium` 内容、`LegadoMiuixActionButton` 操作按钮与 `AppDialogTextField` 输入框。
 
 ---
 
@@ -89,17 +111,19 @@
 
 ```kotlin
 // visual-token-ignore: <原因>
+// ui-token-ignore: <原因>
 ```
 
 合法原因口径：
-- `preview-canvas`：字体、壁纸、排版等真实微缩预览画布的演示字号/色块
-- `preview-mockup`：外观工作室中用于展示固定圆角示意的微缩模型
+- `preview-canvas`：字体、壁纸、排版等真实微缩预览画布的演示字号/色块/描边或全屏交互预览浮层
+- `preview-mockup`：外观工作室中用于展示固定圆角/描边示意的微缩模型
+- `fixed-decoration`：固定尺寸装饰性元素（不含可缩放文本）
 - `semantic-log-level`：调试日志级别（V/D/I/W/E）语义色
 - `regex-highlight`：正则调试命中高亮语义色
 - `semantic-role-type`：听书角色分类色（未绑定警告琥珀、心理活动紫等非全局错误色）
 - `crop-overlay`：图片裁切暗色半透明遮罩层
 
-严禁使用其他自定义关键字（如 `visual-token-exempt`），严禁对业务页面批量豁免。
+严禁使用其他自定义关键字（如 `visual-token-exempt`、`ui-token-exempt`），严禁对业务页面批量豁免。
 
 ### 6.2 内建颜色白名单文件（仅豁免 `HARDCODED_COLOR`，仍受字号与圆角门禁约束）
 
@@ -115,4 +139,5 @@
 
 ```bash
 python3 tools/check_visual_tokens.py --strict
+python3 tools/check_ui_layout_tokens.py --strict
 ```

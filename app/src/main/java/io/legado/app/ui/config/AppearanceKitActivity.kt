@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -572,9 +571,9 @@ class AppearanceKitActivity : BaseActivity<ViewBinding>() {
                     pendingRecoveredParamDraftState?.let { draft ->
                         val style = rememberAppDialogStyle()
                         val dialogPalette = style.toMiuixPalette()
-                        Dialog(onDismissRequest = { pendingRecoveredParamDraftState = null }) {
-                            AppDialogFrame(
-                                title = "恢复未保存的参数包草稿？",
+                        AppDialogFrame(
+                            onDismissRequest = { pendingRecoveredParamDraftState = null },
+                            title = "恢复未保存的参数包草稿？",
                                 content = {
                                     Text(
                                         text = "检测到上次编辑「${draft.packageName.ifBlank { draft.packageId }}」时未保存退出，是否恢复草稿继续编辑？",
@@ -611,7 +610,6 @@ class AppearanceKitActivity : BaseActivity<ViewBinding>() {
                                     )
                                 }
                             )
-                        }
                     }
 
                     editingParamEntryState?.let { entry ->

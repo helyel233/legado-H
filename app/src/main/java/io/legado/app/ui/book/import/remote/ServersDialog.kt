@@ -64,6 +64,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 服务器配置
@@ -113,12 +114,14 @@ class ServersDialog : ComposeDialogFragment() {
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = { showDialogFragment(ServerConfigDialog()) }) {
-                                    Text(
-                                        text = stringResource(R.string.create),
-                                        color = style.accent
-                                    )
-                                }
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.create),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { showDialogFragment(ServerConfigDialog()) }
+                                )
                             }
                             LazyColumn(
                                 modifier = Modifier
@@ -140,7 +143,7 @@ class ServersDialog : ComposeDialogFragment() {
                                                 .size(20.dp)
                                                 .clip(CircleShape)
                                                 .border(
-                                                    width = 2.dp,
+                                                    width = AppStrokeTokens.Emphasis,
                                                     color = if (selected) style.accent else style.secondaryText,
                                                     shape = CircleShape
                                                 ),
@@ -165,22 +168,22 @@ class ServersDialog : ComposeDialogFragment() {
                                                 .weight(1f)
                                                 .padding(horizontal = 12.dp)
                                         )
-                                        TextButton(
+                                        LegadoMiuixActionButton(
+                                            text = stringResource(R.string.edit),
+                                            palette = palette,
+                                            prominentOutline = true,
+                                            minWidth = 0.dp,
+                                            cornerRadius = style.actionRadius,
                                             onClick = { showDialogFragment(ServerConfigDialog(item.id)) }
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.edit),
-                                                color = style.accent
-                                            )
-                                        }
-                                        TextButton(
+                                        )
+                                        LegadoMiuixActionButton(
+                                            text = stringResource(R.string.delete),
+                                            palette = palette,
+                                            danger = true,
+                                            minWidth = 0.dp,
+                                            cornerRadius = style.actionRadius,
                                             onClick = { confirmDeleteServer(item) }
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.delete),
-                                                color = style.danger
-                                            )
-                                        }
+                                        )
                                     }
                                     HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
                                 }

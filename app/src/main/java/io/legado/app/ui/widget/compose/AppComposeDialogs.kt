@@ -356,7 +356,7 @@ fun AppDialogTextField(
                 .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightProminent)
                 .clip(shape)
                 .background(resolvedFieldColor)
-                .border(1.dp, borderColor, shape)
+                .border(AppStrokeTokens.Standard, borderColor, shape)
                 .padding(horizontal = 13.dp, vertical = 10.dp),
             verticalAlignment = if (minLines > 1) Alignment.Top else Alignment.CenterVertically
         ) {

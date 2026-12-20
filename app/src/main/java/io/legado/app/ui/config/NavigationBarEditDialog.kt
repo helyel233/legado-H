@@ -25,8 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.R
 import io.legado.app.help.config.NavigationBarIconConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -56,18 +54,12 @@ internal fun NavigationBarEditDialog(
 ) {
     val style = rememberAppDialogStyle()
     val palette = style.toMiuixPalette()
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = stringResource(R.string.navigation_bar_edit),
-                content = {
+        title = stringResource(R.string.navigation_bar_edit),
+        dismissOnClickOutside = false,
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -123,8 +115,6 @@ internal fun NavigationBarEditDialog(
                     )
                 }
             )
-        }
-    }
 }
 
 @Composable

@@ -183,6 +183,7 @@ internal fun StudioLivePreviewCard(
                     Surface(
                         shape = CircleShape,
                         color = previewTitleColor.copy(alpha = if (presetMatched) 0.12f else 0.16f),
+                        // ui-token-ignore: preview-canvas
                         border = BorderStroke(
                             0.6.dp,
                             previewTitleColor.copy(alpha = if (presetMatched) 0.35f else 0.6f)
@@ -301,6 +302,7 @@ internal fun StudioLivePreviewCard(
                         .fillMaxWidth()
                         .clip(slotShape)
                         .background(fontStripBg)
+                        // ui-token-ignore: preview-canvas
                         .border(0.6.dp, fontStripBorder, slotShape)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

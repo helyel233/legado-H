@@ -20,7 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,12 +112,22 @@ class ChangeCoverDialog() : ComposeDialogFragment() {
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = { viewModel.startOrStopSearch() }) {
-                                    Text(stringResource(actionRes), color = style.accent)
-                                }
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(stringResource(R.string.close), color = style.secondaryText)
-                                }
+                                val palette = style.toMiuixPalette()
+                                LegadoMiuixActionButton(
+                                    text = stringResource(actionRes),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { viewModel.startOrStopSearch() }
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             if (searchState == 1) {
                                 LinearProgressIndicator(

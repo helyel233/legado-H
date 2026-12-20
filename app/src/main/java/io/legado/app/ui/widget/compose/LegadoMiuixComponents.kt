@@ -215,7 +215,7 @@ fun LegadoMiuixCard(
 ) {
     val context = LocalContext.current
     val borderStroke = if (outline) {
-        BorderStroke(1.dp, Color(UiCorner.borderLineColor(context)))
+        BorderStroke(AppStrokeTokens.Standard, Color(UiCorner.borderLineColor(context)))
     } else {
         null
     }
@@ -277,7 +277,7 @@ fun LegadoMiuixActionButton(
         } else {
             palette.accent.copy(alpha = if (enabled) 0.36f else 0.18f)
         }
-        BorderStroke(1.dp, borderColor)
+        BorderStroke(AppStrokeTokens.Standard, borderColor)
     } else {
         null
     }
@@ -791,7 +791,7 @@ fun LegadoMiuixChoiceRow(
         // 行底（palette.surfaceVariant）与面板 surface 是同族近色，填充色差很小，
         // 边界必须靠这条 1dp 线；不画时传 null，不用 alpha=0 的线占位。
         border = if (translucentSurface || outlined) {
-            BorderStroke(1.dp, Color(UiCorner.borderLineColor(context)))
+            BorderStroke(AppStrokeTokens.Standard, Color(UiCorner.borderLineColor(context)))
         } else {
             null
         },
@@ -853,7 +853,7 @@ fun LegadoMiuixChoiceRow(
                         .clip(CircleShape)
                         .then(
                             if (selected) Modifier.background(selectedColor)
-                            else Modifier.border(1.5.dp, primaryColor.copy(alpha = 0.4f), CircleShape)
+                            else Modifier.border(AppStrokeTokens.Emphasis, primaryColor.copy(alpha = 0.4f), CircleShape)
                         ),
                     contentAlignment = Alignment.Center
                 ) {

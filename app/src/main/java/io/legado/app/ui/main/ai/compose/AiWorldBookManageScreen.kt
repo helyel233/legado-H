@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1047,9 +1046,7 @@ private fun SaveBar(
             .padding(vertical = 18.dp),
         horizontalArrangement = Arrangement.End
     ) {
-        TextButton(onClick = onCancel) {
-            Text(appCtx.getString(R.string.dialog_cancel), color = style.colors.secondaryText)
-        }
+        LegadoMiuixActionButton(text = appCtx.getString(R.string.dialog_cancel), palette = style.toWorldBookMiuixPalette(), onClick = onCancel)
         Spacer(modifier = Modifier.width(8.dp))
         LegadoMiuixActionButton(
             text = appCtx.getString(R.string.action_save),

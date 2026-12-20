@@ -51,6 +51,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 fun HomepageModuleManageContent(
@@ -902,7 +903,7 @@ private fun ManagePickerChip(
         modifier = Modifier
             .clip(shape)
             .background(bgColor, shape)
-            .border(1.dp, borderColor, shape)
+            .border(AppStrokeTokens.Standard, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center

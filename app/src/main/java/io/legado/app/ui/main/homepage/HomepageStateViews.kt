@@ -40,6 +40,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.widget.compose.imageBgTextShadow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 internal fun HomepageShelfBadge(
@@ -91,7 +92,7 @@ internal fun HomepageLoadMoreBar(
                 if (active) {
                     Modifier
                         .background(palette.accent.copy(alpha = 0.08f), shape)
-                        .border(1.dp, palette.outline, shape)
+                        .border(AppStrokeTokens.Standard, palette.outline, shape)
                         .clickable(onClick = onClick)
                 } else {
                     Modifier
@@ -189,7 +190,7 @@ internal fun HomepageEmptyState(
             modifier = Modifier
                 .clip(MaterialTheme.shapes.small)
                 .background(palette.cardSurface, MaterialTheme.shapes.small)
-                .border(1.dp, palette.outline, MaterialTheme.shapes.small)
+                .border(AppStrokeTokens.Standard, palette.outline, MaterialTheme.shapes.small)
                 .clickable(onClick = onAutoSetupClick)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {

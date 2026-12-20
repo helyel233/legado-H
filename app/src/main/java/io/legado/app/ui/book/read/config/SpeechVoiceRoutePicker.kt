@@ -19,7 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,7 +36,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.readaloud.speech.SpeechEmotion
 import io.legado.app.help.readaloud.speech.SpeechRoute
@@ -49,10 +50,10 @@ import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.R
 import io.legado.app.ui.widget.compose.AppDialogTextField
-import io.legado.app.ui.widget.compose.AppSurfaceDomain
-import io.legado.app.ui.widget.compose.AppSurfaceShell
-import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 fun SpeechVoiceRoutePickerDialog(
@@ -71,15 +72,12 @@ fun SpeechVoiceRoutePickerDialog(
     var selectedEmotion by remember(selectedGroupKey, currentRoute.emotionTag) {
         mutableStateOf(selectedGroup?.emotions?.firstOrNull { it.emotionTag == currentRoute.emotionTag })
     }
-    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
-    Dialog(onDismissRequest = onDismiss) {
-        AppSurfaceShell(
-            state = surfaceState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp),
-            contentPadding = PaddingValues(16.dp)
-        ) {
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        size = AppDialogSize.Confirm,
+        modifier = Modifier.widthIn(max = 560.dp),
+        contentPadding = PaddingValues(16.dp)
+    ) {
             if (selectedGroup == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -91,9 +89,12 @@ fun SpeechVoiceRoutePickerDialog(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = onDismiss) {
-                        Text(appCtx.getString(R.string.jf_convert_o), color = colors.subText)
-                    }
+                    LegadoMiuixActionButton(
+                        text = appCtx.getString(R.string.jf_convert_o),
+                        palette = rememberAppDialogStyle().toMiuixPalette(),
+                        minWidth = 0.dp,
+                        onClick = onDismiss
+                    )
                 }
             }
             if (selectedGroup == null) {
@@ -114,7 +115,6 @@ fun SpeechVoiceRoutePickerDialog(
                     onLogin = onLogin
                 )
             }
-        }
     }
 }
 
@@ -295,7 +295,7 @@ private fun SpeakerPickerList(
                     .padding(top = 12.dp),
                 color = colors.accent.copy(alpha = 0.11f),
                 shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.28f))
+                border = BorderStroke(AppStrokeTokens.Standard, colors.accent.copy(alpha = 0.28f))
             ) {
                 Text(
                     text = appCtx.getString(R.string.ra_cfg_login_refresh_authorization),
@@ -330,7 +330,7 @@ private fun PickerRow(
         modifier = Modifier.fillMaxWidth(),
         color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
@@ -377,7 +377,7 @@ private fun EmotionChip(
         onClick = onClick,
         color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
         shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.stroke)
+        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
     ) {
         Text(
             text = text,

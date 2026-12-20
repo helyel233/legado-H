@@ -72,6 +72,8 @@ import io.legado.app.ui.widget.compose.SearchBookPreviewOverlay
 import io.legado.app.ui.widget.compose.SearchBookPreviewState
 import io.legado.app.ui.widget.image.CoverImageView
 import kotlinx.coroutines.flow.first
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /** 现代发现列表的进程内滚动位置快照（与套件/经典快照并列，仅进程内、不落盘）。 */
 data class DiscoverScrollPosition(
@@ -357,18 +359,19 @@ private fun ExploreModernGridScreen(
             .padding(top = topPadding)
             .clipToBounds()
     ) {
+        val pageHorizontal = AppLayoutTokens.currentPageHorizontal()
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
+                start = pageHorizontal,
                 top = 8.dp,
-                end = 12.dp,
+                end = pageHorizontal,
                 bottom = 86.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(AppLayoutTokens.currentSectionGap())
         ) {
             items(
                 items = books,
@@ -575,18 +578,20 @@ private fun ExploreModernWaterfallScreen(
             .padding(top = topPadding)
             .clipToBounds()
     ) {
+        val pageHorizontal = AppLayoutTokens.currentPageHorizontal()
+        val cardGap = AppLayoutTokens.currentCardGap()
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(2),
             state = staggeredState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
+                start = pageHorizontal,
                 top = 8.dp,
-                end = 12.dp,
+                end = pageHorizontal,
                 bottom = 86.dp
             ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalItemSpacing = 8.dp
+            horizontalArrangement = Arrangement.spacedBy(cardGap),
+            verticalItemSpacing = cardGap
         ) {
             staggeredItems(
                 items = books,
@@ -749,7 +754,7 @@ private fun ExploreWaterfallBookItem(
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             modifier = Modifier
-                                .border(0.5.dp, borderColor, RoundedCornerShape(4.dp))
+                                .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), borderColor, RoundedCornerShape(4.dp))
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                         )
                     }

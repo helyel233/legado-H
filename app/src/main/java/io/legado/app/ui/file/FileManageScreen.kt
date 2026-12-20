@@ -48,6 +48,7 @@ import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.AppSettingPalette
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
@@ -116,18 +117,12 @@ internal fun FileManageScreen(
         // File list
         val listState = rememberLazyListState()
         if (filteredFiles.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.empty),
-                    color = palette.secondaryText,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            ListStatePlaceholder(
+                text = stringResource(R.string.empty),
+                textColor = palette.secondaryText,
+                accentColor = palette.accent,
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier

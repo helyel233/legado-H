@@ -905,7 +905,7 @@ private fun FloatingControls(
         modifier = Modifier.fillMaxSize(),
         shape = CircleShape,
         color = colors.panelStrong.copy(alpha = progress),
-        border = BorderStroke(1.dp, colors.panelBorder.copy(alpha = progress)),
+        border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, colors.panelBorder.copy(alpha = progress)),
         shadowElevation = 0.dp
     ) {
         Box(
@@ -1033,7 +1033,7 @@ private fun FloatingCover(
             },
         shape = CircleShape,
         color = colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder),
+        border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, colors.panelBorder),
         shadowElevation = 0.dp
     ) {
         BookCoverImage(
@@ -1079,7 +1079,7 @@ private fun FloatingReaderWindow(
         modifier = Modifier.fillMaxSize(),
         shape = panelShape,
         color = colors.panelStrong.copy(alpha = backgroundAlpha / 100f),
-        border = BorderStroke(1.dp, colors.panelBorder),
+        border = BorderStroke(io.legado.app.ui.widget.compose.AppStrokeTokens.Standard, colors.panelBorder),
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

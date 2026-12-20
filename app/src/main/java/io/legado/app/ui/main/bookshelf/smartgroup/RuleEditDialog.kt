@@ -24,8 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.R
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.book.SmartConditionType
@@ -59,12 +57,9 @@ fun RuleEditDialog(
     var conditions by remember(draft.id) { mutableStateOf(draft.conditions) }
     val palette = style.toMiuixPalette()
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        AppDialogFrame(
-            title = title,
+        title = title,
             content = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -148,7 +143,6 @@ fun RuleEditDialog(
                 )
             }
         )
-    }
 }
 
 @Composable

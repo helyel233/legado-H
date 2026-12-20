@@ -41,8 +41,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -51,6 +49,7 @@ import io.legado.app.ui.widget.compose.SegmentedControlTone
 import io.legado.app.ui.widget.compose.SegmentedOption
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 通用 Compose 调色盘弹窗：支持「预设调色盘（当前色板参考 + 纸墨中性色 + 18 主色系 × 10 级色阶）」
@@ -140,18 +139,11 @@ internal fun ColorPalettePickerDialog(
         )
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 520.dp)
-        ) {
-            AppDialogFrame(
-                title = title,
-                content = {
+        title = title,
+        modifier = Modifier.widthIn(max = 520.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -165,7 +157,7 @@ internal fun ColorPalettePickerDialog(
                             Row(
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.small)
-                                    .border(1.dp, style.stroke, MaterialTheme.shapes.small),
+                                    .border(AppStrokeTokens.Standard, style.stroke, MaterialTheme.shapes.small),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (initialParsed != null) {
@@ -233,7 +225,7 @@ internal fun ColorPalettePickerDialog(
                                                     else style.fieldSurface
                                                 )
                                                 .border(
-                                                    width = if (isCurrent) 1.2.dp else 0.75.dp,
+                                                    width = if (isCurrent) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard,
                                                     color = if (isCurrent) style.accent else style.stroke,
                                                     shape = MaterialTheme.shapes.small
                                                 )
@@ -247,7 +239,7 @@ internal fun ColorPalettePickerDialog(
                                                     .size(14.dp)
                                                     .clip(CircleShape)
                                                     .background(Color(refArgb))
-                                                    .border(0.75.dp, Color.Gray.copy(alpha = 0.5f), CircleShape)
+                                                    .border(AppStrokeTokens.Standard, Color.Gray.copy(alpha = 0.5f), CircleShape)
                                             )
                                             Text(
                                                 text = refLabel,
@@ -381,8 +373,6 @@ internal fun ColorPalettePickerDialog(
                     )
                 }
             )
-        }
-    }
 }
 
 @Composable
@@ -431,7 +421,7 @@ private fun SwatchCircle(
             .clip(CircleShape)
             .background(Color(argb))
             .border(
-                width = if (selected) 2.5.dp else 1.dp,
+                width = if (selected) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard,
                 color = if (selected) accentColor else Color.Gray.copy(alpha = 0.45f),
                 shape = CircleShape
             )
@@ -464,7 +454,7 @@ private fun SvPickerPanel(
             .fillMaxWidth()
             .height(170.dp)
             .clip(shape)
-            .border(1.dp, strokeColor, shape)
+            .border(AppStrokeTokens.Standard, strokeColor, shape)
             .pointerInput(hue) {
                 detectTapGestures { offset ->
                     val w = size.width.toFloat().coerceAtLeast(1f)
@@ -537,7 +527,7 @@ private fun HueSliderBar(
             .fillMaxWidth()
             .height(26.dp)
             .clip(shape)
-            .border(1.dp, strokeColor, shape)
+            .border(AppStrokeTokens.Standard, strokeColor, shape)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val w = size.width.toFloat().coerceAtLeast(1f)

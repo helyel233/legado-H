@@ -43,7 +43,6 @@ import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.releaseComposeImage
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
-import androidx.compose.ui.window.Dialog
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.ui.book.SearchBookOpenHelper
 import io.legado.app.ui.main.ai.AiImagePreviewDialog
@@ -61,9 +60,9 @@ fun AiToolPreviewDialog(
 ) {
     val context = LocalContext.current
     val palette = rememberAppDialogStyle().toMiuixPalette()
-    Dialog(onDismissRequest = onDismiss) {
-        AppDialogFrame(
-            title = payload.title,
+    AppDialogFrame(
+        onDismissRequest = onDismiss,
+        title = payload.title,
             message = payload.summary.takeIf { it.isNotBlank() },
             scrollContent = false,
             content = {
@@ -93,7 +92,6 @@ fun AiToolPreviewDialog(
                 )
             }
         )
-    }
 }
 
 @Composable

@@ -67,6 +67,7 @@ import io.legado.app.ui.widget.image.CoverImageView
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 private const val BOOK_COVER_ASPECT_RATIO = 0.75f
 
@@ -656,7 +657,7 @@ private fun DiscoverySuiteWaterfallBookCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(palette.actionRadius))
             .border(
-                width = 1.dp,
+                width = AppStrokeTokens.Standard,
                 color = Color(UiCorner.borderLineColor(context)),
                 shape = RoundedCornerShape(palette.actionRadius)
             )

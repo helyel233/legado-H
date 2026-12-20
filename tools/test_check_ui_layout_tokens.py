@@ -167,7 +167,82 @@ def main() -> int:
         assert res.returncode == 0, res.stdout + res.stderr
         assert "发现 0 条待核查项" in res.stdout, res.stdout
 
-    print("[PASS] tools/test_check_ui_layout_tokens.py: all 9 cases passed.")
+        # 10. HARDCODED_STROKE_DP catches BorderStroke / .border hard-coded widths and respects exemptions.
+        write_sample(
+            root,
+            """
+            @Composable
+            fun StrokeViolations() {
+                val a = BorderStroke(1.dp, Color.Black)
+                val b = BorderStroke(
+                    width = 0.75.dp,
+                    color = Color.Black
+                )
+                val c = Modifier.border(1.5.dp, Color.Black, RoundedCornerShape(12.dp))
+                val d = Modifier.border(
+                    width = 2.dp,
+                    color = Color.Black
+                )
+            }
+            """,
+            rel_name="StrokeViolations.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 1, res.stdout + res.stderr
+        assert res.stdout.count("[REPORT][HARDCODED_STROKE_DP]") == 4, res.stdout
+
+        write_sample(
+            root,
+            """
+            @Composable
+            fun StrokeClean() {
+                val a = BorderStroke(AppStrokeTokens.Standard, Color.Black)
+                val b = Modifier.border(AppStrokeTokens.Standard, Color.Black, RoundedCornerShape(12.dp))
+                val c = BorderStroke(0.dp, Color.Transparent)
+                val d = Modifier.border(BorderStroke(AppStrokeTokens.Hairline, Color.Black))
+                // ui-token-ignore: preview-canvas
+                val e = BorderStroke(0.5.dp, Color.Black)
+            }
+            """,
+            rel_name="StrokeViolations.kt",
+        )
+        write_sample(
+            root,
+            "object AppStrokeTokens { val Standard = 1.dp; val demo = BorderStroke(1.dp, Color.Black) }\n",
+            rel_name="widget/compose/AppUiTokens.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 0, res.stdout + res.stderr
+        assert "发现 0 条待核查项" in res.stdout, res.stdout
+
+        # 11. RAW_COMPOSE_DIALOG catches AlertDialog( / Dialog( and ignores comments, custom names, AppSheetFrame.kt, and ui-token-ignore.
+        write_sample(
+            root,
+            """
+            @Composable
+            fun RawDialogs() {
+                // Sample Dialog (Compose)
+                AlertDialog(onDismissRequest = {}, confirmButton = {})
+                Dialog(onDismissRequest = {}) {}
+                MyDialog(onDismissRequest = {}) {}
+                val spacer1 = 1
+                val spacer2 = 2
+                // ui-token-ignore: preview-canvas
+                Dialog(onDismissRequest = {}) {}
+            }
+            """,
+            rel_name="RawDialogViolations.kt",
+        )
+        write_sample(
+            root,
+            "fun host() { Dialog(onDismissRequest = {}) {} }\n",
+            rel_name="widget/compose/AppSheetFrame.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 1, res.stdout + res.stderr
+        assert res.stdout.count("[REPORT][RAW_COMPOSE_DIALOG]") == 2, res.stdout
+
+    print("[PASS] tools/test_check_ui_layout_tokens.py: all 11 cases passed.")
     return 0
 
 

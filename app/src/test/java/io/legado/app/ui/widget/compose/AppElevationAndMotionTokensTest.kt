@@ -42,4 +42,15 @@ class AppElevationAndMotionTokensTest {
         )
         assertEquals(0, disabled.durationMillis)
     }
+
+    @Test
+    fun strokeTokensLiftSubStandardToStandardOnEInk() {
+        assertTrue(AppStrokeTokens.Hairline < AppStrokeTokens.Standard)
+        assertTrue(AppStrokeTokens.Standard < AppStrokeTokens.Emphasis)
+
+        assertEquals(AppStrokeTokens.Hairline, AppStrokeTokens.resolve(AppStrokeTokens.Hairline, isEInk = false))
+        assertEquals(AppStrokeTokens.Standard, AppStrokeTokens.resolve(AppStrokeTokens.Hairline, isEInk = true))
+        assertEquals(AppStrokeTokens.Standard, AppStrokeTokens.resolve(AppStrokeTokens.Standard, isEInk = true))
+        assertEquals(AppStrokeTokens.Emphasis, AppStrokeTokens.resolve(AppStrokeTokens.Emphasis, isEInk = true))
+    }
 }

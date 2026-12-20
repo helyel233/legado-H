@@ -4,18 +4,21 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
 import androidx.viewbinding.ViewBinding
 import com.google.zxing.Result
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.widget.TitleBar
+import io.legado.app.ui.widget.compose.AppComposeTopBar
+import io.legado.app.ui.widget.compose.AppManagementAction
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.QRCodeUtils
 
@@ -29,10 +32,24 @@ class QrCodeActivity : BaseActivity<ViewBinding>(), ScanResultCallback {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             addView(
-                TitleBar(this@QrCodeActivity).apply {
-                    id = R.id.title_bar
-                    setTitle(R.string.scan_qr_code)
-                    wallpaperGlassOptIn = false
+                ComposeView(this@QrCodeActivity).apply {
+                    id = View.generateViewId()
+                    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                    setContent {
+                        LegadoComposeTheme {
+                            AppComposeTopBar(
+                                title = stringResource(R.string.scan_qr_code),
+                                onBack = { finish() },
+                                actions = listOf(
+                                    AppManagementAction(
+                                        text = stringResource(R.string.gallery),
+                                        showText = true,
+                                        onClick = { selectQrImage.launch { mode = HandleFileContract.IMAGE } }
+                                    )
+                                )
+                            )
+                        }
+                    }
                 },
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -67,20 +84,6 @@ class QrCodeActivity : BaseActivity<ViewBinding>(), ScanResultCallback {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fl_fragment, qrCodeFragment, fTag)
             .commit()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.qr_code_scan, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
-    override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.action_choose_from_gallery -> selectQrImage.launch {
-                mode = HandleFileContract.IMAGE
-            }
-        }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     override fun onScanResultCallback(result: Result?) {

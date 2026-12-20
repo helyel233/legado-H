@@ -17,8 +17,9 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.legado.app.R
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getCompatColor
 
@@ -27,7 +28,7 @@ import io.legado.app.utils.getCompatColor
  */
 class CodeEditViews private constructor(
     private val rootView: LinearLayout,
-    val titleBar: TitleBar,
+    val titleBar: ComposeView,
     val editText: CodeEditor,
     val searchGroup: LinearLayout,
     val tvSearchResult: TextView,
@@ -48,10 +49,9 @@ class CodeEditViews private constructor(
     companion object {
         fun create(context: Context): CodeEditViews {
             val primaryColor = context.primaryTextColor
-            val titleBar = TitleBar(context).apply {
-                id = R.id.title_bar
-                setTitle(R.string.edit_code)
-                setOpaqueMode(true)
+            val titleBar = ComposeView(context).apply {
+                id = View.generateViewId()
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             }
             val editText = CodeEditor(context).apply {
                 setTextSize(18f)

@@ -75,6 +75,8 @@ import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.StringUtils
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 private const val GRID_SPAN = 3
 private const val GRID_INITIAL_MAX_ITEMS = 6
@@ -445,6 +447,7 @@ private fun HomepageModuleList(
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding + 12.dp),
+        verticalArrangement = Arrangement.spacedBy(AppLayoutTokens.currentSectionGap()),
         modifier = Modifier.fillMaxSize(),
     ) {
         modules.forEach { module ->
@@ -707,7 +710,7 @@ private fun HomepageRankingTabBar(
                             if (selected) {
                                 Modifier.background(palette.accent.copy(alpha = 0.12f), shape)
                             } else {
-                                Modifier.border(1.dp, palette.outline, shape)
+                                Modifier.border(AppStrokeTokens.Standard, palette.outline, shape)
                             }
                         )
                         .clickable {
@@ -1190,7 +1193,7 @@ private fun HomepageRankingCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     modifier = Modifier
-                                        .border(0.5.dp, palette.outline, RoundedCornerShape(4.dp))
+                                        .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), palette.outline, RoundedCornerShape(4.dp))
                                         .padding(horizontal = 4.dp, vertical = 1.dp),
                                 )
                             }

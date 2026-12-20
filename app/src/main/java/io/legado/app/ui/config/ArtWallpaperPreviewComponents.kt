@@ -59,8 +59,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.help.config.pkg.WallpaperScaleMode
 import io.legado.app.help.config.pkg.WallpaperTransform
 import io.legado.app.help.config.pkg.applyWallpaperPan
@@ -84,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 internal enum class ArtWallpaperSlotMeta(
     val slotId: String,
@@ -273,7 +272,7 @@ internal fun ArtWallpaperSlotRow(
                         .heightIn(min = 50.dp)
                         .clip(RoundedCornerShape(slotMeta.previewCornerDp.dp))
                         .border(
-                            width = 1.dp,
+                            width = AppStrokeTokens.Standard,
                             color = style.secondaryText.copy(alpha = 0.25f),
                             shape = RoundedCornerShape(slotMeta.previewCornerDp.dp)
                         )
@@ -335,7 +334,7 @@ internal fun ArtWallpaperSlotRow(
                         modifier = thumbModifier
                             .clip(RoundedCornerShape(slotMeta.previewCornerDp.dp))
                             .border(
-                                width = 1.dp,
+                                width = AppStrokeTokens.Standard,
                                 color = style.secondaryText.copy(alpha = 0.28f),
                                 shape = RoundedCornerShape(slotMeta.previewCornerDp.dp)
                             )
@@ -473,18 +472,11 @@ internal fun ArtWallpaperPreviewDialog(
         ).normalized()
     }
 
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 560.dp)
-        ) {
-            AppDialogFrame(
-                title = "预览与调整 · ${slotMeta.label}",
-                content = {
+        title = "预览与调整 · ${slotMeta.label}",
+        modifier = Modifier.widthIn(max = 560.dp),
+        content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -882,6 +874,4 @@ internal fun ArtWallpaperPreviewDialog(
                     )
                 }
             )
-        }
-    }
 }

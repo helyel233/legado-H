@@ -42,6 +42,7 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.toastOnUi
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 主页模块新建/编辑弹窗：
@@ -98,7 +99,7 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                     onClick = ::openTypePicker,
                                     shape = RoundedCornerShape(style.actionRadius),
                                     color = style.fieldSurface,
-                                    border = BorderStroke(1.dp, style.stroke)
+                                    border = BorderStroke(AppStrokeTokens.Standard, style.stroke)
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -150,13 +151,13 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                TextButton(onClick = { advancedExpanded = !advancedExpanded }) {
-                                    Text(
-                                        text = "${stringResource(R.string.homepage_advanced_options)} ${if (advancedExpanded) "▴" else "▾"}",
-                                        color = style.secondaryText,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
+                                LegadoMiuixActionButton(
+                                    text = "${stringResource(R.string.homepage_advanced_options)} ${if (advancedExpanded) "▴" else "▾"}",
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { advancedExpanded = !advancedExpanded }
+                                )
                                 if (advancedExpanded) {
                                     AppDialogTextField(
                                         value = urlText,

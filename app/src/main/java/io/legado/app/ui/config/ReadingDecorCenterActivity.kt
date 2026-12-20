@@ -76,6 +76,7 @@ import io.legado.app.utils.startActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 阅读装饰中心：统一集中管理阅读器内的 5 类视觉素材包与模板
@@ -447,7 +448,7 @@ private fun DecorIconBadge(
             .background(bgColor)
             .then(
                 if (isEInk) {
-                    Modifier.border(0.75.dp, palette.settings.divider, badgeShape)
+                    Modifier.border(AppStrokeTokens.Standard, palette.settings.divider, badgeShape)
                 } else {
                     Modifier
                 }
@@ -552,7 +553,7 @@ private fun DecorItemRow(
                 .background(pillBg)
                 .then(
                     if (isEInk) {
-                        Modifier.border(0.75.dp, palette.settings.divider, pillShape)
+                        Modifier.border(AppStrokeTokens.Standard, palette.settings.divider, pillShape)
                     } else {
                         Modifier
                     }

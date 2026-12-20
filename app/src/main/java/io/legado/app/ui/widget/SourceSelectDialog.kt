@@ -1,6 +1,7 @@
 package io.legado.app.ui.widget
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.view.KeyEvent
@@ -191,19 +192,12 @@ private fun <T> SourceSelectContent(
             )
             Spacer(modifier = Modifier.height(10.dp))
             if (filteredItems.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(minOf(180.dp, listMaxHeight)),
-                    contentAlignment = androidx.compose.ui.Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.empty),
-                        color = style.secondaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                ListStatePlaceholder(
+                    text = stringResource(R.string.empty),
+                    textColor = style.secondaryText,
+                    accentColor = style.accent,
+                    modifier = Modifier.fillMaxWidth().height(minOf(180.dp, listMaxHeight))
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier

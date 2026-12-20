@@ -116,6 +116,7 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.startActivity
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class ReadMenu @JvmOverloads constructor(
     context: Context,
@@ -850,7 +851,7 @@ class ReadMenu @JvmOverloads constructor(
                                 updateTopGlassGeometry(pos.x, pos.y, size.width, size.height)
                             },
                         shape = chromeShape,
-                        border = BorderStroke(1.dp, style.stroke),
+                        border = BorderStroke(AppStrokeTokens.Standard, style.stroke),
                         color = topStyle.surface,
                         contentColor = style.primaryText,
                         tonalElevation = 0.dp,
@@ -938,7 +939,7 @@ class ReadMenu @JvmOverloads constructor(
                 },
             shape = RoundedCornerShape(topStart = style.panelRadius, topEnd = style.panelRadius),
             // 阅读页中心弹出的底部菜单栏：边框统一取主题包「边框线色」(style.stroke)。
-            border = BorderStroke(1.dp, style.stroke),
+            border = BorderStroke(AppStrokeTokens.Standard, style.stroke),
             // 玻璃层只有真正定位过（拿到面板矩形）才让出底色：没定位就让出会得到一块透明空面板。
             color = if (bottomGlassYielded) Color.Transparent else if (clearMenuSurface) style.clearSurface else style.surface,
             contentColor = style.primaryText,

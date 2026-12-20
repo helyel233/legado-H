@@ -53,6 +53,7 @@ import io.legado.app.ui.widget.compose.resolveL3ControlSurfaceColor
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class ReaderDownloadDialog : ComposeDialogFragment() {
 
@@ -249,7 +250,7 @@ class SimulatedReadingDialog : ComposeDialogFragment() {
                                         .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightRegular)
                                         .clip(dateFieldShape)
                                         .background(resolvedFieldColor)
-                                        .border(1.dp, style.stroke, dateFieldShape)
+                                        .border(AppStrokeTokens.Standard, style.stroke, dateFieldShape)
                                         .clickable {
                                             val initialDate = runCatching {
                                                 LocalDate.parse(startDateText, dateFormatter)

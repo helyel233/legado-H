@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * txt目录规则
@@ -142,14 +143,21 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.add),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
                                     onClick = { showDialogFragment(TxtTocRuleEditComposeDialog.create()) }
-                                ) {
-                                    Text(stringResource(R.string.add), color = style.accent)
-                                }
-                                TextButton(onClick = ::openMoreActions) {
-                                    Text(stringResource(R.string.more), color = style.secondaryText)
-                                }
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.more),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = ::openMoreActions
+                                )
                             }
                             LazyColumn(
                                 modifier = Modifier
@@ -175,7 +183,7 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                                     .size(20.dp)
                                                     .clip(CircleShape)
                                                     .border(
-                                                        width = 2.dp,
+                                                        width = AppStrokeTokens.Emphasis,
                                                         color = if (selected) style.accent else style.secondaryText,
                                                         shape = CircleShape
                                                     ),
@@ -228,34 +236,40 @@ class TxtTocRuleDialog() : ComposeDialogFragment(),
                                             horizontalArrangement = Arrangement.End,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            TextButton(
-                                                onClick = { moveRule(index, index - 1) },
-                                                enabled = index > 0
-                                            ) {
-                                                Text(
-                                                    text = "↑",
-                                                    color = if (index > 0) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                                )
-                                            }
-                                            TextButton(
-                                                onClick = { moveRule(index, index + 1) },
-                                                enabled = index < rules.lastIndex
-                                            ) {
-                                                Text(
-                                                    text = "↓",
-                                                    color = if (index < rules.lastIndex) style.secondaryText else style.secondaryText.copy(alpha = 0.35f)
-                                                )
-                                            }
-                                            TextButton(
+                                            LegadoMiuixActionButton(
+                                                text = "↑",
+                                                palette = palette,
+                                                enabled = index > 0,
+                                                minWidth = 0.dp,
+                                                cornerRadius = style.actionRadius,
+                                                onClick = { moveRule(index, index - 1) }
+                                            )
+                                            LegadoMiuixActionButton(
+                                                text = "↓",
+                                                palette = palette,
+                                                enabled = index < rules.lastIndex,
+                                                minWidth = 0.dp,
+                                                cornerRadius = style.actionRadius,
+                                                onClick = { moveRule(index, index + 1) }
+                                            )
+                                            LegadoMiuixActionButton(
+                                                text = stringResource(R.string.edit),
+                                                palette = palette,
+                                                prominentOutline = true,
+                                                minWidth = 0.dp,
+                                                cornerRadius = style.actionRadius,
                                                 onClick = {
                                                     showDialogFragment(TxtTocRuleEditComposeDialog.create(item.id))
                                                 }
-                                            ) {
-                                                Text(stringResource(R.string.edit), color = style.accent)
-                                            }
-                                            TextButton(onClick = { confirmDelete(item) }) {
-                                                Text(stringResource(R.string.delete), color = style.danger)
-                                            }
+                                            )
+                                            LegadoMiuixActionButton(
+                                                text = stringResource(R.string.delete),
+                                                palette = palette,
+                                                danger = true,
+                                                minWidth = 0.dp,
+                                                cornerRadius = style.actionRadius,
+                                                onClick = { confirmDelete(item) }
+                                            )
                                         }
                                     }
                                     HorizontalDivider(color = style.stroke.copy(alpha = 0.55f))

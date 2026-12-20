@@ -75,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 private const val BOOKSHELF_PANEL_ANIMATION_MS = AppMotionTokens.NormalMs
 private const val BOOKSHELF_PANEL_DISMISS_MS = BOOKSHELF_PANEL_ANIMATION_MS + 20L
@@ -1035,7 +1036,7 @@ private fun BookshelfMiniSwitch(
             .clip(RoundedCornerShape(50))
             .background(if (checked) style.accent else style.fieldSurface)
             .border(
-                width = 1.dp,
+                width = AppStrokeTokens.Standard,
                 color = if (checked) Color.Transparent else style.stroke,
                 shape = RoundedCornerShape(50)
             )

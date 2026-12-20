@@ -83,6 +83,7 @@ import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementMoreActionButton
 import io.legado.app.ui.widget.compose.AppManagementPalette
+import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.appSettingPanelBackground
@@ -706,44 +707,14 @@ private fun TocSearchField(
     val shape = MaterialTheme.shapes.medium
     val radiusPx = with(LocalDensity.current) { 12.dp.toPx() }
     val fieldContent: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_search),
-                    contentDescription = null,
-                    tint = palette.settings.secondaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = palette.settings.primaryText,
-                        fontFamily = palette.settings.bodyFontFamily
-                    ),
-                    cursorBrush = SolidColor(palette.settings.accent),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
-                    decorationBox = { inner ->
-                        if (query.isBlank()) {
-                            Text(
-                                text = stringResource(R.string.search),
-                                color = palette.settings.secondaryText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = palette.settings.bodyFontFamily
-                            )
-                        }
-                        inner()
-                    }
-                )
-            }
-        }
+        AppSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            hint = stringResource(R.string.search),
+            palette = palette,
+            containerColor = Color.Transparent,
+            outline = false
+        )
     }
     if (glassSignature != null) {
         GlassPanel(

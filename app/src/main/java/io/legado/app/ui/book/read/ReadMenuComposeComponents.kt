@@ -63,6 +63,7 @@ import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.dpToPx
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 private const val MENU_BUTTONS_PER_PAGE = 4
 private val READ_MENU_BUTTON_MIN_HEIGHT = 52.dp
@@ -147,7 +148,7 @@ fun ReadMenuTitleBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         // 阅读页中心弹出的顶部菜单栏：边框统一取主题包「边框线色」(style.stroke)。
-        border = if (showBorder) BorderStroke(1.dp, style.stroke) else null,
+        border = if (showBorder) BorderStroke(AppStrokeTokens.Standard, style.stroke) else null,
         color = style.surface,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
@@ -348,7 +349,7 @@ fun ReadMenuActionBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         // 阅读页中心弹出的顶部操作栏：边框统一取主题包「边框线色」(style.stroke)。
-        border = if (showBorder) BorderStroke(1.dp, style.stroke) else null,
+        border = if (showBorder) BorderStroke(AppStrokeTokens.Standard, style.stroke) else null,
         color = style.surface,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,

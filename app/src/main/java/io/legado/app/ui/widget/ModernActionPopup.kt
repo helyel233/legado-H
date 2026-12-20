@@ -74,6 +74,7 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.activity
 import io.legado.app.utils.dpToPx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 object ModernActionPopup {
 
@@ -705,7 +706,7 @@ object ModernActionPopup {
                 // 壁纸域玻璃层（FrostedGlassDrawable / clearShellDrawable）已自带 1dp 同心圆角描边，
                 // 不再在 Surface 上叠加第二层边框；实底与内容域玻璃统一走 Surface.border 确保绘制在填充与裁剪之后。
                 val surfaceBorder = if (hasPanelBorder && glassLayer !is PopupGlass.Wallpaper) {
-                    BorderStroke(1.dp, style.stroke)
+                    BorderStroke(AppStrokeTokens.Standard, style.stroke)
                 } else {
                     null
                 }

@@ -49,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
@@ -73,10 +72,9 @@ import io.legado.app.ui.main.ai.compose.AiChatRoute
 import io.legado.app.ui.main.ai.compose.AiChatScreenActions
 import io.legado.app.ui.main.ai.compose.rememberAiComposeStyle
 import io.legado.app.ui.book.character.compose.CharacterAvatar
-import io.legado.app.ui.widget.compose.AppSurfaceDomain
-import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.BookCoverImage
-import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
@@ -787,16 +785,12 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                 }
             }
         }
-        val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
-        Dialog(onDismissRequest = onDismiss) {
-            AppSurfaceShell(
-                state = surfaceState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 620.dp)
-                    .heightIn(max = 720.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-            ) {
+        AppDialogFrame(
+            onDismissRequest = onDismiss,
+            size = AppDialogSize.Confirm,
+            modifier = Modifier.heightIn(max = 720.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -924,7 +918,6 @@ class AiChatActivity : BaseActivity<ViewBinding>(
                         }
                     }
                 }
-            }
         }
     }
 

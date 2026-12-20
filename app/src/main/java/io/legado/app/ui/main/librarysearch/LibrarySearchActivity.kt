@@ -59,6 +59,7 @@ import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 全库搜索：跨书检索已缓存章节正文（FTS4 索引）。
@@ -219,7 +220,7 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
                                 // 结果行原本只有 fieldSurface 实底、无边界，浅色主题下同族近色难辨；
                                 // 补一条主题包「边框线色」的 1dp 描边，与卡片/弹窗同一口径。
                                 .border(
-                                    width = 1.dp,
+                                    width = AppStrokeTokens.Standard,
                                     color = Color(UiCorner.borderLineColor(context)),
                                     shape = RoundedCornerShape(style.actionRadius)
                                 )

@@ -23,7 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -123,39 +124,51 @@ class ContentEditDialog : ComposeDialogFragment() {
                                         .weight(1f)
                                         .clickable(onClick = ::openTitleEditor)
                                 )
+                                val palette = style.toMiuixPalette()
                                 Row(
                                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    TextButton(
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.action_save),
+                                        palette = palette,
+                                        primary = true,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
                                         onClick = {
                                             save()
                                             dismissAllowingStateLoss()
                                         }
-                                    ) {
-                                        Text(stringResource(R.string.action_save), color = style.accent)
-                                    }
-                                    TextButton(
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.reset),
+                                        palette = palette,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
                                         onClick = {
                                             viewModel.initContent(true) { content ->
                                                 applyContent(content, jumpToCursor = false)
                                                 refreshCurrentChapter()
                                             }
                                         }
-                                    ) {
-                                        Text(stringResource(R.string.reset), color = style.secondaryText)
-                                    }
-                                    TextButton(
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.copy_all),
+                                        palette = palette,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
                                         onClick = {
                                             val text = contentEditRef?.text?.toString().orEmpty()
                                             requireContext().sendToClip("${titleText}\n$text")
                                         }
-                                    ) {
-                                        Text(stringResource(R.string.copy_all), color = style.secondaryText)
-                                    }
-                                    TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                        Text(stringResource(R.string.close), color = style.secondaryText)
-                                    }
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.close),
+                                        palette = palette,
+                                        minWidth = 0.dp,
+                                        cornerRadius = style.actionRadius,
+                                        onClick = { dismissAllowingStateLoss() }
+                                    )
                                 }
                             }
                             Box(

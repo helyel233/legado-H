@@ -45,6 +45,7 @@ import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.ListStatePlaceholder
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 data class ImportBookItemUi(
     val id: String,
@@ -149,7 +150,7 @@ fun ImportBookScreen(
                     modifier = Modifier
                         .clip(backShape)
                         .border(
-                            width = 1.dp,
+                            width = AppStrokeTokens.Standard,
                             color = if (canGoBack) palette.settings.accent else palette.settings.divider,
                             shape = backShape
                         )

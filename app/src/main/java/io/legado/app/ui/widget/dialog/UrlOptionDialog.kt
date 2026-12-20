@@ -45,6 +45,7 @@ import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.GSON
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class UrlOptionDialog : ComposeDialogFragment() {
 
@@ -208,7 +209,7 @@ private fun PresetValueChips(
                 onClick = { onSelect(option) },
                 color = if (isSelected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
                 shape = RoundedCornerShape(style.actionRadius),
-                border = BorderStroke(1.dp, if (isSelected) style.accent else style.stroke)
+                border = BorderStroke(AppStrokeTokens.Standard, if (isSelected) style.accent else style.stroke)
             ) {
                 Text(
                     text = option,

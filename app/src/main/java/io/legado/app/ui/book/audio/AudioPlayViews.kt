@@ -21,7 +21,8 @@ import io.legado.app.R
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.view.ThemeProgressBar
 import io.legado.app.lib.theme.view.ThemeSeekBar
-import io.legado.app.ui.widget.TitleBar
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import io.legado.app.ui.widget.image.CircleImageView
 import io.legado.app.ui.widget.image.ImageButton
 import io.legado.app.utils.dpToPx
@@ -34,7 +35,7 @@ class AudioPlayViews private constructor(
     private val rootView: ConstraintLayout,
     val ivBg: ImageView,
     val vwBg: View,
-    val titleBar: TitleBar,
+    val titleBar: ComposeView,
     val tvTimer: TextView,
     val tvSpeed: TextView,
     val ivCover: CircleImageView,
@@ -71,8 +72,9 @@ class AudioPlayViews private constructor(
                 id = R.id.vw_bg
                 setBackgroundColor(Color.parseColor("#90000000"))
             }
-            val titleBar = TitleBar(context, darkTheme = true).apply {
-                id = R.id.title_bar
+            val titleBar = ComposeView(context).apply {
+                id = View.generateViewId()
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             }
 
             val pad6 = 6.dpToPx()

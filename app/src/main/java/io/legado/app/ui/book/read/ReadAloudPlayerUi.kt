@@ -130,6 +130,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
 internal fun ReadAloudPlayerContent(
@@ -806,7 +807,7 @@ internal fun ReadAloudCapsuleSurface(
         modifier = modifier,
         shape = CircleShape,
         color = colors.panelStrong,
-        border = BorderStroke(1.dp, colors.panelBorder),
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
         shadowElevation = shadowElevation
     ) {
         Row(
@@ -2271,7 +2272,7 @@ private fun RoundTransportButton(
         modifier = Modifier.size(size),
         shape = CircleShape,
         color = colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -2301,7 +2302,7 @@ private fun FeaturePill(
             .clickable(onClick = onClick),
         shape = actionShape,
         color = if (selected) colors.accent else colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder),
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
         shadowElevation = if (selected) AppElevationTokens.Floating else 0.dp
     ) {
         Row(
@@ -2350,7 +2351,7 @@ private fun PlayerSheetPanel(
             .widthIn(max = 640.dp),
         shape = panelShape,
         color = colors.panelStrong,
-        border = BorderStroke(1.dp, colors.panelBorder),
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
         shadowElevation = AppElevationTokens.Overlay
     ) {
         Box(
@@ -2504,7 +2505,7 @@ private fun ChapterPreviewRow(
             chapter.volume -> colors.panel
             else -> colors.panel
         },
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -2546,7 +2547,7 @@ private fun SheetActionButton(
             .clickable(onClick = onClick),
         shape = shape,
         color = colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -2674,7 +2675,7 @@ private fun EngineRow(
             .clickable(onClick = onClick),
         shape = shape,
         color = if (engine.selected) colors.accent else colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -2791,7 +2792,7 @@ private fun CharacterPreviewRow(
             .heightIn(min = 44.dp),
         shape = shape,
         color = colors.panel,
-        border = BorderStroke(1.dp, colors.panelBorder)
+        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),

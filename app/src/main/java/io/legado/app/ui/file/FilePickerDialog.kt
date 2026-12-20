@@ -58,6 +58,7 @@ import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
@@ -67,6 +68,7 @@ import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
 import java.io.File
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class FilePickerDialog : ComposeDialogFragment() {
 
@@ -167,12 +169,14 @@ class FilePickerDialog : ComposeDialogFragment() {
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = ::openCreateFolderDialog) {
-                                    Text(
-                                        text = stringResource(R.string.create_folder),
-                                        color = style.accent
-                                    )
-                                }
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.create_folder),
+                                    palette = palette,
+                                    prominentOutline = true,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = ::openCreateFolderDialog
+                                )
                             }
 
                             Row(
@@ -245,18 +249,12 @@ class FilePickerDialog : ComposeDialogFragment() {
                             HorizontalDivider(color = style.stroke.copy(alpha = 0.6f))
 
                             if (files.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.empty),
-                                        color = style.secondaryText,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+                                ListStatePlaceholder(
+                                    text = stringResource(R.string.empty),
+                                    textColor = style.secondaryText,
+                                    accentColor = style.accent,
+                                    modifier = Modifier.fillMaxWidth().weight(1f)
+                                )
                             } else {
                                 LazyColumn(
                                     modifier = Modifier
@@ -295,7 +293,7 @@ class FilePickerDialog : ComposeDialogFragment() {
                                         }
                                         val rowBorder = if (isSelected) {
                                             Modifier.border(
-                                                width = 1.dp,
+                                                width = AppStrokeTokens.Standard,
                                                 color = style.accent.copy(alpha = 0.55f),
                                                 shape = rowShape
                                             )

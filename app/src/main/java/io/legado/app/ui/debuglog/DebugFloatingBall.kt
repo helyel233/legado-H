@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.ui.widget.compose.AppElevationTokens
 import kotlin.math.roundToInt
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 /**
  * 调试悬浮球（移植自辞晨版 legados）。
@@ -114,7 +115,7 @@ fun DebugFloatingBall(
                     )
                     .clip(CircleShape)
                     .background(Brush.linearGradient(colors = listOf(startColor, endColor)))
-                    .border(1.5.dp, ringColor, CircleShape)
+                    .border(AppStrokeTokens.Emphasis, ringColor, CircleShape)
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { },

@@ -82,6 +82,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
+import io.legado.app.ui.widget.compose.AppLayoutTokens
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 internal data class ClassicExplorePalette(
     val cardSurface: Color,
@@ -175,15 +177,17 @@ internal fun ExploreClassicScreen(
         }
     }
 
+    val pageHorizontal = AppLayoutTokens.currentPageHorizontal()
+    val cardGap = AppLayoutTokens.currentCardGap()
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(
-            start = 16.dp,
+            start = pageHorizontal,
             top = 12.dp,
-            end = 16.dp,
+            end = pageHorizontal,
             bottom = navBottom + extraBottom + 12.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(cardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(
@@ -774,7 +778,7 @@ private fun ExploreControlPill(
             modifier = modifier
                 .clip(shape)
                 .background(palette.controlSurface, shape)
-                .border(0.5.dp, palette.outline, shape)
+                .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), palette.outline, shape)
                 .padding(horizontal = 10.dp, vertical = 7.dp),
         ) {
             content()
@@ -910,7 +914,7 @@ private fun ClassicPreviewKindCell(
                 modifier = baseModifier
                     .clip(shape)
                     .background(bg, shape)
-                    .border(if (selected) 1.dp else 0.5.dp, borderColor, shape)
+                    .border(if (selected) AppStrokeTokens.Standard else AppStrokeTokens.current(AppStrokeTokens.Hairline), borderColor, shape)
                     .then(
                         if (!url.isNullOrBlank()) {
                             Modifier.clickable { onUrlClick(kind, url) }
@@ -940,7 +944,7 @@ private fun ClassicPreviewKindCell(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = baseModifier
                     .background(palette.controlSurface, shape)
-                    .border(0.5.dp, palette.outline, shape)
+                    .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), palette.outline, shape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(
@@ -967,7 +971,7 @@ private fun ClassicPreviewKindCell(
             Box(
                 modifier = baseModifier
                     .background(palette.controlSurface, shape)
-                    .border(0.5.dp, palette.outline, shape)
+                    .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), palette.outline, shape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(
@@ -986,7 +990,7 @@ private fun ClassicPreviewKindCell(
             Box(
                 modifier = baseModifier
                     .background(palette.controlSurface.copy(alpha = 0.78f), shape)
-                    .border(0.5.dp, palette.outline, shape)
+                    .border(AppStrokeTokens.current(AppStrokeTokens.Hairline), palette.outline, shape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(

@@ -70,6 +70,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 class CacheChapterDialog : ComposeDialogFragment() {
 
@@ -129,9 +130,13 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = { dismissAllowingStateLoss() }) {
-                                    Text(stringResource(R.string.close), color = style.secondaryText)
-                                }
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = palette,
+                                    minWidth = 0.dp,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { dismissAllowingStateLoss() }
+                                )
                             }
                             AppSearchField(
                                 query = searchQuery,
@@ -160,7 +165,7 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                         shape = RoundedCornerShape(style.actionRadius),
                                         color = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
                                         border = BorderStroke(
-                                            1.dp,
+                                            AppStrokeTokens.Standard,
                                             if (selected) style.accent else style.stroke
                                         )
                                     ) {

@@ -53,7 +53,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,18 +103,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.legado.app.ui.widget.compose.AppBottomSheetFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppLayoutTokens
 import io.legado.app.ui.widget.compose.AppMotionTokens
-import io.legado.app.ui.widget.compose.AppSurfaceDomain
-import io.legado.app.ui.widget.compose.AppSurfaceShell
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.releaseComposeImage
-import io.legado.app.ui.widget.compose.rememberAppSurfaceState
 import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.constant.AppConst
@@ -156,6 +155,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 import splitties.init.appCtx
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Immutable
 data class BookInfoChapterUi(
@@ -827,7 +827,7 @@ private fun BookInfoMetricBox(
             )
             .then(
                 if (bookInfoComposeCardStroke(style.colors.glassEnabled, style.colors.clearEnabled)) {
-                    Modifier.border(1.dp, style.colors.glassStroke, shape)
+                    Modifier.border(AppStrokeTokens.Standard, style.colors.glassStroke, shape)
                 } else {
                     Modifier
                 }
@@ -999,7 +999,7 @@ private fun BookInfoMetricPreviewCard(
             )
             .then(
                 if (bookInfoComposeCardStroke(style.colors.glassEnabled, style.colors.clearEnabled)) {
-                    Modifier.border(1.dp, style.colors.glassStroke, shape)
+                    Modifier.border(AppStrokeTokens.Standard, style.colors.glassStroke, shape)
                 } else {
                     Modifier
                 }
@@ -1397,9 +1397,7 @@ private fun BookInfoCloudEntrySelectorDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel), color = style.colors.secondaryText)
-            }
+            LegadoMiuixActionButton(text = stringResource(R.string.cancel), palette = rememberAppDialogStyle().toMiuixPalette(), minWidth = 0.dp, onClick = onDismiss)
         }
     }
 }
@@ -1438,9 +1436,7 @@ private fun BookInfoCharsetSelectorDialog(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel), color = style.colors.secondaryText)
-            }
+            LegadoMiuixActionButton(text = stringResource(R.string.cancel), palette = rememberAppDialogStyle().toMiuixPalette(), minWidth = 0.dp, onClick = onDismiss)
         }
     }
 }
@@ -1497,27 +1493,21 @@ private fun BookInfoCenterDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
-    val surfaceState = rememberAppSurfaceState(AppSurfaceDomain.DIALOG)
-    Dialog(
+    AppDialogFrame(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        size = AppDialogSize.Confirm,
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .heightIn(max = maxHeight),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
     ) {
-        AppSurfaceShell(
-            state = surfaceState,
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 520.dp)
-                .heightIn(max = maxHeight),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content
-            )
-        }
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
     }
 }
 
@@ -1584,28 +1574,11 @@ private fun BookInfoQuickActionEditDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(
-                onClick = {
-                    draft = BookInfoQuickActionConfig.defaults()
-                    customAlias = ""
-                }
-            ) {
-                Text(text = stringResource(R.string.reset), color = style.colors.secondaryText)
-            }
+            val actionPalette = rememberAppDialogStyle().toMiuixPalette()
+            LegadoMiuixActionButton(text = stringResource(R.string.reset), palette = actionPalette, minWidth = 0.dp, onClick = { draft = BookInfoQuickActionConfig.defaults(); customAlias = "" })
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel), color = style.colors.secondaryText)
-            }
-            TextButton(
-                onClick = {
-                    BookInfoQuickActionConfig.save(draft)
-                    BookInfoQuickActionConfig.saveCustomButtonAlias(state.sourceUrl, customAlias)
-                    onSaved()
-                    onDismiss()
-                }
-            ) {
-                Text(text = stringResource(R.string.action_save), color = style.colors.accent)
-            }
+            LegadoMiuixActionButton(text = stringResource(R.string.cancel), palette = actionPalette, minWidth = 0.dp, onClick = onDismiss)
+            LegadoMiuixActionButton(text = stringResource(R.string.action_save), palette = actionPalette, primary = true, minWidth = 0.dp, onClick = { BookInfoQuickActionConfig.save(draft); BookInfoQuickActionConfig.saveCustomButtonAlias(state.sourceUrl, customAlias); onSaved(); onDismiss() })
         }
     }
 }
@@ -1662,12 +1635,9 @@ private fun BookInfoQuickActionEditRow(
                     )
                 }
             }
-            TextButton(onClick = onMoveUp, enabled = index > 0) {
-                Text(text = stringResource(R.string.move_up))
-            }
-            TextButton(onClick = onMoveDown, enabled = index < total - 1) {
-                Text(text = stringResource(R.string.move_down))
-            }
+            val movePalette = rememberAppDialogStyle().toMiuixPalette()
+            LegadoMiuixActionButton(text = stringResource(R.string.move_up), palette = movePalette, enabled = index > 0, minWidth = 0.dp, onClick = onMoveUp)
+            LegadoMiuixActionButton(text = stringResource(R.string.move_down), palette = movePalette, enabled = index < total - 1, minWidth = 0.dp, onClick = onMoveDown)
         }
         AppDialogTextField(
             value = aliasValue,
