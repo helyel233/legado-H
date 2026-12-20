@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.11.2 版（2026-12-20）
+
+圆角描边贴合修复：玻璃与设置面板的描边改为按半线宽内缩并同心圆角，卡片统一走标准 Surface 圆角描边。**仅修复 → patch + 1。**
+
+### 修复
+
+- **玻璃描边贴合**：`GlassLiquidBackdropDrawable` 的描边路径改为按 `strokeWidth / 2` 内缩并做同心圆角（圆角半径 clamp 到 `min(w, h) / 2`），描边不再被外层圆角裁剪切掉半个线宽
+- **发现页玻璃**：`FrostedGlassDrawable` 描边同法内缩 + 同心圆角，`getOutline` 半径同步 clamp
+- **设置面板**：`appSettingPanelBackground` 填充使用全尺寸圆角路径、描边使用单独内缩 0.5px 的同心圆角路径
+- **`LegadoMiuixCard`**：改统一 `Surface` + `BorderStroke` 绘制填充 / 裁剪 / 描边，去掉 MiuixCard G2 超椭圆与 `RoundedCornerShape` 四角错位；`outline=false` 不描边的语义不变
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 757 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 757 文件 0 条；`check_file_size` 1714 文件 59 基线 0 违规；`check_work_ledger` 80 项）
+- `:app:testAppDebugUnitTest` → **440 个测试类、2837 例、0 失败、0 错误、0 跳过**
+
 ## 3.11.1 版（2026-12-19）
 
 移植 Legado_Max Wave 2 四项能力（WebDAV 备份过滤、书源「未加入书架」筛选、源编辑页字段快捷定位栏、漫画预加载与宽高比占位），并清理已完成的历史计划文档。**含新特性与修复 → minor + 1、patch 定 1。**
