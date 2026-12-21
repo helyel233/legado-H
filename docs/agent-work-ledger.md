@@ -286,6 +286,7 @@
 | 2026-12-21 | antigravity:7e9c23ad | PERF-OPT-A | 新建并推进至待评审（连续落地 Wave 1–4 全部生产改动、`tools/check_ui_perf_hotspots.py`、`app/compose-stability.conf` 与 Room `120.json` schema；离线编译 PASS 4m27s，8 项静态门禁全绿，6 冻结文件与 `.dsh/dsh-memory/` 零改动；未编写/运行单测、未打 APK、未提交，待用户/独立评审方处理） |
 | 2026-12-21 | dsh:lead | PERF-OPT-A | 待评审 → 变更中（用户 /ponytail 全部修复：按独立评审 6 条返工；dsh:lead 认领） |
 | 2026-12-21 | dsh:lead | PERF-OPT-A | 变更中 → 完成（评审 6 条全修 + 20 例新单测 + 全量 2858 例，提交 324dbe2b2） |
+| 2026-12-21 | dsh:lead | PERF-OPT-A | 3.11.7 发版安全网复核：`:app:compileAppDebugKotlin` RC=0；15 项静态门禁全绿（`check_ui_perf_hotspots --strict` 1724 文件 0 违规；`check_visual_tokens --strict` 763 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 763 文件 0/0/0；`check_compose_theme_coverage` 203/203；`check_file_size` 1724 文件 59 基线 0 违规；`check_work_ledger` 85 项 = 完成 66 / 待开始 1 / 待评审 17 / 搁置 1）；按用户指示不重复单测（作者已跑 445 类 2858 例 0 失败）；评审返工提交 `324dbe2b2` |
 
 ## 6. 机器校验
 
