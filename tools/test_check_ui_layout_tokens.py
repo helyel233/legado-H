@@ -242,7 +242,42 @@ def main() -> int:
         assert res.returncode == 1, res.stdout + res.stderr
         assert res.stdout.count("[REPORT][RAW_COMPOSE_DIALOG]") == 2, res.stdout
 
-    print("[PASS] tools/test_check_ui_layout_tokens.py: all 11 cases passed.")
+        # 12. RAW_M3_* rules catch bare M3 controls and ignore custom components, comments, and ui-token-ignore.
+        write_sample(
+            root,
+            """
+            @Composable
+            fun RawM3Violations() {
+                Checkbox(checked = true, onCheckedChange = {})
+                RadioButton(selected = true, onClick = {})
+                IconButton(onClick = {}) {}
+                TextField(value = "", onValueChange = {})
+                OutlinedTextField(value = "", onValueChange = {})
+                LegadoMiuixCheckbox(checked = true, onCheckedChange = {})
+                LegadoMiuixRadioButton(selected = true, onClick = {})
+                AppManagementIconAction(iconRes = 0, contentDescription = "", tint = Color.Black, onClick = {})
+                AppTextField(value = "", onValueChange = {})
+                val spacer1 = 1
+                val spacer2 = 2
+                // ui-token-ignore: preview-canvas
+                TextField(value = "", onValueChange = {})
+            }
+            """,
+            rel_name="RawM3Violations.kt",
+        )
+        write_sample(
+            root,
+            "fun host() { IconButton(onClick = {}) {} }\n",
+            rel_name="widget/compose/AppSettingComponents.kt",
+        )
+        res = run_gate(root, "--strict")
+        assert res.returncode == 1, res.stdout + res.stderr
+        assert res.stdout.count("[REPORT][RAW_M3_CHECKBOX]") == 1, res.stdout
+        assert res.stdout.count("[REPORT][RAW_M3_RADIO]") == 1, res.stdout
+        assert res.stdout.count("[REPORT][RAW_M3_ICON_BUTTON]") == 1, res.stdout
+        assert res.stdout.count("[REPORT][RAW_M3_TEXT_FIELD]") == 2, res.stdout
+
+    print("[PASS] tools/test_check_ui_layout_tokens.py: all 12 cases passed.")
     return 0
 
 

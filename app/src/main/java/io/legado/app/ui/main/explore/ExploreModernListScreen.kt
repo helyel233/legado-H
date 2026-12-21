@@ -252,10 +252,9 @@ fun ExploreModernListScreen(
                             .padding(vertical = 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = renderConfig.palette.accent
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                            accentColor = renderConfig.palette.accent,
+                            size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                         )
                     }
                 }
@@ -400,10 +399,9 @@ private fun ExploreModernGridScreen(
                             .padding(vertical = 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = renderConfig.palette.accent
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                            accentColor = renderConfig.palette.accent,
+                            size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                         )
                     }
                 }
@@ -626,10 +624,9 @@ private fun ExploreModernWaterfallScreen(
                             .padding(vertical = 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = renderConfig.palette.accent
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                            accentColor = renderConfig.palette.accent,
+                            size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                         )
                     }
                 }

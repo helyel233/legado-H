@@ -45,7 +45,9 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
@@ -267,19 +269,12 @@ private fun ModeChip(
     onClick: () -> Unit,
     style: AppDialogStyle
 ) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(style.actionRadius))
-            .background(if (selected) style.accent else style.fieldSurface)
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-    ) {
-        Text(
-            text = label,
-            color = if (selected) Color.White else style.primaryText,
-            fontFamily = style.bodyFontFamily
-        )
-    }
+    AppChoiceChip(
+        text = label,
+        selected = selected,
+        onClick = onClick,
+        palette = style.toMiuixPalette()
+    )
 }
 
 @Composable
@@ -296,13 +291,10 @@ private fun ScopeCheckRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(
+        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
             checked = checked,
             onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(
-                checkedColor = style.accent,
-                uncheckedColor = style.secondaryText
-            )
+            palette = style.toMiuixPalette()
         )
         Text(
             text = label,
@@ -326,13 +318,10 @@ private fun ScopeRadioRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(
+        io.legado.app.ui.widget.compose.LegadoMiuixRadioButton(
             selected = selected,
             onClick = onSelect,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = style.accent,
-                unselectedColor = style.secondaryText
-            )
+            palette = style.toMiuixPalette()
         )
         Text(
             text = label,

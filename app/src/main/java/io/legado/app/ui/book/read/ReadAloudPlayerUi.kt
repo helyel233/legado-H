@@ -769,11 +769,9 @@ internal fun ReadAloudCapsuleSurface(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (state.playbackBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.Black.copy(alpha = 0.72f),
-                        trackColor = Color.Black.copy(alpha = 0.12f)
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                        accentColor = Color.Black.copy(alpha = 0.72f),
+                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                     )
                 } else {
                     Icon(
@@ -1249,11 +1247,9 @@ private fun RoleAssigningBody(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(28.dp),
-                strokeWidth = 2.5.dp,
-                color = colors.accent,
-                trackColor = Color.Transparent
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                accentColor = colors.accent,
+                size = io.legado.app.ui.widget.compose.AppLoadingSize.Medium
             )
             Text(
                 text = state.roleBlockingText.ifBlank { appCtx.getString(R.string.ra_panel_assigning_roles_current_chapter) },
@@ -2185,11 +2181,9 @@ private fun PlayerControlDock(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (state.playbackBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp),
-                            strokeWidth = 3.dp,
-                            color = Color.Black.copy(alpha = 0.72f),
-                            trackColor = Color.Black.copy(alpha = 0.12f)
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                            accentColor = Color.Black.copy(alpha = 0.72f),
+                            size = io.legado.app.ui.widget.compose.AppLoadingSize.Medium
                         )
                     } else {
                         Icon(
@@ -2295,38 +2289,26 @@ private fun FeaturePill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val actionShape = LocalContext.current.composeActionShape()
-    Surface(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(onClick = onClick),
-        shape = actionShape,
-        color = if (selected) colors.accent else colors.panel,
-        border = BorderStroke(AppStrokeTokens.Standard, colors.panelBorder),
-        shadowElevation = if (selected) AppElevationTokens.Floating else 0.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                painter = painterResource(if (selected) selectedIcon else icon),
-                contentDescription = text,
-                tint = if (selected) colors.accentText else colors.primaryText,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = text,
-                color = if (selected) colors.accentText else colors.primaryText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    io.legado.app.ui.widget.compose.AppChoiceChip(
+        text = text,
+        selected = selected,
+        onClick = onClick,
+        leadingIconRes = if (selected) selectedIcon else icon,
+        modifier = modifier.fillMaxHeight(),
+        palette = io.legado.app.ui.widget.compose.LegadoMiuixPalette(
+            accent = colors.accent,
+            surface = colors.panel,
+            surfaceVariant = colors.panel,
+            primaryText = colors.primaryText,
+            secondaryText = colors.secondaryText,
+            danger = colors.accent,
+            onAccent = colors.accentText,
+            actionRadius = LocalContext.current.composeActionShape().topStart.let {
+                io.legado.app.ui.widget.compose.rememberAppDialogStyle().actionRadius
+            }
+        ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+    )
 }
 
 @Composable

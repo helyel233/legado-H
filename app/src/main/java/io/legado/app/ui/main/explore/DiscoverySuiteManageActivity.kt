@@ -77,6 +77,7 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListRenderConfig
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
@@ -1348,23 +1349,20 @@ private fun FilterChip(
     onClick: () -> Unit
 ) {
     val palette = renderConfig.palette
-    SuiteThemeChipSurface(
+    AppChoiceChip(
+        text = text,
         selected = selected,
-        renderConfig = renderConfig,
-        height = 34.dp,
-        horizontalPadding = 13.dp,
-        onClick = onClick
-    ) {
-        Text(
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            fontFamily = palette.bodyFontFamily,
-            color = if (selected) palette.accent else palette.primaryText
+        onClick = onClick,
+        palette = io.legado.app.ui.widget.compose.LegadoMiuixPalette(
+            accent = palette.accent,
+            surface = Color(palette.rowColor),
+            surfaceVariant = Color(palette.rowColor),
+            primaryText = palette.primaryText,
+            secondaryText = palette.secondaryText,
+            danger = palette.accent,
+            actionRadius = palette.actionRadius
         )
-    }
+    )
 }
 
 @Composable
@@ -1372,21 +1370,13 @@ private fun EmptyManageState(
     renderConfig: BookshelfListRenderConfig
 ) {
     val palette = renderConfig.palette
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 72.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = appCtx.getString(R.string.ui_main_no_suites_yet),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = palette.titleFontFamily,
-            color = palette.primaryText
-        )
-    }
+    io.legado.app.ui.widget.compose.ListStatePlaceholder(
+        text = appCtx.getString(R.string.ui_main_no_suites_yet),
+        textColor = palette.primaryText,
+        accentColor = palette.accent,
+        fontFamily = palette.titleFontFamily,
+        compact = true
+    )
 }
 
 @Composable
@@ -1454,23 +1444,22 @@ private fun WidgetTypeChip(
     onClick: () -> Unit
 ) {
     val palette = renderConfig.palette
-    SuiteThemeChipSurface(
+    AppChoiceChip(
+        text = text,
         selected = selected,
-        renderConfig = renderConfig,
-        height = 38.dp,
-        horizontalPadding = 16.dp,
-        onClick = onClick
-    ) {
-        Text(
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            fontFamily = palette.bodyFontFamily,
-            color = if (selected) palette.accent else palette.primaryText
-        )
-    }
+        onClick = onClick,
+        palette = io.legado.app.ui.widget.compose.LegadoMiuixPalette(
+            accent = palette.accent,
+            surface = Color(palette.rowColor),
+            surfaceVariant = Color(palette.rowColor),
+            primaryText = palette.primaryText,
+            secondaryText = palette.secondaryText,
+            danger = palette.accent,
+            actionRadius = palette.actionRadius
+        ),
+        modifier = Modifier.heightIn(min = 38.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+    )
 }
 
 @Composable
@@ -1512,7 +1501,18 @@ private fun TagOptionRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = { onClick() })
+        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
+            checked = checked,
+            onCheckedChange = { onClick() },
+            palette = io.legado.app.ui.widget.compose.LegadoMiuixPalette(
+                accent = palette.accent,
+                surface = Color(palette.rowColor),
+                surfaceVariant = Color(palette.rowColor),
+                primaryText = palette.primaryText,
+                secondaryText = palette.secondaryText,
+                danger = palette.accent
+            )
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = option.tagTitle,
@@ -1544,18 +1544,10 @@ private fun EditorBottomBar(
     onSave: () -> Unit
 ) {
     val palette = renderConfig.palette
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(palette.panelRadius))
-            .appSettingPanelBackground(
-                normalColor = palette.rowColor,
-                panelImage = renderConfig.panelImage,
-                borderColor = palette.borderColor,
-                radiusPx = palette.panelRadiusPx
-            )
-            .padding(8.dp),
+    io.legado.app.ui.widget.compose.AppBottomActionBar(
+        glassSignature = null,
+        horizontalPadding = 18.dp,
+        verticalPadding = 12.dp,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PrimaryTextButton(

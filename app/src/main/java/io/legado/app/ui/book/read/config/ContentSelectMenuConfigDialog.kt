@@ -238,14 +238,10 @@ class ContentSelectMenuConfigDialog : ComposeDialogFragment() {
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f)
             )
-            Checkbox(
+            io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                 checked = checked,
                 onCheckedChange = null,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = style.accent,
-                    uncheckedColor = style.secondaryText,
-                    checkmarkColor = style.surface
-                )
+                palette = style.toMiuixPalette()
             )
         }
     }
@@ -274,13 +270,10 @@ class ContentSelectMenuConfigDialog : ComposeDialogFragment() {
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f)
             )
-            RadioButton(
+            io.legado.app.ui.widget.compose.LegadoMiuixRadioButton(
                 selected = selected,
                 onClick = null,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = style.accent,
-                    unselectedColor = style.secondaryText
-                )
+                palette = style.toMiuixPalette()
             )
         }
     }

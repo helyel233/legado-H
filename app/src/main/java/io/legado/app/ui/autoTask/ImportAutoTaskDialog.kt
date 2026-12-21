@@ -140,7 +140,7 @@ class ImportAutoTaskDialog() : ComposeDialogFragment(), CodeDialog.Callback {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CircularProgressIndicator(color = style.accent)
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = style.accent)
             Text(
                 text = stringResource(R.string.loading),
                 color = style.secondaryText,

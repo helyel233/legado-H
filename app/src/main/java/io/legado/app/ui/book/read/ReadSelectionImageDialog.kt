@@ -118,7 +118,7 @@ class ReadSelectionImageDialog() : ComposeDialogFragment() {
                                 ) {
                                     when {
                                         isLoading -> {
-                                            CircularProgressIndicator(color = style.accent)
+                                            io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = style.accent)
                                         }
                                         !error.isNullOrBlank() -> {
                                             Text(

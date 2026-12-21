@@ -1090,7 +1090,7 @@ private fun BookInfoCatalogCard(
                     contentAlignment = Alignment.Center
                 ) {
                     if (state.loading && state.chapters.isEmpty()) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, color = style.colors.accent)
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = style.colors.accent)
                     } else {
                         Text(
                             text = stringResource(R.string.chapter_list_empty),
@@ -1255,10 +1255,11 @@ private fun BookInfoBottomActionBar(
             opaqueAlpha = 1f
         )
     )
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    io.legado.app.ui.widget.compose.AppBottomActionBar(
+        modifier = modifier, glassSignature = null, includeNavigationBarsPadding = false,
+        showTopDivider = false, containerColor = Color.Transparent,
+        horizontalPadding = 0.dp, verticalPadding = 0.dp,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         BottomPillButton(
             text = stringResource(

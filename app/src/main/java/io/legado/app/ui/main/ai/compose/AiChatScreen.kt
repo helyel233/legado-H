@@ -670,14 +670,13 @@ private fun AiChatTopBar(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onOpenCompanionDrawer) {
-            Icon(
-                painter = painterResource(R.drawable.ic_menu),
-                contentDescription = null,
-                tint = style.colors.primaryText,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        io.legado.app.ui.widget.compose.AppManagementIconAction(
+            iconRes = R.drawable.ic_menu,
+            contentDescription = null,
+            tint = style.colors.primaryText,
+            iconSize = 22.dp,
+            onClick = onOpenCompanionDrawer
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = currentCompanion.name.ifBlank { stringResource(R.string.ai) },
@@ -728,14 +727,13 @@ private fun AiChatTopBar(
             }
         }
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_settings),
-                    contentDescription = null,
-                    tint = style.colors.primaryText,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = R.drawable.ic_settings,
+                contentDescription = null,
+                tint = style.colors.primaryText,
+                iconSize = 21.dp,
+                onClick = { menuExpanded = true }
+            )
             if (menuExpanded) {
                 AiModernTopMenu(
                     style = style,
@@ -913,23 +911,21 @@ private fun AiCompanionDrawer(
                         )
                     }
                     actions.onAddCompanion?.let { add ->
-                        IconButton(onClick = add) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_add),
-                                contentDescription = null,
-                                tint = style.colors.accent,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close_x),
+                        io.legado.app.ui.widget.compose.AppManagementIconAction(
+                            iconRes = R.drawable.ic_add,
                             contentDescription = null,
-                            tint = style.colors.secondaryText,
-                            modifier = Modifier.size(18.dp)
+                            tint = style.colors.accent,
+                            iconSize = 22.dp,
+                            onClick = add
                         )
                     }
+                    io.legado.app.ui.widget.compose.AppManagementIconAction(
+                        iconRes = R.drawable.ic_close_x,
+                        contentDescription = null,
+                        tint = style.colors.secondaryText,
+                        iconSize = 18.dp,
+                        onClick = onDismiss
+                    )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 LazyColumn(
@@ -1768,18 +1764,11 @@ private fun AiInfoPill(
     style: AiComposeStyle,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(style.metrics.chipRadius),
-        color = style.colors.accent.copy(alpha = 0.10f)
-    ) {
-        Text(
-            text = text,
-            color = style.colors.accent,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
-    }
+    io.legado.app.ui.widget.compose.AppChoiceChip(
+        text = text,
+        selected = true,
+        onClick = onClick
+    )
 }
 
 @Composable

@@ -13,26 +13,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
 @Composable
 fun AppRuleTextField(
     value: TextFieldValue,
@@ -48,63 +40,29 @@ fun AppRuleTextField(
     onFocused: (() -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Text(
-            text = label,
-            color = style.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                .onFocusChanged { if (it.isFocused) onFocused?.invoke() },
-            singleLine = singleLine,
-            minLines = if (singleLine) 1 else minLines,
-            maxLines = if (singleLine) 1 else maxLines.coerceAtLeast(minLines),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = style.primaryText,
-                fontFamily = style.bodyFontFamily
-            ),
-            shape = RoundedCornerShape(style.actionRadius),
-            trailingIcon = onOpenEditor?.let { openEditor ->
-                {
-                    IconButton(onClick = openEditor) {
-                        Icon(
-                            painter = painterResource(io.legado.app.R.drawable.ic_code),
-                            contentDescription = label,
-                            tint = style.accent
-                        )
-                    }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = style.primaryText,
-                unfocusedTextColor = style.primaryText,
-                disabledTextColor = style.secondaryText,
-                focusedContainerColor = style.fieldSurface,
-                unfocusedContainerColor = style.fieldSurface,
-                disabledContainerColor = style.fieldSurface.copy(alpha = 0.58f),
-                cursorColor = style.accent,
-                focusedBorderColor = style.accent.copy(alpha = 0.55f),
-                unfocusedBorderColor = style.stroke,
-                disabledBorderColor = style.stroke.copy(alpha = 0.38f),
-                focusedLabelColor = style.accent,
-                unfocusedLabelColor = style.secondaryText,
-                focusedPlaceholderColor = style.secondaryText,
-                unfocusedPlaceholderColor = style.secondaryText
-            )
-        )
-    }
+    AppTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        modifier = modifier,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        keyboardType = keyboardType,
+        style = style,
+        focusRequester = focusRequester,
+        onFocused = onFocused,
+        trailingIcon = onOpenEditor?.let { openEditor ->
+            {
+                AppManagementIconAction(
+                    iconRes = io.legado.app.R.drawable.ic_code,
+                    contentDescription = label,
+                    tint = style.accent,
+                    onClick = openEditor
+                )
+            }
+        }
+    )
 }
 
 @Composable
@@ -153,33 +111,14 @@ fun AppRuleTabRow(
     modifier: Modifier = Modifier,
     style: AppDialogStyle = rememberAppDialogStyle()
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        tabs.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            LegadoMiuixCard(
-                modifier = Modifier.clickable { onSelected(index) },
-                color = if (selected) style.accent.copy(alpha = 0.16f) else style.fieldSurface,
-                contentColor = if (selected) style.accent else style.primaryText,
-                cornerRadius = style.actionRadius,
-                insidePadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
-            ) {
-                Text(
-                    text = label,
-                    color = if (selected) style.accent else style.primaryText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
+    AppSegmentedTabBar(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelected = onSelected,
+        modifier = modifier,
+        mode = AppTabBarMode.Scrollable,
+        palette = style.toMiuixPalette()
+    )
 }
 
 @Composable

@@ -213,22 +213,11 @@ private fun AiImageProviderCard(
 
 @Composable
 private fun AiImageProviderCurrentBadge(palette: AppManagementPalette) {
-    Surface(
-        shape = RoundedCornerShape(palette.miuix.actionRadius ?: 12.dp),
-        color = palette.settings.accent.copy(alpha = 0.14f),
-        contentColor = palette.settings.accent,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Text(
-            text = stringResource(R.string.ai_current_provider),
-            color = palette.settings.accent,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
+    io.legado.app.ui.widget.compose.AppStatusBadge(
+        text = stringResource(R.string.ai_current_provider),
+        tone = io.legado.app.ui.widget.compose.AppBadgeTone.Accent,
+        palette = palette.miuix
+    )
 }
 
 @Composable
@@ -237,20 +226,15 @@ private fun AiImageProviderEmptyCard() {
     AppManagementCard(
         palette = palette,
         modifier = Modifier.fillMaxWidth(),
-        insidePadding = PaddingValues(horizontal = 14.dp, vertical = 18.dp)
+        insidePadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
     ) {
-        Text(
+        io.legado.app.ui.widget.compose.ListStatePlaceholder(
             text = stringResource(R.string.ai_image_provider_manage),
-            color = palette.settings.primaryText,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.ai_image_provider_manage_summary),
-            color = palette.settings.secondaryText,
-            style = MaterialTheme.typography.labelMedium,
-            lineHeight = 18.sp
+            hint = stringResource(R.string.ai_image_provider_manage_summary),
+            textColor = palette.settings.primaryText,
+            accentColor = palette.settings.accent,
+            fontFamily = palette.settings.bodyFontFamily,
+            compact = true
         )
     }
 }

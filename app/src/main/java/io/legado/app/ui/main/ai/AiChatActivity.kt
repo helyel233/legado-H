@@ -926,51 +926,24 @@ class AiChatActivity : BaseActivity<ViewBinding>(
         value: String,
         onValueChange: (String) -> Unit
     ) {
-        val style = rememberAiComposeStyle()
-        Surface(
-            shape = RoundedCornerShape(style.metrics.cardRadius),
-            color = style.colors.cardSurface.copy(alpha = 0.92f),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (value.isBlank()) {
-                    Text(
-                        text = appCtx.getString(R.string.ai_ui_search_book_author_or_character),
-                        color = style.colors.secondaryText.copy(alpha = 0.72f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = style.colors.primaryText
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
+        io.legado.app.ui.widget.compose.AppTextField(
+            value = value,
+            onValueChange = onValueChange,
+            hint = appCtx.getString(R.string.ai_ui_search_book_author_or_character),
+            singleLine = true,
+            showClearButton = true
+        )
     }
 
     @Composable
     private fun CharacterPickerEmptyV2(text: String) {
         val style = rememberAiComposeStyle()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = text, color = style.colors.secondaryText, style = MaterialTheme.typography.bodyMedium)
-        }
+        io.legado.app.ui.widget.compose.ListStatePlaceholder(
+            text = text,
+            textColor = style.colors.secondaryText,
+            accentColor = style.colors.accent,
+            compact = true
+        )
     }
 
     @Composable

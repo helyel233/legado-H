@@ -941,11 +941,9 @@ private fun FloatingControls(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (state.playbackBusy) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.Black.copy(alpha = 0.72f),
-                            trackColor = Color.Black.copy(alpha = 0.12f)
+                        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                            accentColor = Color.Black.copy(alpha = 0.72f),
+                            size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                         )
                     } else {
                         Icon(

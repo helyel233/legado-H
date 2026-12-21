@@ -157,33 +157,12 @@ private fun GroupManageTextField(
     onValueChange: (String) -> Unit,
     style: AppDialogStyle
 ) {
-    OutlinedTextField(
+    AppTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        label = stringResource(R.string.group_name),
         singleLine = true,
-        label = {
-            Text(
-                text = stringResource(R.string.group_name),
-                fontFamily = style.bodyFontFamily
-            )
-        },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
-            color = style.primaryText,
-            fontFamily = style.bodyFontFamily
-        ),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(style.actionRadius),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = style.primaryText,
-            unfocusedTextColor = style.primaryText,
-            focusedContainerColor = style.fieldSurface,
-            unfocusedContainerColor = style.fieldSurface,
-            focusedBorderColor = style.accent,
-            unfocusedBorderColor = style.stroke,
-            focusedLabelColor = style.accent,
-            unfocusedLabelColor = style.secondaryText,
-            cursorColor = style.accent
-        )
+        style = style
     )
 }
 

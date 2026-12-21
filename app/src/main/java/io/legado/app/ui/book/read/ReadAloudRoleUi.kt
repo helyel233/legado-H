@@ -56,7 +56,9 @@ import io.legado.app.model.ReadBook
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelShape
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppMotionTokens
 import kotlinx.coroutines.Dispatchers
@@ -89,11 +91,9 @@ internal fun RoleAssignmentStatus(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (state.roleStatusRunning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 2.dp,
-                    color = colors.accent,
-                    trackColor = Color.Transparent
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = colors.accent,
+                    size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                 )
             }
             Text(
@@ -430,10 +430,9 @@ private fun RolePreviewList(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (state.roleStatusRunning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = colors.accent
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                        accentColor = colors.accent,
+                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                     )
                 }
                 Text(
@@ -823,18 +822,12 @@ private fun RoleTypeChip(
         roleType == "character" -> colors.accent
         else -> colors.secondaryText
     }
-    Surface(
-        shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        color = color.copy(alpha = 0.14f),
-        border = BorderStroke(AppStrokeTokens.Standard, Color(UiCorner.borderLineColor(LocalContext.current)))
-    ) {
-        Text(
-            text = roleTypeLabel(roleType),
-            color = color,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
+    AppStatusBadge(
+        text = roleTypeLabel(roleType),
+        tone = if (danger) AppBadgeTone.Danger else AppBadgeTone.Neutral,
+        backgroundColor = color.copy(alpha = 0.14f),
+        contentColor = color
+    )
 }
 
 private fun roleTypeLabel(roleType: String): String {

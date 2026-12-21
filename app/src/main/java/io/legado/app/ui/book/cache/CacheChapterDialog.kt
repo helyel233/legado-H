@@ -219,13 +219,10 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 if (selectionMode) {
-                                                    Checkbox(
+                                                    io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                                                         checked = checked,
                                                         onCheckedChange = { onChapterClick(item) },
-                                                        colors = CheckboxDefaults.colors(
-                                                            checkedColor = style.accent,
-                                                            uncheckedColor = style.secondaryText
-                                                        )
+                                                        palette = style.toMiuixPalette()
                                                     )
                                                 }
                                                 Text(
@@ -264,8 +261,8 @@ class CacheChapterDialog : ComposeDialogFragment() {
                                     )
                                 }
                                 if (isLoading) {
-                                    CircularProgressIndicator(
-                                        color = style.accent,
+                                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                                        accentColor = style.accent,
                                         modifier = Modifier.align(Alignment.Center)
                                     )
                                 }

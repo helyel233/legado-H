@@ -188,14 +188,10 @@ internal fun AiImageProviderEditScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(
+                        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                             checked = enabled,
                             onCheckedChange = onEnabledChange,
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = palette.accent,
-                                uncheckedColor = palette.secondaryText,
-                                checkmarkColor = palette.surface
-                            )
+                            palette = palette
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(

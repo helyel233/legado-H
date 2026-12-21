@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.source.debug
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +139,10 @@ internal fun BookSourceDebugScreen(
                     .padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(strokeWidth = 2.dp)
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = palette.settings.accent,
+                    size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
+                )
             }
         }
         if (helpVisible) {
@@ -277,17 +281,25 @@ private fun BookDebugChip(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(palette.miuix.actionRadius ?: 12.dp)
     Text(
         text = text,
         color = palette.settings.primaryText,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .padding(3.dp)
-            .clip(RoundedCornerShape(palette.miuix.actionRadius ?: 12.dp))
-            .background(palette.settings.page)
+            .clip(shape)
+            .background(palette.settings.page, shape)
+            .border(
+                io.legado.app.ui.widget.compose.AppStrokeTokens.current(
+                    io.legado.app.ui.widget.compose.AppStrokeTokens.Standard
+                ),
+                palette.settings.divider,
+                shape
+            )
             .combinedClickable(onLongClick = onLongClick) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
     )
 }

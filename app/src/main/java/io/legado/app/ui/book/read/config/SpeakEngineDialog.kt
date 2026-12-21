@@ -77,6 +77,8 @@ import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.ComposeSuggestionTextInputDialog
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -769,13 +771,12 @@ private fun SpeakerOptionRow(option: SpeechVoiceOption, colors: ReadAloudDialogC
 
 @Composable
 private fun InfoPill(text: String, colors: ReadAloudDialogColors) {
-    Surface(
-        color = colors.page,
-        shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(AppStrokeTokens.Standard, colors.stroke)
-    ) {
-        Text(text, color = colors.subText, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-    }
+    AppStatusBadge(
+        text = text,
+        tone = AppBadgeTone.Neutral,
+        backgroundColor = colors.page,
+        contentColor = colors.subText
+    )
 }
 
 @Composable

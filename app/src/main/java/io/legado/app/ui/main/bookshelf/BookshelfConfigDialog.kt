@@ -61,6 +61,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppChoiceChip
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppElevationTokens
 import io.legado.app.ui.widget.compose.AppMotionTokens
@@ -760,31 +763,14 @@ private fun BookshelfChoiceChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = modifier
-            .height(spec.choiceHeight)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(style.actionRadius),
-        color = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
-        contentColor = if (selected) style.accent else style.primaryText,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = option.label,
-                color = if (selected) style.accent else style.primaryText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    AppChoiceChip(
+        text = option.label,
+        selected = selected,
+        onClick = onClick,
+        palette = style.toMiuixPalette(),
+        modifier = modifier.heightIn(min = spec.choiceHeight),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+    )
 }
 
 @Composable
@@ -902,23 +888,11 @@ private fun BookshelfSummaryChip(
     active: Boolean,
     style: AppDialogStyle
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (active) style.accent.copy(alpha = 0.13f) else style.fieldSurface,
-        contentColor = if (active) style.accent else style.secondaryText,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Text(
-            text = text,
-            color = if (active) style.accent else style.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-        )
-    }
+    AppStatusBadge(
+        text = text,
+        tone = if (active) AppBadgeTone.Accent else AppBadgeTone.Neutral,
+        palette = style.toMiuixPalette()
+    )
 }
 
 @Composable

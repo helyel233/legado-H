@@ -50,6 +50,8 @@ import io.legado.app.ui.main.ai.AiModelConfig
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppDialogTextField
+import io.legado.app.ui.widget.compose.AppSegmentedTabBar
+import io.legado.app.ui.widget.compose.AppTabBarMode
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.LegadoMiuixPalette
@@ -97,41 +99,16 @@ fun AiProviderTabBar(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit
 ) {
-    val style = rememberAppDialogStyle()
-    val trackShape = RoundedCornerShape(style.panelRadius)
-    Row(
+    AppSegmentedTabBar(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelected = onTabSelected,
+        mode = AppTabBarMode.EqualWidth,
+        palette = rememberAppDialogStyle().toMiuixPalette(),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(trackShape)
-            .background(style.fieldSurface)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        tabs.forEachIndexed { index, label ->
-            val isSelected = index == selectedIndex
-            val tabShape = RoundedCornerShape(style.actionRadius)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 34.dp)
-                    .clip(tabShape)
-                    .background(if (isSelected) style.surface else style.fieldSurface)
-                    .clickable { onTabSelected(index) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    color = if (isSelected) style.accent else style.primaryText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = style.bodyFontFamily,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
+    )
 }
 
 // ── Provider Config Tab ──────────────────────────────────────────────────────
@@ -257,29 +234,17 @@ private fun AiProviderTextField(
     isPassword: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
-    Column(
+    AppDialogTextField(
+        value = value,
+        onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = label,
-            color = style.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        AppDialogTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = singleLine,
-            minLines = if (singleLine) 1 else minLines,
-            maxLines = if (singleLine) 1 else minLines + 4,
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
-        )
-    }
+        label = label,
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else minLines,
+        maxLines = if (singleLine) 1 else minLines + 4,
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
+    )
 }
 
 // ── Model Manage Tab ─────────────────────────────────────────────────────────
@@ -548,14 +513,10 @@ private fun FetchedModelRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selectionMode) {
-                Checkbox(
+                io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                     checked = selected,
                     onCheckedChange = { onClick() },
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = style.accent,
-                        uncheckedColor = style.secondaryText,
-                        checkmarkColor = style.surface
-                    )
+                    palette = style.toMiuixPalette()
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }

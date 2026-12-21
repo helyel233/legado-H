@@ -238,14 +238,13 @@ class ClickActionConfigDialog : ComposeDialogFragment() {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onClose) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_baseline_close),
-                        contentDescription = stringResource(R.string.close),
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                io.legado.app.ui.widget.compose.AppManagementIconAction(
+                    iconRes = R.drawable.ic_baseline_close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = Color.White,
+                    iconSize = 22.dp,
+                    onClick = onClose
+                )
             }
         }
     }

@@ -332,14 +332,10 @@ class ComposeConfirmDialog : ComposeDialogFragment() {
                                             .padding(vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Checkbox(
+                                        LegadoMiuixCheckbox(
                                             checked = advancedChecked,
                                             onCheckedChange = { advancedChecked = it },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = style.accent,
-                                                uncheckedColor = style.secondaryText,
-                                                checkmarkColor = style.surface
-                                            )
+                                            palette = style.toMiuixPalette()
                                         )
                                         Text(
                                             text = advancedCheckboxLabel,

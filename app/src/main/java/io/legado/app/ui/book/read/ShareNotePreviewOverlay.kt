@@ -287,7 +287,9 @@ class ShareNotePreviewOverlay private constructor(
     @Composable
     private fun ShareNoteActionBar(style: AppDialogStyle) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ReaderTextAction(

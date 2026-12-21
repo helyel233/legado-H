@@ -217,10 +217,9 @@ private fun ExploreShowStatusRow(
         contentAlignment = Alignment.Center
     ) {
         if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp,
-                color = palette.accent
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                accentColor = palette.accent,
+                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
             )
         } else if (message != null) {
             Text(

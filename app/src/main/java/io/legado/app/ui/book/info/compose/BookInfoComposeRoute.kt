@@ -551,14 +551,13 @@ fun BookInfoComposeRoute(
                 .align(Alignment.TopCenter)
         )
         if (state.loading) {
-            CircularProgressIndicator(
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                accentColor = style.colors.accent,
+                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small,
                 modifier = Modifier
                     .statusBarsPadding()
                     .align(Alignment.TopEnd)
                     .padding(top = 58.dp, end = 24.dp)
-                    .size(22.dp),
-                color = style.colors.accent,
-                strokeWidth = 2.dp
             )
         }
         if (showMoreMenu) {
@@ -1610,12 +1609,12 @@ private fun BookInfoQuickActionEditRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Checkbox(
+            io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                 checked = item.enabled,
                 onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = style.colors.accent,
-                    uncheckedColor = style.colors.secondaryText
+                palette = io.legado.app.ui.widget.compose.rememberAppDialogStyle().toMiuixPalette().copy(
+                    accent = style.colors.accent,
+                    secondaryText = style.colors.secondaryText
                 )
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -1909,15 +1908,10 @@ private fun BookInfoPosterChip(
     text: String,
     style: BookInfoComposeStyle
 ) {
-    Text(
+    io.legado.app.ui.widget.compose.AppStatusBadge(
         text = text,
-        color = Color.White,
-        style = MaterialTheme.typography.bodySmall,
-        lineHeight = 17.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(style.metrics.actionRadius))
-            .background(style.colors.scrim.copy(alpha = 0.64f))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+        backgroundColor = style.colors.scrim.copy(alpha = 0.64f),
+        contentColor = Color.White
     )
 }
 

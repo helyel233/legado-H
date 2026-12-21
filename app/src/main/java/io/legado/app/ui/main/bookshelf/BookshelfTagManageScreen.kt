@@ -391,15 +391,18 @@ private fun TagCard(
 @Composable
 private fun LoadingContent(palette: AppManagementPalette) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = palette.settings.accent)
+        io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = palette.settings.accent)
     }
 }
 
 @Composable
 private fun EmptyContent(text: String, palette: AppManagementPalette) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = text, color = palette.settings.secondaryText, style = MaterialTheme.typography.bodyMedium)
-    }
+    io.legado.app.ui.widget.compose.ListStatePlaceholder(
+        text = text,
+        textColor = palette.settings.secondaryText,
+        accentColor = palette.settings.accent,
+        fontFamily = palette.settings.bodyFontFamily
+    )
 }
 
 @Composable
@@ -751,14 +754,11 @@ private fun SelectionFilterChip(
     modifier: Modifier,
     onClick: () -> Unit
 ) {
-    LegadoMiuixChoiceRow(
+    io.legado.app.ui.widget.compose.AppChoiceChip(
         text = text,
         selected = selected,
-        palette = palette,
         onClick = onClick,
-        modifier = modifier,
-        minHeight = 36.dp,
-        compact = true,
-        showSelectedMark = false
+        palette = palette,
+        modifier = modifier
     )
 }

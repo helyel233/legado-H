@@ -349,7 +349,7 @@ fun ReadMenuActionBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         // 阅读页中心弹出的顶部操作栏：边框统一取主题包「边框线色」(style.stroke)。
-        border = if (showBorder) BorderStroke(AppStrokeTokens.Standard, style.stroke) else null,
+        border = if (showBorder) BorderStroke(AppStrokeTokens.current(AppStrokeTokens.Standard), style.stroke) else null,
         color = style.surface,
         contentColor = style.primaryText,
         tonalElevation = 0.dp,

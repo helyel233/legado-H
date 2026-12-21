@@ -68,10 +68,9 @@ class WaitDialog(private val context: Context) : ComponentDialog(context) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(26.dp),
-                                    color = style.accent,
-                                    strokeWidth = 2.5.dp
+                                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                                    accentColor = style.accent,
+                                    size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                                 )
                                 Text(
                                     text = message,

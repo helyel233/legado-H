@@ -201,8 +201,8 @@ class ContentEditDialog : ComposeDialogFragment() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 if (isLoading) {
-                                    CircularProgressIndicator(
-                                        color = style.accent,
+                                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                                        accentColor = style.accent,
                                         modifier = Modifier.align(Alignment.Center)
                                     )
                                 }

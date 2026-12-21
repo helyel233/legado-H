@@ -255,14 +255,10 @@ private fun ImportBookRow(
                     tint = palette.settings.accent,
                     modifier = Modifier.size(24.dp)
                 )
-                else -> Checkbox(
+                else -> io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                     checked = selected,
                     onCheckedChange = null,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = palette.settings.accent,
-                        uncheckedColor = palette.settings.secondaryText,
-                        checkmarkColor = palette.settings.onAccent
-                    )
+                    palette = palette.miuix
                 )
             }
         }

@@ -262,10 +262,9 @@ internal fun ExploreClassicScreen(
                         )
                         if (loading) {
                             Spacer(modifier = Modifier.width(6.dp))
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 1.8.dp,
-                                color = palette.accent,
+                            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                                accentColor = palette.accent,
+                                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))

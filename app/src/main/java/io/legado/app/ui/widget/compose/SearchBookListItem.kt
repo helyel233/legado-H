@@ -207,19 +207,11 @@ private fun SearchBookKindChip(
     palette: BookshelfListPalette,
     modifier: Modifier = Modifier
 ) {
-    Text(
+    AppStatusBadge(
         text = text,
-        color = palette.accent,
-        style = MaterialTheme.typography.labelSmall,
-        fontFamily = palette.bodyFontFamily,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .clip(RoundedCornerShape(if (rounded) palette.actionRadius else 6.dp))
-            .background(palette.accent.copy(alpha = 0.12f))
-            .padding(
-                horizontal = if (rounded) 8.dp else 6.dp,
-                vertical = if (rounded) 3.dp else 1.dp
-            )
+        modifier = modifier,
+        tone = AppBadgeTone.Accent,
+        backgroundColor = palette.accent.copy(alpha = 0.12f),
+        contentColor = palette.accent
     )
 }

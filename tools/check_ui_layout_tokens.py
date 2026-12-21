@@ -30,6 +30,12 @@ BORDER_STROKE_CALL = re.compile(r"\bBorderStroke\s*\(")
 MODIFIER_BORDER_CALL = re.compile(r"\.border\s*\(")
 STROKE_WIDTH_ARG = re.compile(r"^width\s*=\s*(.+)$", re.DOTALL)
 RAW_DIALOG_CALL = re.compile(r"(?<![.\w])(?:AlertDialog|Dialog)\s*\(")
+RAW_M3_CHECKBOX = re.compile(r"(?<![.\w])Checkbox\s*\(")
+RAW_M3_RADIO = re.compile(r"(?<![.\w])RadioButton\s*\(")
+RAW_M3_ICON_BUTTON = re.compile(
+    r"(?<![.\w])(?:IconButton|FilledIconButton|FilledTonalIconButton|OutlinedIconButton)\s*\("
+)
+RAW_M3_TEXT_FIELD = re.compile(r"(?<![.\w])(?:OutlinedTextField|TextField)\s*\(")
 DP_LITERAL = re.compile(r"\b(\d+(?:\.\d+)?)\.dp\b")
 SHADOW_ELEVATION_ARG = re.compile(r"^elevation\s*=\s*(.+)$", re.DOTALL)
 
@@ -180,6 +186,7 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
     check_shadow = rel.name != "AppUiTokens.kt"
     check_stroke = rel.name != "AppUiTokens.kt"
     check_raw_dialog = rel.name != "AppSheetFrame.kt"
+    check_raw_icon_button = rel.name != "AppSettingComponents.kt"
 
     for idx, line in enumerate(lines, start=1):
         stripped = line.strip()
@@ -243,6 +250,45 @@ def scan_file(path: Path, rel: Path) -> list[tuple[int, str, str, str]]:
                         "RAW_COMPOSE_DIALOG",
                         stripped,
                         f"{stripped}  (业务层裸 Dialog/AlertDialog，请改用 AppDialogFrame 或 AppBottomSheetFrame)",
+                    )
+                )
+
+        if "ui-token-ignore" not in window:
+            code_line = _strip_line_comment(line)
+            if RAW_M3_CHECKBOX.search(code_line):
+                findings.append(
+                    (
+                        idx,
+                        "RAW_M3_CHECKBOX",
+                        stripped,
+                        f"{stripped}  (业务层裸 M3 Checkbox，请改用 LegadoMiuixCheckbox)",
+                    )
+                )
+            if RAW_M3_RADIO.search(code_line):
+                findings.append(
+                    (
+                        idx,
+                        "RAW_M3_RADIO",
+                        stripped,
+                        f"{stripped}  (业务层裸 M3 RadioButton，请改用 LegadoMiuixRadioButton)",
+                    )
+                )
+            if check_raw_icon_button and RAW_M3_ICON_BUTTON.search(code_line):
+                findings.append(
+                    (
+                        idx,
+                        "RAW_M3_ICON_BUTTON",
+                        stripped,
+                        f"{stripped}  (业务层裸 M3 IconButton，请改用 AppManagementIconAction)",
+                    )
+                )
+            if RAW_M3_TEXT_FIELD.search(code_line):
+                findings.append(
+                    (
+                        idx,
+                        "RAW_M3_TEXT_FIELD",
+                        stripped,
+                        f"{stripped}  (业务层裸 M3 TextField/OutlinedTextField，请改用 AppTextField)",
                     )
                 )
 

@@ -55,6 +55,8 @@ import io.legado.app.lib.theme.titleTypeface
 import io.legado.app.lib.theme.titleTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.ui.main.GlassMaterialPreset
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.LocalLegadoTokens
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.ColorUtils as LegadoColorUtils
@@ -367,22 +369,12 @@ private fun BookshelfUnreadBadge(
 ) {
     if (item !is BookshelfBookItemUi) return
     if (!AppConfig.showUnread || item.unreadCount <= 0) return
-    val badgeColor = if (item.hasNewChapter) {
-        palette.accent
-    } else {
-        Color.Black.copy(alpha = 0.58f)
-    }
-    Text(
+    AppStatusBadge(
         text = item.unreadCount.coerceAtMost(99999).toString(),
-        modifier = modifier
-            .clip(CircleShape)
-            .background(badgeColor)
-            .widthIn(min = 22.dp)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1
+        modifier = modifier.widthIn(min = 22.dp),
+        tone = if (item.hasNewChapter) AppBadgeTone.Accent else AppBadgeTone.Neutral,
+        backgroundColor = if (item.hasNewChapter) palette.accent else Color.Black.copy(alpha = 0.58f),
+        contentColor = Color.White
     )
 }
 
@@ -617,10 +609,9 @@ private fun BookshelfListStatus(
                     .padding(3.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = Color.White
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = Color.White,
+                    size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                 )
             }
         } else {

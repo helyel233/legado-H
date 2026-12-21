@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1061,7 +1062,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(strokeWidth = 2.dp)
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = MaterialTheme.colorScheme.primary
+                )
             }
 
             modernEmpty -> Box(

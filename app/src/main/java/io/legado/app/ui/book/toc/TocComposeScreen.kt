@@ -744,87 +744,20 @@ private fun TocTabs(
     modifier: Modifier = Modifier
 ) {
     val palette = rememberAppManagementPalette()
-    val shape = MaterialTheme.shapes.medium
-    val radiusPx = with(LocalDensity.current) { 12.dp.toPx() }
-    val tabsRow: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            TocTabButton(
-                text = stringResource(R.string.chapter_list),
-                selected = selectedPage == TocPage.Chapters,
-                onClick = { onSelectPage(TocPage.Chapters) },
-                modifier = Modifier.weight(1f)
-            )
-            TocTabButton(
-                text = stringResource(R.string.bookmark),
-                selected = selectedPage == TocPage.Bookmarks,
-                onClick = { onSelectPage(TocPage.Bookmarks) },
-                modifier = Modifier.weight(1f)
-            )
-            TocTabButton(
-                text = stringResource(R.string.menu_illustration),
-                selected = selectedPage == TocPage.Illustrations,
-                onClick = { onSelectPage(TocPage.Illustrations) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-    if (glassSignature != null) {
-        GlassPanel(
-            domain = GlassSamplingDomain.WALLPAPER,
-            cornerRadiusPx = radiusPx,
-            configSignature = glassSignature,
-            modifier = modifier,
-            fallback = Modifier.clip(shape).background(Color(palette.settings.row)),
-            // 同上：页签条是页面内表面，solid 档 / 无背景图时必须回退到 row 色而不是底栏色壳。
-            requireWallpaperHost = true
-        ) {
-            tabsRow()
-        }
-    } else {
-        Box(modifier.clip(shape).background(Color(palette.settings.row))) {
-            tabsRow()
-        }
-    }
-}
-
-@Composable
-private fun TocTabButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = rememberAppManagementPalette()
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
+    val pages = listOf(TocPage.Chapters, TocPage.Bookmarks, TocPage.Illustrations)
+    io.legado.app.ui.widget.compose.AppSegmentedTabBar(
+        tabs = listOf(
+            stringResource(R.string.chapter_list),
+            stringResource(R.string.bookmark),
+            stringResource(R.string.menu_illustration)
+        ),
+        selectedIndex = pages.indexOf(selectedPage).coerceAtLeast(0),
+        onSelected = { index -> onSelectPage(pages[index]) },
+        mode = io.legado.app.ui.widget.compose.AppTabBarMode.EqualWidth,
+        palette = palette.miuix,
+        glassSignature = glassSignature,
         modifier = modifier
-            .heightIn(min = 34.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(
-                if (selected) palette.settings.accent.copy(alpha = 0.16f) else Color.Transparent
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = if (selected) palette.settings.accent else palette.settings.primaryText,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            fontFamily = palette.settings.bodyFontFamily,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -952,19 +885,12 @@ private fun TocVolumeHeaderRow(
                 modifier = Modifier.size(20.dp)
             )
         } else {
-            IconButton(
-                onClick = onToggle,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    painter = painterResource(
-                        id = if (collapsed) R.drawable.ic_expand_more else R.drawable.ic_expand_less
-                    ),
-                    contentDescription = stringResource(if (collapsed) R.string.expand else R.string.collapse),
-                    tint = palette.settings.secondaryText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = if (collapsed) R.drawable.ic_expand_more else R.drawable.ic_expand_less,
+                contentDescription = stringResource(if (collapsed) R.string.expand else R.string.collapse),
+                tint = palette.settings.secondaryText,
+                onClick = onToggle
+            )
         }
     }
 }
@@ -1177,12 +1103,11 @@ private fun TocBottomBar(
 ) {
     val palette = rememberAppManagementPalette()
     val bottomScope = (LocalLegadoTokens.current ?: rememberResolvedThemeTokens()).bottomBar
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    io.legado.app.ui.widget.compose.AppBottomActionBar(
+        glassSignature = glassSignature,
+        showTopDivider = true,
+        horizontalPadding = 10.dp,
+        verticalPadding = 8.dp
     ) {
         TocGlassSurface(
             palette = palette,

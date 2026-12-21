@@ -345,26 +345,16 @@ private fun RuleSubTextField(
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
-    Column(
+    AppDialogTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Text(
-            text = label,
-            color = style.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium
-        )
-        AppDialogTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = singleLine,
-            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
-        )
-    }
+        label = label,
+        singleLine = singleLine,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
+    )
 }
 
 @Composable

@@ -133,13 +133,10 @@ class SettingsDialog : ComposeDialogFragment() {
                                             .padding(horizontal = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Checkbox(
+                                        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                                             checked = checked,
                                             onCheckedChange = { toggleNonPrintableFlag(flag) },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = style.accent,
-                                                uncheckedColor = style.secondaryText
-                                            )
+                                            palette = style.toMiuixPalette()
                                         )
                                         Text(
                                             text = stringResource(labelRes),

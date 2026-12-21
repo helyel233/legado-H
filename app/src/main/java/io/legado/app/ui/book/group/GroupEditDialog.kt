@@ -282,13 +282,10 @@ private fun GroupEditContent(
                         .clickable { enableRefresh = !enableRefresh },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
+                    io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                         checked = enableRefresh,
                         onCheckedChange = { enableRefresh = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = style.accent,
-                            uncheckedColor = style.secondaryText
-                        )
+                        palette = style.toMiuixPalette()
                     )
                     Text(
                         text = stringResource(R.string.refresh),
@@ -302,13 +299,10 @@ private fun GroupEditContent(
                         .clickable { onlyUpdateRead = !onlyUpdateRead },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
+                    io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                         checked = onlyUpdateRead,
                         onCheckedChange = { onlyUpdateRead = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = style.accent,
-                            uncheckedColor = style.secondaryText
-                        )
+                        palette = style.toMiuixPalette()
                     )
                     Text(
                         text = stringResource(R.string.only_update_read),

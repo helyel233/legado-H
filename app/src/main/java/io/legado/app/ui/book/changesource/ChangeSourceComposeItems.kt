@@ -60,13 +60,12 @@ internal fun ChangeSourceHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showBack) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.close),
-                        tint = style.primaryText
-                    )
-                }
+                io.legado.app.ui.widget.compose.AppManagementIconAction(
+                    iconRes = R.drawable.ic_arrow_back,
+                    contentDescription = stringResource(R.string.close),
+                    tint = style.primaryText,
+                    onClick = onBack
+                )
             }
             Column(
                 modifier = Modifier
@@ -92,24 +91,18 @@ internal fun ChangeSourceHeader(
                     )
                 }
             }
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_screen),
-                    contentDescription = stringResource(R.string.screen),
-                    tint = if (showSearch) style.accent else style.primaryText
-                )
-            }
-            IconButton(onClick = onStartStopSearch) {
-                Icon(
-                    painter = painterResource(
-                        if (isSearching) R.drawable.ic_stop_black_24dp else R.drawable.ic_refresh_black_24dp
-                    ),
-                    contentDescription = stringResource(
-                        if (isSearching) R.string.stop else R.string.refresh
-                    ),
-                    tint = style.primaryText
-                )
-            }
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = R.drawable.ic_screen,
+                contentDescription = stringResource(R.string.screen),
+                tint = if (showSearch) style.accent else style.primaryText,
+                onClick = onToggleSearch
+            )
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = if (isSearching) R.drawable.ic_stop_black_24dp else R.drawable.ic_refresh_black_24dp,
+                contentDescription = stringResource(if (isSearching) R.string.stop else R.string.refresh),
+                tint = style.primaryText,
+                onClick = onStartStopSearch
+            )
             LegadoMiuixActionButton(
                 text = stringResource(R.string.more),
                 palette = style.toMiuixPalette(),
@@ -274,12 +267,14 @@ internal fun ChangeSourceBottomBar(
     onScrollToTop: () -> Unit,
     onScrollToBottom: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    io.legado.app.ui.widget.compose.AppBottomActionBar(
+        glassSignature = null,
+        includeNavigationBarsPadding = false,
+        showTopDivider = false,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        horizontalPadding = 0.dp,
+        verticalPadding = 4.dp,
+        modifier = Modifier.heightIn(min = 40.dp)
     ) {
         Text(
             text = durText,
@@ -292,19 +287,17 @@ internal fun ChangeSourceBottomBar(
                 .clickable(onClick = onScrollToDur)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         )
-        IconButton(onClick = onScrollToTop) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_drop_up),
-                contentDescription = stringResource(R.string.go_to_top),
-                tint = style.primaryText
-            )
-        }
-        IconButton(onClick = onScrollToBottom) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_drop_down),
-                contentDescription = stringResource(R.string.go_to_bottom),
-                tint = style.primaryText
-            )
-        }
+        io.legado.app.ui.widget.compose.AppManagementIconAction(
+            iconRes = R.drawable.ic_arrow_drop_up,
+            contentDescription = stringResource(R.string.go_to_top),
+            tint = style.primaryText,
+            onClick = onScrollToTop
+        )
+        io.legado.app.ui.widget.compose.AppManagementIconAction(
+            iconRes = R.drawable.ic_arrow_drop_down,
+            contentDescription = stringResource(R.string.go_to_bottom),
+            tint = style.primaryText,
+            onClick = onScrollToBottom
+        )
     }
 }

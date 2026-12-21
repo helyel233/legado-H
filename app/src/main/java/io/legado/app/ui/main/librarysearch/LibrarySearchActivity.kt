@@ -152,12 +152,10 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
                 )
             }
             if (searching || rebuilding) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(24.dp),
-                    strokeWidth = 2.dp,
-                    color = style.accent
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = style.accent,
+                    size = io.legado.app.ui.widget.compose.AppLoadingSize.Small,
+                    modifier = Modifier.padding(start = 8.dp)
                 )
             } else {
                 Text(
@@ -259,19 +257,12 @@ private fun LibrarySearchScreen(viewModel: LibrarySearchViewModel) {
 
 @Composable
 private fun EmptyHint(text: String, style: io.legado.app.ui.widget.compose.AppDialogStyle) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(48.dp))
-        Text(
-            text = text,
-            color = style.secondaryText,
-            style = MaterialTheme.typography.bodyMedium.copy(shadow = imageBgTextShadow(style.secondaryText))
-        )
-    }
+    io.legado.app.ui.widget.compose.ListStatePlaceholder(
+        text = text,
+        textColor = style.secondaryText,
+        accentColor = style.accent,
+        fontFamily = style.bodyFontFamily
+    )
 }
 
 /**

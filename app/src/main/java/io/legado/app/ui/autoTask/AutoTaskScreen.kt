@@ -138,21 +138,13 @@ internal fun AutoTaskScreen(
 
 @Composable
 private fun EmptyTaskState(palette: AppManagementPalette, text: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 56.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = palette.settings.secondaryText,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    io.legado.app.ui.widget.compose.ListStatePlaceholder(
+        text = text,
+        textColor = palette.settings.secondaryText,
+        accentColor = palette.settings.accent,
+        fontFamily = palette.settings.bodyFontFamily,
+        compact = true
+    )
 }
 
 @Composable

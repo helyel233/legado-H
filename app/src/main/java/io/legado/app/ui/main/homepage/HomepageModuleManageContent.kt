@@ -41,6 +41,7 @@ import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.glass.BackdropCropGravity
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
@@ -51,6 +52,7 @@ import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.compose.AppStrokeTokens
 
 @Composable
@@ -896,27 +898,13 @@ private fun ManagePickerChip(
     style: AppDialogStyle,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(style.actionRadius)
-    val bgColor = if (selected) style.accent.copy(alpha = 0.14f) else style.fieldSurface
-    val borderColor = if (selected) style.accent else style.stroke
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(AppStrokeTokens.Standard, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = if (selected) style.accent else style.primaryText,
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = style.bodyFontFamily,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    AppChoiceChip(
+        text = text,
+        selected = selected,
+        onClick = onClick,
+        palette = style.toMiuixPalette(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+    )
 }
 
 @Composable

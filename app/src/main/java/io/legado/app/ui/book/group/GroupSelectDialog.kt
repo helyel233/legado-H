@@ -215,14 +215,10 @@ private fun GroupSelectRow(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(
+                io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                     checked = isSelected,
                     onCheckedChange = { onToggle() },
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = style.accent,
-                        uncheckedColor = style.secondaryText,
-                        checkmarkColor = style.surface
-                    )
+                    palette = style.toMiuixPalette()
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -231,13 +227,12 @@ private fun GroupSelectRow(
                     fontFamily = style.bodyFontFamily
                 )
             }
-            IconButton(onClick = onEdit) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit),
-                    contentDescription = stringResource(R.string.edit),
-                    tint = style.accent
-                )
-            }
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = R.drawable.ic_edit,
+                contentDescription = stringResource(R.string.edit),
+                tint = style.accent,
+                onClick = onEdit
+            )
         }
     }
 }

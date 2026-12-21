@@ -415,75 +415,19 @@ fun ReaderSegmentedOptions(
     pillStyle: Boolean = false,
     onSelected: (String) -> Unit
 ) {
-    val cornerRadius = style.actionRadius
-    val hPad = if (pillStyle) 12.dp else if (scrollable) 12.dp else 8.dp
-    val vPad = if (pillStyle) 6.dp else 8.dp
-    if (scrollable) {
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            options.forEach { option ->
-                val selected = option.value == selectedValue
-                val bgColor = if (selected) style.accent else style.fieldSurface
-                val textColor = if (selected) Color.White else style.primaryText
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 30.dp)
-                        .clip(RoundedCornerShape(cornerRadius))
-                        .background(bgColor)
-                        .clickable { onSelected(option.value) }
-                        .padding(horizontal = hPad, vertical = vPad),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = option.label,
-                        color = textColor,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            options.forEach { option ->
-                val selected = option.value == selectedValue
-                val bgColor = if (selected) style.accent else style.fieldSurface
-                val textColor = if (selected) Color.White else style.primaryText
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .heightIn(min = 30.dp)
-                        .clip(RoundedCornerShape(cornerRadius))
-                        .background(bgColor)
-                        .clickable { onSelected(option.value) }
-                        .padding(horizontal = hPad, vertical = vPad),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = option.label,
-                        color = textColor,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
+    if (options.isEmpty()) return
+    io.legado.app.ui.widget.compose.AppSegmentedTabBar(
+        tabs = options.map { it.label },
+        selectedIndex = options.indexOfFirst { it.value == selectedValue },
+        onSelected = { index -> onSelected(options[index].value) },
+        modifier = modifier,
+        mode = if (scrollable) {
+            io.legado.app.ui.widget.compose.AppTabBarMode.Scrollable
+        } else {
+            io.legado.app.ui.widget.compose.AppTabBarMode.EqualWidth
+        },
+        palette = style.toMiuixPalette()
+    )
 }
 
 data class ReaderOption(

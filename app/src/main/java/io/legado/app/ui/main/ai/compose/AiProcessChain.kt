@@ -164,19 +164,12 @@ fun AiProcessTimelineCard(
 
 @Composable
 private fun StepCountChip(count: Int, style: AiComposeStyle) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(style.metrics.chipRadius))
-            .background(style.colors.accent.copy(alpha = 0.12f))
-            .padding(horizontal = 9.dp, vertical = 5.dp)
-    ) {
-        Text(
-            text = appCtx.getString(R.string.ui_main_steps, count),
-            color = style.colors.accent,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    io.legado.app.ui.widget.compose.AppStatusBadge(
+        text = appCtx.getString(R.string.ui_main_steps, count),
+        tone = io.legado.app.ui.widget.compose.AppBadgeTone.Accent,
+        backgroundColor = style.colors.accent.copy(alpha = 0.12f),
+        contentColor = style.colors.accent
+    )
 }
 
 @Composable
@@ -436,16 +429,10 @@ private fun ChevronIcon(
 
 @Composable
 private fun ProcessChip(text: String, style: AiComposeStyle) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(style.metrics.chipRadius))
-            .background(style.colors.accent.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text,
-            color = style.colors.accent,
-            style = MaterialTheme.typography.labelSmall
-        )
-    }
+    io.legado.app.ui.widget.compose.AppStatusBadge(
+        text = text,
+        tone = io.legado.app.ui.widget.compose.AppBadgeTone.Accent,
+        backgroundColor = style.colors.accent.copy(alpha = 0.12f),
+        contentColor = style.colors.accent
+    )
 }

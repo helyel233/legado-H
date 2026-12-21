@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogSize
 import io.legado.app.ui.widget.compose.AppDialogSwitchRow
@@ -197,6 +198,7 @@ private fun PresetValueChips(
     onSelect: (String) -> Unit
 ) {
     val style = rememberAppDialogStyle()
+    val palette = style.toMiuixPalette()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -205,19 +207,12 @@ private fun PresetValueChips(
     ) {
         options.forEach { option ->
             val isSelected = selected.equals(option, ignoreCase = true)
-            Surface(
+            AppChoiceChip(
+                text = option,
+                selected = isSelected,
                 onClick = { onSelect(option) },
-                color = if (isSelected) style.accent.copy(alpha = 0.14f) else style.fieldSurface,
-                shape = RoundedCornerShape(style.actionRadius),
-                border = BorderStroke(AppStrokeTokens.Standard, if (isSelected) style.accent else style.stroke)
-            ) {
-                Text(
-                    text = option,
-                    color = if (isSelected) style.accent else style.secondaryText,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
+                palette = palette
+            )
         }
     }
 }

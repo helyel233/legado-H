@@ -60,6 +60,7 @@ import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementMoreActionButton
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppSearchField
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
@@ -309,35 +310,11 @@ private fun SearchSourceGroupChip(
     cornerRadius: Dp,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
-    val bgColor = if (selected) {
-        palette.settings.accent.copy(alpha = if (AppConfig.isNightTheme) 0.28f else 0.16f)
-    } else {
-        Color(palette.settings.row)
-    }
-    val borderColor = if (selected) {
-        palette.settings.accent
-    } else {
-        palette.settings.border?.let(::Color) ?: palette.settings.divider
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 30.dp)
-            .widthIn(min = 52.dp)
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(AppStrokeTokens.Standard, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = title,
-            color = if (selected) palette.settings.accent else palette.settings.primaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = palette.settings.bodyFontFamily,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    AppChoiceChip(
+        text = title,
+        selected = selected,
+        onClick = onClick,
+        palette = palette.miuix.copy(actionRadius = cornerRadius),
+        modifier = Modifier.widthIn(min = 52.dp)
+    )
 }

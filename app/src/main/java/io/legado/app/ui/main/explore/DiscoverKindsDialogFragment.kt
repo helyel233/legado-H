@@ -186,10 +186,7 @@ internal fun DiscoverKindsDialogContent(
                         .fillMaxWidth()
                         .padding(vertical = 32.dp),
                 ) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = palette.accent,
-                    )
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = palette.accent)
                 }
             } else {
                 ExploreClassicKindsGrid(

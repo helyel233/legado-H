@@ -400,50 +400,42 @@ private fun BookshelfCover(
 /** 本地 txt 文件在磁盘上被改动过的角标（打开时会自动重新分割目录） */
 @Composable
 private fun BookshelfLocalFileChangedBadge(modifier: Modifier = Modifier) {
-    Text(
+    io.legado.app.ui.widget.compose.AppStatusBadge(
         text = appCtx.getString(R.string.ui_main_updated),
-        modifier = modifier
-            .padding(5.dp)
-            .clip(CircleShape)
-            .background(Color(LocalContext.current.accentColor))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1
+        modifier = modifier.padding(5.dp),
+        tone = io.legado.app.ui.widget.compose.AppBadgeTone.Accent,
+        backgroundColor = Color(LocalContext.current.accentColor),
+        contentColor = Color.White
     )
 }
 
 @Composable
-private fun BookshelfStatusBadge(item: BookshelfBookItemUi) {    if (item.isUpdating) {
-        CircularProgressIndicator(
-            modifier = Modifier
-                .padding(5.dp)
-                .size(20.dp),
-            strokeWidth = 2.dp,
-            color = Color(LocalContext.current.accentColor)
+private fun BookshelfStatusBadge(item: BookshelfBookItemUi) {
+    if (item.isUpdating) {
+        io.legado.app.ui.widget.compose.ListLoadingIndicator(
+            accentColor = Color(LocalContext.current.accentColor),
+            size = io.legado.app.ui.widget.compose.AppLoadingSize.Small,
+            modifier = Modifier.padding(5.dp)
         )
         return
     }
     if (!AppConfig.showUnread || item.unreadCount <= 0) return
-    val badgeColor = if (item.hasNewChapter) {
-        Color(LocalContext.current.accentColor)
-    } else {
-        Color.Black.copy(alpha = 0.55f)
-    }
-    Text(
+    io.legado.app.ui.widget.compose.AppStatusBadge(
         text = item.unreadCount.coerceAtMost(99999).toString(),
         modifier = Modifier
             .padding(5.dp)
-            .clip(CircleShape)
-            .background(badgeColor)
-            .widthIn(min = 20.dp)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        color = Color.White,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
-        maxLines = 1
+            .widthIn(min = 20.dp),
+        tone = if (item.hasNewChapter) {
+            io.legado.app.ui.widget.compose.AppBadgeTone.Accent
+        } else {
+            io.legado.app.ui.widget.compose.AppBadgeTone.Neutral
+        },
+        backgroundColor = if (item.hasNewChapter) {
+            Color(LocalContext.current.accentColor)
+        } else {
+            Color.Black.copy(alpha = 0.55f)
+        },
+        contentColor = Color.White
     )
 }
 

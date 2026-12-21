@@ -505,16 +505,12 @@ class ComposeTextFormDialog : ComposeDialogFragment() {
                                         .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Checkbox(
+                                    LegadoMiuixCheckbox(
                                         checked = checked,
                                         onCheckedChange = { next ->
                                             checkedValues = checkedValues.updateCheckedAt(index, next, checkboxLabels.size)
                                         },
-                                        colors = CheckboxDefaults.colors(
-                                            checkedColor = style.accent,
-                                            uncheckedColor = style.secondaryText,
-                                            checkmarkColor = style.surface
-                                        )
+                                        palette = style.toMiuixPalette()
                                     )
                                     Text(
                                         text = label,

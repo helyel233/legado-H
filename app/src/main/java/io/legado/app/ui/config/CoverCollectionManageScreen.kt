@@ -50,6 +50,8 @@ import io.legado.app.ui.widget.compose.AppListSpacing
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementMoreActionButton
 import io.legado.app.ui.widget.compose.AppManagementPalette
+import io.legado.app.ui.widget.compose.AppSegmentedTabBar
+import io.legado.app.ui.widget.compose.AppTabBarMode
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoSegmentedControl
 import io.legado.app.ui.widget.compose.LocalAppManagementGlassSignature
@@ -144,16 +146,15 @@ private fun CoverCollectionTabBar(
     palette: AppManagementPalette,
     onTabChanged: (Boolean) -> Unit
 ) {
-    LegadoSegmentedControl(
-        options = listOf(
-            SegmentedOption(value = false, label = stringResource(R.string.theme_day)),
-            SegmentedOption(value = true, label = stringResource(R.string.theme_night))
+    AppSegmentedTabBar(
+        tabs = listOf(
+            stringResource(R.string.theme_day),
+            stringResource(R.string.theme_night)
         ),
-        selectedValue = isNight,
+        selectedIndex = if (isNight) 1 else 0,
+        onSelected = { index -> onTabChanged(index == 1) },
+        mode = AppTabBarMode.EqualWidth,
         palette = palette.miuix,
-        onSelected = onTabChanged,
-        tone = SegmentedControlTone.SurfaceThumb,
-        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
         glassSignature = LocalAppManagementGlassSignature.current,
         modifier = Modifier
             .fillMaxWidth()

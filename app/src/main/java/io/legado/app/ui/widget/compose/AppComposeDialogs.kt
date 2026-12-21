@@ -309,102 +309,25 @@ fun AppDialogTextField(
     isError: Boolean = false,
     focusRequester: FocusRequester? = null
 ) {
-    val style = rememberAppDialogStyle()
-    val palette = style.toMiuixPalette()
-    val resolvedFieldColor = resolveL3ControlSurfaceColor(
-        baseColor = style.fieldSurface,
-        containerColor = LocalMiuixContainerSurfaceColor.current,
-        palette = palette,
-        isNight = AppConfig.isNightTheme,
-        isEInk = AppConfig.isEInkMode
-    ).let { if (enabled) it else it.copy(alpha = it.alpha * 0.65f) }
-    var isFocused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(style.actionRadius)
-    val borderColor = when {
-        isError -> style.danger
-        isFocused && enabled -> style.accent.copy(alpha = 0.55f)
-        else -> style.stroke
-    }
-    val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(minLines)
-    val baseTextStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(
-        color = style.primaryText,
-        fontFamily = style.bodyFontFamily
+    AppTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label,
+        hint = placeholder,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        enabled = enabled,
+        readOnly = readOnly,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        textStyle = textStyle,
+        isError = isError,
+        focusRequester = focusRequester,
+        trailingIcon = trailingIcon
     )
-    val resolvedTextStyle = if (enabled) {
-        baseTextStyle
-    } else {
-        baseTextStyle.copy(color = baseTextStyle.color.copy(alpha = 0.55f))
-    }
-    val accessibleDesc = label.ifBlank { placeholder.orEmpty() }
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        label.takeIf { it.isNotBlank() }?.let {
-            Text(
-                text = it,
-                color = style.secondaryText,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightProminent)
-                .clip(shape)
-                .background(resolvedFieldColor)
-                .border(AppStrokeTokens.Standard, borderColor, shape)
-                .padding(horizontal = 13.dp, vertical = 10.dp),
-            verticalAlignment = if (minLines > 1) Alignment.Top else Alignment.CenterVertically
-        ) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                    .onFocusChanged { isFocused = it.isFocused }
-                    .semantics {
-                        if (accessibleDesc.isNotBlank()) {
-                            contentDescription = accessibleDesc
-                        }
-                    },
-                minLines = minLines,
-                maxLines = resolvedMaxLines,
-                singleLine = singleLine,
-                enabled = enabled,
-                readOnly = readOnly,
-                visualTransformation = visualTransformation,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                cursorBrush = SolidColor(style.accent),
-                textStyle = resolvedTextStyle,
-                decorationBox = { innerTextField ->
-                    Box(
-                        contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart
-                    ) {
-                        if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
-                            Text(
-                                text = placeholder,
-                                color = style.secondaryText.copy(alpha = 0.72f),
-                                style = resolvedTextStyle,
-                                maxLines = resolvedMaxLines,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        innerTextField()
-                    }
-                }
-            )
-            if (trailingIcon != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-                trailingIcon()
-            }
-        }
-    }
 }
 
 @Composable

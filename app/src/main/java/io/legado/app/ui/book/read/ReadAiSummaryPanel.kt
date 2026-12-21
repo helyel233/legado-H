@@ -390,10 +390,9 @@ private fun SummaryBody(
         if (state.requesting) {
             item("loading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = style.colors.accent
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                        accentColor = style.colors.accent,
+                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                     )
                     Text(
                         text = appCtx.getString(R.string.ai_ui_summarizing),

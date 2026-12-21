@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogTextField
 import io.legado.app.ui.widget.compose.AppElevationTokens
@@ -813,21 +815,13 @@ private fun CharacterSpeechRouteQuickSwitch(
 @Composable
 private fun InfoPill(text: String, maxWidth: androidx.compose.ui.unit.Dp) {
     val style = rememberCharacterStyle()
-    Surface(
+    AppStatusBadge(
+        text = text,
         modifier = Modifier.widthIn(max = maxWidth),
-        color = style.colors.page.copy(alpha = 0.60f),
-        shape = RoundedCornerShape(style.smallRadius),
-        border = androidx.compose.foundation.BorderStroke(AppStrokeTokens.Standard, style.colors.stroke)
-    ) {
-        Text(
-            text = text,
-            color = style.colors.subText,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-        )
-    }
+        tone = AppBadgeTone.Neutral,
+        backgroundColor = style.colors.page.copy(alpha = 0.60f),
+        contentColor = style.colors.subText
+    )
 }
 
 @Composable
@@ -2152,19 +2146,13 @@ private fun CharacterSelectDialog(
 @Composable
 private fun RolePill(text: String, compact: Boolean, modifier: Modifier = Modifier) {
     val style = rememberCharacterStyle()
-    Surface(
+    AppStatusBadge(
+        text = text,
         modifier = modifier,
-        color = style.colors.accent.copy(alpha = 0.13f),
-        shape = RoundedCornerShape(style.smallRadius)
-    ) {
-        Text(
-            text = text,
-            color = style.colors.accent,
-            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 4.dp else 6.dp),
-            maxLines = 1
-        )
-    }
+        tone = AppBadgeTone.Accent,
+        backgroundColor = style.colors.accent.copy(alpha = 0.13f),
+        contentColor = style.colors.accent
+    )
 }
 
 @Composable
@@ -2194,11 +2182,11 @@ fun EmptyCharacterCard(text: String) {
         color = style.colors.card,
         shape = RoundedCornerShape(style.radius)
     ) {
-        Text(
+        io.legado.app.ui.widget.compose.ListStatePlaceholder(
             text = text,
-            color = style.colors.subText,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(22.dp)
+            textColor = style.colors.subText,
+            accentColor = style.colors.accent,
+            compact = true
         )
     }
 }

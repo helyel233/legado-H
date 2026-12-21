@@ -45,6 +45,8 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppSegmentedTabBar
+import io.legado.app.ui.widget.compose.AppTabBarMode
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
@@ -163,12 +165,9 @@ fun CacheManageScreen(
                 }
             }
             if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(36.dp),
-                    color = palette.settings.accent,
-                    strokeWidth = 2.dp
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                    accentColor = palette.settings.accent,
+                    modifier = Modifier.align(Alignment.Center)
                 )
             }
         }
@@ -202,59 +201,17 @@ private fun CacheModeTabRow(
     onModeChange: (CacheManageMode) -> Unit
 ) {
     val modes = remember { CacheManageMode.entries.toList() }
-    GlassPanel(
-        domain = GlassSamplingDomain.WALLPAPER,
-        cornerRadiusPx = panelRadiusPx,
-        configSignature = glassSignature,
-        requireWallpaperHost = true,
+    AppSegmentedTabBar(
+        tabs = modes.map { stringResource(it.titleRes) },
+        selectedIndex = modes.indexOf(mode).coerceAtLeast(0),
+        onSelected = { index -> onModeChange(modes[index]) },
+        mode = AppTabBarMode.EqualWidth,
+        palette = palette.miuix.copy(actionRadius = actionRadius),
+        glassSignature = glassSignature,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 10.dp)
-            .heightIn(min = 42.dp)
-            .clip(RoundedCornerShape(panelRadius)),
-        fallback = Modifier.background(
-            color = Color(palette.settings.row),
-            shape = RoundedCornerShape(panelRadius)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            modes.forEach { entry ->
-                val selected = entry == mode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .heightIn(min = 34.dp)
-                        .background(
-                            color = if (selected) {
-                                palette.miuix.surfaceVariant
-                            } else {
-                                Color.Transparent
-                            },
-                            shape = RoundedCornerShape(actionRadius)
-                        )
-                        .clickable { onModeChange(entry) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(entry.titleRes),
-                        color = if (selected) palette.settings.accent else palette.settings.primaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                        fontFamily = palette.settings.bodyFontFamily,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 @Composable

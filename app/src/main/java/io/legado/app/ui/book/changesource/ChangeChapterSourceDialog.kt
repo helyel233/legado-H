@@ -412,9 +412,9 @@ class ChangeChapterSourceDialog() : ComposeDialogFragment() {
                                                 }
                                             }
                                             if (isTocLoading) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.align(Alignment.Center),
-                                                    color = style.accent
+                                                io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                                                    accentColor = style.accent,
+                                                    modifier = Modifier.align(Alignment.Center)
                                                 )
                                             }
                                         }

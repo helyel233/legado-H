@@ -180,7 +180,7 @@ private fun DirectLinkUploadLoadingContent(onDismiss: () -> Unit) {
                     .height(96.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = style.accent)
+                io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = style.accent)
             }
         },
         actions = {
@@ -269,14 +269,10 @@ private fun DirectLinkUploadContent(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
+                    io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
                         checked = compress,
                         onCheckedChange = { compress = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = style.accent,
-                            uncheckedColor = style.secondaryText,
-                            checkmarkColor = style.surface
-                        )
+                        palette = style.toMiuixPalette()
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(

@@ -863,7 +863,11 @@ internal fun ParamImportLayerDialog(
                             .clickable { applySurface = !applySurface }
                             .padding(vertical = 4.dp)
                     ) {
-                        Checkbox(checked = applySurface, onCheckedChange = { applySurface = it })
+                        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
+                            checked = applySurface,
+                            onCheckedChange = { applySurface = it },
+                            palette = style.toMiuixPalette()
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "应用材质与几何参数 (@atmosphere + @geometry)",
@@ -878,7 +882,11 @@ internal fun ParamImportLayerDialog(
                             .clickable { applyLayout = !applyLayout }
                             .padding(vertical = 4.dp)
                     ) {
-                        Checkbox(checked = applyLayout, onCheckedChange = { applyLayout = it })
+                        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
+                            checked = applyLayout,
+                            onCheckedChange = { applyLayout = it },
+                            palette = style.toMiuixPalette()
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "应用界面布局骨架 (@layout · 谨慎覆盖)",

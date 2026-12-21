@@ -29,7 +29,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -968,7 +970,12 @@ private fun SpeakerOptionSelectRow(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = selected || exists, onCheckedChange = { onClick() }, enabled = !exists)
+            io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
+                checked = selected || exists,
+                onCheckedChange = { onClick() },
+                enabled = !exists,
+                palette = rememberAppDialogStyle().toMiuixPalette().copy(accent = colors.accent)
+            )
             Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(option.speakerName, color = colors.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -1024,21 +1031,18 @@ private fun EngineChip(
     colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
-    Surface(
+    val palette = rememberAppDialogStyle().toMiuixPalette().copy(
+        accent = colors.accent,
+        surface = colors.card,
+        surfaceVariant = colors.card,
+        primaryText = colors.text
+    )
+    AppChoiceChip(
+        text = title,
+        selected = selected,
         onClick = onClick,
-        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
-        shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
-    ) {
-        Text(
-            title,
-            color = if (selected) colors.accent else colors.text,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+        palette = palette
+    )
 }
 
 @Composable

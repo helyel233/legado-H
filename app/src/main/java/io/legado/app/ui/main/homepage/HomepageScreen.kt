@@ -560,10 +560,9 @@ private fun HomepageModuleItem(
                 )
                 if (isRevalidating) {
                     Spacer(modifier = Modifier.width(6.dp))
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 1.5.dp,
-                        color = palette.accent,
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                        accentColor = palette.accent,
+                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                     )
                 }
             }
@@ -729,10 +728,9 @@ private fun HomepageRankingTabBar(
         }
         if (isRevalidating) {
             Spacer(modifier = Modifier.width(4.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 1.5.dp,
-                color = palette.accent,
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                accentColor = palette.accent,
+                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
             )
         }
         if (showJumpArrow) {

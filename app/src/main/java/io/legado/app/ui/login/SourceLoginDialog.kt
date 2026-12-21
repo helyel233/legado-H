@@ -547,27 +547,23 @@ class SourceLoginDialog : ComposeDialogFragment(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (source != null) {
-                                    IconButton(
+                                    io.legado.app.ui.widget.compose.AppManagementIconAction(
+                                        iconRes = R.drawable.ic_check,
+                                        contentDescription = stringResource(R.string.ok),
+                                        tint = style.accent,
+                                        iconSize = 22.dp,
                                         onClick = {
                                             oKToClose = true
                                             login(source)
                                         }
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_check),
-                                            contentDescription = stringResource(R.string.ok),
-                                            tint = style.accent,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    IconButton(onClick = { openMoreMenu(source) }) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_more_vert),
-                                            contentDescription = stringResource(R.string.more),
-                                            tint = style.secondaryText,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
+                                    )
+                                    io.legado.app.ui.widget.compose.AppManagementIconAction(
+                                        iconRes = R.drawable.ic_more_vert,
+                                        contentDescription = stringResource(R.string.more),
+                                        tint = style.secondaryText,
+                                        iconSize = 22.dp,
+                                        onClick = { openMoreMenu(source) }
+                                    )
                                 }
                             }
                             Box(

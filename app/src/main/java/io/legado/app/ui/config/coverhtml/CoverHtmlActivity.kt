@@ -338,7 +338,10 @@ private fun TemplateRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                RadioButton(selected = selected, onClick = onSelect)
+                io.legado.app.ui.widget.compose.LegadoMiuixRadioButton(
+                    selected = selected,
+                    onClick = onSelect
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)

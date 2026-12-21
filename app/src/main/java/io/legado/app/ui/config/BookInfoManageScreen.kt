@@ -50,6 +50,8 @@ import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppListSpacing
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.AppSegmentedTabBar
+import io.legado.app.ui.widget.compose.AppTabBarMode
 import io.legado.app.ui.widget.compose.LegadoMiuixSwitch
 import io.legado.app.ui.widget.compose.LegadoSegmentedControl
 import io.legado.app.ui.widget.compose.LocalAppManagementGlassSignature
@@ -203,22 +205,16 @@ private fun StyleTabBar(
     palette: AppManagementPalette,
     onStyleChanged: (BookInfoPageStyle) -> Unit
 ) {
-    LegadoSegmentedControl(
-        options = listOf(
-            SegmentedOption(
-                value = BookInfoPageStyle.CLASSIC,
-                label = stringResource(R.string.book_info_style_classic)
-            ),
-            SegmentedOption(
-                value = BookInfoPageStyle.IMMERSIVE_COMPOSE,
-                label = stringResource(R.string.book_info_style_immersive)
-            )
+    val styles = listOf(BookInfoPageStyle.CLASSIC, BookInfoPageStyle.IMMERSIVE_COMPOSE)
+    AppSegmentedTabBar(
+        tabs = listOf(
+            stringResource(R.string.book_info_style_classic),
+            stringResource(R.string.book_info_style_immersive)
         ),
-        selectedValue = style,
+        selectedIndex = styles.indexOf(style).coerceAtLeast(0),
+        onSelected = { index -> onStyleChanged(styles[index]) },
+        mode = AppTabBarMode.EqualWidth,
         palette = palette.miuix,
-        onSelected = onStyleChanged,
-        tone = SegmentedControlTone.SurfaceThumb,
-        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
         glassSignature = LocalAppManagementGlassSignature.current,
         modifier = Modifier
             .fillMaxWidth()

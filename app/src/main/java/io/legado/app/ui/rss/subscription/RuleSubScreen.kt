@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.RuleSub
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppManagementLazyColumn
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppManagementListRow
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
@@ -135,21 +137,11 @@ private fun RuleSubTypeChip(
     label: String,
     palette: AppManagementPalette
 ) {
-    LegadoMiuixCard(
-        color = palette.settings.accent.copy(alpha = 0.14f),
-        contentColor = palette.settings.accent,
-        cornerRadius = palette.miuix.actionRadius ?: 9.dp,
-        insidePadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            color = palette.settings.accent,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    AppStatusBadge(
+        text = label,
+        tone = AppBadgeTone.Accent,
+        palette = palette.miuix
+    )
 }
 
 @Composable

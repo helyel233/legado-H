@@ -96,7 +96,7 @@ class AddToBookshelfDialog() : ComposeDialogFragment() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isLoading) {
-                                    CircularProgressIndicator(color = style.accent)
+                                    io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = style.accent)
                                 }
                             }
                         },

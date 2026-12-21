@@ -326,25 +326,13 @@ private fun AppDialogEditField(
     label: String,
     style: AppDialogStyle
 ) {
-    Column(
+    AppDialogTextField(
+        value = value,
+        onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = label,
-            color = style.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        AppDialogTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-    }
+        label = label,
+        singleLine = true
+    )
 }
 
 @Composable

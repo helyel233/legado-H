@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixPalette
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -63,14 +64,10 @@ fun ImportSourceItemRow(
             .padding(vertical = 4.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(
+        io.legado.app.ui.widget.compose.LegadoMiuixCheckbox(
             checked = isChecked,
             onCheckedChange = onCheckedChange,
-            colors = CheckboxDefaults.colors(
-                checkedColor = palette.accent,
-                uncheckedColor = palette.secondaryText,
-                checkmarkColor = palette.surface
-            )
+            palette = palette
         )
         Column(
             modifier = Modifier
@@ -140,13 +137,10 @@ internal fun KeepOptionChip(
     cornerRadius: Dp,
     onToggle: (Boolean) -> Unit
 ) {
-    LegadoMiuixActionButton(
+    AppChoiceChip(
         text = text,
-        palette = palette,
+        selected = checked,
         onClick = { onToggle(!checked) },
-        primary = checked,
-        cornerRadius = cornerRadius,
-        minHeight = 34.dp,
-        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        palette = palette.copy(actionRadius = cornerRadius)
     )
 }

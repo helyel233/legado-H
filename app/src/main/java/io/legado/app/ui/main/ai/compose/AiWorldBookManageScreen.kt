@@ -425,13 +425,12 @@ private fun WorldBookTopBar(
             .heightIn(min = 58.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_back),
-                contentDescription = appCtx.getString(R.string.text_return),
-                tint = style.colors.primaryText
-            )
-        }
+        io.legado.app.ui.widget.compose.AppManagementIconAction(
+            iconRes = R.drawable.ic_arrow_back,
+            contentDescription = appCtx.getString(R.string.text_return),
+            tint = style.colors.primaryText,
+            onClick = onBack
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -450,24 +449,22 @@ private fun WorldBookTopBar(
             )
         }
         onRefresh?.let {
-            IconButton(onClick = it) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_refresh_black_24dp),
-                    contentDescription = appCtx.getString(R.string.refresh),
-                    tint = style.colors.secondaryText
-                )
-            }
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = R.drawable.ic_refresh_black_24dp,
+                contentDescription = appCtx.getString(R.string.refresh),
+                tint = style.colors.secondaryText,
+                onClick = it
+            )
         }
         onAdd?.let { addAction ->
             val palette = style.toWorldBookMiuixPalette()
             Box {
-                IconButton(onClick = { addMenuExpanded = true }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_add),
-                        contentDescription = appCtx.getString(R.string.auto_task_import_new),
-                        tint = style.colors.accent
-                    )
-                }
+                io.legado.app.ui.widget.compose.AppManagementIconAction(
+                    iconRes = R.drawable.ic_add,
+                    contentDescription = appCtx.getString(R.string.auto_task_import_new),
+                    tint = style.colors.accent,
+                    onClick = { addMenuExpanded = true }
+                )
                 if (addMenuExpanded) {
                     Popup(
                         alignment = Alignment.TopEnd,
@@ -1065,20 +1062,17 @@ private fun InfoChip(
     selected: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(style.metrics.chipRadius))
-            .background(if (selected) style.colors.toolSurface else style.colors.processSurface)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) {
-        Text(
-            text = text,
-            color = if (selected) style.colors.accent else style.colors.secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    io.legado.app.ui.widget.compose.AppStatusBadge(
+        text = text,
+        modifier = modifier,
+        tone = if (selected) {
+            io.legado.app.ui.widget.compose.AppBadgeTone.Accent
+        } else {
+            io.legado.app.ui.widget.compose.AppBadgeTone.Neutral
+        },
+        backgroundColor = if (selected) style.colors.toolSurface else style.colors.processSurface,
+        contentColor = if (selected) style.colors.accent else style.colors.secondaryText
+    )
 }
 
 @Composable

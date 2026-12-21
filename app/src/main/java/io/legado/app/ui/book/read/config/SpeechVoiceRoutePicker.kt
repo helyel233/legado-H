@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
@@ -373,18 +374,17 @@ private fun EmotionChip(
     colors: ReadAloudDialogColors,
     onClick: () -> Unit
 ) {
-    Surface(
+    val palette = rememberAppDialogStyle().toMiuixPalette().copy(
+        accent = colors.accent,
+        surface = colors.card,
+        surfaceVariant = colors.card,
+        primaryText = colors.text
+    )
+    AppChoiceChip(
+        text = text,
+        selected = selected,
         onClick = onClick,
-        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
-        shape = RoundedCornerShape(LocalContext.current.composeActionRadius()),
-        border = BorderStroke(AppStrokeTokens.Standard, if (selected) colors.accent else colors.stroke)
-    ) {
-        Text(
-            text = text,
-            color = if (selected) colors.accent else colors.text,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-        )
-    }
+        palette = palette
+    )
 }
 

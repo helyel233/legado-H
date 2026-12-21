@@ -186,10 +186,9 @@ private fun RssSourceItemRow(
                 contentAlignment = Alignment.Center
             ) {
                 if (debugInProgress) {
-                    CircularProgressIndicator(
-                        color = palette.settings.accent,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp)
+                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                        accentColor = palette.settings.accent,
+                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
                     )
                 }
             }

@@ -89,12 +89,18 @@ E-Ink 模式下调用 `AppStrokeTokens.resolve(tier, isEInk)` 或 `AppStrokeToke
 | 界面角色 | 唯一目标组件 | 说明 |
 |---|---|---|
 | 顶栏 | `AppComposeTopBar` | 二级管理页与独立工具页统一使用；主壳 Tab、播放器浮层与 WebView 壳保留 View `TitleBar` 并对齐高度/字号/描边 |
-| 搜索框 | `AppSearchField` | 单行列表/页面搜索统一复用；多行消息输入框保留编辑语义并对齐 token |
+| 搜索框 | `AppSearchField` | 单行列表/页面搜索统一复用；表单输入统一走 `AppTextField` |
+| 表单输入框 | `AppTextField` | 基于 `LegadoMiuixCard` + `BasicTextField`（与 `AppSearchField` 同源），支持 `String`/`TextFieldValue`、可选清除按钮与校验文案；`AppDialogTextField` / `AppRuleTextField` 为兼容薄委托 |
 | 卡片 | `LegadoMiuixCard` | 统一标准圆角、`outline` 描边与内边距 |
 | 按钮 | `LegadoMiuixActionButton` | 统一主/次/危险/强调描边按钮语义，禁止业务层直用 M3 `Button`/`TextButton`/`OutlinedButton`/`FilledTonalButton` |
+| 图标按钮 | `AppManagementIconAction` | 统一触控尺寸、`enabled` 与禁用淡化语义，禁止业务层直用 M3 `IconButton` |
+| 复选/单选 | `LegadoMiuixCheckbox` / `LegadoMiuixRadioButton` | 轻量自绘原语，共享 `LegadoMiuixPalette`、`AppStrokeTokens` 与 `AppMotionTokens`（E-Ink 0ms），禁止业务层直用 M3 `Checkbox`/`RadioButton` |
+| 选择胶囊 / 徽标 | `AppChoiceChip` / `AppStatusBadge` | 可点击胶囊固定 `actionRadius`，只读徽标固定 `CircleShape`（支持 `Neutral`/`Accent`/`Danger`） |
+| 分段 / Tab 栏 | `AppSegmentedTabBar` | 支持 `EqualWidth`（等宽分段）与 `Scrollable`（横向滚动）两态，动效兜底 E-Ink 0ms；`AppRuleTabRow` 为兼容薄委托 |
+| 底部操作条 | `AppBottomActionBar` | 统一安全区 `navigationBarsPadding()`、顶边线 `AppStrokeTokens.Standard`、壁纸玻璃/实底自动切换与水平留白 |
 | 弹窗 | `AppDialogFrame` | 居中模态窗口统一走 `AppDialogFrame`，禁止业务层直用裸 `AlertDialog(`/`Dialog(` |
 | 底部抽屉 | `AppBottomSheetFrame` | 贴底面板与轻预览抽屉统一走 `AppBottomSheetFrame` |
-| 空态 | `ListStatePlaceholder` | 列表空态/错误态与可选重试动作统一复用 |
+| 空态 / 加载 | `ListStatePlaceholder` / `ListLoadingIndicator` | 空态支持 `compact = true`（内嵌卡片）；加载指示支持 `AppLoadingSize.Small` (16dp) / `Medium` (36dp)、可选提示文案与确定进度 |
 
 1. **列表页**：`AppManagementScaffold` / `AppSurfaceShell` 外壳 + `AppLayoutTokens.currentPageContentPadding()` + `Arrangement.spacedBy(AppLayoutTokens.currentCardGap())` + `LegadoMiuixCard` + `titleSmall`/`bodySmall` 双行信息结构。
 2. **设置页**：`AppSettingSection` 分区标题（`labelMedium` / `titleSmall`）+ `LegadoMiuixCard` / `MaterialTheme.shapes.medium` + `AppLayoutTokens.RowMinHeight` 最小行高 + `bodyMedium` 主标题与 `bodySmall` 说明。

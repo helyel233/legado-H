@@ -234,13 +234,12 @@ private fun GroupManageRow(
                     palette = style.toMiuixPalette()
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                IconButton(onClick = onEdit) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_edit),
-                        contentDescription = stringResource(R.string.edit),
-                        tint = style.accent
-                    )
-                }
+                io.legado.app.ui.widget.compose.AppManagementIconAction(
+                    iconRes = R.drawable.ic_edit,
+                    contentDescription = stringResource(R.string.edit),
+                    tint = style.accent,
+                    onClick = onEdit
+                )
             }
         }
     }

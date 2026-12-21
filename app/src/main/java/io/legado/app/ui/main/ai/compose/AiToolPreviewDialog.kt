@@ -302,16 +302,10 @@ private fun GenericToolPreview(raw: String, style: AiComposeStyle) {
 
 @Composable
 private fun EmptyPreviewText(text: String, style: AiComposeStyle) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(110.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = style.colors.secondaryText,
-            style = MaterialTheme.typography.labelMedium
-        )
-    }
+    io.legado.app.ui.widget.compose.ListStatePlaceholder(
+        text = text,
+        textColor = style.colors.secondaryText,
+        accentColor = style.colors.accent,
+        compact = true
+    )
 }

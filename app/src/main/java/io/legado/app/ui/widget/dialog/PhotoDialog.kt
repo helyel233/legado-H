@@ -234,20 +234,17 @@ class PhotoDialog() : ComposeDialogFragment() {
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            IconButton(
+            io.legado.app.ui.widget.compose.AppManagementIconAction(
+                iconRes = R.drawable.ic_fullscreen,
+                contentDescription = stringResource(R.string.screen_landscape),
+                tint = Color.White,
                 onClick = ::toggleLandscape,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(top = 12.dp, end = 12.dp)
                     .size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_fullscreen),
-                    contentDescription = stringResource(R.string.screen_landscape),
-                    tint = Color.White
-                )
-            }
+            )
         }
     }
 

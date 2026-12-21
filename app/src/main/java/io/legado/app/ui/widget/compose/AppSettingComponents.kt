@@ -703,19 +703,37 @@ fun AppManagementIconAction(
     contentDescription: String?,
     tint: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    iconSize: androidx.compose.ui.unit.Dp = 20.dp
 ) {
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.size(36.dp)
     ) {
         Icon(
             painter = painterResource(id = iconRes),
             contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
+            tint = if (enabled) tint else tint.copy(alpha = 0.42f),
+            modifier = Modifier.size(iconSize)
         )
     }
+}
+
+@Composable
+fun AppManagementIconAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(36.dp),
+        content = content
+    )
 }
 
 @Composable

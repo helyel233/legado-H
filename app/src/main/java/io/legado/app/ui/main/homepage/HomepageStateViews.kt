@@ -101,10 +101,9 @@ internal fun HomepageLoadMoreBar(
             .padding(vertical = 7.dp),
     ) {
         if (isLoadingMore) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 1.5.dp,
-                color = palette.secondaryText,
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(
+                accentColor = palette.secondaryText,
+                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
             )
             Spacer(modifier = Modifier.width(6.dp))
         }
