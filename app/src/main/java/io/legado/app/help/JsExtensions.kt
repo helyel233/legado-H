@@ -71,7 +71,7 @@ import java.io.File
 import java.net.URLEncoder
 import java.nio.charset.Charset
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import java.util.SimpleTimeZone
@@ -796,10 +796,7 @@ interface JsExtensions : JsEncodeUtils {
     @JavascriptInterface
     fun timeFormatUTC(time: Long, format: String, sh: Int): String? {
         val utc = SimpleTimeZone(sh, "UTC")
-        return SimpleDateFormat(format, Locale.getDefault()).run {
-            timeZone = utc
-            format(Date(time))
-        }
+        return DateFormatPool.format(format, time, Locale.getDefault(), utc)
     }
 
     /**

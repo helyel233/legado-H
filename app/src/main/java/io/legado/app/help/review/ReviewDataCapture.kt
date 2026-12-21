@@ -25,7 +25,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import splitties.init.appCtx
 import java.io.IOException
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -368,9 +368,7 @@ internal object ReviewDataCapture {
             diff in 0L until 60_000L -> "刚刚"
             diff in 60_000L until 3_600_000L -> "${diff / 60_000L}分钟前"
             diff in 3_600_000L until 86_400_000L -> "${diff / 3_600_000L}小时前"
-            else -> SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
-                this.timeZone = timeZone
-            }.format(Date(millis))
+            else -> DateFormatPool.format("yyyy-MM-dd HH:mm", millis, Locale.US, timeZone)
         }
     }
 

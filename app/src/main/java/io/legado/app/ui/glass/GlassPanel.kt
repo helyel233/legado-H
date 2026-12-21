@@ -1,20 +1,15 @@
 package io.legado.app.ui.glass
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import io.legado.app.utils.defaultSharedPreferences
+import io.legado.app.help.config.AppConfig
 
 /**
  * Compose 侧的玻璃面板背景。
@@ -138,21 +133,10 @@ internal fun rememberGlassAvailability(
     compute: () -> Boolean
 ): Boolean {
     val context = LocalContext.current
-    var allowed by remember(context, *keys) { mutableStateOf(compute()) }
-    DisposableEffect(context, *keys) {
-        val prefs = context.defaultSharedPreferences
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            val next = compute()
-            if (next != allowed) {
-                allowed = next
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            prefs.unregisterOnSharedPreferenceChangeListener(listener)
-        }
-    }
-    return allowed
+    GlassPrefState.ensureRegistered(context)
+    val prefVersion = GlassPrefState.version
+    val isNight = AppConfig.isNightTheme
+    return remember(context, prefVersion, isNight, *keys) { compute() }
 }
 
 /**
@@ -201,22 +185,10 @@ internal fun glassPanelBindKey(
 @Composable
 fun rememberGlassConfigSignature(): String {
     val context = LocalContext.current
-    var signature by remember(context) {
-        mutableStateOf(GlassSurface.configSignature(context))
-    }
-    DisposableEffect(context) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            val next = GlassSurface.configSignature(context)
-            if (next != signature) {
-                signature = next
-            }
-        }
-        context.defaultSharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            context.defaultSharedPreferences.unregisterOnSharedPreferenceChangeListener(listener)
-        }
-    }
-    return signature
+    GlassPrefState.ensureRegistered(context)
+    val prefVersion = GlassPrefState.version
+    val isNight = AppConfig.isNightTheme
+    return remember(context, prefVersion, isNight) { GlassSurface.configSignature(context) }
 }
 
 /**

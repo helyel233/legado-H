@@ -6,7 +6,7 @@ import androidx.annotation.IntDef
 import splitties.init.appCtx
 import java.io.*
 import java.nio.charset.Charset
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.*
 import java.util.regex.Pattern
 
@@ -646,7 +646,7 @@ object FileUtils {
     fun getDateTime(file: File, format: String): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = file.lastModified()
-        return SimpleDateFormat(format, Locale.PRC).format(cal.time)
+        return DateFormatPool.format(format, cal.time, Locale.PRC)
     }
 
     /**

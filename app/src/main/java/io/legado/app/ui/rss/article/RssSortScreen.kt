@@ -39,11 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -281,13 +281,14 @@ internal fun RssArticleFeedPane(
         }
     }
 
-    val articles by remember(source.sourceUrl, sortName) {
+    val articles by produceState<List<RssArticle>>(initialValue = emptyList(), source.sourceUrl, sortName) {
         appDb.rssArticleDao.flowByOriginSort(source.sourceUrl, sortName)
             .catch { error ->
                 AppLog.put("订阅文章界面获取数据失败\n${error.localizedMessage}", error)
             }
             .flowOn(Dispatchers.IO)
-    }.collectAsState(initial = emptyList())
+            .collect { value = it }
+    }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 

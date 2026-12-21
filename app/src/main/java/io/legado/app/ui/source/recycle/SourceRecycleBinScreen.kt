@@ -49,7 +49,7 @@ import splitties.init.appCtx
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -469,7 +469,7 @@ private fun typeLabel(type: String): String {
 }
 
 private fun formatTime(time: Long): String {
-    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+    return DateFormatPool.format("yyyy-MM-dd HH:mm", time, Locale.getDefault())
 }
 
 private fun remainingDays(expireAt: Long): Long {

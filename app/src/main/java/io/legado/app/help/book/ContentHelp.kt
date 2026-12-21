@@ -18,10 +18,10 @@ object ContentHelp {
         var content1 = content
         val dict = makeDict(content1)
         var p = content1
-            .replace("&quot;".toRegex(), "“")
-            .replace("[:：]['\"‘”“]+".toRegex(), "：“")
-            .replace("[\"”“]+\\s*[\"”“][\\s\"”“]*".toRegex(), "”\n“")
-            .split("\n(\\s*)".toRegex()).toTypedArray()
+            .replace(HTML_QUOT_REGEX, "“")
+            .replace(COLON_QUOTES_REGEX, "：“")
+            .replace(ADJACENT_QUOTES_REGEX, "”\n“")
+            .split(NEWLINE_WS_REGEX).toTypedArray()
 
         //初始化StringBuilder的长度,在原content的长度基础上做冗余
         var buffer = StringBuilder((content1.length * 1.15).toInt())
@@ -29,7 +29,7 @@ object ContentHelp {
         buffer.append("  ")
         if (chapterName.trim { it <= ' ' } != p[0].trim { it <= ' ' }) {
             // 去除段落内空格。unicode 3000 象形字间隔（中日韩符号和标点），不包含在\s内
-            buffer.append(p[0].replace("[\u3000\\s]+".toRegex(), ""))
+            buffer.append(p[0].replace(PARA_SPACES_REGEX, ""))
         }
 
         //如果原文存在分段错误，需要把段落重新黏合
@@ -42,21 +42,18 @@ object ContentHelp {
             }
             // 段落开头以外的地方不应该有空格
             // 去除段落内空格。unicode 3000 象形字间隔（中日韩符号和标点），不包含在\s内
-            buffer.append(p[i].replace("[\u3000\\s]".toRegex(), ""))
+            buffer.append(p[i].replace(PARA_SPACE_CHAR_REGEX, ""))
         }
         //     预分段预处理
         //         ”“处理为”\n“。
         //         ”。“处理为”。\n“。不考虑“？”  “！”的情况。
         // ”。xxx处理为 ”。\n xxx
         p = buffer.toString()
-            .replace("[\"”“]+\\s*[\"”“]+".toRegex(), "”\n“")
-            .replace("[\"”“]+(？。！?!~)[\"”“]+".toRegex(), "”$1\n“")
-            .replace("[\"”“]+(？。！?!~)([^\"”“])".toRegex(), "”$1\n$2")
-            .replace(
-                "([问说喊唱叫骂道着答])[\\.。]".toRegex(),
-                "$1。\n"
-            )
-            .split("\n".toRegex()).toTypedArray()
+            .replace(QUOTE_SPLIT_REGEX, "”\n“")
+            .replace(QUOTE_PUNCT_QUOTE_REGEX, "”$1\n“")
+            .replace(QUOTE_PUNCT_TEXT_REGEX, "”$1\n$2")
+            .replace(SPEECH_VERB_PERIOD_REGEX, "$1。\n")
+            .split(NEWLINE_REGEX).toTypedArray()
         buffer = StringBuilder((content1.length * 1.15).toInt())
         for (s in p) {
             buffer.append("\n")
@@ -64,11 +61,11 @@ object ContentHelp {
         }
         buffer = reduceLength(buffer)
         content1 = (buffer.toString() //         处理章节头部空格和换行
-            .replaceFirst("^\\s+".toRegex(), "")
-            .replace("\\s*[\"”“]+\\s*[\"”“][\\s\"”“]*".toRegex(), "”\n“")
-            .replace("[:：][”“\"\\s]+".toRegex(), "：“")
-            .replace("\n[\"“”]([^\n\"“”]+)([,:，：][\"”“])([^\n\"“”]+)".toRegex(), "\n$1：“$3")
-            .replace("\n(\\s*)".toRegex(), "\n"))
+            .replaceFirst(LEADING_WS_REGEX, "")
+            .replace(WS_ADJACENT_QUOTES_REGEX, "”\n“")
+            .replace(COLON_QUOTE_WS_REGEX, "：“")
+            .replace(QUOTE_COLON_QUOTE_REGEX, "\n$1：“$3")
+            .replace(NEWLINE_WS_REGEX, "\n"))
         return content1
     }
 
@@ -82,7 +79,7 @@ object ContentHelp {
      * @return
      */
     private fun reduceLength(str: StringBuilder): StringBuilder {
-        val p = str.toString().split("\n".toRegex()).toTypedArray()
+        val p = str.toString().split(NEWLINE_REGEX).toTypedArray()
         val l = p.size
         val b = BooleanArray(l)
         for (i in 0 until l) {
@@ -480,14 +477,7 @@ object ContentHelp {
     private fun makeDict(str: String): List<String> {
 
         // 引号中间不包含任何标点
-        val patten = Pattern.compile(
-            """
-          (?<=["'”“])([^
-          \p{P}]{1,$WORD_MAX_LENGTH})(?=["'”“])
-          """.trimIndent()
-        )
-        //Pattern patten = Pattern.compile("(?<=[\"'”“])([^\n\"'”“]{1,16})(?=[\"'”“])");
-        val matcher = patten.matcher(str)
+        val matcher = DICT_WORD_PATTERN.matcher(str)
         val cache: MutableList<String> = ArrayList()
         val dict: MutableList<String> = ArrayList()
         while (matcher.find()) {
@@ -623,6 +613,28 @@ object ContentHelp {
 
     //  限制字典的长度
     private const val WORD_MAX_LENGTH = 16
+
+    private val HTML_QUOT_REGEX = "&quot;".toRegex()
+    private val COLON_QUOTES_REGEX = "[:：]['\"‘”“]+".toRegex()
+    private val ADJACENT_QUOTES_REGEX = "[\"”“]+\\s*[\"”“][\\s\"”“]*".toRegex()
+    private val NEWLINE_WS_REGEX = "\n(\\s*)".toRegex()
+    private val PARA_SPACES_REGEX = "[\u3000\\s]+".toRegex()
+    private val PARA_SPACE_CHAR_REGEX = "[\u3000\\s]".toRegex()
+    private val QUOTE_SPLIT_REGEX = "[\"”“]+\\s*[\"”“]+".toRegex()
+    private val QUOTE_PUNCT_QUOTE_REGEX = "[\"”“]+(？。！?!~)[\"”“]+".toRegex()
+    private val QUOTE_PUNCT_TEXT_REGEX = "[\"”“]+(？。！?!~)([^\"”“])".toRegex()
+    private val SPEECH_VERB_PERIOD_REGEX = "([问说喊唱叫骂道着答])[\\.。]".toRegex()
+    private val NEWLINE_REGEX = "\n".toRegex()
+    private val LEADING_WS_REGEX = "^\\s+".toRegex()
+    private val WS_ADJACENT_QUOTES_REGEX = "\\s*[\"”“]+\\s*[\"”“][\\s\"”“]*".toRegex()
+    private val COLON_QUOTE_WS_REGEX = "[:：][”“\"\\s]+".toRegex()
+    private val QUOTE_COLON_QUOTE_REGEX = "\n[\"“”]([^\n\"“”]+)([,:，：][\"”“])([^\n\"“”]+)".toRegex()
+    private val DICT_WORD_PATTERN = Pattern.compile(
+        """
+          (?<=["'”“])([^
+          \p{P}]{1,$WORD_MAX_LENGTH})(?=["'”“])
+          """.trimIndent()
+    )
 
     private fun match(rule: String, chr: Char): Boolean {
         return rule.indexOf(chr) != -1

@@ -117,7 +117,7 @@ class RssSourceViewModel(application: Application) : BaseViewModel(application) 
             val name = if (sources.size == 1) {
                 "rssSource_${sources.first().sourceName.normalizeFileName()}.json"
             } else {
-                val timestamp = java.text.SimpleDateFormat("yyyyMMddHHmm", Locale.getDefault()).format(Date())
+                val timestamp = io.legado.app.utils.DateFormatPool.format("yyyyMMddHHmm", Date(), Locale.getDefault())
                 "rssSource_$timestamp.json"
             }
             val path = "${context.filesDir}/shareRssSource.json"

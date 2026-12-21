@@ -10,7 +10,7 @@ import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.putPrefLong
 import io.legado.app.utils.putPrefString
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import io.legado.app.R
@@ -32,7 +32,6 @@ data class AiDailyUsage(
  */
 object AiUsageTracker {
 
-    private val dayFormat = SimpleDateFormat("yyyyMMdd", Locale.US)
     private val lock = Any()
 
     /** 记录一次模型请求上报的 usage */
@@ -103,5 +102,5 @@ object AiUsageTracker {
         appCtx.putPrefInt(PreferKey.aiUsageRequests, 0)
     }
 
-    private fun today(): String = dayFormat.format(Date())
+    private fun today(): String = DateFormatPool.format("yyyyMMdd", Date(), Locale.US)
 }

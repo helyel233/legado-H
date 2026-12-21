@@ -64,11 +64,11 @@ import io.legado.app.ui.widget.compose.LegadoMiuixPalette
 import io.legado.app.ui.widget.compose.LocalAppManagementGlassSignature
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
-private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+private val dateFormat get() = DateFormatPool.get("yyyy-MM-dd HH:mm", Locale.getDefault())
 private val BUBBLE_ITEM_MIN_HEIGHT = 86.dp
 private val BUBBLE_PREVIEW_BOX = 64.dp
 

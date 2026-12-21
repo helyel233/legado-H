@@ -224,7 +224,7 @@ object AppAiConfig {
         }
 
     var aiChatSessionList: List<AiChatSession>
-        get() = runCatching {
+        get() = AppConfigHotCache.getOrLoadAiChatSessions { runCatching {
             GSON.fromJsonArray<AiChatSession>(appCtx.getPrefString(PreferKey.aiChatSessionList))
                 .getOrDefault(emptyList())
                 .filter { session ->
@@ -252,8 +252,9 @@ object AppAiConfig {
             AppLog.put("读取 AI 聊天历史失败, 已清理历史\n${it.localizedMessage}", it)
             appCtx.removePref(PreferKey.aiChatSessionList)
             appCtx.removePref(PreferKey.aiCurrentChatSessionId)
+            AppConfigHotCache.invalidateAiChatSessions()
             emptyList()
-        }
+        } }
         set(value) {
             val sessions = value.distinctBy { it.id }
                 .mapNotNull { session ->
@@ -281,6 +282,7 @@ object AppAiConfig {
             } else {
                 appCtx.putPrefString(PreferKey.aiChatSessionList, GSON.toJson(sessions))
             }
+            AppConfigHotCache.putAiChatSessions(sessions)
             val currentId = appCtx.getPrefString(PreferKey.aiCurrentChatSessionId)
             if (currentId != null && sessions.none { it.id == currentId }) {
                 appCtx.removePref(PreferKey.aiCurrentChatSessionId)
@@ -548,30 +550,16 @@ object AppAiConfig {
         get() = aiPersonaList.firstOrNull { it.id == aiCurrentPersonaId }
 
     var aiImageProviderList: List<AiImageProviderConfig>
-        get() = normalizeAiImageProviders(
+        get() = AppConfigHotCache.getOrLoadAiImageProviders { normalizeAiImageProviders(
             GSON.fromJsonArray<AiImageProviderConfig>(appCtx.getPrefString(PreferKey.aiImageProviderList))
                 .getOrDefault(emptyList())
-                .map { provider ->
-                    provider.copy(
-                        apiKey = AiSecretCipher.decrypt(provider.apiKey),
-                        headers = AiSecretCipher.decrypt(provider.headers)
-                    )
-                }
-        )
+                .map { it.copy(apiKey = AiSecretCipher.decrypt(it.apiKey), headers = AiSecretCipher.decrypt(it.headers)) }
+        ) }
         set(value) {
             val providers = normalizeAiImageProviders(value)
-            if (providers.isEmpty()) {
-                appCtx.removePref(PreferKey.aiImageProviderList)
-            } else {
-                val saving = providers.map { provider ->
-                    provider.copy(
-                        apiKey = AiSecretCipher.encrypt(provider.apiKey),
-                        headers = AiSecretCipher.encrypt(provider.headers)
-                    )
-                }
-                appCtx.putPrefString(PreferKey.aiImageProviderList, GSON.toJson(saving))
-            }
-            syncAiImageState(providers)
+            if (providers.isEmpty()) appCtx.removePref(PreferKey.aiImageProviderList)
+            else appCtx.putPrefString(PreferKey.aiImageProviderList, GSON.toJson(providers.map { it.copy(apiKey = AiSecretCipher.encrypt(it.apiKey), headers = AiSecretCipher.encrypt(it.headers)) }))
+            AppConfigHotCache.putAiImageProviders(providers); syncAiImageState(providers)
         }
 
     val aiEnabledImageProviders: List<AiImageProviderConfig>
@@ -942,23 +930,15 @@ object AppAiConfig {
     val aiEnabledSkills: List<AiSkillConfig>
         get() = aiSkillList.filter { it.enabled }
 
-    private fun readAiProviders(): List<AiProviderConfig> {
+    private fun readAiProviders(): List<AiProviderConfig> = AppConfigHotCache.getOrLoadAiProviders {
         migrateLegacyAiConfigIfNeeded()
-        return normalizeAiProviders(
-            GSON.fromJsonArray<AiProviderConfig>(appCtx.getPrefString(PreferKey.aiProviderList))
-                .getOrDefault(emptyList())
-                .map { provider ->
-                    provider.copy(
-                        apiKey = AiSecretCipher.decrypt(provider.apiKey),
-                        headers = AiSecretCipher.decrypt(provider.headers.orEmpty())
-                    )
-                }
-        )
+        normalizeAiProviders(GSON.fromJsonArray<AiProviderConfig>(appCtx.getPrefString(PreferKey.aiProviderList)).getOrDefault(emptyList())
+            .map { it.copy(apiKey = AiSecretCipher.decrypt(it.apiKey), headers = AiSecretCipher.decrypt(it.headers.orEmpty())) })
     }
 
-    private fun readAiModels(validProviderIds: Set<String>): List<AiModelConfig> {
+    private fun readAiModels(validProviderIds: Set<String>): List<AiModelConfig> = AppConfigHotCache.getOrLoadAiModels(validProviderIds) {
         migrateLegacyAiConfigIfNeeded()
-        return normalizeAiModels(readAiModelsRaw(), validProviderIds)
+        normalizeAiModels(readAiModelsRaw(), validProviderIds)
     }
 
     private fun readAiModelsRaw(): List<AiModelConfig> {
@@ -1003,25 +983,17 @@ object AppAiConfig {
     }
 
     private fun persistAiProviders(providers: List<AiProviderConfig>) {
-        if (providers.isEmpty()) {
-            appCtx.removePref(PreferKey.aiProviderList)
-        } else {
-            val saving = providers.map { provider ->
-                provider.copy(
-                    apiKey = AiSecretCipher.encrypt(provider.apiKey),
-                    headers = AiSecretCipher.encrypt(provider.headers.orEmpty())
-                )
-            }
-            appCtx.putPrefString(PreferKey.aiProviderList, GSON.toJson(saving))
-        }
+        if (providers.isEmpty()) appCtx.removePref(PreferKey.aiProviderList)
+        else appCtx.putPrefString(PreferKey.aiProviderList, GSON.toJson(providers.map {
+            it.copy(apiKey = AiSecretCipher.encrypt(it.apiKey), headers = AiSecretCipher.encrypt(it.headers.orEmpty()))
+        }))
+        AppConfigHotCache.putAiProviders(providers)
     }
 
     private fun persistAiModels(models: List<AiModelConfig>) {
-        if (models.isEmpty()) {
-            appCtx.removePref(PreferKey.aiModelConfigList)
-        } else {
-            appCtx.putPrefString(PreferKey.aiModelConfigList, GSON.toJson(models))
-        }
+        if (models.isEmpty()) appCtx.removePref(PreferKey.aiModelConfigList)
+        else appCtx.putPrefString(PreferKey.aiModelConfigList, GSON.toJson(models))
+        AppConfigHotCache.invalidateAiModels()
     }
 
     private fun sceneAiModelId(key: String): String? {
@@ -1067,14 +1039,9 @@ object AppAiConfig {
         }
     }
 
-    private fun readAiMcpServers(): List<AiMcpServerConfig> {
-        return normalizeAiMcpServers(
-            GSON.fromJsonArray<AiMcpServerConfig>(appCtx.getPrefString(PreferKey.aiMcpServerList))
-                .getOrDefault(emptyList())
-                .map { server ->
-                    server.copy(apiKey = AiSecretCipher.decrypt(server.apiKey))
-                }
-        )
+    private fun readAiMcpServers(): List<AiMcpServerConfig> = AppConfigHotCache.getOrLoadAiMcpServers {
+        normalizeAiMcpServers(GSON.fromJsonArray<AiMcpServerConfig>(appCtx.getPrefString(PreferKey.aiMcpServerList)).getOrDefault(emptyList())
+            .map { it.copy(apiKey = AiSecretCipher.decrypt(it.apiKey)) })
     }
 
     private fun normalizeAiMcpServers(value: List<AiMcpServerConfig>): List<AiMcpServerConfig> {
@@ -1097,14 +1064,9 @@ object AppAiConfig {
     }
 
     private fun persistAiMcpServers(servers: List<AiMcpServerConfig>) {
-        if (servers.isEmpty()) {
-            appCtx.removePref(PreferKey.aiMcpServerList)
-        } else {
-            val saving = servers.map { server ->
-                server.copy(apiKey = AiSecretCipher.encrypt(server.apiKey))
-            }
-            appCtx.putPrefString(PreferKey.aiMcpServerList, GSON.toJson(saving))
-        }
+        if (servers.isEmpty()) appCtx.removePref(PreferKey.aiMcpServerList)
+        else appCtx.putPrefString(PreferKey.aiMcpServerList, GSON.toJson(servers.map { it.copy(apiKey = AiSecretCipher.encrypt(it.apiKey)) }))
+        AppConfigHotCache.putAiMcpServers(servers)
     }
 
     private fun readAiChatCompanions(): List<AiChatCompanionConfig> {
@@ -1210,12 +1172,9 @@ object AppAiConfig {
         return targetId
     }
 
-    private fun readAiSkills(): List<AiSkillConfig> {
+    private fun readAiSkills(): List<AiSkillConfig> = AppConfigHotCache.getOrLoadAiSkills {
         migrateLegacyAiSkillIfNeeded()
-        return normalizeAiSkills(
-            GSON.fromJsonArray<AiSkillConfig>(appCtx.getPrefString(PreferKey.aiSkillList))
-                .getOrDefault(emptyList())
-        )
+        normalizeAiSkills(GSON.fromJsonArray<AiSkillConfig>(appCtx.getPrefString(PreferKey.aiSkillList)).getOrDefault(emptyList()))
     }
 
     private fun normalizeAiSkills(value: List<AiSkillConfig>): List<AiSkillConfig> {
@@ -1478,11 +1437,9 @@ object AppAiConfig {
     }
 
     private fun persistAiSkills(skills: List<AiSkillConfig>) {
-        if (skills.isEmpty()) {
-            appCtx.removePref(PreferKey.aiSkillList)
-        } else {
-            appCtx.putPrefString(PreferKey.aiSkillList, GSON.toJson(skills))
-        }
+        if (skills.isEmpty()) appCtx.removePref(PreferKey.aiSkillList)
+        else appCtx.putPrefString(PreferKey.aiSkillList, GSON.toJson(skills))
+        AppConfigHotCache.putAiSkills(skills)
     }
 
     private fun persistAiWorldBooks(worldBooks: List<AiWorldBookConfig>) {

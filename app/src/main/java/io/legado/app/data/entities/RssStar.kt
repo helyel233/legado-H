@@ -3,6 +3,7 @@ package io.legado.app.data.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Ignore
+import androidx.room.Index
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import kotlinx.parcelize.IgnoredOnParcel
@@ -14,7 +15,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 @Entity(
     tableName = "rssStars",
-    primaryKeys = ["origin", "link"]
+    primaryKeys = ["origin", "link"],
+    indices = [
+        Index(value = ["group", "starTime"]),
+        Index(value = ["starTime"])
+    ]
 )
 data class RssStar(
     override var origin: String = "",

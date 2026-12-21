@@ -53,11 +53,11 @@ import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 import androidx.compose.ui.res.stringResource
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
-private val advancedTipDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+private val advancedTipDateFormat get() = DateFormatPool.get("yyyy-MM-dd HH:mm", Locale.getDefault())
 
 @Composable
 internal fun AdvancedTipManageScreen(

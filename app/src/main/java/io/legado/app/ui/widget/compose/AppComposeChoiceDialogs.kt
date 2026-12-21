@@ -115,7 +115,7 @@ class ComposeMultiChoiceDialog : ComposeDialogFragment() {
                                 .heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            itemsIndexed(itemLabels) { index, label ->
+                            itemsIndexed(itemLabels, key = { index, label -> "$index:$label" }) { index, label ->
                                 LegadoMiuixChoiceRow(
                                     text = label,
                                     selected = saveableChecked?.value?.getOrNull(index)
@@ -529,7 +529,7 @@ class ComposeSingleChoiceDialog : ComposeDialogFragment() {
                                 .heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            itemsIndexed(itemLabels) { index, label ->
+                            itemsIndexed(itemLabels, key = { index, label -> "$index:$label" }) { index, label ->
                                 val itemDescription = itemDescriptions.getOrNull(index)?.takeIf { it.isNotBlank() }
                                 LegadoMiuixChoiceRow(
                                     text = label,
@@ -667,7 +667,7 @@ class ComposeActionListDialog : ComposeDialogFragment() {
                                     .heightIn(max = 420.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                itemsIndexed(itemLabels) { index, label ->
+                                itemsIndexed(itemLabels, key = { index, label -> "$index:$label" }) { index, label ->
                                     if (index in toggleIndices) {
                                         val checked = checkedStates.getOrNull(index) ?: false
                                         ComposeActionListToggleRow(

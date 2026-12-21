@@ -8,7 +8,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
@@ -101,7 +101,7 @@ object DebugEventCenter {
                 append("=== 调试日志导出 ===\n")
                 append(
                     "导出时间: ${
-                        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+                        DateFormatPool.format("yyyy-MM-dd HH:mm:ss", Date(), Locale.getDefault())
                     }\n"
                 )
                 append("总条数: ${_events.size}\n\n")
@@ -110,8 +110,7 @@ object DebugEventCenter {
                     append("[${event.level.displayName}] [${event.category.displayName}]\n")
                     append(
                         "时间: ${
-                            SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
-                                .format(Date(event.time))
+                            DateFormatPool.format("yyyy-MM-dd HH:mm:ss.SSS", event.time, Locale.getDefault())
                         }\n"
                     )
                     append("消息: ${event.message}\n")

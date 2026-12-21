@@ -7,7 +7,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.text.DecimalFormat
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Calendar
 import java.util.Locale
 import java.util.regex.Matcher
@@ -56,7 +56,7 @@ object StringUtils {
      * 将日期转换成昨天、今天、明天
      */
     fun dateConvert(source: String, pattern: String): String {
-        val format = SimpleDateFormat(pattern, Locale.getDefault())
+        val format = DateFormatPool.get(pattern, Locale.getDefault())
         val calendar = Calendar.getInstance()
         kotlin.runCatching {
             val date = format.parse(source) ?: return ""
@@ -75,9 +75,7 @@ object StringUtils {
                     difDate == 0L -> appCtx.getString(R.string.read_record_today_word)
                     difDate < DAY_OF_YESTERDAY -> appCtx.getString(R.string.read_record_yesterday_word)
                     else -> {
-                        @SuppressLint("SimpleDateFormat")
-                        val convertFormat = SimpleDateFormat("yyyy-MM-dd")
-                        convertFormat.format(date)
+                        DateFormatPool.format("yyyy-MM-dd", date)
                     }
                 }
             }
@@ -88,9 +86,7 @@ object StringUtils {
                 difHour < HOUR_OF_DAY -> difHour.toString() + "小时前"
                 difDate < DAY_OF_YESTERDAY -> appCtx.getString(R.string.read_record_yesterday_word)
                 else -> {
-                    @SuppressLint("SimpleDateFormat")
-                    val convertFormat = SimpleDateFormat("yyyy-MM-dd")
-                    convertFormat.format(date)
+                    DateFormatPool.format("yyyy-MM-dd", date)
                 }
             }
         }.onFailure {

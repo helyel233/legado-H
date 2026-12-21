@@ -2,9 +2,8 @@ package io.legado.app.ui.book.source.manage
 
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import android.view.View
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.activityViewModels
@@ -13,7 +12,9 @@ import io.legado.app.data.appDb
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.ComposeGroupManageDialogContent
 import io.legado.app.ui.widget.compose.AppDialogSize
+import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 
 class GroupManageDialog : ComposeDialogFragment() {
 
@@ -31,8 +32,9 @@ class GroupManageDialog : ComposeDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                val groupsFlow = remember { appDb.bookSourceDao.flowGroups().conflate() }
-                val groups by groupsFlow.collectAsState(initial = emptyList())
+                val groups by produceState<List<String>>(initialValue = emptyList()) {
+                    appDb.bookSourceDao.flowGroups().flowOn(IO).conflate().collect { value = it }
+                }
                 ComposeGroupManageDialogContent(
                     groups = groups,
                     onAddGroup = viewModel::addGroup,

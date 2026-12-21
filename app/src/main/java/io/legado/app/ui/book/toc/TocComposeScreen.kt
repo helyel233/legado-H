@@ -1025,7 +1025,8 @@ private fun TocBookmarkList(
         ) {
             itemsIndexed(
                 items = bookmarks,
-                key = { _, bookmark -> bookmark.time }
+                key = { _, bookmark -> bookmark.time },
+                contentType = { _, _ -> "bookmark" }
             ) { index, bookmark ->
                 TocBookmarkRow(
                     bookmark = bookmark,
@@ -1396,7 +1397,7 @@ private fun TocIllustrationList(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(illustrations, key = { it.id }) { record ->
+            items(illustrations, key = { it.id }, contentType = { "illustration_grid" }) { record ->
                 TocIllustrationImage(
                     book = book,
                     record = record,
@@ -1420,7 +1421,8 @@ private fun TocIllustrationList(
         ) {
             itemsIndexed(
                 items = illustrations,
-                key = { _, record -> record.id }
+                key = { _, record -> record.id },
+                contentType = { _, _ -> "illustration_row" }
             ) { _, record ->
                 Row(
                     modifier = Modifier

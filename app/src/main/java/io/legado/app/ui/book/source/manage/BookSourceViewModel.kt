@@ -198,7 +198,7 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
             val name = if (selectionSize == 1) {
                 "bookSource_${selection.first().bookSourceName.normalizeFileName()}.json"
             } else {
-                val timestamp = java.text.SimpleDateFormat("yyyyMMddHHmm", Locale.getDefault()).format(Date())
+                val timestamp = io.legado.app.utils.DateFormatPool.format("yyyyMMddHHmm", Date(), Locale.getDefault())
                 "bookSource_$timestamp.json"
             }
             saveToFile(sources, name, success)

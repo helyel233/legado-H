@@ -42,7 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -360,7 +360,7 @@ class AiReadAloudUsageRecordActivity : BaseActivity<ViewBinding>() {
     }
 
     companion object {
-        private val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+        private val timeFormat get() = DateFormatPool.get("MM-dd HH:mm", Locale.getDefault())
 
         private fun typeLabel(type: String): String = when (type) {
             AiReadAloudUsageRecord.TYPE_ROLE -> appCtx.getString(R.string.ra_group_multi_role)

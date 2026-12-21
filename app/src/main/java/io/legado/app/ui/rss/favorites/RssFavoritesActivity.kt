@@ -23,9 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -244,11 +244,11 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
         onOpen: (RssStar) -> Unit,
         onDelete: (RssStar) -> Unit
     ) {
-        val stars by remember(group) {
+        val stars by produceState<List<RssStar>?>(initialValue = null, group) {
             appDb.rssStarDao.flowByGroup(group).catch {
                 AppLog.put("订阅文章界面获取数据失败\n${it.localizedMessage}", it)
-            }.flowOn(IO)
-        }.collectAsState(initial = null)
+            }.flowOn(IO).collect { value = it }
+        }
 
         val currentStars = stars ?: return
         if (currentStars.isEmpty()) {

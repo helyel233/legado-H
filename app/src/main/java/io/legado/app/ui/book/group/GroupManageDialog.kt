@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,7 +38,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
@@ -57,6 +61,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import splitties.init.appCtx
@@ -77,19 +83,26 @@ class GroupManageDialog : ComposeDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                    val groups by remember {
-                        appDb.bookGroupDao.flowAll()
-                            .catch { }
-                            .flowOn(IO)
-                            .conflate()
-                    }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    val groups by produceState<List<BookGroup>>(initialValue = emptyList()) {
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            appDb.bookGroupDao.flowAll()
+                                .catch { }
+                                .flowOn(IO)
+                                .conflate()
+                                .collect { value = it }
+                        }
+                    }
                     GroupManageContent(
                         groups = groups,
                         onAddGroup = {
-                            if (appDb.bookGroupDao.canAddGroup) {
-                                showDialogFragment(GroupEditDialog())
-                            } else {
-                                requireContext().toastOnUi(appCtx.getString(R.string.ui_book_group_limit_reached_64))
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                val canAdd = withContext(IO) { appDb.bookGroupDao.canAddGroup }
+                                if (canAdd) {
+                                    showDialogFragment(GroupEditDialog())
+                                } else {
+                                    requireContext().toastOnUi(appCtx.getString(R.string.ui_book_group_limit_reached_64))
+                                }
                             }
                         },
                         onEditGroup = { group ->

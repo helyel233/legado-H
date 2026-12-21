@@ -72,7 +72,7 @@ class ComposeChoiceListDialog : ComposeDialogFragment() {
                                 .heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            itemsIndexed(labels) { index, label ->
+                            itemsIndexed(labels, key = { index, label -> "$index:$label" }) { index, label ->
                                 LegadoMiuixChoiceRow(
                                     text = label,
                                     selected = selectedIndex == index,

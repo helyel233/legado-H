@@ -13,7 +13,7 @@ import org.json.JSONObject
 import splitties.init.appCtx
 import java.io.File
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import java.util.regex.Matcher
@@ -291,7 +291,7 @@ object AiWorkspaceTool {
         val rawPath = args.optString("path").ifBlank {
             val name = args.optString("name").ifBlank { "input" }
             val extension = args.optString("extension").trim('.').ifBlank { "txt" }
-            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
+            val stamp = DateFormatPool.format("yyyyMMdd-HHmmss-SSS", Date(), Locale.US)
             "inputs/${stamp}_${safeFileName(name)}.$extension"
         }
         val file = resolvePath(sessionId, rawPath, allowMissing = true)
@@ -856,7 +856,7 @@ object AiWorkspaceTool {
         }
         if (!shouldBackup) return Result.success(null)
         val relative = relativePath(sessionId, file)
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
+        val stamp = DateFormatPool.format("yyyyMMdd-HHmmss-SSS", Date(), Locale.US)
         val backupFile = File(backupRoot(sessionId), "$stamp/$relative").canonicalFile
         backupFile.parentFile?.mkdirs()
         file.copyTo(backupFile, overwrite = true)

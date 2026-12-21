@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import io.legado.app.R
@@ -22,7 +22,6 @@ object AiLibraryTool {
     private const val TOOL_SEARCH_BOOK_SOURCE = "search_book_source"
     private const val DEFAULT_LIMIT = 8
     private const val MAX_LIMIT = 20
-    private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     fun resolvedTools(): List<AiResolvedTool> {
         return listOf(
@@ -429,7 +428,7 @@ object AiLibraryTool {
 
     private fun formatTime(time: Long): String {
         if (time <= 0L) return ""
-        return timeFormat.format(Date(time))
+        return DateFormatPool.format("yyyy-MM-dd HH:mm", time, Locale.getDefault())
     }
 
     private fun formatDuration(millis: Long): String {

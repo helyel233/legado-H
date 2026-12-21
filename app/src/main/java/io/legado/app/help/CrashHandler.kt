@@ -33,7 +33,7 @@ import io.legado.app.utils.writeText
 import splitties.init.appCtx
 import java.io.PrintWriter
 import java.io.StringWriter
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
@@ -131,7 +131,7 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
                 ?: ex::class.java.name
             // SimpleDateFormat 非线程安全：saveCrashInfo2File 也可能从 RegexExtensions
             // 的任意线程进来，共享实例会产出脏时间甚至抛数组越界，这里每次新建
-            val summaryTime = SimpleDateFormat("MM-dd HH:mm:ss").format(Date())
+            val summaryTime = DateFormatPool.format("MM-dd HH:mm:ss", Date())
             val summary = buildString {
                 append(summaryTime)
                 append(" · ")
@@ -188,7 +188,7 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
         @SuppressLint("SimpleDateFormat")
         fun saveCrashInfo2File(ex: Throwable) {
             // SimpleDateFormat 非线程安全且本方法可能从任意线程进来，时间戳每次新建
-            val timeFormat = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss")
+            val timeFormat = DateFormatPool.get("yyyy-MM-dd-HH-mm-ss")
             val sb = StringBuilder()
             // 崩溃现场常在后台线程，栈顶未必是页面，这里把时间与前台页面写在最前面方便定位
             sb.append("crashTime=").append(timeFormat.format(Date())).append("\n")

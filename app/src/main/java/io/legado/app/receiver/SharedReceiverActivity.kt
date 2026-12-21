@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -95,7 +95,7 @@ class SharedReceiverActivity : AppCompatActivity() {
     private fun showImportAsBookDialog(text: String) {
         val firstLine = text.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
         val defaultName = firstLine.takeIf { it.isNotBlank() && it.length <= 30 }
-            ?: appCtx.getString(R.string.i18n_final_shared_text_name, SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()))
+            ?: appCtx.getString(R.string.i18n_final_shared_text_name, DateFormatPool.format("yyyyMMdd", Date(), Locale.US))
         showComposeConfirmDialog(
             title = getString(R.string.text_to_book),
             message = getString(R.string.text_to_book_message, text.length, defaultName),

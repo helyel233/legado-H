@@ -24,6 +24,7 @@
   - `python3 tools/check_r58_resources.py` — whenever editing `strings.xml` resources.
   - `python3 tools/check_glass_governance.py` — whenever editing `ui/glass/`, `BitmapUtils`, `ColorUtils`, or `shl 24` alpha bit shifts.
   - `python3 tools/check_ui_component_governance.py` — whenever adding/modifying Activities, dialogs, or Compose UI components (12 rules lock raw Material3 / legacy dialogs / XML Activities against `tools/ui_component_baseline.json`; a ratchet regression means the touched violating line must be migrated or the baseline explicitly updated).
+  - `python3 tools/check_ui_perf_hotspots.py --strict` — whenever touching Compose UI code or date formatting (blocks `remember { appDb.* }` queries and raw `SimpleDateFormat` outside the allowlist).
 - **String locales**: Default `app/src/main/res/values/strings.xml` MUST be English; `app/src/main/res/values-zh/strings.xml` MUST be Chinese.
 - **Commit hygiene**: Keep functional code commits separate from `CHANGELOG.md` / `app/src/main/assets/updateLog.md` release-log commits.
 - **计划与评审文档禁止只写行号区间**：引用代码位置必须给「文件名 + 符号名」，并在写计划时用 `grep -n` 实测一次；`file:123-456` 这类区间只能作为实测结果的附注，不能作为唯一定位依据（2026-12-14 三份 G2 计划因行号估算产生 12 处事实错误、其中 6 处会编译失败）。

@@ -1,7 +1,7 @@
 package io.legado.app.help.config
 
 import android.annotation.SuppressLint
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -16,7 +16,7 @@ import java.util.Locale
  */
 object AdvancedTipConfig {
 
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
 
     data class TipContext(
         val book: String = "",
@@ -63,7 +63,7 @@ object AdvancedTipConfig {
         return AdvancedTitleConfig.replaceTemplateVariables(input, variables)
     }
 
-    fun currentTimeText(): String = timeFormat.format(Date(System.currentTimeMillis()))
+    fun currentTimeText(): String = DateFormatPool.format("HH:mm", System.currentTimeMillis(), Locale.getDefault())
 
     @SuppressLint("DefaultLocale")
     fun variables(context: TipContext): Map<String, String> {

@@ -1172,7 +1172,7 @@ private fun AiSessionDrawerItem(
     onSelect: () -> Unit,
     onLongPress: (() -> Unit)?
 ) {
-    val timeFormat = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
+    val timeText = io.legado.app.utils.DateFormatPool.format("MM-dd HH:mm", session.updatedAt, java.util.Locale.getDefault())
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1203,7 +1203,7 @@ private fun AiSessionDrawerItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = appCtx.getString(R.string.ai_ui_messages, timeFormat.format(java.util.Date(session.updatedAt)), session.messages.size),
+                text = appCtx.getString(R.string.ai_ui_messages, timeText, session.messages.size),
                 color = style.colors.secondaryText,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
@@ -1951,7 +1951,7 @@ private fun AiPresetRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(aiChatPresets) { preset ->
+        items(aiChatPresets, key = { it.label }, contentType = { "preset" }) { preset ->
             Surface(
                 onClick = { onSelect(preset) },
                 shape = RoundedCornerShape(50),

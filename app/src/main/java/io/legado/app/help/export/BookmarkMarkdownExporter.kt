@@ -2,7 +2,7 @@ package io.legado.app.help.export
 
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -18,7 +18,7 @@ object BookmarkMarkdownExporter {
                 compareBy({ it.chapterIndex }, { it.chapterPos }, { it.time })
             )
         if (bookmarks.isEmpty()) return null
-        val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        val dateFmt = DateFormatPool.get("yyyy-MM-dd HH:mm", Locale.getDefault())
         return buildString {
             append("# ").append(book.name)
             if (book.author.isNotBlank()) {

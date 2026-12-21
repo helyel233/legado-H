@@ -261,7 +261,8 @@ class BookCollectionActivity : BaseActivity<ViewBinding>() {
                             ) {
                                 items(
                                     items = items,
-                                    key = { item -> itemKey(item) }
+                                    key = { item -> itemKey(item) },
+                                    contentType = { item -> if (item is BookCollectionShelfItem) "collection" else "book" }
                                 ) { item ->
                                     val itemKeyValue = itemKey(item)
                                     when (item) {

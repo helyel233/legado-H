@@ -232,7 +232,7 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                itemsIndexed(results) { index, item ->
+                                itemsIndexed(results, key = { index, item -> "${item.chapterIndex}:${item.queryIndexInChapter}:$index" }) { index, item ->
                                     val isCurrentChapter = durChapterIndex == item.chapterIndex &&
                                         item.query.isNotBlank()
                                     val annotatedText = remember(

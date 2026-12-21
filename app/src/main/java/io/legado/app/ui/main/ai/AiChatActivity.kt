@@ -80,7 +80,7 @@ import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import splitties.init.appCtx
@@ -99,7 +99,7 @@ class AiChatActivity : BaseActivity<ViewBinding>(
     }
 
     private val viewModel by viewModels<AiChatViewModel>()
-    private val historyTimeFormat by lazy { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    private val historyTimeFormat get() = DateFormatPool.get("MM-dd HH:mm", Locale.getDefault())
     private val refreshToken = mutableIntStateOf(0)
     private var characterPickerGroups by mutableStateOf<List<CharacterPickGroup>>(emptyList())
     private var characterPickerVisible by mutableStateOf(false)

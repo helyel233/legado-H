@@ -1211,15 +1211,15 @@ class EpubFile(var book: Book) {
             val root = File(appCtx.cacheDir, "epub-debug")
             val bookDirName = book.name
                 .ifBlank { book.originName }
-                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .replace(EpubFileRegexes.INVALID_FILE_NAME_REGEX, "_")
                 .take(80)
             val chapterDirName = "${chapter.index}_${chapter.title}"
-                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .replace(EpubFileRegexes.INVALID_FILE_NAME_REGEX, "_")
                 .take(96)
             val dir = File(root, "$bookDirName/$chapterDirName")
             FileUtils.createFolderIfNotExist(dir.absolutePath)
             rawResources.forEach { (href, source) ->
-                val fileName = href.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                val fileName = href.replace(EpubFileRegexes.INVALID_FILE_NAME_REGEX, "_")
                     .ifBlank { "chapter.xhtml" }
                     .takeLast(120)
                 FileUtils.writeText(File(dir, "raw_$fileName").absolutePath, source)
@@ -2050,7 +2050,7 @@ class EpubFile(var book: Book) {
 
             if (metadata.authors.isNotEmpty()) {
                 val author =
-                    metadata.authors[0].toString().replace("^, |, $".toRegex(), "")
+                    metadata.authors[0].toString().replace(EpubFileRegexes.AUTHOR_EDGE_COMMA_REGEX, "")
                 book.author = author
             }
             if (metadata.descriptions.isNotEmpty()) {
@@ -2297,7 +2297,7 @@ class EpubFile(var book: Book) {
     private fun String?.cleanEpubChapterTitle(resource: Resource?, index: Int): String {
         val raw = orEmpty()
             .cleanEpubInfoText()
-            .replace(Regex("\\s+"), " ")
+            .replace(EpubFileRegexes.WHITESPACE_REGEX, " ")
             .trim('-', '—', '–', '_', ' ', '　')
             .trim()
         val lower = raw.lowercase(Locale.ROOT)
@@ -2312,18 +2312,18 @@ class EpubFile(var book: Book) {
             raw == "chapter" ||
             raw == "untitled" ||
             raw.isLikelyEpubFileTitle(hrefName) ||
-            lower.matches(Regex("chapter\\s*\\d+\\s*-\\s*\\d+")) ||
-            lower.matches(Regex("section\\d+")) ||
-            lower.matches(Regex("qynmn\\d+"))
+            lower.matches(EpubFileRegexes.CHAPTER_RANGE_REGEX) ||
+            lower.matches(EpubFileRegexes.SECTION_NUM_REGEX) ||
+            lower.matches(EpubFileRegexes.QYNMN_NUM_REGEX)
         if (!generic) return raw
         return when {
             hrefName.contains("gallery", ignoreCase = true) -> appCtx.getString(R.string.misc_character_gallery)
             hrefName.contains("cover", ignoreCase = true) -> appCtx.getString(R.string.img_cover)
             hrefName.contains("intro", ignoreCase = true) -> appCtx.getString(R.string.book_info_tab_intro)
             hrefName.contains("copyright", ignoreCase = true) -> appCtx.getString(R.string.misc_copyright)
-            hrefName.matches(Regex("qynmn\\d+", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_character_guide, index + 1)
-            hrefName.matches(Regex("section\\d+", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_illustrations, index + 1)
-            hrefName.matches(Regex("chapter\\d*", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_chapter, index + 1)
+            hrefName.matches(EpubFileRegexes.QYNMN_NUM_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_character_guide, index + 1)
+            hrefName.matches(EpubFileRegexes.SECTION_NUM_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_illustrations, index + 1)
+            hrefName.matches(EpubFileRegexes.CHAPTER_NUM_OPT_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_chapter, index + 1)
             hrefName.isNotBlank() && !hrefName.isLikelyEpubFileTitle(hrefName) -> hrefName
             else -> appCtx.getString(R.string.misc_front_matter_2, index + 1)
         }
@@ -2335,10 +2335,10 @@ class EpubFile(var book: Book) {
         val lower = clean.lowercase(Locale.ROOT)
         val cleanHref = hrefName.cleanEpubInfoText().trim().lowercase(Locale.ROOT)
         return lower == cleanHref ||
-            lower.matches(Regex("qynmn\\d+")) ||
-            lower.matches(Regex("section\\d+")) ||
-            lower.matches(Regex("chapter\\d*")) ||
-            lower.matches(Regex("chapter\\s*\\d+\\s*-\\s*\\d+"))
+            lower.matches(EpubFileRegexes.QYNMN_NUM_REGEX) ||
+            lower.matches(EpubFileRegexes.SECTION_NUM_REGEX) ||
+            lower.matches(EpubFileRegexes.CHAPTER_NUM_OPT_REGEX) ||
+            lower.matches(EpubFileRegexes.CHAPTER_RANGE_REGEX)
     }
 
     private fun fallbackEpubSpineTitle(hrefName: String, index: Int): String {
@@ -2347,9 +2347,9 @@ class EpubFile(var book: Book) {
             hrefName.contains("cover", ignoreCase = true) -> appCtx.getString(R.string.img_cover)
             hrefName.contains("intro", ignoreCase = true) -> appCtx.getString(R.string.book_info_tab_intro)
             hrefName.contains("copyright", ignoreCase = true) -> appCtx.getString(R.string.misc_copyright)
-            hrefName.matches(Regex("qynmn\\d+", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_character_guide, index + 1)
-            hrefName.matches(Regex("section\\d+", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_illustrations, index + 1)
-            hrefName.matches(Regex("chapter\\d*", RegexOption.IGNORE_CASE)) -> appCtx.getString(R.string.misc_chapter, index + 1)
+            hrefName.matches(EpubFileRegexes.QYNMN_NUM_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_character_guide, index + 1)
+            hrefName.matches(EpubFileRegexes.SECTION_NUM_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_illustrations, index + 1)
+            hrefName.matches(EpubFileRegexes.CHAPTER_NUM_OPT_IGNORE_CASE_REGEX) -> appCtx.getString(R.string.misc_chapter, index + 1)
             else -> appCtx.getString(R.string.misc_epub_page, index + 1)
         }
     }
@@ -2402,14 +2402,14 @@ class EpubFile(var book: Book) {
 
     private fun String.cleanEpubInfoText(): String {
         return replace('\u00A0', ' ')
-            .replace(Regex("\\s+"), " ")
+            .replace(EpubFileRegexes.WHITESPACE_REGEX, " ")
             .trim()
             .trim('　')
             .trim()
     }
 
     private fun String.substringAfterLabel(label: String): String? {
-        val regex = Regex("^\\s*$label\\s*[：:]\\s*(.*)$")
+        val regex = EpubFileRegexes.labelLineRegex(label)
         return regex.find(this)?.groupValues?.getOrNull(1)?.cleanEpubInfoText()
     }
 

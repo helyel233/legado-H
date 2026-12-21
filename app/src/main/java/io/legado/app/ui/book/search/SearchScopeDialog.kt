@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.data.AppDatabase
@@ -60,8 +60,8 @@ import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
 class SearchScopeDialog : ComposeDialogFragment() {
@@ -87,13 +87,13 @@ class SearchScopeDialog : ComposeDialogFragment() {
                     // 分组列表（一次加载）
                     var groups by remember { mutableStateOf<List<String>>(emptyList()) }
                     LaunchedEffect(Unit) {
-                        groups = appDb.bookSourceDao.allEnabledGroups()
+                        groups = withContext(IO) { appDb.bookSourceDao.allEnabledGroups() }
                     }
 
                     // 书源 Flow（仅 SOURCE 模式时收集）
-                    val sourceFlow = remember(mode, query) {
+                    val sources by produceState<List<BookSourcePart>>(initialValue = emptyList(), mode, query) {
                         if (mode != ScopeMode.SOURCE) {
-                            flowOf(emptyList())
+                            value = emptyList()
                         } else {
                             when {
                                 query.isEmpty() -> appDb.bookSourceDao.flowAll()
@@ -103,10 +103,9 @@ class SearchScopeDialog : ComposeDialogFragment() {
                                 table = AppDatabase.BOOK_SOURCE_TABLE_NAME
                             ).catch {
                                 AppLog.put("搜索范围-多分组/书源界面更新出错", it)
-                            }.flowOn(IO).conflate()
+                            }.flowOn(IO).conflate().collect { value = it }
                         }
                     }
-                    val sources by sourceFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
                     SearchScopeContent(
                         mode = mode,

@@ -33,7 +33,7 @@ import org.htmlunit.corejs.javascript.Scriptable
 import org.htmlunit.corejs.javascript.ScriptableObject
 import org.htmlunit.corejs.javascript.Undefined
 import org.htmlunit.corejs.javascript.Wrapper
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import splitties.init.appCtx
@@ -295,7 +295,7 @@ object AutoTaskProtocol {
         template.replace("{task}", taskName.orEmpty()).replace("{time}", time)
 
     private fun formatTime(time: Long, pattern: String): String =
-        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
+        DateFormatPool.format(pattern, time, Locale.getDefault())
 
     private fun Map<String, Any?>.string(key: String): String? =
         valueIgnoreCase(key)?.toString()?.trim()?.takeIf { it.isNotBlank() }

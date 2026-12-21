@@ -45,8 +45,7 @@ import java.security.KeyStore
 import java.security.Permission
 import java.security.Principal
 import java.security.cert.Certificate
-import java.text.DateFormat
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
@@ -1020,17 +1019,9 @@ class ObsoleteUrlFactory(private var client: OkHttpClient) : URLStreamHandlerFac
         )
         val UTC: TimeZone = TimeZone.getTimeZone("GMT")
         const val HTTP_CONTINUE = 100
-        val STANDARD_DATE_FORMAT: ThreadLocal<DateFormat> = ThreadLocal.withInitial {
-
-            // Date format specified by RFC 7231 section 7.1.1.1.
-            val rfc1123: DateFormat = SimpleDateFormat(
-                "EEE, dd MMM yyyy HH:mm:ss 'GMT'",
-                Locale.US
-            )
-            rfc1123.isLenient = false
-            rfc1123.timeZone = UTC
-            rfc1123
-        }
+        // Date format specified by RFC 7231 section 7.1.1.1.
+        val STANDARD_DATE_FORMAT get() =
+            DateFormatPool.get("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US, UTC, lenient = false)
         private val FIELD_NAME_COMPARATOR =
             java.util.Comparator { a: String?, b: String? ->
                 // @FindBugsSuppressWarnings("ES_COMPARING_PARAMETER_STRING_WITH_EQ")
@@ -1050,7 +1041,7 @@ class ObsoleteUrlFactory(private var client: OkHttpClient) : URLStreamHandlerFac
             "NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS"
         )
         fun format(value: Date?): String {
-            return STANDARD_DATE_FORMAT.get().format(value)
+            return STANDARD_DATE_FORMAT.format(value)
         }
 
         fun permitsRequestBody(method: String): Boolean {

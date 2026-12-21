@@ -154,7 +154,7 @@ private fun YearlyReportScreen(viewModel: YearlyReportViewModel) {
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
-                items(report.topBooks.size) { index ->
+                items(report.topBooks.size, key = { index -> "$index:${report.topBooks[index].bookUrl}" }) { index ->
                     TopBookRow(report.topBooks[index], bookMap, index + 1, style)
                 }
             }

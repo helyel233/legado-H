@@ -27,7 +27,7 @@ object DatabaseMigrations {
             migration_106_107, migration_107_108, migration_108_109, migration_109_110,
             migration_110_111, migration_111_112, MIGRATION_112_113, MIGRATION_113_114,
             MIGRATION_114_115, MIGRATION_115_116, MIGRATION_116_117, MIGRATION_117_118,
-            MIGRATION_118_119,
+            MIGRATION_118_119, MIGRATION_119_120,
         )
     }
 

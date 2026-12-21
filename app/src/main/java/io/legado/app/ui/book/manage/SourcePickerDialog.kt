@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,7 +38,10 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
@@ -57,6 +61,8 @@ import io.legado.app.ui.widget.number.NumberPickerDialog
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
 /**
@@ -80,23 +86,31 @@ class SourcePickerDialog : ComposeDialogFragment() {
             setContent {
                 LegadoComposeTheme {
                     var query by remember { mutableStateOf("") }
-                    val sourceFlow = remember(query) {
-                        when {
-                            query.isEmpty() -> appDb.bookSourceDao.flowEnabled()
-                            else -> appDb.bookSourceDao.flowSearchEnabled(query)
-                        }.catch {
-                            AppLog.put("书源选择界面获取书源数据失败\n${it.localizedMessage}", it)
-                        }.flowOn(IO)
+                    var pickHandled by remember { mutableStateOf(false) }
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    val sources by produceState<List<BookSourcePart>>(initialValue = emptyList(), query) {
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            when {
+                                query.isEmpty() -> appDb.bookSourceDao.flowEnabled()
+                                else -> appDb.bookSourceDao.flowSearchEnabled(query)
+                            }.catch {
+                                AppLog.put("书源选择界面获取书源数据失败\n${it.localizedMessage}", it)
+                            }.flowOn(IO).collect { value = it }
+                        }
                     }
-                    val sources by sourceFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
                     SourcePickerContent(
                         query = query,
                         onQueryChange = { query = it },
                         sources = sources,
                         onPickSource = { part ->
-                            part.getBookSource()?.let { callback?.sourceOnClick(it) }
-                            dismissAllowingStateLoss()
+                            if (pickHandled) return@SourcePickerContent
+                            pickHandled = true
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                val source = withContext(IO) { part.getBookSource() }
+                                source?.let { callback?.sourceOnClick(it) }
+                                dismissAllowingStateLoss()
+                            }
                         },
                         onConfigDelay = {
                             NumberPickerDialog(requireContext())

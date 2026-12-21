@@ -11,7 +11,7 @@ import io.legado.app.utils.createFileIfNotExist
 import io.legado.app.utils.openOutputStream
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.writeToOutputStream
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import io.legado.app.R
@@ -25,8 +25,7 @@ class AllBookmarkViewModel(application: Application) : BaseViewModel(application
      */
     fun exportBookmark(treeUri: Uri) {
         execute {
-            val dateFormat = SimpleDateFormat("yyMMddHHmmss", Locale.getDefault())
-            val fileName = "bookmark-${dateFormat.format(Date())}.json"
+            val fileName = "bookmark-${DateFormatPool.format("yyMMddHHmmss", Date(), Locale.getDefault())}.json"
             val dirDoc = FileDoc.fromUri(treeUri, true)
             dirDoc.createFileIfNotExist(fileName).openOutputStream().getOrThrow().use {
                 GSON.writeToOutputStream(it, appDb.bookmarkDao.all)
@@ -41,8 +40,7 @@ class AllBookmarkViewModel(application: Application) : BaseViewModel(application
 
     fun exportBookmarkMd(treeUri: Uri) {
         execute {
-            val dateFormat = SimpleDateFormat("yyMMddHHmmss", Locale.getDefault())
-            val fileName = "bookmark-${dateFormat.format(Date())}.md"
+            val fileName = "bookmark-${DateFormatPool.format("yyMMddHHmmss", Date(), Locale.getDefault())}.md"
             val dirDoc = FileDoc.fromUri(treeUri, true)
             val fileDoc = dirDoc.createFileIfNotExist(fileName).openOutputStream().getOrThrow()
             fileDoc.use { outputStream ->

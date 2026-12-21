@@ -192,7 +192,8 @@ internal fun ExploreClassicScreen(
     ) {
         itemsIndexed(
             items = sources,
-            key = { _, item -> item.bookSourceUrl }
+            key = { _, item -> item.bookSourceUrl },
+            contentType = { _, item -> if (item.bookSourceUrl == expandedSourceUrl) "explore_source_expanded" else "explore_source" }
         ) { index, sourcePart ->
             val expanded = sourcePart.bookSourceUrl == expandedSourceUrl
             var localRefreshTick by remember(sourcePart.bookSourceUrl) { mutableIntStateOf(0) }

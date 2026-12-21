@@ -164,8 +164,7 @@ class AutoTaskDebugViewModel(application: Application) : BaseViewModel(applicati
     }
 
     private fun timeLabel(time: Long): String =
-        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(time))
+        io.legado.app.utils.DateFormatPool.format("HH:mm:ss", time, java.util.Locale.getDefault())
 
     companion object {
         private const val DEFAULT_LOG_CAPACITY = 256

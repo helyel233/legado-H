@@ -392,7 +392,7 @@ private fun ExploreModernGridScreen(
                 )
             }
             if (isLoading && books.isNotEmpty()) {
-                item(key = "discover_grid_loading_footer", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                item(key = "discover_grid_loading_footer", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "loading") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -616,7 +616,8 @@ private fun ExploreModernWaterfallScreen(
             if (isLoading && books.isNotEmpty()) {
                 item(
                     key = "discover_waterfall_loading_footer",
-                    span = StaggeredGridItemSpan.FullLine
+                    span = StaggeredGridItemSpan.FullLine,
+                    contentType = "loading"
                 ) {
                     Box(
                         modifier = Modifier

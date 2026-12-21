@@ -65,7 +65,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -193,8 +193,7 @@ object Backup {
     }
 
     private fun getNowZipFileName(): String {
-        val backupDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            .format(Date(System.currentTimeMillis()))
+        val backupDate = DateFormatPool.format("yyyy-MM-dd", System.currentTimeMillis(), Locale.getDefault())
         val deviceName = AppConfig.webDavDeviceName
         return if (deviceName?.isNotBlank() == true) {
             "backup${backupDate}-${deviceName}.zip"

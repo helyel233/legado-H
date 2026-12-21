@@ -279,7 +279,7 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    item(key = "__all__") {
+                    item(key = "__all__", contentType = "group_chip") {
                         SearchSourceGroupChip(
                             title = stringResource(R.string.all_source),
                             selected = !isSingleSourceScope && selectedScopeGroups.isEmpty(),
@@ -288,7 +288,7 @@ fun SearchScreen(
                             onClick = { onSelectGroupScope("") }
                         )
                     }
-                    items(enabledGroups, key = { it }) { group ->
+                    items(enabledGroups, key = { it }, contentType = { "group_chip" }) { group ->
                         SearchSourceGroupChip(
                             title = group,
                             selected = !isSingleSourceScope && selectedScopeGroups.contains(group),

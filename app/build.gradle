@@ -375,3 +375,8 @@ dependencies {
     implementation(libs.soraEditor.language.textmate)
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
+

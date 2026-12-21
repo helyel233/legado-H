@@ -119,7 +119,7 @@ class EffectiveReplacesDialog : ComposeDialogFragment() {
                                 .heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(items) { item ->
+                            items(items, key = { if (it == chineseConvert) Long.MIN_VALUE else it.id }) { item ->
                                 LegadoMiuixCard(
                                     modifier = Modifier
                                         .fillMaxWidth()

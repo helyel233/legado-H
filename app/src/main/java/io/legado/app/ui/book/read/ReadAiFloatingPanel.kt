@@ -156,7 +156,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     )
 
     private val composeView = ComposeView(context)
-    private val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+    private val timeFormat get() = io.legado.app.utils.DateFormatPool.get("MM-dd HH:mm", Locale.getDefault())
     private var readContext: ReadContext? = null
     private var currentSessionId: String = ""
     private var answerJob: Job? = null

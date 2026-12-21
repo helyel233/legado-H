@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +41,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
@@ -54,7 +57,9 @@ import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.showDialogFragment
+import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 
 class GroupSelectDialog() : ComposeDialogFragment() {
 
@@ -84,9 +89,12 @@ class GroupSelectDialog() : ComposeDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 LegadoComposeTheme {
-                    val groups by remember {
-                        appDb.bookGroupDao.flowSelect().conflate()
-                    }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    val groups by produceState<List<BookGroup>>(initialValue = emptyList()) {
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            appDb.bookGroupDao.flowSelect().flowOn(IO).conflate().collect { value = it }
+                        }
+                    }
                     var selectedGroupId by remember { mutableLongStateOf(initialGroupId) }
                     GroupSelectContent(
                         groups = groups,

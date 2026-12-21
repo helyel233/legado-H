@@ -71,7 +71,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -91,9 +91,8 @@ class ReadRecordFragment : BaseFragment(0) {
     private val monthFormatter by lazy {
         DateTimeFormatter.ofPattern(getString(R.string.read_record_month_pattern), Locale.getDefault())
     }
-    private val lastOpenFormatter by lazy {
-        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-    }
+    private val lastOpenFormatter
+        get() = DateFormatPool.get("MM-dd HH:mm", Locale.getDefault())
 
     private var selectedDate: LocalDate = LocalDate.now()
     private var loadJob: Job? = null

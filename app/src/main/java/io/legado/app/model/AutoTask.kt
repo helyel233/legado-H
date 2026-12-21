@@ -13,7 +13,7 @@ import io.legado.app.utils.stackTraceStr
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 import io.legado.app.R
@@ -403,5 +403,5 @@ object AutoTask {
     }
 
     private fun formatLogTime(time: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))
+        DateFormatPool.format("yyyy-MM-dd HH:mm:ss", time, Locale.getDefault())
 }

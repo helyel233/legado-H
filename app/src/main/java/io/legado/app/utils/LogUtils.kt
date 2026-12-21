@@ -11,7 +11,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.globalExecutor
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.logging.FileHandler
 import java.util.logging.Level
@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.days
 @Suppress("unused")
 object LogUtils {
     const val TIME_PATTERN = "yy-MM-dd HH:mm:ss.SSS"
-    val logTimeFormat by lazy { SimpleDateFormat(TIME_PATTERN) }
+    val logTimeFormat get() = DateFormatPool.get(TIME_PATTERN)
 
     fun init(context: Context) {
         if (AppConfig.recordLog) {
@@ -113,9 +113,7 @@ object LogUtils {
      */
     @SuppressLint("SimpleDateFormat")
     fun getCurrentDateStr(pattern: String): String {
-        val date = Date()
-        val sdf = SimpleDateFormat(pattern)
-        return sdf.format(date)
+        return DateFormatPool.format(pattern, Date())
     }
 
     fun logDeviceInfo() {

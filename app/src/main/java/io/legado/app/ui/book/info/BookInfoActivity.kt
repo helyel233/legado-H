@@ -112,7 +112,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -1018,7 +1018,7 @@ class BookInfoActivity :
                 toastOnUi(R.string.note_export_empty)
                 return@launch
             }
-            val date = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+            val date = DateFormatPool.format("yyyyMMdd", Date(), Locale.US)
             exportNotesResult.launch {
                 mode = HandleFileContract.EXPORT
                 fileData = HandleFileContract.FileData(

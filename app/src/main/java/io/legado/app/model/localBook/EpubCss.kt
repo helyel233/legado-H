@@ -4,6 +4,17 @@ import java.util.Locale
 
 internal object EpubCss {
 
+    private val CSS_COMMENT_REGEX = Regex("/\\*[\\s\\S]*?\\*/")
+    private val PSEUDO_ELEMENT_SUFFIX_REGEX = Regex(":{1,2}(before|after)\\s*$", RegexOption.IGNORE_CASE)
+    private val GRADIENT_COLOR_REGEX = Regex(
+        "(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|hsla?\\([^)]*\\)|\\b(?:black|white|red|green|blue|cyan|aqua|magenta|fuchsia|yellow|gray|grey|silver|maroon|purple|teal|navy|orange|transparent)\\b)",
+        RegexOption.IGNORE_CASE
+    )
+    private val COMBINATOR_CHILD_REGEX = Regex("\\s+>\\s+")
+    private val COMBINATOR_ADJACENT_REGEX = Regex("\\s*\\+\\s*")
+    private val COMBINATOR_SIBLING_REGEX = Regex("\\s*~\\s*")
+    private val SELECTOR_SPLIT_REGEX = Regex("[\\s>]+")
+
     private val supportedProperties = setOf(
         "text-align",
         "color",
@@ -157,7 +168,7 @@ internal object EpubCss {
 
     fun parseGeneratedContentRules(css: String): List<GeneratedContentRule> {
         if (css.isBlank()) return emptyList()
-        val cleanCss = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        val cleanCss = css.replace(CSS_COMMENT_REGEX, "")
             .expandSupportedAtRules()
         val rules = arrayListOf<GeneratedContentRule>()
         var order = 0
@@ -177,7 +188,7 @@ internal object EpubCss {
                     val after = lower.endsWith("::after") || lower.endsWith(":after")
                     if (!before && !after) return@forEach
                     val baseSelector = selector
-                        .replace(Regex(":{1,2}(before|after)\\s*$", RegexOption.IGNORE_CASE), "")
+                        .replace(PSEUDO_ELEMENT_SUFFIX_REGEX, "")
                         .toSupportedSelector()
                         ?: return@forEach
                     rules.add(
@@ -198,7 +209,7 @@ internal object EpubCss {
 
     fun parseFontFaces(css: String, resolveUrl: (String) -> String = { it }): List<EpubFontFace> {
         if (css.isBlank()) return emptyList()
-        val cleanCss = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        val cleanCss = css.replace(CSS_COMMENT_REGEX, "")
         val faces = arrayListOf<EpubFontFace>()
         var index = 0
         while (index < cleanCss.length) {
@@ -228,7 +239,7 @@ internal object EpubCss {
 
     fun parseRules(css: String, supportedOnly: Boolean = true): List<Rule> {
         if (css.isBlank()) return emptyList()
-        val cleanCss = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        val cleanCss = css.replace(CSS_COMMENT_REGEX, "")
             .expandSupportedAtRules()
         val rules = arrayListOf<Rule>()
         var order = 0
@@ -649,11 +660,7 @@ internal object EpubCss {
 
     private fun String.extractGradientColor(): String? {
         if (!contains("gradient(", ignoreCase = true)) return null
-        val colorPattern = Regex(
-            "(#[0-9a-fA-F]{3,8}|rgba?\\([^)]*\\)|hsla?\\([^)]*\\)|\\b(?:black|white|red|green|blue|cyan|aqua|magenta|fuchsia|yellow|gray|grey|silver|maroon|purple|teal|navy|orange|transparent)\\b)",
-            RegexOption.IGNORE_CASE
-        )
-        return colorPattern.find(this)?.value
+        return GRADIENT_COLOR_REGEX.find(this)?.value
     }
 
     private fun String.extractBackgroundRepeat(): String? {
@@ -799,9 +806,9 @@ internal object EpubCss {
     private fun String.toSupportedSelector(): String? {
         val selector = trim()
             .dropUnsupportedSelectorPseudo()
-            .replace(Regex("\\s+>\\s+"), " > ")
-            .replace(Regex("\\s*\\+\\s*"), " + ")
-            .replace(Regex("\\s*~\\s*"), " ~ ")
+            .replace(COMBINATOR_CHILD_REGEX, " > ")
+            .replace(COMBINATOR_ADJACENT_REGEX, " + ")
+            .replace(COMBINATOR_SIBLING_REGEX, " ~ ")
             .replace("|", "\\:")
         if (selector.isBlank()) return null
         return selector.takeIf {
@@ -871,7 +878,7 @@ internal object EpubCss {
     private fun String.cssSpecificity(): Int {
         val ids = count { it == '#' }
         val classes = count { it == '.' } + count { it == '[' }
-        val tags = split(Regex("[\\s>]+")).count { part ->
+        val tags = split(SELECTOR_SPLIT_REGEX).count { part ->
             part.isNotBlank() && !part.startsWith(".") && !part.startsWith("#") && part != "*"
         }
         return ids * 100 + classes * 10 + tags

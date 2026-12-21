@@ -15,7 +15,7 @@ import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.stackTraceStr
 import kotlinx.coroutines.CoroutineScope
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import io.legado.app.R
@@ -37,7 +37,7 @@ object Debug {
 
     /** SimpleDateFormat 非线程安全，而校验消息会在多线程格式化，这里按需新建实例 */
     private fun formatDebugTime(millis: Long): String =
-        SimpleDateFormat("[mm:ss.SSS]", Locale.getDefault()).format(Date(millis))
+        DateFormatPool.format("[mm:ss.SSS]", millis, Locale.getDefault())
     // 校验线程写、log() 读，跨线程可见
     @Volatile
     private var startTime: Long = System.currentTimeMillis()

@@ -1,6 +1,6 @@
 package io.legado.app.model.debug
 
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -10,11 +10,11 @@ import java.util.Locale
 object DebugLogUtils {
 
     private val timeFormatter = ThreadLocal.withInitial {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
+        DateFormatPool.get("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
     }
 
     private val shortTimeFormatter = ThreadLocal.withInitial {
-        SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
+        DateFormatPool.get("HH:mm:ss.SSS", Locale.getDefault())
     }
 
     /** 格式化时间戳为完整日期时间 */

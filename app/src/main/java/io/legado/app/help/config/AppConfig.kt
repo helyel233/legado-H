@@ -82,10 +82,10 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) {
             appCtx.putPrefBoolean(PreferKey.strictSourceTls, value)
         }
-    var useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias)
-    var useHighRefreshRate = appCtx.getPrefBoolean(PreferKey.highBrush, true)
-    var userAgent: String = getPrefUserAgent()
-    var customHosts = appCtx.getPrefString(PreferKey.customHosts)
+    @Volatile var useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias)
+    @Volatile var useHighRefreshRate = appCtx.getPrefBoolean(PreferKey.highBrush, true)
+    @Volatile var userAgent: String = getPrefUserAgent()
+    @Volatile var customHosts = appCtx.getPrefString(PreferKey.customHosts)
     var editTheme = appCtx.getPrefInt(PreferKey.editTheme, 0)
     var editThemeDark = appCtx.getPrefInt(PreferKey.editThemeDark, 0)
     var editThemeAuto = appCtx.getPrefBoolean(PreferKey.editThemeAuto)
@@ -98,7 +98,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             ?: "0"
         )
 
-    var isEInkMode = appCtx.getPrefBoolean(PreferKey.eInkMode, false) ||
+    @Volatile var isEInkMode = appCtx.getPrefBoolean(PreferKey.eInkMode, false) ||
         appCtx.getPrefString(PreferKey.themeMode) == "3"
 
     fun resolveDisplayThemeMode(
@@ -173,9 +173,9 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var clickActionBL = appCtx.getPrefInt(PreferKey.clickActionBL, 2)
     var clickActionBC = appCtx.getPrefInt(PreferKey.clickActionBC, 1)
     var clickActionBR = appCtx.getPrefInt(PreferKey.clickActionBR, 1)
-    var themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
-    var useDefaultCover = appCtx.getPrefBoolean(PreferKey.useDefaultCover, false)
-    var loadCoverHighQuality = appCtx.getPrefBoolean(PreferKey.loadCoverHighQuality, false)
+    @Volatile var themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
+    @Volatile var useDefaultCover = appCtx.getPrefBoolean(PreferKey.useDefaultCover, false)
+    @Volatile var loadCoverHighQuality = appCtx.getPrefBoolean(PreferKey.loadCoverHighQuality, false)
 
     /** 订阅源图片样式正文提取不到图片时,直接加载原网页由站点JS渲染图片 */
     var rssNoImgIframe: Boolean
@@ -186,10 +186,10 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val immersiveManageBar: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.immersiveManageBar, true)
-    var optimizeRender = CanvasRecorderFactory.isSupport
+    @Volatile var optimizeRender = CanvasRecorderFactory.isSupport
             && appCtx.getPrefBoolean(PreferKey.optimizeRender, true)
-    var pageTurnPrewarm = appCtx.getPrefBoolean(PreferKey.pageTurnPrewarm, true)
-    var recordLog = appCtx.getPrefBoolean(PreferKey.recordLog)
+    @Volatile var pageTurnPrewarm = appCtx.getPrefBoolean(PreferKey.pageTurnPrewarm, true)
+    @Volatile var recordLog = appCtx.getPrefBoolean(PreferKey.recordLog)
     var editFontScale = appCtx.getPrefInt(PreferKey.editFontScale, 16)
     var editNonPrintable = appCtx.getPrefInt(PreferKey.editNonPrintable, 0)
     var editAutoWrap = appCtx.getPrefBoolean(PreferKey.editAutoWrap, true)
@@ -198,7 +198,9 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var adaptSpecialStyle = appCtx.getPrefBoolean(PreferKey.adaptSpecialStyle, true)
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        AppConfigHotCache.onPrefChanged(key)
         when (key) {
+            null -> AppConfigHotCache.reloadAppConfigScalars(this)
             PreferKey.editFontScale -> editFontScale = appCtx.getPrefInt(PreferKey.editFontScale, 16)
             PreferKey.editNonPrintable -> editNonPrintable = appCtx.getPrefInt(PreferKey.editNonPrintable, 0)
             PreferKey.editAutoWrap -> editAutoWrap = appCtx.getPrefBoolean(PreferKey.editAutoWrap, true)
@@ -304,7 +306,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
                 appCtx.getPrefBoolean(PreferKey.pageTurnPrewarm, true)
 
             PreferKey.recordLog -> recordLog = appCtx.getPrefBoolean(PreferKey.recordLog)
-
         }
     }
 
@@ -331,7 +332,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     }
 
     //dns配置
-    private var _hostMap: Map<String, Any?>? = null
+    @Volatile internal var _hostMap: Map<String, Any?>? = null
     val hostMap: Map<String, Any?>
         get() = _hostMap ?: run {
             val cache = GSON.fromJsonObject<Map<String, Any?>>(customHosts).getOrNull() ?: emptyMap()
@@ -361,18 +362,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.showBooknameLayout, value)
         }
     var bookshelfMargin: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfMargin, 12)
-        set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfMargin, value)
-        }
+        get() = AppConfigHotCache.getBookshelfMargin { appCtx.getPrefInt(PreferKey.bookshelfMargin, 12) }
+        set(value) { AppConfigHotCache.setBookshelfMargin(value); appCtx.putPrefInt(PreferKey.bookshelfMargin, value) }
 
     var bookshelfListItemStyle: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfListItemStyle, 0).let {
-            if (it > 1) 1 else it.coerceAtLeast(0)
-        }
-        set(value) {
-            appCtx.putPrefInt(PreferKey.bookshelfListItemStyle, value.coerceIn(0, 1))
-        }
+        get() = AppConfigHotCache.getBookshelfListItemStyle { appCtx.getPrefInt(PreferKey.bookshelfListItemStyle, 0).coerceIn(0, 1) }
+        set(value) { value.coerceIn(0, 1).let { AppConfigHotCache.setBookshelfListItemStyle(it); appCtx.putPrefInt(PreferKey.bookshelfListItemStyle, it) } }
 
     var bookshelfListIntroLines: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfListIntroLines, 2).coerceIn(0, 3)
@@ -1431,25 +1426,17 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var importKeepName: Boolean
-            get() = appCtx.getPrefBoolean(PreferKey.importKeepName)
-            set(value) {
-                appCtx.putPrefBoolean(PreferKey.importKeepName, value)
-            }
+        get() = AppConfigHotCache.getImportKeepName { appCtx.getPrefBoolean(PreferKey.importKeepName) }
+        set(value) { AppConfigHotCache.setImportKeepName(value); appCtx.putPrefBoolean(PreferKey.importKeepName, value) }
     var importKeepGroup: Boolean
-            get() = appCtx.getPrefBoolean(PreferKey.importKeepGroup)
-            set(value) {
-                appCtx.putPrefBoolean(PreferKey.importKeepGroup, value)
-            }
+        get() = AppConfigHotCache.getImportKeepGroup { appCtx.getPrefBoolean(PreferKey.importKeepGroup) }
+        set(value) { AppConfigHotCache.setImportKeepGroup(value); appCtx.putPrefBoolean(PreferKey.importKeepGroup, value) }
     var importKeepEnable: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.importKeepEnable, false)
-        set(value) {
-            appCtx.putPrefBoolean(PreferKey.importKeepEnable, value)
-        }
+        get() = AppConfigHotCache.getImportKeepEnable { appCtx.getPrefBoolean(PreferKey.importKeepEnable, false) }
+        set(value) { AppConfigHotCache.setImportKeepEnable(value); appCtx.putPrefBoolean(PreferKey.importKeepEnable, value) }
     var importShowComment: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.importShowComment, false)
-        set(value) {
-            appCtx.putPrefBoolean(PreferKey.importShowComment, value)
-        }
+        get() = AppConfigHotCache.getImportShowComment { appCtx.getPrefBoolean(PreferKey.importShowComment, false) }
+        set(value) { AppConfigHotCache.setImportShowComment(value); appCtx.putPrefBoolean(PreferKey.importShowComment, value) }
 
     val clickImgWay: String?
         get() = appCtx.getPrefString(PreferKey.clickImgWay)
@@ -1550,7 +1537,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     /** 调试悬浮球：常驻 debug 日志入口（辞晨版移植，默认关）。 */
     val debugLogFloatingBall get() = appCtx.getPrefBoolean(PreferKey.debugLogFloatingBall, false)
 
-    val loadCoverOnlyWifi get() = appCtx.getPrefBoolean(PreferKey.loadCoverOnlyWifi, false)
+    val loadCoverOnlyWifi get() = AppConfigHotCache.getLoadCoverOnlyWifi { appCtx.getPrefBoolean(PreferKey.loadCoverOnlyWifi, false) }
 
     val showAddToShelfAlert get() = appCtx.getPrefBoolean(PreferKey.showAddToShelfAlert, true)
 
@@ -1643,10 +1630,8 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var searchGroup: String
-        get() = appCtx.getPrefString(PreferKey.searchGroup) ?: ""
-        set(value) {
-            appCtx.putPrefString(PreferKey.searchGroup, value)
-        }
+        get() = AppConfigHotCache.getSearchGroup { appCtx.getPrefString(PreferKey.searchGroup) ?: "" }
+        set(value) { AppConfigHotCache.setSearchGroup(value); appCtx.putPrefString(PreferKey.searchGroup, value) }
 
     var pageTouchSlop: Int
         get() = appCtx.getPrefInt(PreferKey.pageTouchSlop, 0)
@@ -1671,7 +1656,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             ?: bookshelfSort
     }
 
-    private fun getPrefUserAgent(): String {
+    internal fun getPrefUserAgent(): String {
         val ua = appCtx.getPrefString(PreferKey.userAgent)
         if (ua.isNullOrBlank()) {
             return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + BuildConfig.Cronet_Main_Version + " Safari/537.36"

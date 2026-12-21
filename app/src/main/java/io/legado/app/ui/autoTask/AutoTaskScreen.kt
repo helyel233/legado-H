@@ -35,7 +35,7 @@ import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
@@ -223,7 +223,7 @@ private fun taskStatus(rule: AutoTaskRule): String {
         )
         rule.lastRunAt > 0L -> stringResource(
             R.string.auto_task_last_run,
-            SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(rule.lastRunAt))
+            DateFormatPool.format("HH:mm:ss", rule.lastRunAt, Locale.getDefault())
         )
         else -> stringResource(R.string.auto_task_not_run)
     }

@@ -40,11 +40,11 @@ import io.legado.app.ui.widget.compose.AppPackageManageItemCard
 import io.legado.app.ui.widget.compose.AppPackageManageScreen
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import java.io.File
-import java.text.SimpleDateFormat
+import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
 
-private val noteTemplateDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+private val noteTemplateDateFormat get() = DateFormatPool.get("yyyy-MM-dd HH:mm", Locale.getDefault())
 
 @Composable
 internal fun ShareNoteTemplateManageScreen(
