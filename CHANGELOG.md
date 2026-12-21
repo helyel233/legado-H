@@ -1,5 +1,22 @@
 # 更新日志
 
+## 3.11.6 版（2026-12-21）
+
+第二轮 UI 组件化（Wave 1–5）：新增 5 类共享原语并迁移业务层裸控件，4 项 M3 裸控件门禁基线清零。**重构与样式收口 → patch + 1。**
+
+### 优化
+
+- **新原语**：`AppChipComponents` / `AppTextField` / `AppSegmentedTabBar` / `LegadoMiuixSelectionControls` / `AppBottomActionBar`（拆出以守住 `LegadoMiuixComponents.kt` 1391 行基线）；扩展 `ListStatePlaceholder`（`compact`、`AppLoadingSize.Small/Medium`、`label`、`progress`）与 `AppSettingComponents`（`AppManagementIconAction` 的 `enabled` / `iconSize` 与 `content` 重载）
+- **业务收口**：`*Chip` / `*Pill` / `*Badge` / `*Tab*` / `*Field` 等迁共享原语；`Checkbox` 20 处、`RadioButton` 3 处、`IconButton` 18 处、空态 `CircularProgressIndicator` 30+ 处；4 个标准底栏迁 `AppBottomActionBar`，2 个阅读器浮层底栏 token 对齐
+- **门禁**：`check_ui_layout_tokens.py` 新增 `RAW_M3_CHECKBOX` / `RAW_M3_RADIO` / `RAW_M3_ICON_BUTTON` / `RAW_M3_TEXT_FIELD` 四项规则，初始基线 41 条 → 清零 `{}`，单测 12/12
+- 保留 6 类特化组件与聊天 / 规则编辑器的多行 `BasicTextField` 为文档化例外
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 13 项静态门禁全绿（`check_visual_tokens --strict` 762 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 762 文件 0/0/0；`check_compose_theme_coverage` 203/203；`check_file_size` 1719 文件 59 基线 0 违规；`check_work_ledger` 84 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.11.5 版（2026-12-20）
 
 UI 系统统一收口（Wave 1–4）：新增描边 Token 与动态骨架密度，按钮 / 卡片 / 空态 / 弹窗 / 搜索框 / 独立工具页顶栏统一走共享组件。**以重构与样式收口为主 → patch + 1。**

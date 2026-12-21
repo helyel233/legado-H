@@ -4,6 +4,11 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.11.6 · 2026/12/21**
+
+- 第二轮 UI 组件化：新增 5 类共享原语（Chip / TextField / SegmentedTabBar / 选择控件 / 底部操作栏）
+- Checkbox / RadioButton / IconButton / 空态进度等统一走共享组件，4 项 M3 裸控件门禁清零
+
 **vH.3.11.5 · 2026/12/20**
 
 - UI 系统统一收口：新增描边 Token 与动态骨架密度
