@@ -4,6 +4,12 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.11.7 · 2026/12/21**
+
+- 全链路性能优化：GlassPrefState 单点监听、AppConfig 热键缓存、Compose 稳定性与 Lazy key/contentType
+- DateFormatPool 收口、Epub 正则预编译 LRU、Room v120 补五个索引
+- 新增 check_ui_perf_hotspots 门禁，接入 CI
+
 **vH.3.11.6 · 2026/12/21**
 
 - 第二轮 UI 组件化：新增 5 类共享原语（Chip / TextField / SegmentedTabBar / 选择控件 / 底部操作栏）

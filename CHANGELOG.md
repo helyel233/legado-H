@@ -1,5 +1,24 @@
 # 更新日志
 
+## 3.11.7 版（2026-12-21）
+
+全链路性能优化 PERF-OPT-A（Wave 1–4）：配置 / 玻璃状态单点监听，Compose 稳定性与 Lazy 优化，日期格式化与正则收口，Room v119→v120 五个索引。**性能优化 → patch + 1。**
+
+### 优化
+
+- **配置与玻璃状态**：新增 `GlassPrefState` 强引用单点监听白名单（含 `key == null`），改造 `GlassPanel`；新增 `AppConfigHotCache` 缓存 8 个标量热键与 6 个不可变 AI JSON 列表快照，`AppConfig` 热字段 `@Volatile` 并补 `key == null` 全量重载
+- **Compose**：新增 `app/compose-stability.conf`（仅不可变外部 / 值类）接入 `app/build.gradle`；补齐 Lazy `key=` 与高频 `contentType=`；9 处 `remember { appDb.* }` 迁 `produceState` / `withContext(IO)`；新增 `tools/check_ui_perf_hotspots.py` 门禁并接入 `verify.yml` 与 `AGENTS.md`
+- **日期与正则**：新增线程安全 `DateFormatPool`（键含 `timeZone.rawOffset` 与 `lenient`）收口 38 个文件；新增 `EpubFileRegexes`（容量 128 LRU 缓存），提升 `ContentHelp` / `EpubCss` 常量正则
+- **数据库**：4 张表补 5 个二级索引（跳过 `ReadRecordDaily`）；新增 `DatabaseMigration120`（v119→v120）与 `120.json` schema 导出
+- **评审返工**：3 个弹窗恢复 lifecycle-aware 收集；`SourcePickerDialog` 防双击；删除未用的 `DateFormatPool.parse`；`ObsoleteUrlFactory` 用池不再套 ThreadLocal
+- **测试**：新增 5 组定向单测 20 例（作者侧已跑全量 445 类 2858 例 0 失败）
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_ui_perf_hotspots --strict` 1724 文件 0 违规；`check_visual_tokens --strict` 763 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 763 文件 0/0/0；`check_compose_theme_coverage` 203/203；`check_file_size` 1724 文件 59 基线 0 违规；`check_work_ledger` 85 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.11.6 版（2026-12-21）
 
 第二轮 UI 组件化（Wave 1–5）：新增 5 类共享原语并迁移业务层裸控件，4 项 M3 裸控件门禁基线清零。**重构与样式收口 → patch + 1。**
