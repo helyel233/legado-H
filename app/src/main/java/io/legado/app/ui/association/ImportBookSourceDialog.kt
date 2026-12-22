@@ -210,6 +210,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
         var showComment by remember { mutableStateOf(AppConfig.importShowComment) }
         var customGroup by remember(editedSourceTrigger) { mutableStateOf(viewModel.groupName) }
         var addGroup by remember(editedSourceTrigger) { mutableStateOf(viewModel.isAddGroup) }
+        var diffTarget by remember { mutableStateOf<Triple<Int, BookSource, BookSource>?>(null) }
         val syncOptions = {
             keepName = AppConfig.importKeepName
             keepGroup = AppConfig.importKeepGroup
@@ -455,6 +456,7 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                 val isChecked = selectStatus.getOrNull(index) ?: false
                                 val localSource = checkSources.getOrNull(index)
                                 val stateText = when {
+                                    index in viewModel.manualMergedIndices -> appCtx.getString(R.string.source_diff_merged)
                                     localSource == null -> appCtx.getString(R.string.auto_task_import_new)
                                     item.lastUpdateTime > localSource.lastUpdateTime -> appCtx.getString(R.string.auto_task_import_update)
                                     else -> appCtx.getString(R.string.ui_main_added)
@@ -472,6 +474,17 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                                     style = style,
                                     comment = comment,
                                     groupText = groupText,
+                                    onCompareDiff = if (localSource != null) {
+                                        {
+                                            viewModel.loadFullLocalSource(item.bookSourceUrl) { fullLocal ->
+                                                if (fullLocal != null) {
+                                                    diffTarget = Triple(index, fullLocal, item)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
                                     onCodeView = {
                                         showDialogFragment(
                                             CodeDialog(
@@ -530,6 +543,23 @@ class ImportBookSourceDialog() : ComposeDialogFragment(),
                 }
             }
         )
+
+        diffTarget?.let { (index, local, incoming) ->
+            val diffs = remember(local, incoming) {
+                BookSourceDiffEngine.diff(local, incoming)
+            }
+            BookSourceDiffDialog(
+                local = local,
+                incoming = incoming,
+                diffs = diffs,
+                onDismiss = { diffTarget = null },
+                onApplyMerge = { merged ->
+                    diffTarget = null
+                    viewModel.applyManualMerge(index, merged)
+                    editedSourceTrigger++
+                }
+            )
+        }
     }
 
     override fun onCodeSave(code: String, requestId: String?) {

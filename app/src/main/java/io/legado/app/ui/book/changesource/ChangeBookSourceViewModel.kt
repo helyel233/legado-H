@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -61,6 +62,10 @@ import splitties.init.appCtx
 
 @Suppress("MemberVisibilityCanBePrivate")
 open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(application) {
+    companion object {
+        private val htmlTagRegex = Regex("""<[^>]+>""")
+        private val whitespaceRegex = Regex("""[\r\n\t ]+""")
+    }
     private val threadCount = AppConfig.threadCount
     private var searchPool: ExecutorCoroutineDispatcher? = null
     val searchStateData = MutableLiveData<Boolean>()
@@ -98,6 +103,12 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
             .thenBy { it.originOrder }
     }
     private var task: Job? = null
+    private var previewJob: Job? = null
+    private var previewToken = 0L
+    private val _sortMode = MutableStateFlow(ChangeSourceSortMode.RECOMMENDED)
+    val sortMode = _sortMode.asStateFlow()
+    private val _previewState = MutableStateFlow<SourceChapterPreviewState?>(null)
+    val previewState = _previewState.asStateFlow()
     val bookMap = ConcurrentHashMap<String, Book>()
     val searchDataFlow = callbackFlow {
 
@@ -148,7 +159,96 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
 
     override fun onCleared() {
         super.onCleared()
+        previewJob?.cancel()
         searchPool?.close()
+    }
+
+    fun setSortMode(mode: ChangeSourceSortMode) {
+        _sortMode.value = mode
+    }
+
+    fun dismissPreview() {
+        previewToken++
+        previewJob?.cancel()
+        previewJob = null
+        _previewState.value = null
+    }
+
+    fun previewChapter(
+        searchBook: SearchBook,
+        currentChapterIndex: Int,
+        currentChapterTitle: String
+    ) {
+        val token = ++previewToken
+        previewJob?.cancel()
+        _previewState.value = SourceChapterPreviewState(
+            searchBook = searchBook,
+            sourceName = searchBook.originName,
+            chapterTitle = currentChapterTitle,
+            snippet = "",
+            loading = true,
+            error = null
+        )
+        previewJob = viewModelScope.launch(IO) {
+            try {
+                val source = appDb.bookSourceDao.getBookSource(searchBook.origin)
+                    ?: throw NoStackTraceException("Book source not found")
+                val candidate = searchBook.toBook()
+                val chapters = tocMap[candidate.primaryStr()] ?: run {
+                    if (candidate.tocUrl.isBlank()) {
+                        WebBook.getBookInfoAwait(source, candidate)
+                    }
+                    WebBook.getChapterListAwait(source, candidate).getOrThrow()
+                }
+                if (chapters.isEmpty()) {
+                    throw NoStackTraceException("Empty table of contents")
+                }
+                val idx = ChangeSourceScorer.matchChapterIndex(
+                    chapters = chapters,
+                    targetTitle = currentChapterTitle,
+                    fallbackIndex = currentChapterIndex
+                )
+                if (idx < 0) {
+                    throw NoStackTraceException("Chapter not found")
+                }
+                val chapter = chapters[idx]
+                val nextChapterUrl = chapters.getOrNull(idx + 1)?.url
+                val raw = WebBook.getContentAwait(
+                    bookSource = source,
+                    book = candidate,
+                    bookChapter = chapter,
+                    nextChapterUrl = nextChapterUrl,
+                    needSave = false
+                )
+                val snippet = raw
+                    .replace(htmlTagRegex, "")
+                    .replace(whitespaceRegex, " ")
+                    .trim()
+                    .take(300)
+                if (token == previewToken) {
+                    _previewState.value = SourceChapterPreviewState(
+                        searchBook = searchBook,
+                        sourceName = searchBook.originName,
+                        chapterTitle = chapter.title,
+                        snippet = snippet,
+                        loading = false,
+                        error = null
+                    )
+                }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                if (token == previewToken) {
+                    _previewState.value = SourceChapterPreviewState(
+                        searchBook = searchBook,
+                        sourceName = searchBook.originName,
+                        chapterTitle = currentChapterTitle,
+                        snippet = "",
+                        loading = false,
+                        error = t.localizedMessage ?: t::class.simpleName
+                    )
+                }
+            }
+        }
     }
 
     @CallSuper

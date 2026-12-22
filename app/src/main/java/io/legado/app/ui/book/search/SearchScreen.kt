@@ -104,6 +104,12 @@ fun SearchScreen(
     lifecycle: Lifecycle,
     onResultBookClick: (SearchBook) -> Unit,
     onLoadMore: () -> Unit,
+    availableSourceGroups: List<String> = emptyList(),
+    sourceGroupsByUrl: Map<String, Set<String>> = emptyMap(),
+    pendingSlowSources: List<PendingSlowSource> = emptyList(),
+    onSkipSource: (String) -> Unit = {},
+    onDisableSource: (String) -> Unit = {},
+    onSkipAllSlowSources: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
         val palette = rememberAppManagementPalette()
@@ -220,6 +226,7 @@ fun SearchScreen(
                 } else {
                     SearchResultScreen(
                         books = searchResults,
+                        query = query,
                         isLoading = isSearching,
                         hasMore = hasMore,
                         scrollToTopSignal = scrollToTopSignal,
@@ -229,6 +236,12 @@ fun SearchScreen(
                         lifecycle = lifecycle,
                         onBookClick = onResultBookClick,
                         onLoadMore = onLoadMore,
+                        availableSourceGroups = availableSourceGroups,
+                        sourceGroupsByUrl = sourceGroupsByUrl,
+                        pendingSlowSources = pendingSlowSources,
+                        onSkipSource = onSkipSource,
+                        onDisableSource = onDisableSource,
+                        onSkipAllSlowSources = onSkipAllSlowSources,
                         modifier = Modifier.fillMaxSize(),
                         listState = resultListState
                     )

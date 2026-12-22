@@ -760,6 +760,18 @@ object BookHelp {
         return file.readText().takeIf { it.isNotEmpty() }
     }
 
+    fun getChapterCacheByteSizes(book: Book, chapters: List<BookChapter>): Map<Int, Long> {
+        if (book.isLocal) return emptyMap()
+        val result = HashMap<Int, Long>()
+        for (chapter in chapters) {
+            val file = getContentFileCandidates(book, chapter).firstOrNull { it.isFile }
+            if (file != null) {
+                result[chapter.index] = file.length()
+            }
+        }
+        return result
+    }
+
     private fun getContentFileCandidates(book: Book, chapter: BookChapter, suffix: String = "nb"): List<File> {
         val files = linkedSetOf<File>()
         getPrimaryContentFile(book, chapter, suffix).let(files::add)

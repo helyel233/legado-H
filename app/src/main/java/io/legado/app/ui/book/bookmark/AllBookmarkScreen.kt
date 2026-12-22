@@ -3,6 +3,8 @@ package io.legado.app.ui.book.bookmark
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,9 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.legado.app.R
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
@@ -35,6 +40,8 @@ import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.glassPageBackgroundColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.widget.compose.AppChoiceChip
+import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.rememberAppSettingPalette
 import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 
@@ -61,11 +68,17 @@ import io.legado.app.ui.widget.compose.rememberHasUsableBgImage
 @Composable
 internal fun AllBookmarkScreen(
     bookmarks: List<Bookmark>,
+    bookOptions: List<BookmarkBookOption>,
+    selectedBookKey: String?,
+    sortMode: BookmarkSortMode,
+    onSelectBook: (String?) -> Unit,
+    onSelectSortMode: (BookmarkSortMode) -> Unit,
     onItemClick: (Bookmark, Int) -> Unit,
     onItemLongClick: (Bookmark, Int) -> Unit
 ) {
     val context = LocalContext.current
     val palette = rememberAppSettingPalette()
+    val miuixPalette = rememberAppManagementPalette().miuix
     val headerBg = Color(context.backgroundColor)
     val headerTextColor = Color(context.accentColor)
     // 壁纸可见性：与页面根背景透明、行玻璃三处同一判定（BaseActivity 的根背景策略）
@@ -80,13 +93,53 @@ internal fun AllBookmarkScreen(
         bookmarks.withIndex().associate { (index, item) -> item.time to index }
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(glassPageBackgroundColor(palette.page, wallpaperVisible))
-            .windowInsetsPadding(WindowInsets.navigationBars),
-        contentPadding = PaddingValues(bottom = 24.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppChoiceChip(
+                text = stringResource(R.string.all),
+                selected = selectedBookKey == null,
+                palette = miuixPalette,
+                onClick = { onSelectBook(null) }
+            )
+            bookOptions.forEach { option ->
+                AppChoiceChip(
+                    text = "${option.label} (${option.count})",
+                    selected = selectedBookKey == option.key,
+                    palette = miuixPalette,
+                    onClick = { onSelectBook(option.key) }
+                )
+            }
+            AppChoiceChip(
+                text = stringResource(R.string.bookmark_sort_time),
+                selected = sortMode == BookmarkSortMode.TIME_DESC,
+                palette = miuixPalette,
+                onClick = { onSelectSortMode(BookmarkSortMode.TIME_DESC) }
+            )
+            AppChoiceChip(
+                text = stringResource(R.string.bookmark_sort_chapter),
+                selected = sortMode == BookmarkSortMode.CHAPTER_ASC,
+                palette = miuixPalette,
+                onClick = { onSelectSortMode(BookmarkSortMode.CHAPTER_ASC) }
+            )
+        }
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
         grouped.forEach { (_, items) ->
             val headerText = items.firstOrNull()
                 ?.let { "${it.bookName}(${it.bookAuthor})" }
@@ -134,6 +187,7 @@ internal fun AllBookmarkScreen(
                     onLongClick = { onItemLongClick(bookmark, globalIndex) }
                 )
             }
+        }
         }
     }
 }

@@ -269,6 +269,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
 
     val allSources = arrayListOf<BookSource>()
     val checkSources = arrayListOf<BookSourcePart?>()
+    val manualMergedIndices = mutableSetOf<Int>()
     val selectStatus = androidx.compose.runtime.mutableStateListOf<Boolean>()
     val newSourceStatus = arrayListOf<Boolean>()
     val updateSourceStatus = arrayListOf<Boolean>()
@@ -353,11 +354,15 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             selectStatus.forEachIndexed { index, b ->
                 if (b) {
                     val importedSource = allSources[index]
-                    val localSource = appDb.bookSourceDao
-                        .getBookSourcePart(importedSource.bookSourceUrl)
-                    selectSource.add(
-                        prepareBookSourceForImport(importedSource, localSource, options)
-                    )
+                    if (index in manualMergedIndices) {
+                        selectSource.add(importedSource)
+                    } else {
+                        val localSource = appDb.bookSourceDao
+                            .getBookSourcePart(importedSource.bookSourceUrl)
+                        selectSource.add(
+                            prepareBookSourceForImport(importedSource, localSource, options)
+                        )
+                    }
                 }
             }
             SourceHelp.insertBookSource(*selectSource.toTypedArray())
@@ -370,7 +375,26 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         }.start()
     }
 
-    fun updateEditedSource(index: Int, source: BookSource) {
+    fun loadFullLocalSource(url: String, onLoaded: (BookSource?) -> Unit) {
+        execute {
+            appDb.bookSourceDao.getBookSource(url)
+        }.onSuccess {
+            onLoaded(it)
+        }.onError {
+            onLoaded(null)
+        }
+    }
+
+    fun applyManualMerge(index: Int, merged: BookSource) {
+        manualMergedIndices.add(index)
+        updateEditedSource(index, merged, preserveManualMerge = true)
+    }
+
+    fun updateEditedSource(
+        index: Int,
+        source: BookSource,
+        preserveManualMerge: Boolean = false
+    ) {
         if (index !in allSources.indices ||
             index !in checkSources.indices ||
             index !in newSourceStatus.indices ||
@@ -380,6 +404,9 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             return
         }
         val resetSelection = allSources[index].bookSourceUrl != source.bookSourceUrl
+        if (!preserveManualMerge || resetSelection) {
+            manualMergedIndices.remove(index)
+        }
         allSources[index] = source
         checkSources[index] = null
         newSourceStatus[index] = false
@@ -413,6 +440,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     internal fun resetImportState() {
         allSources.clear()
         checkSources.clear()
+        manualMergedIndices.clear()
         selectStatus.clear()
         newSourceStatus.clear()
         updateSourceStatus.clear()

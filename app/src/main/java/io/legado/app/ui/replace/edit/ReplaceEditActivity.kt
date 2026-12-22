@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,20 +38,31 @@ import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.ReplaceRule
+import io.legado.app.help.replace.ReplacePreviewResult
+import io.legado.app.help.replace.ReplaceRuleBenchmark
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.ui.debug.RegexTestActivity
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.AppRuleSwitchRow
 import io.legado.app.ui.widget.compose.AppRuleTextField
+import io.legado.app.ui.widget.compose.AppStatusBadge
+import io.legado.app.ui.widget.compose.AppTextField
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.GSON
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * 编辑替换规则
@@ -96,6 +112,8 @@ class ReplaceEditActivity :
     private var scopeState by mutableStateOf(TextFieldValue())
     private var excludeScopeState by mutableStateOf(TextFieldValue())
     private var timeoutState by mutableStateOf(TextFieldValue("3000"))
+    private var sandboxSample by mutableStateOf("")
+    private var previewResult by mutableStateOf<ReplacePreviewResult?>(null)
     private var focusedField: ReplaceField? = null
 
     private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -274,6 +292,119 @@ class ReplaceEditActivity :
                             style = style,
                             onFocused = { focusedField = ReplaceField.TIMEOUT }
                         )
+                        val miuixPalette = style.toMiuixPalette()
+                        LaunchedEffect(sandboxSample, patternState.text, replacementState.text, isRegex) {
+                            if (sandboxSample.isEmpty() || patternState.text.isEmpty()) {
+                                previewResult = null
+                                return@LaunchedEffect
+                            }
+                            delay(250)
+                            val sample = sandboxSample
+                            val pattern = patternState.text
+                            val replacement = replacementState.text
+                            val regexFlag = isRegex
+                            previewResult = withContext(Dispatchers.Default) {
+                                ReplaceRuleBenchmark.preview(
+                                    sample = sample,
+                                    pattern = pattern,
+                                    replacement = replacement,
+                                    isRegex = regexFlag
+                                )
+                            }
+                        }
+                        LegadoMiuixCard(
+                            color = miuixPalette.surface,
+                            contentColor = style.primaryText,
+                            cornerRadius = miuixPalette.panelRadius ?: 12.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = getString(R.string.replace_sandbox_title),
+                                        color = style.primaryText,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = getString(R.string.replace_sandbox_load_recent),
+                                        palette = miuixPalette,
+                                        minWidth = 0.dp,
+                                        onClick = {
+                                            viewModel.loadRecentChapterSample { text ->
+                                                if (text.isNullOrEmpty()) {
+                                                    toastOnUi(R.string.replace_sandbox_no_cache)
+                                                } else {
+                                                    sandboxSample = text
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                                AppTextField(
+                                    value = sandboxSample,
+                                    onValueChange = {
+                                        sandboxSample = it.take(ReplaceRuleBenchmark.MAX_SAMPLE_CHARS)
+                                    },
+                                    label = getString(R.string.replace_sandbox_sample_hint),
+                                    singleLine = false,
+                                    maxLines = 5,
+                                    style = style
+                                )
+                                previewResult?.let { res ->
+                                    @OptIn(ExperimentalLayoutApi::class)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        AppStatusBadge(
+                                            text = getString(R.string.replace_sandbox_hits, res.hitCount),
+                                            tone = AppBadgeTone.Accent,
+                                            palette = miuixPalette
+                                        )
+                                        AppStatusBadge(
+                                            text = "${res.elapsedMs}ms",
+                                            tone = if (res.timedOut || res.elapsedMs > ReplaceRuleBenchmark.SLOW_THRESHOLD_MS) {
+                                                AppBadgeTone.Danger
+                                            } else {
+                                                AppBadgeTone.Neutral
+                                            },
+                                            palette = miuixPalette
+                                        )
+                                        if (res.timedOut) {
+                                            AppStatusBadge(
+                                                text = getString(R.string.replace_sandbox_timeout),
+                                                tone = AppBadgeTone.Danger,
+                                                palette = miuixPalette
+                                            )
+                                        }
+                                    }
+                                    res.error?.let { err ->
+                                        Text(
+                                            text = err,
+                                            color = style.danger,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    if (!res.timedOut && res.error == null) {
+                                        Text(
+                                            text = res.output,
+                                            color = style.secondaryText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 8
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

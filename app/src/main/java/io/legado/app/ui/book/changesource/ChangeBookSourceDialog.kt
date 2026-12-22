@@ -1,22 +1,32 @@
 package io.legado.app.ui.book.changesource
 
+import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,11 +55,17 @@ import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
+import io.legado.app.ui.widget.compose.AppBottomSheetFrame
+import io.legado.app.ui.widget.compose.AppChoiceChip
+import io.legado.app.ui.widget.compose.AppLoadingSize
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.ListLoadingIndicator
 import io.legado.app.ui.widget.compose.rememberAppSurfaceState
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.compose.showComposeActionListDialog
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
@@ -147,13 +163,20 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                         corners = SurfaceCorners.ALL
                     )
                     val style = surfaceState.style
+                    val miuixPalette = style.toMiuixPalette()
+                    val sortMode by viewModel.sortMode.collectAsState()
+                    val previewState by viewModel.previewState.collectAsState()
+                    val currentLatestTitle = callBack?.oldBook?.latestChapterTitle
+                    val rankedBooks = remember(searchBooks, sortMode, currentLatestTitle) {
+                        ChangeSourceScorer.rank(searchBooks, currentLatestTitle, sortMode)
+                    }
                     val listState = rememberLazyListState()
                     val scope = rememberCoroutineScope()
-                    val firstBookUrl = searchBooks.firstOrNull()?.bookUrl
+                    val firstBookUrl = rankedBooks.firstOrNull()?.bookUrl
                     val currentScoreRevision = scoreRevision
 
                     LaunchedEffect(firstBookUrl) {
-                        if (searchBooks.isNotEmpty()) {
+                        if (rankedBooks.isNotEmpty()) {
                             listState.scrollToItem(0)
                         }
                     }
@@ -192,7 +215,33 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                                 onOpenMoreMenu = ::openMoreMenu
                             )
 
-                            if (searchBooks.isEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppChoiceChip(
+                                    text = stringResource(R.string.change_source_sort_recommended),
+                                    selected = sortMode == ChangeSourceSortMode.RECOMMENDED,
+                                    palette = miuixPalette,
+                                    onClick = { viewModel.setSortMode(ChangeSourceSortMode.RECOMMENDED) }
+                                )
+                                AppChoiceChip(
+                                    text = stringResource(R.string.change_source_sort_fastest),
+                                    selected = sortMode == ChangeSourceSortMode.FASTEST,
+                                    palette = miuixPalette,
+                                    onClick = { viewModel.setSortMode(ChangeSourceSortMode.FASTEST) }
+                                )
+                                AppChoiceChip(
+                                    text = stringResource(R.string.change_source_sort_latest),
+                                    selected = sortMode == ChangeSourceSortMode.LATEST_CHAPTER,
+                                    palette = miuixPalette,
+                                    onClick = { viewModel.setSortMode(ChangeSourceSortMode.LATEST_CHAPTER) }
+                                )
+                            }
+
+                            if (rankedBooks.isEmpty()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -213,7 +262,7 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                                         .weight(1f)
                                 ) {
                                     items(
-                                        items = searchBooks,
+                                        items = rankedBooks,
                                         key = { it.bookUrl }
                                     ) { item ->
                                         @Suppress("UNUSED_EXPRESSION")
@@ -238,6 +287,14 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                                             onSetScore = { score ->
                                                 viewModel.setBookScore(item, score)
                                                 scoreRevision++
+                                            },
+                                            onPreview = {
+                                                val oldBook = callBack?.oldBook
+                                                viewModel.previewChapter(
+                                                    searchBook = item,
+                                                    currentChapterIndex = oldBook?.durChapterIndex ?: 0,
+                                                    currentChapterTitle = oldBook?.durChapterTitle.orEmpty()
+                                                )
                                             }
                                         )
                                     }
@@ -248,7 +305,7 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                                 durText = durText,
                                 style = style,
                                 onScrollToDur = {
-                                    val idx = searchBooks.indexOfFirst { it.bookUrl == curBookUrl }
+                                    val idx = rankedBooks.indexOfFirst { it.bookUrl == curBookUrl }
                                     if (idx >= 0) {
                                         scope.launch {
                                             listState.scrollToItem(idx)
@@ -256,18 +313,91 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
                                     }
                                 },
                                 onScrollToTop = {
-                                    if (searchBooks.isNotEmpty()) {
+                                    if (rankedBooks.isNotEmpty()) {
                                         scope.launch { listState.scrollToItem(0) }
                                     }
                                 },
                                 onScrollToBottom = {
-                                    if (searchBooks.isNotEmpty()) {
+                                    if (rankedBooks.isNotEmpty()) {
                                         scope.launch {
-                                            listState.scrollToItem((searchBooks.size - 1).coerceAtLeast(0))
+                                            listState.scrollToItem((rankedBooks.size - 1).coerceAtLeast(0))
                                         }
                                     }
                                 }
                             )
+                        }
+                    }
+
+                    previewState?.let { preview ->
+                        AppBottomSheetFrame(
+                            onDismissRequest = { viewModel.dismissPreview() },
+                            title = preview.sourceName,
+                            subtitle = preview.chapterTitle
+                        ) {
+                            when {
+                                preview.loading -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 24.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        ListLoadingIndicator(
+                                            accentColor = style.accent,
+                                            size = AppLoadingSize.Medium
+                                        )
+                                    }
+                                }
+
+                                preview.error != null -> {
+                                    Text(
+                                        text = preview.error,
+                                        color = style.danger,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(vertical = 12.dp)
+                                    )
+                                }
+
+                                else -> {
+                                    Text(
+                                        text = preview.snippet.ifBlank { stringResource(R.string.empty) },
+                                        color = style.primaryText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f, fill = false)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(vertical = 8.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                            ) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.close),
+                                    palette = miuixPalette,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = { viewModel.dismissPreview() }
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.change_source_switch_here),
+                                    palette = miuixPalette,
+                                    primary = true,
+                                    cornerRadius = style.actionRadius,
+                                    onClick = {
+                                        val target = preview.searchBook
+                                        viewModel.dismissPreview()
+                                        if (target.bookUrl != curBookUrl) {
+                                            changeTo(target)
+                                        } else {
+                                            onCurrentSourceClick()
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -322,7 +452,13 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
         }
     }
 
+    override fun onDismiss(dialog: DialogInterface) {
+        viewModel.dismissPreview()
+        super.onDismiss(dialog)
+    }
+
     override fun onDestroyView() {
+        viewModel.dismissPreview()
         viewModel.searchFinishCallback = null
         waitDialog.dismiss()
         super.onDestroyView()

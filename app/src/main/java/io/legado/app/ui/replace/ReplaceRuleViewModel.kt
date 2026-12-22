@@ -5,8 +5,13 @@ import android.text.TextUtils
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
+import io.legado.app.help.book.BookHelp
+import io.legado.app.help.replace.ReplaceRuleBenchmark
+import io.legado.app.help.replace.ReplaceRuleHealthItem
 import io.legado.app.help.source.SourceRecycleBinHelp
 import io.legado.app.utils.splitNotBlank
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 替换规则数据修改
@@ -122,6 +127,42 @@ class ReplaceRuleViewModel(application: Application) : BaseViewModel(application
                 }
             }
             appDb.replaceRuleDao.update(*sources.toTypedArray())
+        }
+    }
+
+    fun disableRulesByIds(ids: Set<Long>, onDone: () -> Unit = {}) {
+        if (ids.isEmpty()) return
+        execute {
+            val targets = appDb.replaceRuleDao.findByIds(*ids.toLongArray())
+                .map { it.copy(isEnabled = false) }
+            if (targets.isNotEmpty()) {
+                appDb.replaceRuleDao.update(*targets.toTypedArray())
+            }
+        }.onSuccess {
+            onDone()
+        }
+    }
+
+    fun auditEnabledRules(onResult: (List<ReplaceRuleHealthItem>) -> Unit) {
+        execute {
+            val sample = appDb.bookDao.lastReadBook?.let { book ->
+                appDb.bookChapterDao.getChapter(book.bookUrl, book.durChapterIndex)?.let { ch ->
+                    BookHelp.getContent(book, ch)?.take(ReplaceRuleBenchmark.MAX_SAMPLE_CHARS)
+                }
+            } ?: buildString {
+                repeat(40) {
+                    append("第一章 风起云涌。他抬头望向远方的山峦，心中涌起一阵莫名的情绪。")
+                    append("夜色如水，街边的灯光在风中摇曳，远处传来一阵低沉的钟声。")
+                }
+            }.take(ReplaceRuleBenchmark.MAX_SAMPLE_CHARS)
+            val rules = appDb.replaceRuleDao.allEnabled
+            withContext(Dispatchers.Default) {
+                ReplaceRuleBenchmark.auditAll(sample, rules)
+            }
+        }.onSuccess {
+            onResult(it)
+        }.onError {
+            onResult(emptyList())
         }
     }
 

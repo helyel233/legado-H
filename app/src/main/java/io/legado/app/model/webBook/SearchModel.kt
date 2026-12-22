@@ -8,30 +8,38 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.book.search.PendingSlowSource
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.utils.getPrefBoolean
-import io.legado.app.utils.mapParallelSafe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
 import splitties.init.appCtx
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.min
 
 class SearchModel(private val scope: CoroutineScope, private val callBack: CallBack) {
+    private data class ActiveSourceSearch(
+        val sourceUrl: String,
+        val sourceName: String,
+        val startTimeMs: Long,
+        val job: Job
+    )
+
     val threadCount = AppConfig.threadCount
     private var searchPool: ExecutorCoroutineDispatcher? = null
     private var mSearchId = 0L
@@ -41,6 +49,8 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
     private var searchBooks = arrayListOf<SearchBook>()
     private var searchJob: Job? = null
     private var workingState = MutableStateFlow(true)
+    private val activeSources = ConcurrentHashMap<String, ActiveSourceSearch>()
+    private val skippedSourceUrls = ConcurrentHashMap.newKeySet<String>()
 
 
     private fun initSearchPool() {
@@ -59,6 +69,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
                 close()
             }
             searchBooks.clear()
+            skippedSourceUrls.clear()
             bookSourceParts = callBack.getSearchScope().getBookSourceParts()
             if (bookSourceParts.isEmpty()) {
                 callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
@@ -76,42 +87,106 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
     private fun startSearch() {
         val precision = appCtx.getPrefBoolean(PreferKey.precisionSearch)
         var hasMore = false
+        val maxConcurrency = threadCount.coerceAtLeast(1)
         searchJob = scope.launch(searchPool!!) {
-            flow {
-                for (bs in bookSourceParts) {
-                    bs.getBookSource()?.let {
-                        emit(it)
-                    }
-                    workingState.first { it }
-                }
-            }.onStart {
+            try {
                 callBack.onSearchStart()
-            }.mapParallelSafe(threadCount) {
-                withTimeout(30000L) {
-                    WebBook.searchBookAwait(
-                        it, searchKey, searchPage,
-                        filter = { name, author, kind ->
-                            !precision || name.contains(searchKey) ||
-                                    author.contains(searchKey) ||
-                                    kind?.contains(searchKey) == true
-                        })
+                coroutineScope {
+                    val searchScope = this
+                    val semaphore = Semaphore(maxConcurrency)
+                    val mergeMutex = Mutex()
+                    val childJobs = ArrayList<Job>(bookSourceParts.size)
+                    for (bs in bookSourceParts) {
+                        workingState.first { it }
+                        ensureActive()
+                        val source = bs.getBookSource() ?: continue
+                        val url = source.bookSourceUrl
+                        if (url in skippedSourceUrls) continue
+                        semaphore.acquire()
+                        if (url in skippedSourceUrls) {
+                            semaphore.release()
+                            continue
+                        }
+                        val job = launch {
+                            val currentJob = coroutineContext[Job]!!
+                            val entry = ActiveSourceSearch(
+                                sourceUrl = url,
+                                sourceName = source.bookSourceName,
+                                startTimeMs = System.currentTimeMillis(),
+                                job = currentJob
+                            )
+                            try {
+                                activeSources[url] = entry
+                                if (url in skippedSourceUrls) return@launch
+                                val items = withTimeout(30000L) {
+                                    WebBook.searchBookAwait(
+                                        source, searchKey, searchPage,
+                                        filter = { name, author, kind ->
+                                            !precision || name.contains(searchKey) ||
+                                                author.contains(searchKey) ||
+                                                kind?.contains(searchKey) == true
+                                        }
+                                    )
+                                }
+                                if (url in skippedSourceUrls) return@launch
+                                for (book in items) {
+                                    book.releaseHtmlData()
+                                }
+                                if (items.isNotEmpty()) {
+                                    appDb.searchBookDao.insert(*items.toTypedArray())
+                                }
+                                mergeMutex.lock()
+                                try {
+                                    if (url in skippedSourceUrls) return@launch
+                                    hasMore = hasMore || items.isNotEmpty()
+                                    mergeItems(items, precision)
+                                    currentCoroutineContext().ensureActive()
+                                    callBack.onSearchSuccess(searchBooks)
+                                } finally {
+                                    mergeMutex.unlock()
+                                }
+                            } catch (e: CancellationException) {
+                                if (!searchScope.isActive) throw e
+                            } catch (_: Throwable) {
+                                // 单源异常不阻断其他源搜索，与原 mapParallelSafe 语义一致
+                            } finally {
+                                activeSources.remove(url, entry)
+                                semaphore.release()
+                            }
+                        }
+                        childJobs.add(job)
+                    }
+                    childJobs.joinAll()
                 }
-            }.onEach { items ->
-                for (book in items) {
-                    book.releaseHtmlData()
+                if (isActive) {
+                    callBack.onSearchFinish(searchBooks.isEmpty(), hasMore)
                 }
-                hasMore = hasMore || items.isNotEmpty()
-                appDb.searchBookDao.insert(*items.toTypedArray())
-                mergeItems(items, precision)
-                currentCoroutineContext().ensureActive()
-                callBack.onSearchSuccess(searchBooks)
-            }.onCompletion {
-                if (it == null) callBack.onSearchFinish(searchBooks.isEmpty(), hasMore)
-            }.catch {
-                AppLog.put("书源搜索出错\n${it.localizedMessage}", it)
-                callBack.onSearchCancel(it)
-            }.collect()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppLog.put("书源搜索出错\n${e.localizedMessage}", e)
+                callBack.onSearchCancel(e)
+            }
         }
+    }
+
+    fun getPendingSlowSources(thresholdMs: Long = 3000L): List<PendingSlowSource> {
+        val now = System.currentTimeMillis()
+        return activeSources.values
+            .mapNotNull { entry ->
+                val elapsed = now - entry.startTimeMs
+                if (elapsed >= thresholdMs) {
+                    PendingSlowSource(entry.sourceUrl, entry.sourceName, elapsed)
+                } else {
+                    null
+                }
+            }
+            .sortedByDescending { it.elapsedMs }
+    }
+
+    fun skipSource(sourceUrl: String) {
+        skippedSourceUrls.add(sourceUrl)
+        activeSources.remove(sourceUrl)?.job?.cancel()
     }
 
     private suspend fun mergeItems(newDataS: List<SearchBook>, precision: Boolean) {
@@ -211,6 +286,8 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
     }
 
     fun close() {
+        activeSources.values.forEach { it.job.cancel() }
+        activeSources.clear()
         searchJob?.cancel()
         searchPool?.close()
         searchPool = null

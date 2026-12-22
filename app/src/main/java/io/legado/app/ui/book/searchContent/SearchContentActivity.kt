@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +23,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,12 +68,16 @@ import io.legado.app.help.IntentData
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
+import io.legado.app.ui.replace.edit.ReplaceEditActivity
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -105,6 +113,10 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
     private var resultCount by mutableIntStateOf(0)
     private var replaceEnabled by mutableStateOf(SearchContentViewModel.replaceEnabled)
     private var regexReplace by mutableStateOf(SearchContentViewModel.regexReplace)
+    private var ignoreCase by mutableStateOf(true)
+    private var groupByChapter by mutableStateOf(false)
+    private var regexError by mutableStateOf<String?>(null)
+    private val collapsedChapters = mutableStateMapOf<Int, Boolean>()
     private var autoFocusSearch by mutableStateOf(false)
     private var pendingScrollIndex by mutableStateOf<Int?>(null)
     private val results = mutableStateListOf<SearchResult>()
@@ -211,6 +223,46 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                             )
                         }
 
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppChoiceChip(
+                                text = getString(R.string.regex),
+                                selected = regexReplace,
+                                palette = palette.miuix,
+                                onClick = {
+                                    regexReplace = !regexReplace
+                                    SearchContentViewModel.regexReplace = regexReplace
+                                    regexError = ContentSearchFilter.validateRegex(queryText.trim(), regexReplace)
+                                }
+                            )
+                            AppChoiceChip(
+                                text = getString(R.string.search_content_match_case),
+                                selected = !ignoreCase,
+                                palette = palette.miuix,
+                                onClick = { ignoreCase = !ignoreCase }
+                            )
+                            AppChoiceChip(
+                                text = getString(R.string.search_content_group_by_chapter),
+                                selected = groupByChapter,
+                                palette = palette.miuix,
+                                onClick = { groupByChapter = !groupByChapter }
+                            )
+                        }
+                        regexError?.let { err ->
+                            AppStatusBadge(
+                                text = err,
+                                tone = AppBadgeTone.Danger,
+                                palette = palette.miuix,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+
                         if (isSearching) {
                             LinearProgressIndicator(
                                 modifier = Modifier
@@ -226,43 +278,114 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                                 .weight(1f)
                                 .fillMaxWidth()
                         ) {
+                            val groupedState = remember(results.size, groupByChapter) {
+                                if (groupByChapter) {
+                                    val indexMap = java.util.IdentityHashMap<SearchResult, Int>(results.size)
+                                    results.forEachIndexed { idx, res -> indexMap[res] = idx }
+                                    ContentSearchFilter.groupByChapter(results) to indexMap
+                                } else {
+                                    emptyList<ChapterSearchGroup>() to null
+                                }
+                            }
+                            val chapterGroups = groupedState.first
+                            val indexByItem = groupedState.second
+                            val replaceLabel = getString(R.string.search_content_add_replace)
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                itemsIndexed(results, key = { index, item -> "${item.chapterIndex}:${item.queryIndexInChapter}:$index" }) { index, item ->
-                                    val isCurrentChapter = durChapterIndex == item.chapterIndex &&
-                                        item.query.isNotBlank()
-                                    val annotatedText = remember(
-                                        item,
-                                        palette.settings.primaryText,
-                                        palette.settings.accent,
-                                        isEInk
-                                    ) {
-                                        buildSearchResultAnnotatedString(
-                                            item = item,
-                                            textColor = palette.settings.primaryText,
-                                            accentColor = palette.settings.accent,
-                                            isEInk = isEInk
-                                        )
-                                    }
-                                    AppManagementCard(
-                                        palette = palette,
-                                        onClick = if (item.query.isNotBlank()) {
-                                            { openSearchResult(item, index) }
-                                        } else {
-                                            null
+                                if (groupByChapter) {
+                                    chapterGroups.forEach { group ->
+                                        val isCollapsed = collapsedChapters[group.chapterIndex] == true
+                                        item(key = "grp_${group.chapterIndex}") {
+                                            AppManagementCard(
+                                                palette = palette,
+                                                onClick = {
+                                                    collapsedChapters[group.chapterIndex] = !isCollapsed
+                                                }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = group.chapterTitle,
+                                                        color = palette.settings.primaryText,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    AppStatusBadge(
+                                                        text = "${group.items.size}",
+                                                        tone = AppBadgeTone.Accent,
+                                                        palette = palette.miuix
+                                                    )
+                                                }
+                                            }
                                         }
-                                    ) {
-                                        Text(
-                                            text = annotatedText,
-                                            color = palette.settings.primaryText,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            lineHeight = 20.sp,
-                                            fontWeight = if (isCurrentChapter) FontWeight.Bold else FontWeight.Normal,
-                                            fontFamily = palette.settings.bodyFontFamily
+                                        if (!isCollapsed) {
+                                            itemsIndexed(
+                                                group.items,
+                                                key = { idx, item -> "g_${group.chapterIndex}:${item.queryIndexInChapter}:$idx" }
+                                            ) { _, item ->
+                                                val globalIdx = indexByItem?.get(item) ?: 0
+                                                SearchContentResultCard(
+                                                    item = item,
+                                                    isCurrentChapter = durChapterIndex == item.chapterIndex &&
+                                                        item.query.isNotBlank(),
+                                                    palette = palette,
+                                                    isEInk = isEInk,
+                                                    replaceLabel = replaceLabel,
+                                                    onClick = { openSearchResult(item, globalIdx) },
+                                                    onAddReplace = {
+                                                        startActivity(
+                                                            ReplaceEditActivity.startIntent(
+                                                                this@SearchContentActivity,
+                                                                pattern = if (item.isRegex) {
+                                                                    viewModel.lastQuery.ifBlank { item.query }
+                                                                } else {
+                                                                    item.query
+                                                                },
+                                                                isRegex = item.isRegex,
+                                                                scope = viewModel.book?.name
+                                                            )
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    itemsIndexed(
+                                        results,
+                                        key = { index, item -> "${item.chapterIndex}:${item.queryIndexInChapter}:$index" }
+                                    ) { index, item ->
+                                        SearchContentResultCard(
+                                            item = item,
+                                            isCurrentChapter = durChapterIndex == item.chapterIndex &&
+                                                item.query.isNotBlank(),
+                                            palette = palette,
+                                            isEInk = isEInk,
+                                            replaceLabel = replaceLabel,
+                                            onClick = { openSearchResult(item, index) },
+                                            onAddReplace = {
+                                                startActivity(
+                                                    ReplaceEditActivity.startIntent(
+                                                        this@SearchContentActivity,
+                                                        pattern = if (item.isRegex) {
+                                                            viewModel.lastQuery.ifBlank { item.query }
+                                                        } else {
+                                                            item.query
+                                                        },
+                                                        isRegex = item.isRegex,
+                                                        scope = viewModel.book?.name
+                                                    )
+                                                )
+                                            }
                                         )
                                     }
                                 }
@@ -409,9 +532,18 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
 
     fun startContentSearch(query: String) {
         if (query.isBlank()) return
+        val err = ContentSearchFilter.validateRegex(query, regexReplace)
+        regexError = err
+        if (err != null) return
+        val options = ContentSearchOptions(
+            useRegex = regexReplace,
+            ignoreCase = ignoreCase,
+            groupByChapter = groupByChapter
+        )
         searchJob?.cancel()
         val token = ++searchToken
         results.clear()
+        collapsedChapters.clear()
         viewModel.searchResultList.clear()
         viewModel.searchResultCounts = 0
         resultCount = 0
@@ -424,11 +556,10 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
                     ensureActive()
                     if (token != searchToken) return@launch
                     val currentBook = viewModel.book ?: return@forEach
-                    val searchResults = if (isLocalBook ||
-                        BookHelp.getChapterCacheFileNames(currentBook, bookChapter)
-                            .any(viewModel.cacheChapterNames::contains)
-                    ) {
-                        viewModel.searchChapter(query, bookChapter)
+                    val isCached = BookHelp.getChapterCacheFileNames(currentBook, bookChapter)
+                        .any(viewModel.cacheChapterNames::contains)
+                    val searchResults = if (isLocalBook || isCached) {
+                        viewModel.searchChapter(query, bookChapter, options)
                     } else {
                         return@forEach
                     }
@@ -487,6 +618,59 @@ class SearchContentActivity : VMBaseActivity<ViewBinding, SearchContentViewModel
     }
 }
 
+@Composable
+private fun SearchContentResultCard(
+    item: SearchResult,
+    isCurrentChapter: Boolean,
+    palette: io.legado.app.ui.widget.compose.AppManagementPalette,
+    isEInk: Boolean,
+    replaceLabel: String,
+    onClick: () -> Unit,
+    onAddReplace: () -> Unit
+) {
+    val annotatedText = remember(
+        item,
+        palette.settings.primaryText,
+        palette.settings.accent,
+        isEInk
+    ) {
+        buildSearchResultAnnotatedString(
+            item = item,
+            textColor = palette.settings.primaryText,
+            accentColor = palette.settings.accent,
+            isEInk = isEInk
+        )
+    }
+    AppManagementCard(
+        palette = palette,
+        onClick = if (item.query.isNotBlank()) onClick else null
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = annotatedText,
+                color = palette.settings.primaryText,
+                style = MaterialTheme.typography.bodyMedium,
+                lineHeight = 20.sp,
+                fontWeight = if (isCurrentChapter) FontWeight.Bold else FontWeight.Normal,
+                fontFamily = palette.settings.bodyFontFamily,
+                modifier = Modifier.weight(1f)
+            )
+            if (item.query.isNotBlank()) {
+                Spacer(modifier = Modifier.width(6.dp))
+                LegadoMiuixActionButton(
+                    text = replaceLabel,
+                    palette = palette.miuix,
+                    minWidth = 0.dp,
+                    onClick = onAddReplace
+                )
+            }
+        }
+    }
+}
+
 private fun buildSearchResultAnnotatedString(
     item: SearchResult,
     textColor: Color,
@@ -506,17 +690,18 @@ private fun buildSearchResultAnnotatedString(
         return@buildAnnotatedString
     }
     val text = item.resultText
-    val searchStart = 20.coerceAtMost(text.length)
-    val matchRange: IntRange? = if (item.isRegex) {
-        runCatching {
-            val regex = Regex(item.query)
-            (regex.find(text, searchStart) ?: regex.find(text))?.range
-        }.getOrNull()
+    val qLen = item.query.length
+    val matchRange: IntRange? = if (
+        item.queryIndexInResult >= 0 &&
+        item.queryIndexInResult + qLen <= text.length
+    ) {
+        item.queryIndexInResult until (item.queryIndexInResult + qLen)
     } else {
+        val searchStart = 20.coerceAtMost(text.length)
         val idx = text.indexOf(item.query, searchStart).let {
             if (it >= 0) it else text.indexOf(item.query)
         }
-        if (idx >= 0) idx until (idx + item.query.length) else null
+        if (idx >= 0) idx until (idx + qLen) else null
     }
     if (matchRange != null && !matchRange.isEmpty()) {
         withStyle(highlightStyle) {

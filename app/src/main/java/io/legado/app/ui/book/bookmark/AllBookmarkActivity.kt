@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -46,11 +47,20 @@ class AllBookmarkActivity : VMBaseActivity<ViewBinding, AllBookmarkViewModel>() 
         }
     }
     private val bookmarksState = mutableStateOf<List<Bookmark>>(emptyList())
+    private val selectedBookKeyState = mutableStateOf<String?>(null)
+    private val sortModeState = mutableStateOf(BookmarkSortMode.TIME_DESC)
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             when (it.requestCode) {
                 1 -> viewModel.exportBookmark(uri)
-                2 -> viewModel.exportBookmarkMd(uri)
+                2 -> viewModel.exportBookmarkMd(
+                    uri,
+                    AllBookmarkFilter.apply(
+                        bookmarksState.value,
+                        selectedBookKeyState.value,
+                        sortModeState.value
+                    )
+                )
             }
         }
     }
@@ -78,6 +88,11 @@ class AllBookmarkActivity : VMBaseActivity<ViewBinding, AllBookmarkViewModel>() 
                         onBack = ::finish,
                         actions = listOf(
                             AppManagementAction(
+                                text = stringResource(R.string.export_md),
+                                iconRes = R.drawable.ic_export,
+                                onClick = { exportDir.launch { requestCode = 2 } }
+                            ),
+                            AppManagementAction(
                                 text = stringResource(R.string.more_menu),
                                 iconRes = R.drawable.ic_more_vert,
                                 menuActions = {
@@ -100,8 +115,22 @@ class AllBookmarkActivity : VMBaseActivity<ViewBinding, AllBookmarkViewModel>() 
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
+                        val allBookmarks = bookmarksState.value
+                        val selectedKey = selectedBookKeyState.value
+                        val sortMode = sortModeState.value
+                        val bookOptions = remember(allBookmarks) {
+                            AllBookmarkFilter.extractBooks(allBookmarks)
+                        }
+                        val filtered = remember(allBookmarks, selectedKey, sortMode) {
+                            AllBookmarkFilter.apply(allBookmarks, selectedKey, sortMode)
+                        }
                         AllBookmarkScreen(
-                            bookmarks = bookmarksState.value,
+                            bookmarks = filtered,
+                            bookOptions = bookOptions,
+                            selectedBookKey = selectedKey,
+                            sortMode = sortMode,
+                            onSelectBook = { selectedBookKeyState.value = it },
+                            onSelectSortMode = { sortModeState.value = it },
                             onItemClick = ::onItemClick,
                             onItemLongClick = ::onItemLongClick
                         )

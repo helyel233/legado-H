@@ -4,9 +4,23 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
@@ -16,6 +30,15 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.help.DirectLinkUpload
+import io.legado.app.help.replace.ReplaceRuleHealthItem
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppLoadingSize
+import io.legado.app.ui.widget.compose.AppStatusBadge
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.ListLoadingIndicator
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.ui.association.ImportReplaceRuleDialog
@@ -65,6 +88,9 @@ class ReplaceRuleActivity : VMBaseActivity<ViewBinding, ReplaceRuleViewModel>() 
     private val rulesState = mutableStateListOf<ReplaceRule>()
     private val selectedIds = mutableStateOf<Set<Long>>(emptySet())
     private val searchQueryState = mutableStateOf("")
+    private val auditDialogVisible = mutableStateOf(false)
+    private val auditLoading = mutableStateOf(false)
+    private val auditItems = mutableStateOf<List<ReplaceRuleHealthItem>>(emptyList())
     private var groups = arrayListOf<String>()
     private var replaceRuleFlowJob: Job? = null
     private var dataInit = false
@@ -190,6 +216,115 @@ class ReplaceRuleActivity : VMBaseActivity<ViewBinding, ReplaceRuleViewModel>() 
                     ruleMenuActions = ::ruleMenuActions
                 )
             }
+            if (auditDialogVisible.value) {
+                val style = rememberAppDialogStyle()
+                val miuixPalette = style.toMiuixPalette()
+                val items = auditItems.value
+                val abnormalIds = items.filter { it.isSlow || it.timedOut || it.error != null }
+                    .map { it.ruleId }.toSet()
+                AppDialogFrame(
+                    onDismissRequest = { auditDialogVisible.value = false },
+                    title = getString(R.string.replace_audit_title),
+                    message = if (auditLoading.value) null else getString(
+                        R.string.replace_audit_summary,
+                        items.size,
+                        abnormalIds.size
+                    ),
+                    scrollContent = false,
+                    content = {
+                        if (auditLoading.value) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ListLoadingIndicator(
+                                    accentColor = style.accent,
+                                    size = AppLoadingSize.Medium
+                                )
+                            }
+                        } else if (items.isEmpty()) {
+                            Text(
+                                text = getString(R.string.empty),
+                                color = style.secondaryText,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 360.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(items, key = { it.ruleId }) { item ->
+                                    val isAbnormal = item.isSlow || item.timedOut || item.error != null
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.ruleName,
+                                                color = style.primaryText,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1
+                                            )
+                                            val detail = when {
+                                                item.timedOut -> getString(R.string.replace_sandbox_timeout)
+                                                item.error != null -> item.error
+                                                else -> "${item.elapsedMs}ms · ${getString(R.string.replace_sandbox_hits, item.hitCount)}"
+                                            }
+                                            AppStatusBadge(
+                                                text = detail,
+                                                tone = if (isAbnormal) AppBadgeTone.Danger else AppBadgeTone.Neutral,
+                                                palette = miuixPalette
+                                            )
+                                        }
+                                        if (isAbnormal) {
+                                            LegadoMiuixActionButton(
+                                                text = getString(R.string.disable_selection),
+                                                palette = miuixPalette,
+                                                minWidth = 0.dp,
+                                                onClick = {
+                                                    viewModel.disableRulesByIds(setOf(item.ruleId)) {
+                                                        auditItems.value = auditItems.value.filterNot { it.ruleId == item.ruleId }
+                                                        setResult(RESULT_OK)
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    actions = {
+                        LegadoMiuixActionButton(
+                            text = getString(R.string.close),
+                            palette = miuixPalette,
+                            cornerRadius = style.actionRadius,
+                            onClick = { auditDialogVisible.value = false }
+                        )
+                        if (!auditLoading.value && abnormalIds.isNotEmpty()) {
+                            LegadoMiuixActionButton(
+                                text = getString(R.string.replace_audit_disable_all),
+                                palette = miuixPalette,
+                                primary = true,
+                                danger = true,
+                                cornerRadius = style.actionRadius,
+                                onClick = {
+                                    viewModel.disableRulesByIds(abnormalIds) {
+                                        auditItems.value = auditItems.value.filterNot { it.ruleId in abnormalIds }
+                                        setResult(RESULT_OK)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -310,6 +445,14 @@ class ReplaceRuleActivity : VMBaseActivity<ViewBinding, ReplaceRuleViewModel>() 
             },
             AppManagementMenuAction(getString(R.string.import_by_qr_code)) {
                 qrCodeResult.launch()
+            },
+            AppManagementMenuAction(getString(R.string.replace_audit_title)) {
+                auditDialogVisible.value = true
+                auditLoading.value = true
+                viewModel.auditEnabledRules { result ->
+                    auditItems.value = result
+                    auditLoading.value = false
+                }
             },
             AppManagementMenuAction(getString(R.string.help)) {
                 showHelp("replaceRuleHelp")

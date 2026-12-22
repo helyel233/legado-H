@@ -6,6 +6,8 @@ import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.book.BookHelp
+import io.legado.app.help.replace.ReplaceRuleBenchmark
 import io.legado.app.utils.*
 import kotlinx.coroutines.Dispatchers
 
@@ -49,6 +51,19 @@ class ReplaceEditViewModel(application: Application) : BaseViewModel(application
         }.onError {
             context.toastOnUi(it.localizedMessage ?: "Error")
             it.printOnDebug()
+        }
+    }
+
+    fun loadRecentChapterSample(onResult: (String?) -> Unit) {
+        execute {
+            val book = appDb.bookDao.lastReadBook ?: return@execute null
+            val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, book.durChapterIndex)
+                ?: return@execute null
+            BookHelp.getContent(book, chapter)?.take(ReplaceRuleBenchmark.MAX_SAMPLE_CHARS)
+        }.onSuccess {
+            onResult(it)
+        }.onError {
+            onResult(null)
         }
     }
 

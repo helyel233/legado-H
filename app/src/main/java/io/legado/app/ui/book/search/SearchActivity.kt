@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +104,9 @@ class SearchActivity : VMBaseActivity<ViewBinding, SearchViewModel>(),
         composeView.setContent {
             LegadoComposeTheme {
             val currentScope = searchScopeState.value
+            val pendingSlowSources by viewModel.pendingSlowSources.collectAsState()
+            val availableSourceGroups by viewModel.availableSourceGroups.collectAsState()
+            val sourceGroupsByUrl by viewModel.sourceGroupsByUrl.collectAsState()
             val isSingleSourceScope = currentScope.contains("::")
             val selectedScopeGroups = if (isSingleSourceScope) {
                 emptySet()
@@ -139,7 +144,13 @@ class SearchActivity : VMBaseActivity<ViewBinding, SearchViewModel>(),
                 isInBookshelf = ::isInBookshelf,
                 lifecycle = lifecycle,
                 onResultBookClick = ::showBookInfo,
-                onLoadMore = ::scrollToBottom
+                onLoadMore = ::scrollToBottom,
+                availableSourceGroups = availableSourceGroups,
+                sourceGroupsByUrl = sourceGroupsByUrl,
+                pendingSlowSources = pendingSlowSources,
+                onSkipSource = viewModel::skipSource,
+                onDisableSource = viewModel::disableSource,
+                onSkipAllSlowSources = viewModel::skipAllSlowSources
             )
         }
             }

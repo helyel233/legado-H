@@ -5,6 +5,8 @@ import android.net.Uri
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.Bookmark
+import io.legado.app.help.export.BookmarkMarkdownExporter
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.GSON
 import io.legado.app.utils.createFileIfNotExist
@@ -38,24 +40,15 @@ class AllBookmarkViewModel(application: Application) : BaseViewModel(application
     }
 
 
-    fun exportBookmarkMd(treeUri: Uri) {
+    fun exportBookmarkMd(treeUri: Uri, bookmarks: List<Bookmark>? = null) {
         execute {
+            val target = bookmarks ?: appDb.bookmarkDao.all
+            val bytes = BookmarkMarkdownExporter.exportBookmarks(target)
+                ?: throw IllegalStateException(appCtx.getString(R.string.empty))
             val fileName = "bookmark-${DateFormatPool.format("yyMMddHHmmss", Date(), Locale.getDefault())}.md"
             val dirDoc = FileDoc.fromUri(treeUri, true)
-            val fileDoc = dirDoc.createFileIfNotExist(fileName).openOutputStream().getOrThrow()
-            fileDoc.use { outputStream ->
-                var name = ""
-                var author = ""
-                appDb.bookmarkDao.all.forEach {
-                    if (it.bookName != name || it.bookAuthor != author) {
-                        name = it.bookName
-                        author = it.bookAuthor
-                        outputStream.write("## ${it.bookName} ${it.bookAuthor}\n\n".toByteArray())
-                    }
-                    outputStream.write("#### ${it.chapterName}\n\n".toByteArray())
-                    outputStream.write(appCtx.getString(R.string.misc_original_n_n_n, it.bookText).toByteArray())
-                    outputStream.write(appCtx.getString(R.string.misc_summary_n_n_n, it.content).toByteArray())
-                }
+            dirDoc.createFileIfNotExist(fileName).openOutputStream().getOrThrow().use { outputStream ->
+                outputStream.write(bytes)
             }
         }.onError {
             AppLog.put("导出失败\n${it.localizedMessage}", it, true)

@@ -2,6 +2,7 @@ package io.legado.app.help.export
 
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.Bookmark
 import io.legado.app.utils.DateFormatPool
 import java.util.Date
 import java.util.Locale
@@ -38,6 +39,41 @@ object BookmarkMarkdownExporter {
                     append("\n\n").append(content)
                 }
                 append("\n\n").append(dateFmt.format(Date(bookmark.time)))
+            }
+            append("\n")
+        }.toByteArray(Charsets.UTF_8)
+    }
+
+    fun exportBookmarks(bookmarks: List<Bookmark>): ByteArray? {
+        if (bookmarks.isEmpty()) return null
+        val dateFmt = DateFormatPool.get("yyyy-MM-dd HH:mm", Locale.getDefault())
+        val grouped = LinkedHashMap<Pair<String, String>, MutableList<Bookmark>>()
+        for (bookmark in bookmarks) {
+            grouped.getOrPut(bookmark.bookName to bookmark.bookAuthor) { mutableListOf() }.add(bookmark)
+        }
+        return buildString {
+            var firstBook = true
+            grouped.forEach { (key, list) ->
+                if (!firstBook) append("\n\n")
+                firstBook = false
+                append("# ").append(key.first)
+                if (key.second.isNotBlank()) {
+                    append("\n\n").append(key.second)
+                }
+                list.forEach { bookmark ->
+                    append("\n\n## ").append(bookmark.chapterName.ifBlank { "..." })
+                    val quote = bookmark.bookText.trim()
+                    if (quote.isNotBlank()) {
+                        quote.lines().forEach { line ->
+                            append("\n> ").append(line.trim())
+                        }
+                    }
+                    val content = bookmark.content.trim()
+                    if (content.isNotBlank()) {
+                        append("\n\n").append(content)
+                    }
+                    append("\n\n").append(dateFmt.format(Date(bookmark.time)))
+                }
             }
             append("\n")
         }.toByteArray(Charsets.UTF_8)

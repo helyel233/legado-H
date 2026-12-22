@@ -40,7 +40,8 @@ class SearchContentViewModel(application: Application) : BaseViewModel(applicati
 
     suspend fun searchChapter(
         query: String,
-        chapter: BookChapter
+        chapter: BookChapter,
+        options: ContentSearchOptions = ContentSearchOptions(useRegex = regexReplace)
     ): List<SearchResult> {
         val searchResultsWithinChapter: MutableList<SearchResult> = mutableListOf()
         val book = book ?: return searchResultsWithinChapter
@@ -55,46 +56,25 @@ class SearchContentViewModel(application: Application) : BaseViewModel(applicati
         val mContent = contentProcessor!!.getContent(
             book, chapter, chapterContent, useReplace = replaceEnabled
         ).toString()
-        val positions = searchPosition(mContent, query)
-        positions.forEachIndexed { index, position ->
+        val ranges = ContentSearchFilter.matchPositions(mContent, query, options)
+        ranges.forEachIndexed { index, range ->
             currentCoroutineContext().ensureActive()
-            val construct = getResultAndQueryIndex(mContent, position, query)
+            val matchText = mContent.substring(range.first, range.last + 1)
+            val construct = getResultAndQueryIndex(mContent, range.first, matchText)
             val result = SearchResult(
                 resultCountWithinChapter = index,
                 resultText = construct.second,
                 chapterTitle = chapter.title,
-                query = query,
+                query = matchText,
                 chapterIndex = chapter.index,
                 queryIndexInResult = construct.first,
-                queryIndexInChapter = position,
-                isRegex = regexReplace
+                queryIndexInChapter = range.first,
+                isRegex = options.useRegex
             )
             searchResultsWithinChapter.add(result)
         }
         searchResultCounts += searchResultsWithinChapter.size
         return searchResultsWithinChapter
-    }
-
-    private suspend fun searchPosition(content: String, pattern: String): List<Int> {
-        val position: MutableList<Int> = mutableListOf()
-        if (regexReplace) { // 正则表达式搜索
-            try {
-                Regex(pattern).findAll(content).forEach { match ->
-                    currentCoroutineContext().ensureActive()
-                    position.add(match.range.first)
-                }
-            } catch (e: Exception) {
-                return position
-            }
-        } else {
-            var index = content.indexOf(pattern)
-            while (index >= 0) {
-                currentCoroutineContext().ensureActive()
-                position.add(index)
-                index = content.indexOf(pattern, index + pattern.length)
-            }
-        }
-        return position
     }
 
     private fun getResultAndQueryIndex(

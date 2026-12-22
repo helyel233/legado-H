@@ -2,10 +2,13 @@ package io.legado.app.ui.book.source.debug
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,20 +41,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.help.source.DebugStage
+import io.legado.app.help.source.SourceFailureReason
+import io.legado.app.help.source.StageDiagnostic
+import io.legado.app.help.source.StageStatus
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.AppStatusBadge
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
 /**
  * 书源调试页（与 [io.legado.app.ui.rss.source.debug.RssSourceDebugScreen] 对齐）。
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun BookSourceDebugScreen(
     logs: List<String>,
+    stageDiagnostics: List<StageDiagnostic>,
     query: String,
     helpVisible: Boolean,
     isLoading: Boolean,
@@ -60,6 +71,7 @@ internal fun BookSourceDebugScreen(
     onQueryChange: (String) -> Unit,
     onFocusSearch: () -> Unit,
     onSubmitQuery: (String) -> Unit,
+    onStageClick: (StageDiagnostic) -> Unit,
     onLongClickExploreChip: () -> Unit,
     onPrefixAutoComplete: (String) -> Unit,
     onScanQr: () -> Unit,
@@ -156,6 +168,13 @@ internal fun BookSourceDebugScreen(
                 onPrefixAutoComplete = onPrefixAutoComplete
             )
         }
+        if (stageDiagnostics.any { it.status != StageStatus.PENDING }) {
+            BookSourceStageBar(
+                stages = stageDiagnostics,
+                palette = palette,
+                onStageClick = onStageClick
+            )
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -175,6 +194,73 @@ internal fun BookSourceDebugScreen(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BookSourceStageBar(
+    stages: List<StageDiagnostic>,
+    palette: AppManagementPalette,
+    onStageClick: (StageDiagnostic) -> Unit
+) {
+    LegadoMiuixCard(
+        color = Color(palette.settings.row),
+        contentColor = palette.settings.primaryText,
+        cornerRadius = palette.miuix.panelRadius ?: 12.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            stages.forEach { diag ->
+                val stageName = when (diag.stage) {
+                    DebugStage.SEARCH -> stringResource(R.string.debug_stage_search)
+                    DebugStage.BOOK_INFO -> stringResource(R.string.debug_stage_info)
+                    DebugStage.TOC -> stringResource(R.string.debug_stage_toc)
+                    DebugStage.CONTENT -> stringResource(R.string.debug_stage_content)
+                }
+                val detail = when (diag.status) {
+                    StageStatus.PENDING -> stringResource(R.string.debug_stage_pending)
+                    StageStatus.RUNNING -> stringResource(R.string.debug_stage_running)
+                    StageStatus.SKIPPED -> stringResource(R.string.debug_stage_skipped)
+                    StageStatus.SUCCESS -> diag.elapsedMs?.let { "${it}ms" } ?: stringResource(R.string.debug_stage_ok)
+                    StageStatus.FAILED -> {
+                        val reasonText = when (diag.reason) {
+                            SourceFailureReason.TIMEOUT -> stringResource(R.string.debug_reason_timeout)
+                            SourceFailureReason.HTTP_BLOCKED -> stringResource(R.string.debug_reason_blocked)
+                            SourceFailureReason.EMPTY_RESULT -> stringResource(R.string.debug_reason_empty)
+                            SourceFailureReason.JS_ERROR -> stringResource(R.string.debug_reason_js)
+                            SourceFailureReason.NETWORK_ERROR -> stringResource(R.string.debug_reason_network)
+                            SourceFailureReason.NONE -> stringResource(R.string.debug_stage_failed)
+                        }
+                        val ms = diag.elapsedMs?.let { " ${it}ms" }.orEmpty()
+                        "$reasonText$ms"
+                    }
+                }
+                val tone = when (diag.status) {
+                    StageStatus.SUCCESS -> AppBadgeTone.Accent
+                    StageStatus.FAILED -> AppBadgeTone.Danger
+                    else -> AppBadgeTone.Neutral
+                }
+                AppStatusBadge(
+                    text = "$stageName: $detail",
+                    tone = tone,
+                    palette = palette.miuix,
+                    modifier = if (diag.status == StageStatus.FAILED) {
+                        Modifier.clickable { onStageClick(diag) }
+                    } else {
+                        Modifier
+                    }
+                )
             }
         }
     }

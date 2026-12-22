@@ -504,6 +504,9 @@ class BookSourceActivity : VMBaseActivity<ViewBinding, BookSourceViewModel>() {
                     setGroupSourcesByDomain(!groupSourcesByDomain)
                 }
             )
+            add(AppManagementMenuAction(getString(R.string.source_failure_filter_title)) {
+                showBookSourceFailureFilterDialog(::updateSearchQuery)
+            })
             add(
                 AppManagementMenuAction(getString(R.string.help)) {
                     showHelp("SourceMBookHelp")

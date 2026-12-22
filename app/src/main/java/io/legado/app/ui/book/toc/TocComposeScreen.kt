@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +66,7 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
+import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.simulatedTotalChapterNum
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig
@@ -120,7 +122,8 @@ fun TocComposeScreen(
     onUpdateToc: (Book) -> Unit,
     onExportBookmark: () -> Unit,
     onExportBookmarkMd: () -> Unit,
-    onShowLog: () -> Unit
+    onShowLog: () -> Unit,
+    onChangeChapterSource: (Book, BookChapter) -> Unit = { _, _ -> }
 ) {
     LegadoComposeTheme {
         val context = LocalContext.current
@@ -150,6 +153,9 @@ fun TocComposeScreen(
         var cacheFileNames by remember { mutableStateOf<Set<String>?>(null) }
         var chapterCacheMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var collapsedVolumeIndexes by remember { mutableStateOf<Set<Int>>(emptySet()) }
+        val tocIssues by viewModel.tocIssues.collectAsState()
+        var issuesOnly by remember { mutableStateOf(false) }
+        val issuesByChapter = remember(tocIssues) { tocIssues.groupBy { it.chapterIndex } }
         val chapterListState = rememberLazyListState()
         val bookmarkListState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -254,6 +260,13 @@ fun TocComposeScreen(
             val currentBook = book ?: return@LaunchedEffect
             cacheFileNames = null
             cacheFileNames = withContext(Dispatchers.IO) { BookHelp.getChapterFiles(currentBook) }
+        }
+
+        LaunchedEffect(book?.bookUrl, chapterList.size, cacheRefreshTick) {
+            val currentBook = book ?: return@LaunchedEffect
+            if (chapterList.isNotEmpty()) {
+                viewModel.runHealthCheck(currentBook, chapterList)
+            }
         }
 
         LaunchedEffect(book, visibleChapters, cacheFileNames, cacheRefreshTick) {
@@ -394,50 +407,67 @@ fun TocComposeScreen(
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedPage) {
                     TocPage.Chapters -> {
-                        when {
-                            visibleChapters.isNotEmpty() -> {
-                                TocChapterList(
-                                    book = book,
-                                    chapters = visibleChapters,
-                                    chapterTitleMap = chapterTitleMap,
-                                    collapsedVolumeIndexes = collapsedVolumeIndexes,
-                                    chapterCacheMap = chapterCacheMap,
-                                    countWords = countWords,
-                                    hasVolumes = hasVolumes,
-                                    glassSignature = glassSignature,
-                                    listState = chapterListState,
-                                    onToggleVolume = { chapter ->
-                                        if (!chapter.isVolume || searchQuery.isNotBlank()) return@TocChapterList
-                                        val nextCollapsedVolumeIndexes = if (chapter.index in collapsedVolumeIndexes) {
-                                            collapsedVolumeIndexes - chapter.index
-                                        } else {
-                                            collapsedVolumeIndexes + chapter.index
-                                        }
-                                        collapsedVolumeIndexes = nextCollapsedVolumeIndexes
-                                        scope.launch {
-                                            visibleChapters = withContext(Dispatchers.Default) {
-                                                visibleChapters(
-                                                    chapterList,
-                                                    searchQuery,
-                                                    nextCollapsedVolumeIndexes
-                                                )
-                                            }
-                                        }
-                                    },
-                                    onOpenChapter = { chapter ->
-                                        book?.let { onOpenChapter(it, chapterList, chapter) }
-                                    }
+                        val displayChapters = remember(visibleChapters, issuesOnly, issuesByChapter) {
+                            if (issuesOnly) visibleChapters.filter { it.index in issuesByChapter } else visibleChapters
+                        }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (tocIssues.isNotEmpty() || issuesOnly) {
+                                TocHealthFilterStrip(
+                                    issueCount = tocIssues.size,
+                                    issuesOnly = issuesOnly,
+                                    palette = palette,
+                                    onToggle = { issuesOnly = !issuesOnly }
                                 )
                             }
-                            bookLoaded && book == null -> TocEmptyState(
-                                text = stringResource(R.string.empty),
-                                glassSignature = glassSignature
-                            )
-                            chaptersLoaded -> TocEmptyState(
-                                text = stringResource(R.string.empty),
-                                glassSignature = glassSignature
-                            )
-                            else -> Box(modifier = Modifier.fillMaxSize())
+                            when {
+                                displayChapters.isNotEmpty() -> {
+                                    TocChapterList(
+                                        book = book,
+                                        chapters = displayChapters,
+                                        chapterTitleMap = chapterTitleMap,
+                                        collapsedVolumeIndexes = collapsedVolumeIndexes,
+                                        chapterCacheMap = chapterCacheMap,
+                                        issuesByChapter = issuesByChapter,
+                                        countWords = countWords,
+                                        hasVolumes = hasVolumes,
+                                        glassSignature = glassSignature,
+                                        listState = chapterListState,
+                                        onToggleVolume = { chapter ->
+                                            if (!chapter.isVolume || searchQuery.isNotBlank()) return@TocChapterList
+                                            val nextCollapsedVolumeIndexes = if (chapter.index in collapsedVolumeIndexes) {
+                                                collapsedVolumeIndexes - chapter.index
+                                            } else {
+                                                collapsedVolumeIndexes + chapter.index
+                                            }
+                                            collapsedVolumeIndexes = nextCollapsedVolumeIndexes
+                                            scope.launch {
+                                                visibleChapters = withContext(Dispatchers.Default) {
+                                                    visibleChapters(
+                                                        chapterList,
+                                                        searchQuery,
+                                                        nextCollapsedVolumeIndexes
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onOpenChapter = { chapter ->
+                                            book?.let { onOpenChapter(it, chapterList, chapter) }
+                                        },
+                                        onChangeChapterSource = { chapter ->
+                                            book?.let { onChangeChapterSource(it, chapter) }
+                                        }
+                                    )
+                                }
+                                bookLoaded && book == null -> TocEmptyState(
+                                    text = stringResource(R.string.empty),
+                                    glassSignature = glassSignature
+                                )
+                                chaptersLoaded -> TocEmptyState(
+                                    text = stringResource(R.string.empty),
+                                    glassSignature = glassSignature
+                                )
+                                else -> Box(modifier = Modifier.fillMaxSize())
+                            }
                         }
                     }
 
@@ -768,12 +798,14 @@ private fun TocChapterList(
     chapterTitleMap: Map<String, String>,
     collapsedVolumeIndexes: Set<Int>,
     chapterCacheMap: Map<String, Boolean>,
+    issuesByChapter: Map<Int, List<TocIssue>>,
     countWords: Boolean,
     hasVolumes: Boolean,
     glassSignature: String?,
     listState: LazyListState,
     onToggleVolume: (BookChapter) -> Unit,
-    onOpenChapter: (BookChapter) -> Unit
+    onOpenChapter: (BookChapter) -> Unit,
+    onChangeChapterSource: (BookChapter) -> Unit
 ) {
     val palette = rememberAppManagementPalette()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -816,10 +848,12 @@ private fun TocChapterList(
                             chapter = chapter,
                             title = chapterTitleMap[chapter.primaryStr()] ?: chapter.title,
                             cached = chapterCacheMap[chapter.primaryStr()] ?: true,
+                            issues = issuesByChapter[chapter.index].orEmpty(),
                             countWords = countWords,
                             indented = hasVolumes,
                             glassSignature = glassSignature,
-                            onClick = { onOpenChapter(chapter) }
+                            onClick = { onOpenChapter(chapter) },
+                            onChangeChapterSource = { onChangeChapterSource(chapter) }
                         )
                     }
                 }
@@ -902,10 +936,12 @@ private fun TocChapterRow(
     chapter: BookChapter,
     title: String,
     cached: Boolean,
+    issues: List<TocIssue>,
     countWords: Boolean,
     indented: Boolean,
     glassSignature: String?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onChangeChapterSource: () -> Unit
 ) {
     val isCurrent = book?.durChapterIndex == chapter.index
     val interactionSource = remember { MutableInteractionSource() }
@@ -974,6 +1010,14 @@ private fun TocChapterRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+                if (issues.isNotEmpty()) {
+                    TocChapterIssueBadges(
+                        issues = issues,
+                        showChangeSource = book != null && !book.isLocal && !book.isVideo,
+                        palette = palette,
+                        onChangeSource = onChangeChapterSource
                     )
                 }
             }

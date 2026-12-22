@@ -51,6 +51,7 @@ fun ImportSourceItemRow(
     style: AppDialogStyle,
     comment: String? = null,
     groupText: String? = null,
+    onCompareDiff: (() -> Unit)? = null,
     onCodeView: (() -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -112,6 +113,17 @@ fun ImportSourceItemRow(
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium
         )
+        if (onCompareDiff != null) {
+            Spacer(modifier = Modifier.width(6.dp))
+            LegadoMiuixActionButton(
+                text = appCtx.getString(R.string.source_diff_btn),
+                palette = palette,
+                onClick = onCompareDiff,
+                cornerRadius = style.actionRadius,
+                minWidth = 48.dp,
+                minHeight = 32.dp
+            )
+        }
         if (onCodeView != null) {
             Spacer(modifier = Modifier.width(8.dp))
             LegadoMiuixActionButton(

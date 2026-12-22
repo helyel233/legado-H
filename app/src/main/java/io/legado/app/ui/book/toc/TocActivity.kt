@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.viewbinding.ViewBinding
@@ -13,11 +14,14 @@ import io.legado.app.constant.EventBus
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.Bookmark
+import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isVideo
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
+import io.legado.app.ui.book.changesource.ChangeChapterSourceDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.dialog.WaitDialog
@@ -28,7 +32,8 @@ import io.legado.app.utils.showDialogFragment
  * 目录
  */
 class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
-    TxtTocRuleDialog.CallBack {
+    TxtTocRuleDialog.CallBack,
+    ChangeChapterSourceDialog.CallBack {
 
     private lateinit var composeView: ComposeView
     override val binding: ViewBinding by lazy {
@@ -42,6 +47,10 @@ class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
     private val waitDialog by lazy { WaitDialog(this) }
     private var cacheRefreshTick = mutableIntStateOf(0)
     private var contentRefreshTick = mutableIntStateOf(0)
+    private var currentBookUrl = mutableStateOf("")
+    private var pendingChangeChapter: BookChapter? = null
+    override val oldBook: Book?
+        get() = viewModel.bookData.value
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             when (it.requestCode) {
@@ -53,6 +62,7 @@ class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         val bookUrl = intent.getStringExtra("bookUrl").orEmpty()
+        currentBookUrl.value = bookUrl
         if (bookUrl.isNotBlank()) {
             viewModel.initBook(bookUrl)
         }
@@ -62,7 +72,7 @@ class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
         composeView.setContent {
             LegadoComposeTheme {
             TocComposeScreen(
-                bookUrl = bookUrl,
+                bookUrl = currentBookUrl.value,
                 contentRefreshTick = contentRefreshTick.intValue,
                 cacheRefreshTick = cacheRefreshTick.intValue,
                 viewModel = viewModel,
@@ -84,6 +94,14 @@ class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
                 },
                 onShowLog = {
                     showDialogFragment<AppLogDialog>()
+                },
+                onChangeChapterSource = { book, chapter ->
+                    if (!book.isLocal && !book.isVideo) {
+                        pendingChangeChapter = chapter
+                        showDialogFragment(
+                            ChangeChapterSourceDialog(book.name, book.author, chapter.index, chapter.title)
+                        )
+                    }
                 }
             )
                     }
@@ -107,6 +125,27 @@ class TocActivity : VMBaseActivity<ViewBinding, TocViewModel>(),
         viewModel.bookData.value?.let { book ->
             book.tocUrl = tocRegex
             upBookAndToc(book)
+        }
+    }
+
+    override fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>) {
+        val prev = viewModel.bookData.value ?: return
+        waitDialog.show()
+        viewModel.changeToSource(prev, source, book, toc) { updatedUrl ->
+            waitDialog.dismiss()
+            if (updatedUrl != null) {
+                currentBookUrl.value = updatedUrl
+                contentRefreshTick.intValue++
+                cacheRefreshTick.intValue++
+            }
+        }
+    }
+
+    override fun replaceContent(content: String) {
+        val book = viewModel.bookData.value ?: return
+        val chapter = pendingChangeChapter ?: return
+        viewModel.replaceChapterContent(book, chapter, content) {
+            cacheRefreshTick.intValue++
         }
     }
 

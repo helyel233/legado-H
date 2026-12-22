@@ -140,8 +140,17 @@ class BookSourceEditActivity :
         autoCompleteState = viewModel.autoComplete
         initComposeContent()
         observeAssists()
+        val initialRuleTab = intent.getIntExtra("initialRuleTab", -1)
         viewModel.initData(intent) {
             fillFrom(viewModel.bookSource)
+            if (initialRuleTab >= 0) {
+                state = state.selectTab(
+                    initialRuleTab.coerceIn(
+                        BookSourceEditState.TAB_BASE,
+                        BookSourceEditState.TAB_CONTENT
+                    )
+                )
+            }
             baselineState = state
         }
     }

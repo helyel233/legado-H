@@ -3,6 +3,7 @@ package io.legado.app.ui.book.source.debug
 import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,8 +15,10 @@ import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.rule.ExploreKind
+import io.legado.app.help.source.SourceDiagnosisEngine
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
+import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
@@ -23,6 +26,7 @@ import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.launch
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
+import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
@@ -83,8 +87,10 @@ class BookSourceDebugActivity : VMBaseActivity<ViewBinding, BookSourceDebugModel
         )
         composeView.setContent {
             LegadoComposeTheme {
+                val stageDiagnostics by viewModel.stageDiagnostics.collectAsState()
                 BookSourceDebugScreen(
                     logs = logs,
+                    stageDiagnostics = stageDiagnostics,
                     query = query,
                     helpVisible = helpVisible,
                     isLoading = isLoading,
@@ -93,6 +99,13 @@ class BookSourceDebugActivity : VMBaseActivity<ViewBinding, BookSourceDebugModel
                     onQueryChange = { query = it },
                     onFocusSearch = { helpVisible = true },
                     onSubmitQuery = ::startSearch,
+                    onStageClick = { diag ->
+                        val url = viewModel.bookSource?.bookSourceUrl ?: return@BookSourceDebugScreen
+                        startActivity<BookSourceEditActivity> {
+                            putExtra("sourceUrl", url)
+                            putExtra("initialRuleTab", SourceDiagnosisEngine.editTabFor(diag.stage))
+                        }
+                    },
                     onLongClickExploreChip = ::showExploreKindsDialog,
                     onPrefixAutoComplete = ::prefixAutoComplete,
                     onScanQr = { qrCodeResult.launch() },

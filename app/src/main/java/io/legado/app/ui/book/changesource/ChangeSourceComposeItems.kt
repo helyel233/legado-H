@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import androidx.compose.runtime.Composable
@@ -143,7 +145,8 @@ internal fun ChangeSourceItemRow(
     style: AppDialogStyle,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onSetScore: (Int) -> Unit
+    onSetScore: (Int) -> Unit,
+    onPreview: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -208,6 +211,19 @@ internal fun ChangeSourceItemRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    if (item.respondTime in 1 until 180_000) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val tone = when {
+                            item.respondTime <= 1500 -> AppBadgeTone.Accent
+                            item.respondTime <= 4000 -> AppBadgeTone.Neutral
+                            else -> AppBadgeTone.Danger
+                        }
+                        AppStatusBadge(
+                            text = "${item.respondTime}ms",
+                            tone = tone,
+                            palette = style.toMiuixPalette()
+                        )
+                    }
                     if (item.author.isNotBlank()) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -244,6 +260,16 @@ internal fun ChangeSourceItemRow(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+            if (onPreview != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                LegadoMiuixActionButton(
+                    text = stringResource(R.string.change_source_preview),
+                    palette = style.toMiuixPalette(),
+                    minWidth = 0.dp,
+                    cornerRadius = style.actionRadius,
+                    onClick = onPreview
+                )
             }
             if (isCurrent) {
                 Spacer(modifier = Modifier.width(6.dp))
