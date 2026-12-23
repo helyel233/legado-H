@@ -1,5 +1,30 @@
 # 更新日志
 
+## 3.13.0 版（2026-12-23）
+
+订阅模块 11 项功能与体验优化（RSS-SUB-SUITE）：Atom / JSON Feed 解析、未读筛选、断点续读、连续切篇、阅读器排版、收藏搜索导出、历史搜索删除、主 Tab 双模式、校验诊断、OPML 与规则同步、扁平 Diff。**新特性 → minor + 1。**
+
+### 新功能
+
+- **默认解析器**：`RssParserDefault.parseAuto` 补齐 Atom 与 JSON Feed 支持（`RssParserByRule` 默认解析分支接入）
+- **文章流**：仅看未读 + 一键全部已读（`@Transaction` 两步，保护 `durPos`）+ 本地快速筛选
+- **断点续读**：盘活 `durPos` 万分比位置实现长文续读（跳过 `singleUrl == true` 单页网页源）
+- **连续切篇**：阅读页「上一篇 / 下一篇」，聚合流沿用所属源分类
+- **阅读器排版**：字号 / 行距 / 边距调节（`RssReaderTypography`，尊重 `articleStyle >= 2` 自定义样式边界）
+- **订阅收藏**：关键词搜索 + Markdown 导出（`RssFavoritesHelper`）
+- **阅读历史**：弹窗搜索 + 单条删除
+- **订阅主 Tab 双模式**：未读角标 + 一键刷新 + 跨源聚合流（`RssAggregateFeedPane`，JOIN `rssReadRecords` 取真实已读态）
+- **订阅源校验**：失败分类校验 + 调试 3 段诊断条（`RssSourceDiagnosisEngine`）
+- **OPML 与规则同步**：标准 OPML 导入导出（`OpmlCodec`，保护本地已有规则）+ 规则订阅一键同步摘要
+- **订阅源导入**：扁平 Diff 对比 + 双按钮合并（`RssSourceDiffDialog`，复用 `SourceFieldChangeRow`）
+- **测试**：新增 `OpmlCodecTest`、`RssSourceDiagnosisEngineTest`、`RssFavoritesHelperTest`、`RssReaderTypographyTest` 4 组定向单测
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 776 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 776 文件 0/0/0；`check_ui_perf_hotspots --strict` 1742 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1742 文件 59 基线 0 违规；`check_work_ledger` 89 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.12.0 版（2026-12-23）
 
 阅读与书源 7 项功能优化（READSRC-SUITE）：智能换源试读、书源诊断、书内搜索与书签、目录体检、替换规则沙盒、书源导入 Diff、跨源搜书筛选。**新特性 → minor + 1。**

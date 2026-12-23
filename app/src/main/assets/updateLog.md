@@ -4,6 +4,11 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.13.0 · 2026/12/23**
+
+- 订阅模块 11 项优化：Atom/JSON Feed 解析、未读筛选、断点续读、连续切篇、阅读器排版
+- 收藏搜索与 Markdown 导出、历史搜索删除、主 Tab 双模式聚合、OPML 与规则同步、扁平 Diff
+
 **vH.3.12.0 · 2026/12/23**
 
 - 阅读与书源 7 项功能：智能换源试读、书源四阶段诊断、书内搜索增强与书签导出
