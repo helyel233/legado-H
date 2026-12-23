@@ -6,6 +6,7 @@ import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
 import io.legado.app.help.DefaultData
+import io.legado.app.help.source.OpmlCodec
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.source.SourceRecycleBinHelp
 import io.legado.app.utils.FileUtils
@@ -124,6 +125,22 @@ class RssSourceViewModel(application: Application) : BaseViewModel(application) 
             FileUtils.delete(path)
             val file = FileUtils.createFileWithReplace(path)
             file.writeText(GSON.toJson(sources))
+            Pair(file, name)
+        }.onSuccess {
+            success.invoke(it.first, it.second)
+        }.onError {
+            context.toastOnUi(it.stackTraceStr)
+        }
+    }
+
+    fun saveToOpmlFile(sources: List<RssSource>, success: (file: File, name: String) -> Unit) {
+        execute {
+            val timestamp = io.legado.app.utils.DateFormatPool.format("yyyyMMddHHmm", Date(), Locale.getDefault())
+            val name = "rssSources_$timestamp.opml"
+            val path = "${context.filesDir}/shareRssSource.opml"
+            FileUtils.delete(path)
+            val file = FileUtils.createFileWithReplace(path)
+            file.writeText(OpmlCodec.encode(sources))
             Pair(file, name)
         }.onSuccess {
             success.invoke(it.first, it.second)

@@ -17,6 +17,7 @@ import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.RssStar
 import io.legado.app.help.source.sortUrls
@@ -75,6 +76,7 @@ class RssSortActivity : VMBaseActivity<ViewBinding, RssSortViewModel>(),
     private var searchDraft by mutableStateOf("")
     private var currentTabIndex by mutableIntStateOf(0)
     private var refreshSignal by mutableIntStateOf(0)
+    private var currentTabArticles: List<RssArticle> = emptyList()
 
     private val editSourceResult = registerForActivityResult(
         StartActivityContract(RssSourceEditActivity::class.java)
@@ -179,6 +181,17 @@ class RssSortActivity : VMBaseActivity<ViewBinding, RssSortViewModel>(),
                     onReadRecord = {
                         showDialogFragment(ReadRecordDialog(viewModel.rssSource?.sourceUrl))
                     },
+                    onMarkAllRead = ::confirmMarkAllRead,
+                    onToggleArticleRead = { article ->
+                        viewModel.toggleArticleRead(article) { read ->
+                            toastOnUi(
+                                getString(
+                                    if (read) R.string.rss_marked_read else R.string.rss_marked_unread
+                                )
+                            )
+                        }
+                    },
+                    onCachedArticlesChanged = { currentTabArticles = it },
                     onClearArticles = ::confirmClearArticles,
                     onOpenArticle = { article ->
                         ReadRss.readRss(this@RssSortActivity, article, viewModel.rssSource)
@@ -233,6 +246,30 @@ class RssSortActivity : VMBaseActivity<ViewBinding, RssSortViewModel>(),
     override fun onDestroy() {
         WebViewPool.destroyScope(WebViewPool.Scope.RSS)
         super.onDestroy()
+    }
+
+    private fun confirmMarkAllRead() {
+        val articles = currentTabArticles
+        if (articles.isEmpty()) {
+            toastOnUi(R.string.empty)
+            return
+        }
+        val unreadCount = articles.count { !it.read }
+        if (unreadCount == 0) {
+            toastOnUi(R.string.rss_mark_all_read_none)
+            return
+        }
+        showComposeConfirmDialog(
+            title = getString(R.string.rss_mark_all_read),
+            message = getString(R.string.rss_mark_all_read_confirm, unreadCount),
+            positiveText = getString(R.string.yes),
+            negativeText = getString(R.string.no),
+            onPositive = {
+                viewModel.markAllRead(articles) {
+                    toastOnUi(getString(R.string.rss_mark_all_read_done, unreadCount))
+                }
+            }
+        )
     }
 
     private fun confirmClearArticles() {

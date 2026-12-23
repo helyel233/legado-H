@@ -28,14 +28,22 @@ import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.writeBytes
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import splitties.init.appCtx
 import java.util.Date
 import io.legado.app.R
 
+data class AdjacentArticlesState(
+    val prev: RssArticle? = null,
+    val next: RssArticle? = null
+)
 
 class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     var rssSource: RssSource? = null
     var rssArticle: RssArticle? = null
+    var progressArticle: RssArticle? = null
     var tts: TTS? = null
     val contentLiveData = MutableLiveData<String>()
     val urlLiveData = MutableLiveData<AnalyzeUrl>()
@@ -44,12 +52,20 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     val upTtsMenuData = MutableLiveData<Boolean>()
     val upStarMenuData = MutableLiveData<Boolean>()
     val upTitleData = MutableLiveData<String>()
+    private val _adjacentState = MutableStateFlow(AdjacentArticlesState())
+    val adjacentState: StateFlow<AdjacentArticlesState> = _adjacentState.asStateFlow()
     var headerMap: Map<String, String> = emptyMap()
     var origin: String? = null
     var hasPreloadJs = false
 
+    fun progressArticleKey(): String? = progressArticle?.let { "${it.origin}\u0000${it.link}" }
+
+    fun canTrackProgress(): Boolean = progressArticle != null && rssSource?.singleUrl != true
+
     fun initData(intent: Intent, success: (() -> Unit)? = null) {
         execute {
+            progressArticle = null
+            _adjacentState.value = AdjacentArticlesState()
             val origin = intent.getStringExtra("origin") ?: return@execute
             this@ReadRssViewModel.origin = origin
             rssSource = appDb.rssSourceDao.getByKey(origin)?.also {
@@ -64,31 +80,16 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
             if (link != null) {
                 rssStar = appDb.rssStarDao.get(origin, link)
                 val sort = intent.getStringExtra("sort")
-                rssArticle = rssStar?.toRssArticle()
-                    ?: if (sort == null) {
-                        appDb.rssArticleDao.getByLink(origin, link)
-                    } else {
-                        appDb.rssArticleDao.get(origin, link, sort)
-                    }
+                val dbArticle = if (sort == null) {
+                    appDb.rssArticleDao.getByLink(origin, link)
+                } else {
+                    appDb.rssArticleDao.get(origin, link, sort)
+                }
+                rssArticle = rssStar?.toRssArticle() ?: dbArticle
+                progressArticle = dbArticle ?: rssArticle
+                refreshAdjacentArticles()
                 rssArticle?.let { article ->
-                    if (!article.description.isNullOrBlank()) {
-                        if (noImageContent(article, article.description!!)) {
-                            // 回退网页态：清除文章态，星标/收藏与普通网页态保持一致
-                            rssArticle = null
-                            loadUrl(article.link, article.origin)
-                        } else {
-                            contentLiveData.postValue(article.description!!)
-                        }
-                    } else {
-                        rssSource?.let {
-                            val ruleContent = it.ruleContent
-                            if (!ruleContent.isNullOrBlank()) {
-                                loadContent(article, ruleContent)
-                            } else {
-                                loadUrl(article.link, article.origin)
-                            }
-                        } ?: loadUrl(article.link, article.origin)
-                    }
+                    loadArticleOrFallback(article)
                 } ?: return@execute
             } else {
                 val ruleContent = rssSource?.ruleContent
@@ -99,15 +100,92 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
                 } else if (ruleContent.isNullOrBlank() || rssSource?.singleUrl == true) {
                     loadUrl(openUrl, origin)
                 } else if (openUrl != null) {
-                    val rssArticle = appDb.rssArticleDao.getByLink(origin, openUrl) ?: RssArticle(
-                        origin, title, title, link = openUrl)
-                    loadContent(rssArticle, ruleContent)
+                    val article = appDb.rssArticleDao.getByLink(origin, openUrl) ?: RssArticle(
+                        origin, title, title, link = openUrl
+                    )
+                    progressArticle = article
+                    refreshAdjacentArticles()
+                    loadContent(article, ruleContent)
                 }
             }
         }.onSuccess {
             success?.invoke()
         }.onFinally {
             upStarMenuData.postValue(true)
+        }
+    }
+
+    private suspend fun loadArticleOrFallback(article: RssArticle) {
+        if (!article.description.isNullOrBlank()) {
+            if (noImageContent(article, article.description!!)) {
+                rssArticle = null
+                loadUrl(article.link, article.origin)
+            } else {
+                contentLiveData.postValue(article.description!!)
+            }
+        } else {
+            val ruleContent = rssSource?.ruleContent
+            if (!ruleContent.isNullOrBlank()) {
+                loadContent(article, ruleContent)
+            } else {
+                loadUrl(article.link, article.origin)
+            }
+        }
+    }
+
+    private fun refreshAdjacentArticles() {
+        val article = progressArticle
+        if (article == null || rssSource?.singleUrl == true || article.order <= 0L) {
+            _adjacentState.value = AdjacentArticlesState()
+            return
+        }
+        val prev = appDb.rssArticleDao.getPrevArticle(article.origin, article.sort, article.order)
+        val next = appDb.rssArticleDao.getNextArticle(article.origin, article.sort, article.order)
+        _adjacentState.value = AdjacentArticlesState(prev = prev, next = next)
+    }
+
+    fun switchToArticle(article: RssArticle, onReady: (() -> Unit)? = null) {
+        rssArticle = article
+        progressArticle = article
+        upTitleData.postValue(article.title)
+        execute {
+            val now = System.currentTimeMillis()
+            appDb.rssReadRecordDao.markAllReadPreservingProgress(
+                listOf(article.toRecord().copy(read = true, readTime = now)),
+                now
+            )
+            rssStar = appDb.rssStarDao.get(article.origin, article.link)
+            upStarMenuData.postValue(true)
+            refreshAdjacentArticles()
+            loadArticleOrFallback(article)
+        }.onFinally {
+            onReady?.invoke()
+        }
+    }
+
+    fun saveReadProgress(durPos: Int) {
+        val article = progressArticle ?: return
+        if (rssSource?.singleUrl == true) return
+        val clamped = durPos.coerceIn(0, SCROLL_PROGRESS_SCALE)
+        execute {
+            val updated = appDb.rssReadRecordDao.updateDurPos(article.link, article.origin, clamped)
+            if (updated == 0) {
+                appDb.rssReadRecordDao.insertRecord(article.toRecord().copy(durPos = clamped))
+                appDb.rssReadRecordDao.updateDurPosByLink(article.link, clamped)
+            }
+        }
+    }
+
+    fun loadSavedDurPos(onLoaded: (Int) -> Unit) {
+        val article = progressArticle ?: return
+        if (rssSource?.singleUrl == true) return
+        val targetKey = "${article.origin}\u0000${article.link}"
+        execute {
+            appDb.rssReadRecordDao.getRecordByLink(article.link)?.durPos ?: 0
+        }.onSuccess { pos ->
+            if (progressArticleKey() == targetKey) {
+                onLoaded(pos)
+            }
         }
     }
 
@@ -124,8 +202,10 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
 
     private fun loadContent(rssArticle: RssArticle, ruleContent: String) {
         val source = rssSource ?: return
+        val targetKey = "${rssArticle.origin}\u0000${rssArticle.link}"
         Rss.getContent(viewModelScope, rssArticle, ruleContent, source)
             .onSuccess(IO) { body ->
+                if (progressArticleKey() != targetKey) return@onSuccess
                 rssArticle.description = body
                 appDb.rssArticleDao.insert(rssArticle)
                 rssStar?.let {
@@ -141,6 +221,7 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
                     contentLiveData.postValue(body)
                 }
             }.onError {
+                if (progressArticleKey() != targetKey) return@onError
                 // 旧写法把堆栈文本塞进 contentLiveData，被当 HTML 渲染成正文，
                 // 用户看到一屏转义堆栈；改为回退网页态 + 提示，与 noImageContent 回退一致
                 this@ReadRssViewModel.rssArticle = null
@@ -368,6 +449,27 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         tts?.clearTts()
+    }
+
+    companion object {
+        const val SCROLL_PROGRESS_SCALE = 10_000
+
+        fun toPermyriad(scrollY: Int, contentHeightPx: Int, viewportHeightPx: Int): Int {
+            val maxScroll = contentHeightPx - viewportHeightPx
+            if (maxScroll <= 0 || scrollY <= 0) return 0
+            return ((scrollY.toLong() * SCROLL_PROGRESS_SCALE) / maxScroll)
+                .toInt()
+                .coerceIn(0, SCROLL_PROGRESS_SCALE)
+        }
+
+        fun toScrollY(durPos: Int, contentHeightPx: Int, viewportHeightPx: Int): Int {
+            val maxScroll = contentHeightPx - viewportHeightPx
+            if (maxScroll <= 0 || durPos <= 0) return 0
+            val clamped = durPos.coerceIn(0, SCROLL_PROGRESS_SCALE)
+            return ((clamped.toLong() * maxScroll) / SCROLL_PROGRESS_SCALE)
+                .toInt()
+                .coerceIn(0, maxScroll)
+        }
     }
 
 }

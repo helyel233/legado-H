@@ -15,6 +15,7 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
+import io.legado.app.help.source.OpmlCodec
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.model.RuleUpdate
 import io.legado.app.utils.GSON
@@ -25,6 +26,7 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isJsonArray
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.isUri
+import io.legado.app.utils.readBytesLimited
 import io.legado.app.utils.splitNotBlank
 import io.legado.app.ui.common.UiErrorMapper
 
@@ -37,6 +39,9 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
     val allSources = arrayListOf<RssSource>()
     val checkSources = arrayListOf<RssSource?>()
     val selectStatus = androidx.compose.runtime.mutableStateListOf<Boolean>()
+    val manualMergedIndices = mutableSetOf<Int>()
+    private val opmlSourceIndices = mutableSetOf<Int>()
+    val isOpmlImport: Boolean get() = opmlSourceIndices.isNotEmpty()
 
     /** 已触发导入的源串，防止 Dialog 视图重建后重复导入 */
     private var importedSourceKey: String? = null
@@ -62,6 +67,15 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
             return count
         }
 
+    fun applyMergedSource(index: Int, merged: RssSource) {
+        if (index !in allSources.indices) return
+        allSources[index] = merged
+        if (index in selectStatus.indices) {
+            selectStatus[index] = true
+        }
+        manualMergedIndices.add(index)
+    }
+
     fun importSelect(finally: () -> Unit) {
         execute {
             val group = groupName?.trim()
@@ -72,18 +86,32 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
             selectStatus.forEachIndexed { index, b ->
                 if (b) {
                     // selectStatus 与 allSources 可能因并发导入短暂不等长
-                    val source = allSources.getOrNull(index) ?: return@forEachIndexed
-                    checkSources[index]?.let {
-                        if (keepName) {
-                            source.sourceName = it.sourceName
+                    val incoming = allSources.getOrNull(index) ?: return@forEachIndexed
+                    val local = checkSources.getOrNull(index)
+                    val source = when {
+                        index in manualMergedIndices -> incoming
+                        index in opmlSourceIndices && local != null -> {
+                            // OPML 只含标题/链接/目录，命中本地源时强制保留全部规则，仅补空白分组
+                            local.copy().apply {
+                                if (sourceGroup.isNullOrBlank() && !incoming.sourceGroup.isNullOrBlank()) {
+                                    sourceGroup = incoming.sourceGroup
+                                }
+                            }
                         }
-                        if (keepGroup) {
-                            source.sourceGroup = it.sourceGroup
+                        else -> incoming.also {
+                            local?.let { existing ->
+                                if (keepName) {
+                                    it.sourceName = existing.sourceName
+                                }
+                                if (keepGroup) {
+                                    it.sourceGroup = existing.sourceGroup
+                                }
+                                if (keepEnable) {
+                                    it.enabled = existing.enabled
+                                }
+                                it.customOrder = existing.customOrder
+                            }
                         }
-                        if (keepEnable) {
-                            source.enabled = it.enabled
-                        }
-                        source.customOrder = it.customOrder
                     }
                     if (!group.isNullOrEmpty()) {
                         if (isAddGroup) {
@@ -121,9 +149,24 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
         }
     }
 
+    private fun appendOpmlSources(xml: String) {
+        val parsed = OpmlCodec.parse(xml)
+        val startIdx = allSources.size
+        allSources.addAll(parsed)
+        for (i in startIdx until allSources.size) {
+            opmlSourceIndices.add(i)
+        }
+    }
+
     private suspend fun importSourceAwait(text: String) {
+        manualMergedIndices.clear()
+        opmlSourceIndices.clear()
         val mText = text.trim()
         when {
+            OpmlCodec.looksLikeOpml(mText) -> {
+                appendOpmlSources(mText)
+            }
+
             mText.isJsonObject() -> {
                 val urls = runCatching {
                     JsonParser.parseString(mText).asJsonObject
@@ -167,19 +210,21 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
 
             mText.isUri() -> {
                 val uri = mText.toUri()
-                val parsed = uri.inputStream(context).getOrThrow().use { inputS ->
-                    GSON.fromJsonArrayOrObject<RssSource>(inputS).getOrThrow()
+                val bytes = uri.inputStream(context).getOrThrow().use { inputS ->
+                    inputS.readBytesLimited(MAX_LEGACY_IMPORT_BYTES)
                 }
+                val rawText = bytes.toString(Charsets.UTF_8)
+                if (OpmlCodec.looksLikeOpml(rawText)) {
+                    appendOpmlSources(rawText)
+                    return
+                }
+                val parsed = GSON.fromJsonArrayOrObject<RssSource>(rawText).getOrThrow()
                 val first = parsed.firstOrNull()
                 if (first != null && first.sourceUrl.isEmpty() && parsed.size == 1) {
                     val urls = runCatching {
-                        uri.inputStream(context).getOrThrow().use { inputS ->
-                            val bytes = inputS.readBytes()
-                            if (bytes.size > 1_048_576) return@runCatching null
-                            JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
-                                .getAsJsonArray("sourceUrls")
-                                ?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
-                        }
+                        JsonParser.parseString(rawText).asJsonObject
+                            .getAsJsonArray("sourceUrls")
+                            ?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
                     }.getOrNull()
                     var anySuccess = false
                     urls?.forEach { url ->
@@ -212,8 +257,12 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
             } else {
                 url(url)
             }
-        }.useLimitedImportStream { body ->
-            GSON.fromJsonArrayOrObject<RssSource>(body).getOrThrow().let { list ->
+        }.readLimitedImportText().let { bodyText ->
+            if (OpmlCodec.looksLikeOpml(bodyText)) {
+                appendOpmlSources(bodyText)
+                return@let
+            }
+            GSON.fromJsonArrayOrObject<RssSource>(bodyText).getOrThrow().let { list ->
                 val source = list.firstOrNull() ?: return@let
                 if (source.sourceUrl.isEmpty()) {
                     throw NoStackTraceException("不是订阅源")
@@ -225,10 +274,16 @@ class ImportRssSourceViewModel(app: Application) : BaseViewModel(app) {
 
     private fun comparisonSource() {
         execute {
-            allSources.forEach {
+            allSources.forEachIndexed { index, it ->
                 val has = appDb.rssSourceDao.getByKey(it.sourceUrl)
                 checkSources.add(has)
-                selectStatus.add(has == null || has.lastUpdateTime < it.lastUpdateTime)
+                selectStatus.add(
+                    if (index in opmlSourceIndices) {
+                        has == null
+                    } else {
+                        has == null || has.lastUpdateTime < it.lastUpdateTime
+                    }
+                )
             }
             successLiveData.postValue(allSources.size)
         }

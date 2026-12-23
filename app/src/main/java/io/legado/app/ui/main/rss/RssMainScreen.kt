@@ -41,6 +41,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.RssSource
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
+import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
@@ -64,6 +66,7 @@ internal fun RssClassicScreen(
     onRefresh: () -> Unit,
     onOpenSource: (RssSource) -> Unit,
     onSourceMenu: (RssSource) -> Unit,
+    unreadCounts: Map<String, Int> = emptyMap(),
 ) {
     val palette = rememberAppManagementPalette()
     val gridState = rememberLazyGridState()
@@ -102,6 +105,7 @@ internal fun RssClassicScreen(
                 RssSourceCard(
                     source = source,
                     columns = columns,
+                    unreadBadge = formatUnreadBadge(unreadCounts[source.sourceUrl] ?: 0),
                     fragment = fragment,
                     lifecycle = lifecycle,
                     onClick = { onOpenSource(source) },
@@ -117,6 +121,7 @@ internal fun RssClassicScreen(
 private fun RssSourceCard(
     source: RssSource,
     columns: Int,
+    unreadBadge: String?,
     fragment: Fragment,
     lifecycle: Lifecycle,
     onClick: () -> Unit,
@@ -172,6 +177,13 @@ private fun RssSourceCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (!unreadBadge.isNullOrBlank()) {
+                    AppStatusBadge(
+                        text = unreadBadge,
+                        tone = AppBadgeTone.Accent,
+                        palette = palette.miuix
+                    )
+                }
                 if (isSingleColumn) {
                     Text(
                         text = "›",
@@ -187,7 +199,16 @@ private fun RssSourceCard(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                RssSourceIcon(source, iconSize, iconRadius, fragment, lifecycle)
+                Box(contentAlignment = Alignment.TopEnd) {
+                    RssSourceIcon(source, iconSize, iconRadius, fragment, lifecycle)
+                    if (!unreadBadge.isNullOrBlank()) {
+                        AppStatusBadge(
+                            text = unreadBadge,
+                            tone = AppBadgeTone.Accent,
+                            palette = palette.miuix
+                        )
+                    }
+                }
                 Spacer(Modifier.size(8.dp))
                 Text(
                     text = source.sourceName,

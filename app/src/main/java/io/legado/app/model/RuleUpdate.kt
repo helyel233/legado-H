@@ -9,13 +9,19 @@ import io.legado.app.data.entities.RuleSub
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.http.decompressed
-import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.importHttpClient as okHttpClient
+import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
+
+enum class RuleSubSyncResult {
+    UPDATED,
+    UNCHANGED,
+    FAILED
+}
 
 object RuleUpdate {
     val cacheBookSourceMap = ConcurrentHashMap<String, List<BookSource>>()
@@ -40,19 +46,36 @@ object RuleUpdate {
     }
 
     suspend fun cacheSource(ruleSub: RuleSub): Boolean {
+        return fetchAndProcess(ruleSub, force = false, silent = ruleSub.silentUpdate, rethrowError = true).first
+    }
+
+    suspend fun syncRuleSub(
+        ruleSub: RuleSub,
+        force: Boolean = true,
+        silent: Boolean = true
+    ): RuleSubSyncResult {
+        return fetchAndProcess(ruleSub, force = force, silent = silent, rethrowError = false).second
+    }
+
+    private suspend fun fetchAndProcess(
+        ruleSub: RuleSub,
+        force: Boolean,
+        silent: Boolean,
+        rethrowError: Boolean
+    ): Pair<Boolean, RuleSubSyncResult> {
         val url = ruleSub.url
         val type = ruleSub.type
-        val silentUpdate = ruleSub.silentUpdate
         val update = ruleSub.update
         val updateInterval = ruleSub.updateInterval
         // interval 先转 Long 再乘，避免 Int 溢出
-        if (update + updateInterval * 3600_000L > System.currentTimeMillis()) {
-            return false
+        if (!force && update + updateInterval * 3600_000L > System.currentTimeMillis()) {
+            return false to RuleSubSyncResult.UNCHANGED
         } else {
             ruleSub.update = System.currentTimeMillis()
             appDb.ruleSubDao.update(ruleSub)
         }
         var upRules = false
+        var updatedAny = false
         try {
             okHttpClient.newCallResponseBody {
                 if (url.endsWith("#requestWithoutUA")) {
@@ -71,17 +94,16 @@ object RuleUpdate {
                         lists.forEach { list ->
                             val localSource = appDb.bookSourceDao.getBookSourcePart(list.bookSourceUrl)
                             if (localSource == null || localSource.lastUpdateTime < list.lastUpdateTime) {
-                                if (silentUpdate) {
+                                if (silent) {
                                     if (localSource != null) {
                                         list.bookSourceGroup = localSource.bookSourceGroup
                                     }
                                     SourceHelp.insertBookSource(list)
-                                    upRules = true
-                                }
-                                else {
+                                    updatedAny = true
+                                } else {
                                     putCache(url)
                                     cacheBookSourceMap[url] = lists
-                                    return true
+                                    return true to RuleSubSyncResult.UPDATED
                                 }
                             }
                         }
@@ -94,16 +116,16 @@ object RuleUpdate {
                         lists.forEach { list ->
                             val localSource = appDb.rssSourceDao.getByKey(list.sourceUrl)
                             if (localSource == null || localSource.lastUpdateTime < list.lastUpdateTime) {
-                                if (silentUpdate) {
+                                if (silent) {
                                     if (localSource != null) {
                                         list.sourceGroup = localSource.sourceGroup
                                     }
                                     SourceHelp.insertRssSource(list)
-                                }
-                                else {
+                                    updatedAny = true
+                                } else {
                                     putCache(url)
                                     cacheRssSourceMap[url] = lists
-                                    return true
+                                    return true to RuleSubSyncResult.UPDATED
                                 }
                             }
                         }
@@ -112,14 +134,14 @@ object RuleUpdate {
                         lists.forEach { list ->
                             val oldRule = appDb.replaceRuleDao.findById(list.id)
                             if (oldRule == null || list.pattern != oldRule.pattern || list.replacement != oldRule.replacement) {
-                                if (silentUpdate) {
+                                if (silent) {
                                     appDb.replaceRuleDao.insert(list)
                                     upRules = true
-                                }
-                                else {
+                                    updatedAny = true
+                                } else {
                                     putCache(url)
                                     cacheReplaceRuleMap[url] = lists
-                                    return true
+                                    return true to RuleSubSyncResult.UPDATED
                                 }
                             }
                         }
@@ -135,8 +157,9 @@ object RuleUpdate {
             // 拉取失败要把检查时间回退，否则该订阅在下一个周期内不会再重试
             ruleSub.update = update
             appDb.ruleSubDao.update(ruleSub)
-            throw e
+            if (rethrowError) throw e
+            return false to RuleSubSyncResult.FAILED
         }
-        return false
+        return false to if (updatedAny) RuleSubSyncResult.UPDATED else RuleSubSyncResult.UNCHANGED
     }
 }

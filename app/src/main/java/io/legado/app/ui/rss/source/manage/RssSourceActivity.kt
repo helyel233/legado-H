@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
@@ -84,7 +85,7 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
     private var checkTotal = 0
     // 只认 check() 写出的终态文案：宽泛的「成功|失败」会把中间消息
     // （如 Rss 解析链路的「≡获取成功:…」）误判成已完成，进度虚高
-    private val finalMessageRegex = Regex("校验成功|校验失败")
+    private val finalMessageRegex = Regex("^(OK|FAIL\\([^)]+\\)) · \\d+ms$|校验成功|校验失败")
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
         it ?: return@registerForActivityResult
         showDialogFragment(ImportRssSourceDialog(it))
@@ -183,6 +184,10 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
                         onClick = ::exportSelected
                     ),
                     AppManagementAction(
+                        text = getString(R.string.rss_export_opml),
+                        onClick = { exportAsOpml(getSelectedSources()) }
+                    ),
+                    AppManagementAction(
                         text = getString(R.string.share_selected_source),
                         onClick = ::shareSelected
                     ),
@@ -240,7 +245,8 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
             marked(R.string.enabled),
             marked(R.string.disabled),
             marked(R.string.need_login),
-            marked(R.string.no_group)
+            marked(R.string.no_group),
+            marked(R.string.rss_check_failed)
         )
         // 对话框打开期间分组列表可能被后台 flow 刷新，回调里用的是打开时的快照
         val groupSnapshot = groups.toList()
@@ -257,6 +263,7 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
                 2 -> updateSearchQuery(getString(R.string.disabled))
                 3 -> updateSearchQuery(getString(R.string.need_login))
                 4 -> updateSearchQuery(getString(R.string.no_group))
+                5 -> updateSearchQuery(getString(R.string.rss_check_failed))
                 else -> updateSearchQuery("group:${groupSnapshot[index - fixedLabels.size]}")
             }
         }
@@ -267,8 +274,11 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
             AppManagementMenuAction(getString(R.string.import_local)) {
                 importDoc.launch {
                     mode = HandleFileContract.FILE
-                    allowExtensions = arrayOf("txt", "json")
+                    allowExtensions = arrayOf("txt", "json", "opml", "xml")
                 }
+            },
+            AppManagementMenuAction(getString(R.string.rss_export_opml)) {
+                exportAsOpml(sourcesState.toList())
             },
             AppManagementMenuAction(getString(R.string.import_on_line)) {
                 showImportDialog()
@@ -441,6 +451,21 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
         }.toMap()
     }
 
+    private fun exportAsOpml(sources: List<RssSource>) {
+        if (sources.isEmpty()) {
+            toastOnUi(R.string.rss_source_empty)
+            return
+        }
+        viewModel.saveToOpmlFile(sources) { file, name ->
+            exportResult.launch {
+                mode = HandleFileContract.EXPORT
+                fileData = HandleFileContract.FileData(
+                    name, file, "text/x-opml"
+                )
+            }
+        }
+    }
+
     private fun exportSelected() {
         val selection = getSelectedSources()
         viewModel.saveToFile(selection) { file, name ->
@@ -560,6 +585,12 @@ class RssSourceActivity : VMBaseActivity<ViewBinding, RssSourceViewModel>() {
 
                 searchKey == getString(R.string.no_group) -> {
                     appDb.rssSourceDao.flowNoGroup()
+                }
+
+                searchKey == getString(R.string.rss_check_failed) -> {
+                    combine(appDb.rssSourceDao.flowAll(), CheckRssSource.failedUrls) { all, failed ->
+                        all.filter { it.sourceUrl in failed }
+                    }
                 }
 
                 searchKey.startsWith("group:") -> {

@@ -55,7 +55,15 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssStar
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
+import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.rss.read.ReadRss
+import io.legado.app.utils.DateFormatPool
+import io.legado.app.utils.FileUtils
+import io.legado.app.utils.sendToClip
+import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.withContext
+import java.util.Date
+import java.util.Locale
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppManagementLazyColumn
@@ -88,6 +96,13 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
 
     private var groups by mutableStateOf<List<String>>(emptyList())
     private var currentGroup by mutableStateOf("")
+    private var searchQuery by mutableStateOf("")
+
+    private val exportMdResult = registerForActivityResult(HandleFileContract()) { result ->
+        if (result.uri != null) {
+            toastOnUi(R.string.ra_cfg_saved)
+        }
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -129,6 +144,9 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                     title = getString(R.string.favorites),
                     selectedCount = 0,
                     totalCount = 0,
+                    searchQuery = searchQuery,
+                    searchHint = getString(R.string.search),
+                    onSearchChange = { searchQuery = it },
                     topActions = buildList {
                         if (currentGroups.isNotEmpty()) {
                             add(
@@ -155,6 +173,16 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                 iconRes = R.drawable.ic_more_vert,
                                 menuActions = {
                                     listOf(
+                                        AppManagementMenuAction(
+                                            text = getString(R.string.rss_favorites_copy_md),
+                                            enabled = currentGroups.isNotEmpty(),
+                                            onClick = { copyCurrentGroupMarkdown(currentGroups.getOrNull(pagerState.currentPage)) }
+                                        ),
+                                        AppManagementMenuAction(
+                                            text = getString(R.string.export_md),
+                                            enabled = currentGroups.isNotEmpty(),
+                                            onClick = { exportCurrentGroupMarkdown(currentGroups.getOrNull(pagerState.currentPage)) }
+                                        ),
                                         AppManagementMenuAction(
                                             text = getString(R.string.delete_select_group),
                                             enabled = currentGroups.isNotEmpty(),
@@ -214,6 +242,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                                 val group = currentGroups.getOrNull(page) ?: return@HorizontalPager
                                 RssFavoriteGroupPage(
                                     group = group,
+                                    searchQuery = searchQuery,
                                     palette = palette,
                                     onOpen = ::readRss,
                                     onDelete = ::delStar
@@ -240,6 +269,7 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
     @Composable
     private fun RssFavoriteGroupPage(
         group: String,
+        searchQuery: String,
         palette: AppManagementPalette,
         onOpen: (RssStar) -> Unit,
         onDelete: (RssStar) -> Unit
@@ -250,10 +280,17 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
             }.flowOn(IO).collect { value = it }
         }
 
-        val currentStars = stars ?: return
+        val allStars = stars ?: return
+        val currentStars = remember(allStars, searchQuery) {
+            RssFavoritesHelper.filterStars(allStars, searchQuery)
+        }
         if (currentStars.isEmpty()) {
             ListStatePlaceholder(
-                text = getString(R.string.rss_favorites_empty),
+                text = if (allStars.isNotEmpty()) {
+                    getString(R.string.rss_filter_empty)
+                } else {
+                    getString(R.string.rss_favorites_empty)
+                },
                 textColor = palette.settings.secondaryText,
                 accentColor = palette.settings.accent,
                 fontFamily = palette.settings.bodyFontFamily
@@ -352,6 +389,49 @@ class RssFavoritesActivity : BaseActivity<ViewBinding>() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun copyCurrentGroupMarkdown(group: String?) {
+        val targetGroup = group ?: return
+        val query = searchQuery
+        lifecycleScope.launch {
+            val md = withContext(IO) {
+                val filtered = RssFavoritesHelper.filterStars(
+                    appDb.rssStarDao.all.filter { it.group == targetGroup },
+                    query
+                )
+                RssFavoritesHelper.exportToMarkdown(filtered, targetGroup)
+            }
+            sendToClip(md)
+            toastOnUi(R.string.rss_favorites_copied_md)
+        }
+    }
+
+    private fun exportCurrentGroupMarkdown(group: String?) {
+        val targetGroup = group ?: return
+        val query = searchQuery
+        lifecycleScope.launch {
+            val exported = withContext(IO) {
+                val filtered = RssFavoritesHelper.filterStars(
+                    appDb.rssStarDao.all.filter { it.group == targetGroup },
+                    query
+                )
+                val md = RssFavoritesHelper.exportToMarkdown(filtered, targetGroup)
+                val timestamp = DateFormatPool.format("yyyyMMddHHmm", Date(), Locale.getDefault())
+                val fileName = "rss_favorites_$timestamp.md"
+                val file = FileUtils.createFileWithReplace("$filesDir/exportRssFavorites.md")
+                file.writeText(md)
+                file to fileName
+            }
+            exportMdResult.launch {
+                mode = HandleFileContract.EXPORT
+                fileData = HandleFileContract.FileData(
+                    exported.second,
+                    exported.first,
+                    "text/markdown"
+                )
             }
         }
     }

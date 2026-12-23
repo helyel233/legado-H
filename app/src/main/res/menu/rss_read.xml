@@ -36,6 +36,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_rss_typography"
+        android:title="@string/rss_typography"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_rss_no_img_iframe"
         android:checkable="true"
         android:title="@string/rss_no_img_iframe"

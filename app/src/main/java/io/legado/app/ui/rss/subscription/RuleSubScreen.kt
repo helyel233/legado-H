@@ -1,9 +1,12 @@
 package io.legado.app.ui.rss.subscription
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,12 +34,14 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.RuleSub
 import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppLoadingSize
 import io.legado.app.ui.widget.compose.AppManagementLazyColumn
 import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppManagementListRow
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.ListLoadingIndicator
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
 @Composable
@@ -44,6 +50,8 @@ internal fun RuleSubScreen(
     typeLabels: List<String>,
     emptyMessage: String,
     dragEnabled: Boolean,
+    isSyncing: Boolean = false,
+    syncSummary: RuleSubBatchSyncSummary? = null,
     onOpen: (RuleSub) -> Unit,
     onEdit: (RuleSub) -> Unit,
     ruleSubMenuActions: (RuleSub) -> List<AppManagementMenuAction>,
@@ -53,41 +61,79 @@ internal fun RuleSubScreen(
 ) {
     val palette = rememberAppManagementPalette()
 
-    Box(modifier = modifier.fillMaxSize()) {
-        AppManagementLazyColumn(
-            palette = palette,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            itemsIndexed(
-                items = subscriptions,
-                key = { _, item -> item.id },
-                contentType = { _, _ -> "ruleSub" }
-            ) { _, item ->
-                RuleSubItemRow(
-                    ruleSub = item,
-                    typeLabel = typeLabels.getOrNull(item.type).orEmpty(),
-                    palette = palette,
-                    dragEnabled = dragEnabled,
-                    onOpen = { onOpen(item) },
-                    onEdit = { onEdit(item) },
-                    moreActions = ruleSubMenuActions(item),
-                    onMoveBy = { delta -> onMoveBy(item, delta) },
-                    onMoveFinished = onMoveFinished
-                )
+    Column(modifier = modifier.fillMaxSize()) {
+        if (isSyncing || syncSummary != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSyncing) {
+                    ListLoadingIndicator(
+                        accentColor = palette.settings.accent,
+                        size = AppLoadingSize.Small
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.rss_rule_sub_syncing),
+                        color = palette.settings.secondaryText,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                } else if (syncSummary != null) {
+                    AppStatusBadge(
+                        text = stringResource(
+                            R.string.rss_rule_sub_sync_summary,
+                            syncSummary.updated,
+                            syncSummary.unchanged,
+                            syncSummary.failed
+                        ),
+                        tone = if (syncSummary.failed > 0) AppBadgeTone.Danger else AppBadgeTone.Accent,
+                        palette = palette.miuix
+                    )
+                }
             }
         }
-        if (subscriptions.isEmpty()) {
-            Text(
-                text = emptyMessage,
-                color = palette.settings.secondaryText,
-                style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 20.sp,
-                fontFamily = palette.settings.bodyFontFamily,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 32.dp)
-            )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
+        ) {
+            AppManagementLazyColumn(
+                palette = palette,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                itemsIndexed(
+                    items = subscriptions,
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "ruleSub" }
+                ) { _, item ->
+                    RuleSubItemRow(
+                        ruleSub = item,
+                        typeLabel = typeLabels.getOrNull(item.type).orEmpty(),
+                        palette = palette,
+                        dragEnabled = dragEnabled,
+                        onOpen = { onOpen(item) },
+                        onEdit = { onEdit(item) },
+                        moreActions = ruleSubMenuActions(item),
+                        onMoveBy = { delta -> onMoveBy(item, delta) },
+                        onMoveFinished = onMoveFinished
+                    )
+                }
+            }
+            if (subscriptions.isEmpty()) {
+                Text(
+                    text = emptyMessage,
+                    color = palette.settings.secondaryText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 20.sp,
+                    fontFamily = palette.settings.bodyFontFamily,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 32.dp)
+                )
+            }
         }
     }
 }

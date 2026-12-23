@@ -28,8 +28,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.addCallback
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.size
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import com.script.rhino.runScriptWithContext
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -112,7 +120,8 @@ import androidx.core.graphics.createBitmap
  * rss阅读界面
  */
 class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
-    RssFavoritesDialog.Callback {
+    RssFavoritesDialog.Callback,
+    RssTypographyDialog.Callback {
 
     override val binding by lazy { WebViewShellBinding.create(this) }
     override val viewModel by viewModels<ReadRssViewModel>()
@@ -128,6 +137,10 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
     private var interfaceInjected: String? = null
     private var webJsBridgeToken: String = WebJsExtensions.newBridgeToken()
     private var needClearHistory = true
+    private var restoredArticleKey: String? = null
+    private var pendingScrollRetry: Runnable? = null
+    private var switchingArticle by mutableStateOf(false)
+    private lateinit var adjacentNavView: ComposeView
     private val selectImageDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             ACache.get().put(imagePathKey, uri.toString())
@@ -232,6 +245,9 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        saveCurrentReadProgress()
+        cancelPendingScrollRetry()
+        restoredArticleKey = null
         binding.progressBar.visible()
         binding.progressBar.setDurProgress(30)
         setIntent(intent)
@@ -276,6 +292,11 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_rss_refresh -> refresh()
+
+            R.id.menu_rss_typography -> {
+                val isCustomStyle = (viewModel.rssSource?.articleStyle ?: 0) >= 2
+                showDialogFragment(RssTypographyDialog(isCustomStyle))
+            }
 
             R.id.menu_rss_no_img_iframe -> {
                 AppConfig.rssNoImgIframe = !AppConfig.rssNoImgIframe
@@ -350,12 +371,130 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
         viewModel.delFavorite()
     }
 
+    override fun onRssTypographyChanged(config: RssTypographyConfig) {
+        if (supportsReaderTypography()) {
+            currentWebView.evaluateJavascript(
+                RssReaderTypography.buildLiveUpdateJs(config),
+                null
+            )
+        }
+    }
+
+    private fun supportsReaderTypography(): Boolean {
+        val source = viewModel.rssSource
+        return (source?.articleStyle ?: 0) < 2 && source?.singleUrl != true
+    }
+
+    private fun cancelPendingScrollRetry() {
+        pendingScrollRetry?.let { currentWebView.removeCallbacks(it) }
+        pendingScrollRetry = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun webViewContentHeightPx(view: WebView): Int {
+        val scale = view.scale.takeIf { it > 0f } ?: resources.displayMetrics.density
+        return (view.contentHeight * scale).toInt()
+    }
+
+    private fun currentScrollPermyriad(): Int {
+        return ReadRssViewModel.toPermyriad(
+            scrollY = currentWebView.scrollY,
+            contentHeightPx = webViewContentHeightPx(currentWebView),
+            viewportHeightPx = currentWebView.height
+        )
+    }
+
+    private fun saveCurrentReadProgress() {
+        if (!::currentWebView.isInitialized || !viewModel.canTrackProgress()) return
+        viewModel.saveReadProgress(currentScrollPermyriad())
+    }
+
+    private fun restoreReadProgressIfNeeded(view: WebView) {
+        if (!viewModel.canTrackProgress()) return
+        val articleKey = viewModel.progressArticleKey() ?: return
+        if (restoredArticleKey == articleKey) return
+        viewModel.loadSavedDurPos { savedPos ->
+            if (isFinishing || isDestroyed || restoredArticleKey == articleKey) return@loadSavedDurPos
+            restoredArticleKey = articleKey
+            if (savedPos <= 0) return@loadSavedDurPos
+            cancelPendingScrollRetry()
+            val applyScroll = {
+                val targetY = ReadRssViewModel.toScrollY(
+                    savedPos,
+                    webViewContentHeightPx(view),
+                    view.height
+                )
+                if (targetY > 0) view.scrollTo(0, targetY)
+            }
+            view.post {
+                if (isFinishing || isDestroyed || viewModel.progressArticleKey() != articleKey) return@post
+                if (view.contentHeight <= 0) {
+                    val retry = Runnable {
+                        pendingScrollRetry = null
+                        if (!isFinishing && !isDestroyed && viewModel.progressArticleKey() == articleKey) {
+                            applyScroll()
+                        }
+                    }
+                    pendingScrollRetry = retry
+                    view.postDelayed(retry, 200L)
+                } else {
+                    applyScroll()
+                }
+            }
+        }
+    }
+
     private fun initView() {
+        adjacentNavView = ComposeView(this).apply {
+            id = View.generateViewId()
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoComposeTheme {
+                    val adjacent by viewModel.adjacentState.collectAsState()
+                    if ((adjacent.prev != null || adjacent.next != null) && viewModel.rssSource?.singleUrl != true) {
+                        RssAdjacentNavBar(
+                            prev = adjacent.prev,
+                            next = adjacent.next,
+                            switching = switchingArticle,
+                            onPrevClick = ::switchArticleFromNav,
+                            onNextClick = ::switchArticleFromNav
+                        )
+                    }
+                }
+            }
+        }
+        binding.llView.addView(
+            adjacentNavView,
+            ConstraintLayout.LayoutParams(
+                ConstraintLayout.LayoutParams.MATCH_PARENT,
+                ConstraintLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            }
+        )
+        (binding.webViewContainer.layoutParams as? ConstraintLayout.LayoutParams)?.let { lp ->
+            lp.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+            lp.bottomToTop = adjacentNavView.id
+            binding.webViewContainer.layoutParams = lp
+        }
         binding.root.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
             val typeMask = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
             val insets = windowInsets.getInsets(typeMask)
             view.bottomPadding = insets.bottom
             windowInsets
+        }
+    }
+
+    private fun switchArticleFromNav(article: io.legado.app.data.entities.RssArticle) {
+        if (switchingArticle) return
+        switchingArticle = true
+        saveCurrentReadProgress()
+        cancelPendingScrollRetry()
+        restoredArticleKey = null
+        binding.progressBar.visible()
+        binding.progressBar.setDurProgress(30)
+        viewModel.switchToArticle(article) {
+            switchingArticle = false
         }
     }
 
@@ -477,7 +616,18 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
                 upWebviewSettings()
                 initJavascriptInterface()
                 val rssSource = viewModel.rssSource
-                val html = viewModel.clHtml(content, buildArticleHtmlStyle(rssSource))
+                val baseHtml = viewModel.clHtml(content, buildArticleHtmlStyle(rssSource))
+                val html = if (supportsReaderTypography()) {
+                    val tag = RssReaderTypography.buildStyleTag(RssReaderTypography.currentConfig())
+                    val headClose = baseHtml.indexOf("</head>", ignoreCase = true)
+                    if (headClose >= 0) {
+                        StringBuilder(baseHtml).insert(headClose, tag).toString()
+                    } else {
+                        tag + baseHtml
+                    }
+                } else {
+                    baseHtml
+                }
                 val url = NetworkUtils.getAbsoluteURL(it.origin, it.link).substringBefore("@js")
                 val baseUrl = if (rssSource?.loadWithBaseUrl == false) null else url
                 currentWebView.loadDataWithBaseURL(
@@ -602,6 +752,7 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
     }
 
     override fun onPause() {
+        saveCurrentReadProgress()
         super.onPause()
         if (powerManager.isInteractive) {
             wasScreenOff = false
@@ -623,6 +774,9 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
     }
 
     override fun onDestroy() {
+        if (::currentWebView.isInitialized) {
+            cancelPendingScrollRetry()
+        }
         if (::pooledWebView.isInitialized) {
             WebViewPool.release(pooledWebView)
         }
@@ -866,6 +1020,15 @@ class ReadRssActivity : VMBaseActivity<WebViewShellBinding, ReadRssViewModel>(),
                 if (it.isNotBlank()) {
                     view.evaluateJavascript(it, null)
                 }
+            }
+            if (url != BLANK_HTML && url != "about:blank") {
+                if (supportsReaderTypography()) {
+                    view.evaluateJavascript(
+                        RssReaderTypography.buildLiveUpdateJs(RssReaderTypography.currentConfig()),
+                        null
+                    )
+                }
+                restoreReadProgressIfNeeded(view)
             }
         }
 

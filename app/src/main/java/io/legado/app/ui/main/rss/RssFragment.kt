@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
+import io.legado.app.ui.widget.compose.AppSegmentedTabBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,6 +144,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
     private var feedScrollSignal by mutableIntStateOf(0)
     private var feedTopPadding by mutableStateOf(0.dp)
     private var feedBottomPadding by mutableStateOf(0.dp)
+    private var unreadCountsState by mutableStateOf<Map<String, Int>>(emptyMap())
+    private var classicTabIndex by mutableIntStateOf(0)
+    private var modernAggregateMode by mutableStateOf(false)
 
     override fun onCreateView(
         inflater: android.view.LayoutInflater,
@@ -189,6 +195,17 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
         // 无背景图档下两者恒定不等 → 每次 onResume 都全量重绑
         lastRssGlassSignature = wallpaperGlassSignature(requireContext())
         initGroupData()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                appDb.rssArticleDao.flowUnreadCountByOrigin()
+                    .flowOn(IO)
+                    .conflate()
+                    .catch { }
+                    .collect { list ->
+                        unreadCountsState = list.associate { it.origin to it.unreadCount }
+                    }
+            }
+        }
         applyRssMode()
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -316,12 +333,12 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
         modernTopBar.moreButton.setOnClickListener { showModernRssMoreMenu() }
         modernTopBar.titleSelect.setOnClickListener { showSourceSelector() }
         modernTopBar.primaryBar.setOnTagClickListener { index ->
-            val source = rssSources.getOrNull(index) ?: return@setOnTagClickListener
-            if (source.canRenderInModernPage()) {
-                selectSource(source, reload = true)
-            } else {
-                openRssLegacy(source)
+            if (index == 0) {
+                enterModernAggregateMode()
+                return@setOnTagClickListener
             }
+            val source = rssSources.getOrNull(index - 1) ?: return@setOnTagClickListener
+            if (source.canRenderInModernPage()) selectSource(source, reload = true) else openRssLegacy(source)
         }
         modernTopBar.searchEntry.setOnClickListener { openRssSearch() }
         modernTopBar.loginButton.setOnClickListener {
@@ -359,6 +376,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
      */
     private fun showModernRssMoreMenu() {
         val items = mutableListOf<Pair<String, () -> Unit>>(
+            getString(R.string.rss_refresh_all) to { viewModel.refreshAllEnabled(rssSources) },
             getString(R.string.rss_source_manage) to { startActivity<RssSourceActivity>() },
             getString(R.string.favorite) to { startActivity<RssFavoritesActivity>() },
             getString(R.string.history) to { showDialogFragment<ReadRecordDialog>() }
@@ -500,6 +518,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
                 rssSources.clear()
                 rssSources.addAll(sources)
                 renderRssSourceSelector()
+                if (modernAggregateMode) {
+                    return@collect
+                }
                 val keep = selectedRssSource?.sourceUrl?.let { key ->
                     sources.firstOrNull { it.sourceUrl == key && it.canRenderInModernPage() }
                 }
@@ -522,7 +543,28 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
         }
     }
 
+    private fun enterModernAggregateMode() {
+        modernAggregateMode = true
+        feedSource = null
+        feedSort = null
+        webContainer.isGone = true
+        modernEmpty = false
+        modernLoading = false
+        modernTopBar.showTags(false)
+        modernTopBar.setTitle(getString(R.string.rss_tab_all_latest))
+        modernTopBar.setSearchEntryVisible(false)
+        modernTopBar.loginButton.isVisible = false
+        modernTopBar.searchButton.isVisible = false
+        modernTopBar.starButton.isVisible = false
+        modernTopBar.shareButton.isVisible = false
+        modernTopBar.refreshButton.isVisible = true
+        renderRssSourceSelector()
+        modernTopBar.post(::updateRssSourceNameWidth)
+        scheduleModernRssTopBarOverlayUpdate()
+    }
+
     private fun selectSource(source: RssSource, reload: Boolean) {
+        modernAggregateMode = false
         val changed = selectedRssSource?.sourceUrl != source.sourceUrl
         selectedRssSource = source
         AppConfig.modernRssSourceUrl = source.sourceUrl
@@ -706,6 +748,10 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
             observeClassicRssSources(classicSearchQuery)
             return
         }
+        if (modernAggregateMode) {
+            viewModel.refreshAllEnabled(rssSources)
+            return
+        }
         selectedRssSource?.let { source ->
             if (source.ruleArticles.isNullOrBlank()) {
                 if (forceWebRefresh) {
@@ -803,9 +849,10 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
     }
 
     private fun renderRssSourceSelector() {
+        val selectedIdx = if (modernAggregateMode) 0 else rssSources.indexOfFirst { it.sourceUrl == selectedRssSource?.sourceUrl }.let { if (it >= 0) it + 1 else 0 }
         modernTopBar.setPrimaryItems(
-            rssSources.map { RoundedTagBarView.Item(it.sourceName) },
-            rssSources.indexOfFirst { it.sourceUrl == selectedRssSource?.sourceUrl }
+            listOf(RoundedTagBarView.Item(getString(R.string.rss_tab_all_latest))) + rssSources.map { RoundedTagBarView.Item(it.sourceName) },
+            selectedIdx
         )
     }
 
@@ -948,8 +995,7 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
 
     fun gotoTop() {
         if (usingModernRss) {
-            if (feedSource != null) {
-                // Compose 网格/列表的滚动状态归面板所有，用信号让它自己回到顶部
+            if (feedSource != null || modernAggregateMode) {
                 feedScrollSignal += 1
                 return
             }
@@ -981,6 +1027,11 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
                 },
                 actions = listOf(
                     AppManagementAction(
+                        text = stringResource(R.string.rss_refresh_all),
+                        iconRes = R.drawable.ic_refresh_black_24dp,
+                        onClick = { if (viewModel.batchRefreshState.value.running) viewModel.cancelRefreshAll() else viewModel.refreshAllEnabled(classicSources) }
+                    ),
+                    AppManagementAction(
                         text = stringResource(R.string.menu_action_group),
                         iconRes = R.drawable.ic_groups,
                         onClick = ::showGroupsMenu
@@ -1011,7 +1062,18 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
                     )
                 )
             )
-            RssClassicScreen(
+            val batchState by viewModel.batchRefreshState.collectAsState()
+            val palette = rememberAppManagementPalette()
+            AppSegmentedTabBar(
+                tabs = listOf(stringResource(R.string.rss_tab_sources), stringResource(R.string.rss_tab_latest)),
+                selectedIndex = classicTabIndex,
+                onSelected = { classicTabIndex = it },
+                palette = palette.miuix,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+            if (classicTabIndex == 1) {
+                RssAggregateFeedPane(classicSources.associate { it.sourceUrl to it.sourceName }, batchState, palette, { viewModel.refreshAllEnabled(classicSources) }, viewModel::cancelRefreshAll, { a -> ReadRss.readRss(this@RssFragment, a, classicSources.firstOrNull { it.sourceUrl == a.origin }) }, { a -> viewModel.toggleArticleRead(a) }, scrollToTopSignal = classicScrollSignal)
+            } else RssClassicScreen(
                 sources = classicSources,
                 columns = classicColumns,
                 refreshing = classicRefreshing,
@@ -1019,12 +1081,10 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
                 scrollToTopSignal = classicScrollSignal,
                 fragment = this@RssFragment,
                 lifecycle = viewLifecycleOwner.lifecycle,
-                onRefresh = {
-                    classicRefreshing = true
-                    observeClassicRssSources(classicSearchQuery)
-                },
+                onRefresh = { classicRefreshing = true; observeClassicRssSources(classicSearchQuery) },
                 onOpenSource = ::openRss,
-                onSourceMenu = ::showClassicSourceMenu
+                onSourceMenu = ::showClassicSourceMenu,
+                unreadCounts = unreadCountsState
             )
         }
     }
@@ -1041,7 +1101,9 @@ class RssFragment : VMBaseFragment<RssViewModel>(0) {
         val source = feedSource
         val sort = feedSort
         val palette = rememberAppManagementPalette()
+        val batchState by viewModel.batchRefreshState.collectAsState()
         when {
+            modernAggregateMode -> RssAggregateFeedPane(rssSources.associate { it.sourceUrl to it.sourceName }, batchState, palette, { viewModel.refreshAllEnabled(rssSources) }, viewModel::cancelRefreshAll, { a -> ReadRss.readRss(this, a, rssSources.firstOrNull { it.sourceUrl == a.origin }) }, { a -> viewModel.toggleArticleRead(a) }, topContentPadding = feedTopPadding, bottomContentPadding = feedBottomPadding, scrollToTopSignal = feedScrollSignal)
             source != null && sort != null -> RssArticleFeedPane(
                 source = source,
                 sortName = sort.first,

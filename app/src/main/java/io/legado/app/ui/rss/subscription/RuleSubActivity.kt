@@ -13,6 +13,8 @@ import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RuleSub
+import io.legado.app.model.RuleSubSyncResult
+import io.legado.app.model.RuleUpdate
 import io.legado.app.ui.association.ImportBookSourceDialog
 import io.legado.app.ui.association.ImportReplaceRuleDialog
 import io.legado.app.ui.association.ImportRssSourceDialog
@@ -24,11 +26,22 @@ import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+
+data class RuleSubBatchSyncSummary(
+    val total: Int,
+    val updated: Int,
+    val unchanged: Int,
+    val failed: Int
+)
 
 /**
  * 规则订阅管理界面
@@ -46,6 +59,8 @@ class RuleSubActivity : BaseActivity<ViewBinding>(),
 
     private val ruleSubsState = mutableStateListOf<RuleSub>()
     private val searchQueryState = mutableStateOf("")
+    private val syncingState = mutableStateOf(false)
+    private val syncSummaryState = mutableStateOf<RuleSubBatchSyncSummary?>(null)
     private val typeLabels by lazy { resources.getStringArray(R.array.rule_type).toList() }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -68,6 +83,11 @@ class RuleSubActivity : BaseActivity<ViewBinding>(),
                 onSearchChange = { searchQueryState.value = it },
                 topActions = listOf(
                     AppManagementAction(
+                        text = getString(R.string.rss_rule_sub_sync_all),
+                        iconRes = R.drawable.ic_refresh_black_24dp,
+                        onClick = ::syncAllAutoUpdate
+                    ),
+                    AppManagementAction(
                         text = getString(R.string.add),
                         iconRes = R.drawable.ic_add,
                         onClick = ::addSubscription
@@ -84,6 +104,8 @@ class RuleSubActivity : BaseActivity<ViewBinding>(),
                         getString(R.string.search_result)
                     },
                     dragEnabled = searchQueryState.value.isBlank(),
+                    isSyncing = syncingState.value,
+                    syncSummary = syncSummaryState.value,
                     onOpen = ::openSubscription,
                     onEdit = ::editSubscription,
                     ruleSubMenuActions = ::ruleSubMenuActions,
@@ -113,6 +135,57 @@ class RuleSubActivity : BaseActivity<ViewBinding>(),
             item.name.contains(key, ignoreCase = true) ||
                 item.url.contains(key, ignoreCase = true) ||
                 typeLabels.getOrNull(item.type).orEmpty().contains(key, ignoreCase = true)
+        }
+    }
+
+    private fun syncAllAutoUpdate() {
+        if (syncingState.value) return
+        val targets = ruleSubsState.filter { it.autoUpdate }.map { it.copy() }
+        if (targets.isEmpty()) {
+            toastOnUi(R.string.rss_rule_sub_sync_none_enabled)
+            return
+        }
+        syncingState.value = true
+        syncSummaryState.value = null
+        lifecycleScope.launch {
+            val updated = AtomicInteger(0)
+            val unchanged = AtomicInteger(0)
+            val failed = AtomicInteger(0)
+            try {
+                withContext(IO) {
+                    val semaphore = Semaphore(3)
+                    coroutineScope {
+                        targets.forEach { sub ->
+                            launch {
+                                semaphore.withPermit {
+                                    when (RuleUpdate.syncRuleSub(sub, force = true, silent = true)) {
+                                        RuleSubSyncResult.UPDATED -> updated.incrementAndGet()
+                                        RuleSubSyncResult.UNCHANGED -> unchanged.incrementAndGet()
+                                        RuleSubSyncResult.FAILED -> failed.incrementAndGet()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                val summary = RuleSubBatchSyncSummary(
+                    total = targets.size,
+                    updated = updated.get(),
+                    unchanged = unchanged.get(),
+                    failed = failed.get()
+                )
+                syncSummaryState.value = summary
+                toastOnUi(
+                    getString(
+                        R.string.rss_rule_sub_sync_summary,
+                        summary.updated,
+                        summary.unchanged,
+                        summary.failed
+                    )
+                )
+            } finally {
+                syncingState.value = false
+            }
         }
     }
 

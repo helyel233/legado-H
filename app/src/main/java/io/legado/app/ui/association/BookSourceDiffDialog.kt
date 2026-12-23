@@ -27,6 +27,7 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppDialogFrame
 import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCheckbox
@@ -131,15 +132,7 @@ internal fun BookSourceDiffDialog(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         sectionDiff.fieldChanges.forEach { change ->
-                                            val oldStr = change.oldValue?.take(80) ?: "<empty>"
-                                            val newStr = change.newValue?.take(80) ?: "<empty>"
-                                            Text(
-                                                text = "${change.fieldName}: $oldStr → $newStr",
-                                                color = style.secondaryText,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            SourceFieldChangeRow(change = change, style = style)
                                         }
                                     }
                                 }
@@ -177,5 +170,21 @@ internal fun BookSourceDiffDialog(
                 )
             }
         }
+    )
+}
+
+@Composable
+internal fun SourceFieldChangeRow(
+    change: SourceFieldChange,
+    style: AppDialogStyle
+) {
+    val oldStr = change.oldValue?.take(80) ?: "<empty>"
+    val newStr = change.newValue?.take(80) ?: "<empty>"
+    Text(
+        text = "${change.fieldName}: $oldStr → $newStr",
+        color = style.secondaryText,
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
     )
 }

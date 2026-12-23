@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,10 +34,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.help.source.RssDebugStage
+import io.legado.app.help.source.RssStageDiagnostic
+import io.legado.app.help.source.SourceFailureReason
+import io.legado.app.help.source.StageStatus
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.AppStatusBadge
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 
 /**
@@ -49,6 +57,7 @@ import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 @Composable
 internal fun RssSourceDebugScreen(
     logs: List<String>,
+    stages: List<RssStageDiagnostic>,
     query: String,
     helpVisible: Boolean,
     isLoading: Boolean,
@@ -107,6 +116,9 @@ internal fun RssSourceDebugScreen(
             focusRequester = focusRequester,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
+        if (!helpVisible && stages.isNotEmpty()) {
+            RssDebugStageBar(stages = stages, palette = palette)
+        }
         if (isLoading) {
             Box(
                 modifier = Modifier
@@ -149,6 +161,65 @@ internal fun RssSourceDebugScreen(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RssDebugStageBar(
+    stages: List<RssStageDiagnostic>,
+    palette: io.legado.app.ui.widget.compose.AppManagementPalette
+) {
+    LegadoMiuixCard(
+        color = Color(palette.settings.row),
+        contentColor = palette.settings.primaryText,
+        cornerRadius = palette.miuix.panelRadius ?: 12.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            stages.forEach { diag ->
+                val stageName = when (diag.stage) {
+                    RssDebugStage.LIST_REQUEST -> stringResource(R.string.rss_debug_stage_request)
+                    RssDebugStage.ARTICLE_PARSE -> stringResource(R.string.rss_debug_stage_parse)
+                    RssDebugStage.CONTENT_PARSE -> stringResource(R.string.debug_stage_content)
+                }
+                val detail = when (diag.status) {
+                    StageStatus.PENDING -> stringResource(R.string.debug_stage_pending)
+                    StageStatus.RUNNING -> stringResource(R.string.debug_stage_running)
+                    StageStatus.SKIPPED -> stringResource(R.string.debug_stage_skipped)
+                    StageStatus.SUCCESS -> diag.elapsedMs?.let { "${it}ms" } ?: stringResource(R.string.debug_stage_ok)
+                    StageStatus.FAILED -> {
+                        val reasonText = when (diag.reason) {
+                            SourceFailureReason.TIMEOUT -> stringResource(R.string.debug_reason_timeout)
+                            SourceFailureReason.HTTP_BLOCKED -> stringResource(R.string.debug_reason_blocked)
+                            SourceFailureReason.EMPTY_RESULT -> stringResource(R.string.debug_reason_empty)
+                            SourceFailureReason.JS_ERROR -> stringResource(R.string.debug_reason_js)
+                            SourceFailureReason.NETWORK_ERROR -> stringResource(R.string.debug_reason_network)
+                            SourceFailureReason.NONE -> stringResource(R.string.debug_stage_failed)
+                        }
+                        val ms = diag.elapsedMs?.let { " ${it}ms" }.orEmpty()
+                        "$reasonText$ms"
+                    }
+                }
+                val tone = when (diag.status) {
+                    StageStatus.SUCCESS -> AppBadgeTone.Accent
+                    StageStatus.FAILED -> AppBadgeTone.Danger
+                    else -> AppBadgeTone.Neutral
+                }
+                AppStatusBadge(
+                    text = "$stageName: $detail",
+                    tone = tone,
+                    palette = palette.miuix
+                )
             }
         }
     }

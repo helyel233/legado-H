@@ -184,6 +184,16 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefBoolean(PreferKey.rssNoImgIframe, value)
         }
 
+    var rssFontSize: Int
+        get() = appCtx.getPrefInt(PreferKey.rssFontSize, 100)
+        set(value) = appCtx.putPrefInt(PreferKey.rssFontSize, value)
+    var rssLineHeight: Int
+        get() = appCtx.getPrefInt(PreferKey.rssLineHeight, 16)
+        set(value) = appCtx.putPrefInt(PreferKey.rssLineHeight, value)
+    var rssPaddingHorizontal: Int
+        get() = appCtx.getPrefInt(PreferKey.rssPaddingHorizontal, 16)
+        set(value) = appCtx.putPrefInt(PreferKey.rssPaddingHorizontal, value)
+
     val immersiveManageBar: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.immersiveManageBar, true)
     @Volatile var optimizeRender = CanvasRecorderFactory.isSupport

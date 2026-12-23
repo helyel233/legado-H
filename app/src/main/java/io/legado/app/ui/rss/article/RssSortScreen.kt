@@ -81,6 +81,7 @@ import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.help.webView.WebViewPool
 import io.legado.app.model.rss.Rss
 import io.legado.app.ui.rss.RssTabItem
+import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementCard
 import io.legado.app.ui.widget.compose.AppManagementIconAction
@@ -89,6 +90,7 @@ import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppManagementScaffold
 import io.legado.app.ui.widget.compose.AppPackageManageActionButton
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.AppTextField
 import io.legado.app.ui.widget.compose.ComposeLazyGridFastScroller
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.ui.widget.compose.ListLoadingIndicator
@@ -248,7 +250,10 @@ internal fun RssArticleFeedPane(
     modifier: Modifier = Modifier,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = 0.dp,
-    scrollToTopSignal: Int = 0
+    scrollToTopSignal: Int = 0,
+    showFilterBar: Boolean = false,
+    onToggleArticleRead: ((RssArticle) -> Unit)? = null,
+    onCachedArticlesChanged: ((List<RssArticle>) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val controller = remember(source.sourceUrl, sortName, sortUrl, searchKey) {
@@ -289,163 +294,238 @@ internal fun RssArticleFeedPane(
             .flowOn(Dispatchers.IO)
             .collect { value = it }
     }
+    LaunchedEffect(articles, isActivePage) {
+        if (isActivePage) onCachedArticlesChanged?.invoke(articles)
+    }
+    var unreadOnly by remember(source.sourceUrl, sortName) { mutableStateOf(false) }
+    var localQuery by remember(source.sourceUrl, sortName) { mutableStateOf("") }
+    var filterExpanded by remember(source.sourceUrl, sortName) { mutableStateOf(false) }
+    val unreadCount = remember(articles) { articles.count { !it.read } }
+    val displayArticles = remember(articles, unreadOnly, localQuery, showFilterBar) {
+        if (showFilterBar) filterRssArticles(articles, unreadOnly, localQuery) else articles
+    }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    PullToRefreshBox(
-        isRefreshing = controller.isRefreshing,
-        onRefresh = { controller.refresh() },
-        modifier = modifier.fillMaxSize()
-    ) {
-        if (articles.isEmpty()) {
-            if (!controller.isRefreshing) {
-                ListStatePlaceholder(
-                    text = controller.loadError ?: stringResource(R.string.empty),
-                    textColor = palette.settings.secondaryText,
-                    accentColor = palette.settings.accent,
-                    actionText = stringResource(R.string.refresh),
-                    onAction = { controller.refresh() },
-                    fontFamily = palette.settings.bodyFontFamily
+    Column(modifier = modifier.fillMaxSize()) {
+        if (showFilterBar && articles.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppChoiceChip(
+                    text = stringResource(R.string.all),
+                    selected = !unreadOnly,
+                    onClick = { unreadOnly = false },
+                    palette = palette.miuix
                 )
-            } else {
+                AppChoiceChip(
+                    text = stringResource(R.string.rss_filter_unread_count, unreadCount),
+                    selected = unreadOnly,
+                    onClick = { unreadOnly = !unreadOnly },
+                    palette = palette.miuix
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                AppManagementIconAction(
+                    iconRes = R.drawable.ic_search,
+                    contentDescription = stringResource(R.string.rss_local_filter_hint),
+                    tint = if (filterExpanded || localQuery.isNotBlank()) palette.settings.accent else palette.settings.secondaryText,
+                    onClick = { filterExpanded = !filterExpanded }
+                )
+            }
+            if (filterExpanded || localQuery.isNotBlank()) {
+                AppTextField(
+                    value = localQuery,
+                    onValueChange = { localQuery = it },
+                    hint = stringResource(R.string.rss_local_filter_hint),
+                    singleLine = true,
+                    showClearButton = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        PullToRefreshBox(
+            isRefreshing = controller.isRefreshing,
+            onRefresh = { controller.refresh() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
+        ) {
+            if (displayArticles.isEmpty()) {
+                if (!controller.isRefreshing) {
+                    ListStatePlaceholder(
+                        text = if (articles.isNotEmpty()) {
+                            stringResource(R.string.rss_filter_empty)
+                        } else {
+                            controller.loadError ?: stringResource(R.string.empty)
+                        },
+                        textColor = palette.settings.secondaryText,
+                        accentColor = palette.settings.accent,
+                        actionText = if (articles.isNotEmpty()) {
+                            stringResource(R.string.clear)
+                        } else {
+                            stringResource(R.string.refresh)
+                        },
+                        onAction = {
+                            if (articles.isNotEmpty()) {
+                                unreadOnly = false
+                                localQuery = ""
+                            } else {
+                                controller.refresh()
+                            }
+                        },
+                        fontFamily = palette.settings.bodyFontFamily
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ListLoadingIndicator(accentColor = palette.settings.accent)
+                    }
+                }
+            } else if (articleStyle == 2 || articleStyle == 3 || articleStyle == 4) {
+                val gridState = rememberLazyGridState()
+                val columns = rssArticleGridColumns(articleStyle, isLandscape)
+                LaunchedEffect(scrollToTopSignal) {
+                    if (scrollToTopSignal > 0) gridState.scrollToItem(0)
+                }
+                val shouldLoadMore by remember(gridState) {
+                    derivedStateOf {
+                        val info = gridState.layoutInfo
+                        val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                        info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 5
+                    }
+                }
+                LaunchedEffect(shouldLoadMore, displayArticles.size, controller.hasMore, controller.loadError) {
+                    if (shouldLoadMore && controller.hasMore && controller.loadError == null) {
+                        controller.loadMore()
+                    }
+                }
                 Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
                 ) {
-                    ListLoadingIndicator(accentColor = palette.settings.accent)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 10.dp,
+                            end = 10.dp,
+                            top = 8.dp + topContentPadding,
+                            bottom = 8.dp + bottomContentPadding
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = displayArticles,
+                            key = { "${it.origin}\u0000${it.link}\u0000${it.sort}" }
+                        ) { article ->
+                            RssArticleItemCard(
+                                article = article,
+                                articleStyle = articleStyle,
+                                palette = palette,
+                                onClick = { onOpenArticle(article) },
+                                onLongClick = onToggleArticleRead?.let { cb -> { cb(article) } }
+                            )
+                        }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            RssLoadMoreFooter(
+                                isLoading = controller.isLoadingMore,
+                                hasMore = controller.hasMore,
+                                errorText = controller.loadError,
+                                palette = palette,
+                                onLoadMore = { controller.loadMore() }
+                            )
+                        }
+                    }
+                    ComposeLazyGridFastScroller(
+                        state = gridState,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
                 }
-            }
-        } else if (articleStyle == 2 || articleStyle == 3 || articleStyle == 4) {
-            val gridState = rememberLazyGridState()
-            val columns = rssArticleGridColumns(articleStyle, isLandscape)
-            LaunchedEffect(scrollToTopSignal) {
-                if (scrollToTopSignal > 0) gridState.scrollToItem(0)
-            }
-            val shouldLoadMore by remember(gridState) {
-                derivedStateOf {
-                    val info = gridState.layoutInfo
-                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                    info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 5
+            } else {
+                val listState = rememberLazyListState()
+                LaunchedEffect(scrollToTopSignal) {
+                    if (scrollToTopSignal > 0) listState.scrollToItem(0)
                 }
-            }
-            LaunchedEffect(shouldLoadMore, articles.size, controller.hasMore, controller.loadError) {
-                if (shouldLoadMore && controller.hasMore && controller.loadError == null) {
-                    controller.loadMore()
+                val shouldLoadMore by remember(listState) {
+                    derivedStateOf {
+                        val info = listState.layoutInfo
+                        val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                        info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
+                    }
                 }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-            ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 10.dp,
-                        end = 10.dp,
-                        top = 8.dp + topContentPadding,
-                        bottom = 8.dp + bottomContentPadding
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                LaunchedEffect(shouldLoadMore, displayArticles.size, controller.hasMore, controller.loadError) {
+                    if (shouldLoadMore && controller.hasMore && controller.loadError == null) {
+                        controller.loadMore()
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
                 ) {
-                    items(
-                        items = articles,
-                        key = { "${it.origin}\u0000${it.link}\u0000${it.sort}" }
-                    ) { article ->
-                        RssArticleItemCard(
-                            article = article,
-                            articleStyle = articleStyle,
-                            palette = palette,
-                            onClick = { onOpenArticle(article) }
-                        )
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp + topContentPadding,
+                            bottom = 8.dp + bottomContentPadding
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = displayArticles,
+                            key = { "${it.origin}\u0000${it.link}\u0000${it.sort}" }
+                        ) { article ->
+                            RssArticleItemCard(
+                                article = article,
+                                articleStyle = articleStyle,
+                                palette = palette,
+                                onClick = { onOpenArticle(article) },
+                                onLongClick = onToggleArticleRead?.let { cb -> { cb(article) } }
+                            )
+                        }
+                        item {
+                            RssLoadMoreFooter(
+                                isLoading = controller.isLoadingMore,
+                                hasMore = controller.hasMore,
+                                errorText = controller.loadError,
+                                palette = palette,
+                                onLoadMore = { controller.loadMore() }
+                            )
+                        }
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        RssLoadMoreFooter(
-                            isLoading = controller.isLoadingMore,
-                            hasMore = controller.hasMore,
-                            errorText = controller.loadError,
-                            palette = palette,
-                            onLoadMore = { controller.loadMore() }
-                        )
-                    }
+                    ComposeLazyListFastScroller(
+                        state = listState,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
                 }
-                ComposeLazyGridFastScroller(
-                    state = gridState,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
-            }
-        } else {
-            val listState = rememberLazyListState()
-            LaunchedEffect(scrollToTopSignal) {
-                if (scrollToTopSignal > 0) listState.scrollToItem(0)
-            }
-            val shouldLoadMore by remember(listState) {
-                derivedStateOf {
-                    val info = listState.layoutInfo
-                    val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                    info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
-                }
-            }
-            LaunchedEffect(shouldLoadMore, articles.size, controller.hasMore, controller.loadError) {
-                if (shouldLoadMore && controller.hasMore && controller.loadError == null) {
-                    controller.loadMore()
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 8.dp + topContentPadding,
-                        bottom = 8.dp + bottomContentPadding
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(
-                        items = articles,
-                        key = { "${it.origin}\u0000${it.link}\u0000${it.sort}" }
-                    ) { article ->
-                        RssArticleItemCard(
-                            article = article,
-                            articleStyle = articleStyle,
-                            palette = palette,
-                            onClick = { onOpenArticle(article) }
-                        )
-                    }
-                    item {
-                        RssLoadMoreFooter(
-                            isLoading = controller.isLoadingMore,
-                            hasMore = controller.hasMore,
-                            errorText = controller.loadError,
-                            palette = palette,
-                            onLoadMore = { controller.loadMore() }
-                        )
-                    }
-                }
-                ComposeLazyListFastScroller(
-                    state = listState,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
             }
         }
     }
 }
 
 @Composable
-private fun RssArticleItemCard(
+internal fun RssArticleItemCard(
     article: RssArticle,
     articleStyle: Int,
     palette: AppManagementPalette,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val titleColor = if (article.read) {
         palette.settings.secondaryText
@@ -455,6 +535,7 @@ private fun RssArticleItemCard(
     AppManagementCard(
         palette = palette,
         onClick = onClick,
+        onLongClick = onLongClick,
         insidePadding = when (articleStyle) {
             0 -> PaddingValues(horizontal = 14.dp, vertical = 12.dp)
             2, 3, 4 -> PaddingValues(10.dp)
@@ -476,11 +557,14 @@ private fun RssArticleItemCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val pubDate = article.pubDate
-                    if (!pubDate.isNullOrBlank()) {
+                    val meta = listOfNotNull(
+                        subtitle?.takeIf { it.isNotBlank() },
+                        article.pubDate?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (meta.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = pubDate,
+                            text = meta,
                             color = palette.settings.secondaryText,
                             style = MaterialTheme.typography.bodySmall,
                             fontStyle = FontStyle.Italic,
@@ -702,6 +786,9 @@ internal fun RssSortScreen(
     onEditSource: () -> Unit,
     onSwitchLayout: () -> Unit,
     onReadRecord: () -> Unit,
+    onMarkAllRead: () -> Unit,
+    onToggleArticleRead: (RssArticle) -> Unit,
+    onCachedArticlesChanged: (List<RssArticle>) -> Unit,
     onClearArticles: () -> Unit,
     onOpenArticle: (RssArticle) -> Unit
 ) {
@@ -779,6 +866,7 @@ internal fun RssSortScreen(
             val editSourceLabel = stringResource(R.string.edit_source)
             val switchLayoutLabel = stringResource(R.string.switchLayout)
             val readRecordLabel = stringResource(R.string.read_record)
+            val markAllReadLabel = stringResource(R.string.rss_mark_all_read)
             val clearLabel = stringResource(R.string.clear)
             add(
                 AppManagementAction(
@@ -822,6 +910,12 @@ internal fun RssSortScreen(
                                 AppManagementMenuAction(
                                     text = readRecordLabel,
                                     onClick = onReadRecord
+                                )
+                            )
+                            add(
+                                AppManagementMenuAction(
+                                    text = markAllReadLabel,
+                                    onClick = onMarkAllRead
                                 )
                             )
                             add(
@@ -951,7 +1045,10 @@ internal fun RssSortScreen(
                         isActivePage = page == pagerState.currentPage,
                         refreshSignal = refreshSignal,
                         palette = palette,
-                        onOpenArticle = onOpenArticle
+                        onOpenArticle = onOpenArticle,
+                        showFilterBar = true,
+                        onToggleArticleRead = onToggleArticleRead,
+                        onCachedArticlesChanged = onCachedArticlesChanged
                     )
                 }
             }

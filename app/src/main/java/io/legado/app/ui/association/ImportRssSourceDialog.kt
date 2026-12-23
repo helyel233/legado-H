@@ -179,6 +179,7 @@ class ImportRssSourceDialog() : ComposeDialogFragment(),
         var showComment by remember { mutableStateOf(AppConfig.importShowComment) }
         var customGroup by remember { mutableStateOf(viewModel.groupName) }
         var addGroup by remember { mutableStateOf(viewModel.isAddGroup) }
+        var diffTargetIndex by remember { mutableStateOf<Int?>(null) }
         val syncOptions = {
             keepName = AppConfig.importKeepName
             keepGroup = AppConfig.importKeepGroup
@@ -354,6 +355,7 @@ class ImportRssSourceDialog() : ComposeDialogFragment(),
                                 val isChecked = selectStatus.getOrNull(index) ?: false
                                 val localSource = checkSources.getOrNull(index)
                                 val stateText = when {
+                                    index in viewModel.manualMergedIndices -> appCtx.getString(R.string.source_diff_merged)
                                     localSource == null -> appCtx.getString(R.string.auto_task_import_new)
                                     item.lastUpdateTime > localSource.lastUpdateTime -> appCtx.getString(R.string.auto_task_import_update)
                                     else -> appCtx.getString(R.string.ui_main_added)
@@ -369,6 +371,11 @@ class ImportRssSourceDialog() : ComposeDialogFragment(),
                                     stateText = stateText,
                                     style = style,
                                     comment = comment,
+                                    onCompareDiff = if (localSource != null) {
+                                        { diffTargetIndex = index }
+                                    } else {
+                                        null
+                                    },
                                     onCodeView = {
                                         showDialogFragment(
                                             CodeDialog(
@@ -416,12 +423,34 @@ class ImportRssSourceDialog() : ComposeDialogFragment(),
                 }
             }
         )
+        val targetIdx = diffTargetIndex
+        if (targetIdx != null) {
+            val local = viewModel.checkSources.getOrNull(targetIdx)
+            val incoming = viewModel.allSources.getOrNull(targetIdx)
+            if (local != null && incoming != null) {
+                val diffs = remember(local, incoming) { diffRssSource(local, incoming) }
+                RssSourceDiffDialog(
+                    local = local,
+                    incoming = incoming,
+                    diffs = diffs,
+                    onDismiss = { diffTargetIndex = null },
+                    onApplyMerge = { merged ->
+                        viewModel.applyMergedSource(targetIdx, merged)
+                        refreshTrigger++
+                        diffTargetIndex = null
+                    }
+                )
+            } else {
+                diffTargetIndex = null
+            }
+        }
     }
 
     override fun onCodeSave(code: String, requestId: String?) {
         requestId?.toInt()?.let {
             GSON.fromJsonObject<RssSource>(code).getOrNull()?.let { source ->
                 viewModel.allSources[it] = source
+                viewModel.manualMergedIndices.remove(it)
             }
         }
     }

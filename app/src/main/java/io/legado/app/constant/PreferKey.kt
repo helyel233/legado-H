@@ -631,6 +631,9 @@ object PreferKey {
     const val homepagePreload = "homepagePreload"
     const val showLocalBookIcon = "showLocalBookIcon"
     const val rssNoImgIframe = "rssNoImgIframe"
+    const val rssFontSize = "rssFontSize"
+    const val rssLineHeight = "rssLineHeight"
+    const val rssPaddingHorizontal = "rssPaddingHorizontal"
 
     // 评论抓取（ReviewDownloadConfig）。
     // 这 22 个键原本只以裸字符串活在 help/review/ReviewDownloadConfig.kt 里，

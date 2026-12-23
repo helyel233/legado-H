@@ -3,6 +3,7 @@ package io.legado.app.ui.rss.source.debug
 import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +74,10 @@ class RssSourceDebugActivity : VMBaseActivity<ViewBinding, RssSourceDebugModel>(
         )
         composeView.setContent {
             LegadoComposeTheme {
+                val stages by viewModel.stages.collectAsState()
                 RssSourceDebugScreen(
                     logs = logs,
+                    stages = stages,
                     query = query,
                     helpVisible = helpVisible,
                     isLoading = isLoading,
