@@ -1,5 +1,27 @@
 # 更新日志
 
+## 3.12.0 版（2026-12-23）
+
+阅读与书源 7 项功能优化（READSRC-SUITE）：智能换源试读、书源诊断、书内搜索与书签、目录体检、替换规则沙盒、书源导入 Diff、跨源搜书筛选。**新特性 → minor + 1。**
+
+### 新功能
+
+- **智能换源**：`ChangeSourceScorer` 确定性排序 + 免切换正文试读；`ChangeBookSourceViewModel` / `ChangeBookSourceDialog` 处理取消竞态与章节标题定位
+- **书源诊断**：四阶段调试诊断条（`SourceDiagnosisEngine`）+ 复用既有 `R.string.misc_*` 故障分组筛选（`BookSourceFailureFilterHelper`）
+- **书内搜索与书签**：`ContentSearchFilter` 支持正则 / 大小写 / 按章折叠 / 加入替换；`AllBookmarkFilter` + `BookmarkMarkdownExporter` 全书签筛选与 Markdown 导出
+- **目录体检**：`TocHealthAnalyzer` 缺章 / 重名 / 极短章体检 + `BookHelp.getChapterCacheByteSizes` 懒采集缓存字节 + 单章换源回调
+- **替换规则**：`ReplaceRuleBenchmark` 实时试跑沙盒（3,000 字上限、500ms 截止熔断、`@js:` 兼容）+ 慢正则体检（`ReplaceEdit*` / `ReplaceRule*`）
+- **书源导入 Diff**：`BookSourceDiffEngine` 9 模块差异对比 + `BookSourceDiffDialog` 选择性合并（经 `updateEditedSource` 刷新冲突态）
+- **跨源搜书**：`SearchResultFilterEngine` 精准筛选；`SearchModel` 单源子 Job 追踪 / 慢源跳过与禁用
+- **测试**：新增 `ReplaceRuleBenchmarkTest`、`BookSourceDiffEngineTest`、`ContentSearchFilterTest`、`TocHealthAnalyzerTest` 4 组定向单测
+- **文档**：阅读与书源 7 项功能的设计方案与实施计划定稿（已拍板 + Ponytail 审查修订）
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 772 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 772 文件 0/0/0；`check_ui_perf_hotspots --strict` 1736 文件 0 违规；`check_compose_theme_coverage` 203/203；`check_file_size` 1736 文件 59 基线 0 违规；`check_work_ledger` 87 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.11.7 版（2026-12-21）
 
 全链路性能优化 PERF-OPT-A（Wave 1–4）：配置 / 玻璃状态单点监听，Compose 稳定性与 Lazy 优化，日期格式化与正则收口，Room v119→v120 五个索引。**性能优化 → patch + 1。**

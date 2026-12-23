@@ -4,6 +4,11 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.12.0 · 2026/12/23**
+
+- 阅读与书源 7 项功能：智能换源试读、书源四阶段诊断、书内搜索增强与书签导出
+- 目录体检 + 单章换源、替换规则试跑沙盒、书源导入 Diff、跨源搜书筛选与慢源跳过
+
 **vH.3.11.7 · 2026/12/21**
 
 - 全链路性能优化：GlassPrefState 单点监听、AppConfig 热键缓存、Compose 稳定性与 Lazy key/contentType
