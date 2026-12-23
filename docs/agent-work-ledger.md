@@ -289,6 +289,7 @@
 | 2026-12-21 | dsh:lead | PERF-OPT-A | 待评审 → 变更中（用户 /ponytail 全部修复：按独立评审 6 条返工；dsh:lead 认领） |
 | 2026-12-21 | dsh:lead | PERF-OPT-A | 变更中 → 完成（评审 6 条全修 + 20 例新单测 + 全量 2858 例，提交 324dbe2b2） |
 | 2026-12-21 | dsh:lead | PERF-OPT-A | 3.11.7 发版安全网复核：`:app:compileAppDebugKotlin` RC=0；15 项静态门禁全绿（`check_ui_perf_hotspots --strict` 1724 文件 0 违规；`check_visual_tokens --strict` 763 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 763 文件 0/0/0；`check_compose_theme_coverage` 203/203；`check_file_size` 1724 文件 59 基线 0 违规；`check_work_ledger` 85 项 = 完成 66 / 待开始 1 / 待评审 17 / 搁置 1）；按用户指示不重复单测（作者已跑 445 类 2858 例 0 失败）；评审返工提交 `324dbe2b2` |
+| 2026-12-23 | dsh:lead | READSRC-SUITE | 3.12.0 发版安全网复核：`:app:compileAppDebugKotlin` RC=0；15 项静态门禁全绿（`check_visual_tokens --strict` 772 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 772 文件 0/0/0；`check_ui_perf_hotspots --strict` 1736 文件 0 违规；`check_compose_theme_coverage` 203/203；`check_file_size` 1736 文件 59 基线 0 违规；`check_work_ledger` 87 项 = 完成 67 / 待开始 1 / 待评审 18 / 搁置 1）；按用户指示不重复单测；实现提交 `9e2b60893` |
 
 ## 6. 机器校验
 
