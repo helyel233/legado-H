@@ -1,5 +1,30 @@
 # 更新日志
 
+## 3.14.0 版（2026-12-24）
+
+首页模块 11 项功能与体验优化（HOMEPAGE-SUITE）：隐藏书架书、模块快捷菜单、批量重试失败、继续阅读条、配置 JSON 导出导入、长按全网搜、孤儿源清理、缓存清空与鲜度、顶栏过滤与搜书、混合模式来源角标、按集批量显隐清空。**新特性 → minor + 1。**
+
+### 新功能
+
+- **隐藏书架书**：一键过滤「已在书架的书」
+- **模块快捷菜单**：模块标题栏原地菜单（单模块刷新 / 编辑 / 隐藏）
+- **批量重试**：「一键重试全部失败模块」顶部汇总条
+- **继续阅读**：首页顶部迷你入口条（可开关）
+- **配置分享**：首页配置 JSON 导出 / 导入（`HomepageConfigCodec`，SAF 读写）
+- **长按菜单**：首页书籍长按「全网搜此书 / 搜同作者」
+- **孤儿模块**：失效 / 已禁用源模块标红 + 一键清理（顺带删空死集）
+- **缓存管理**：首页缓存一键清空 + 模块缓存时间可见
+- **顶栏搜书**：快捷搜书入口 + 已加载书籍关键词过滤
+- **来源角标**：混合列表模式模块来源角标
+- **模块管理**：按集批量显隐 / 清空本集模块
+- **测试**：新增 `HomepageConfigCodecTest`，并更新 `HomepageCacheAndTabPolicyTest` 与 `HomepageModulePriorityTest`
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 777 文件 0 违规 / 豁免 25；`check_ui_layout_tokens --baseline` 777 文件 0/0/0；`check_ui_perf_hotspots --strict` 1743 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1743 文件 59 基线 0 违规；`check_work_ledger` 90 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.13.0 版（2026-12-23）
 
 订阅模块 11 项功能与体验优化（RSS-SUB-SUITE）：Atom / JSON Feed 解析、未读筛选、断点续读、连续切篇、阅读器排版、收藏搜索导出、历史搜索删除、主 Tab 双模式、校验诊断、OPML 与规则同步、扁平 Diff。**新特性 → minor + 1。**
