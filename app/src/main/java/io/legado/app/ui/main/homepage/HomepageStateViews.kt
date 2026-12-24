@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -23,24 +25,62 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.data.entities.Book
 import io.legado.app.domain.model.BookShelfState
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.theme.UiCorner
+import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.lib.theme.rememberThemeUiPalette
+import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.ui.glass.GlassSurfaceCard
-import io.legado.app.ui.widget.compose.imageBgTextShadow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import io.legado.app.ui.widget.compose.AppStrokeTokens
+import io.legado.app.ui.widget.compose.AppTextField
+import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.imageBgTextShadow
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.toMiuixPalette
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+internal data class HomepagePalette(
+    val cardSurface: Color,
+    val primaryText: Color,
+    val secondaryText: Color,
+    val accent: Color,
+    val outline: Color,
+)
+
+@Composable
+internal fun rememberHomepagePalette(): HomepagePalette {
+    val context = LocalContext.current
+    val themePalette = rememberThemeUiPalette()
+    return remember(context, themePalette.signature) {
+        HomepagePalette(
+            cardSurface = Color(themePalette.cardColor),
+            primaryText = Color(context.primaryTextColor),
+            secondaryText = Color(context.secondaryTextColor),
+            accent = Color(context.accentColor),
+            outline = Color(UiCorner.borderLineColor(context)),
+        )
+    }
+}
 
 @Composable
 internal fun HomepageShelfBadge(
@@ -383,5 +423,243 @@ internal fun ObserveHorizontalLoadMore(
                     onLoadMore()
                 }
             }
+    }
+}
+
+@Composable
+internal fun HomepageSearchFilterBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onGlobalSearch: () -> Unit,
+    palette: HomepagePalette,
+) {
+    val style = rememberAppDialogStyle()
+    val miuixPalette = style.toMiuixPalette()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        AppTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            hint = stringResource(R.string.homepage_filter_hint),
+            singleLine = true,
+            showClearButton = true,
+            style = style,
+            modifier = Modifier.weight(1f),
+        )
+        LegadoMiuixActionButton(
+            text = stringResource(R.string.homepage_search_global),
+            palette = miuixPalette,
+            primary = true,
+            onClick = onGlobalSearch,
+        )
+    }
+}
+
+@Composable
+internal fun HomepageContinueReadingStrip(
+    books: List<Book>,
+    palette: HomepagePalette,
+    glassSignature: String,
+    onBookClick: (Book) -> Unit,
+) {
+    if (books.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(books, key = { it.bookUrl }) { book ->
+            GlassSurfaceCard(
+                modifier = Modifier
+                    .width(208.dp)
+                    .clickable { onBookClick(book) },
+                cornerRadius = 10.dp,
+                fillColor = palette.cardSurface,
+                contentColor = palette.primaryText,
+                insidePadding = PaddingValues(8.dp),
+                configSignature = glassSignature,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BookCoverImage(
+                        book = book,
+                        modifier = Modifier
+                            .width(34.dp)
+                            .aspectRatio(0.75f)
+                            .clip(MaterialTheme.shapes.extraSmall),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = book.name,
+                            color = palette.primaryText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val chapter = book.durChapterTitle?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.homepage_continue_reading)
+                        Text(
+                            text = chapter,
+                            color = palette.secondaryText,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomepageFailedModulesBanner(
+    failedCount: Int,
+    palette: HomepagePalette,
+    glassSignature: String,
+    onRetryAll: () -> Unit,
+) {
+    val miuixPalette = rememberAppDialogStyle().toMiuixPalette()
+    GlassSurfaceCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        cornerRadius = 10.dp,
+        fillColor = palette.cardSurface,
+        contentColor = palette.primaryText,
+        insidePadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        configSignature = glassSignature,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.homepage_failed_modules_count, failedCount),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            LegadoMiuixActionButton(
+                text = stringResource(R.string.homepage_retry_all),
+                palette = miuixPalette,
+                danger = true,
+                onClick = onRetryAll,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun HomepageModuleSubtitleRow(
+    sourceLabel: String?,
+    freshnessText: String?,
+    palette: HomepagePalette,
+) {
+    val text = listOfNotNull(
+        sourceLabel?.takeIf { it.isNotBlank() },
+        freshnessText?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    if (text.isEmpty()) return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(
+            color = palette.secondaryText,
+            shadow = imageBgTextShadow(palette.secondaryText),
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 1.dp),
+    )
+}
+
+@Composable
+internal fun HomepageFilteredEmptyHint(
+    isSearchActive: Boolean,
+    canLoadNextPage: Boolean,
+    isLoadingMore: Boolean,
+    palette: HomepagePalette,
+    onLoadMore: () -> Unit,
+) {
+    val miuixPalette = rememberAppDialogStyle().toMiuixPalette()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+    ) {
+        Text(
+            text = stringResource(
+                if (isSearchActive) R.string.homepage_search_no_match
+                else R.string.homepage_all_books_in_shelf
+            ),
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = palette.secondaryText,
+                shadow = imageBgTextShadow(palette.secondaryText),
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        if (canLoadNextPage) {
+            LegadoMiuixActionButton(
+                text = stringResource(
+                    if (isLoadingMore) R.string.homepage_loading
+                    else R.string.homepage_load_next_page
+                ),
+                palette = miuixPalette,
+                enabled = !isLoadingMore,
+                onClick = onLoadMore,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun HomepageUndoBanner(
+    message: String,
+    palette: HomepagePalette,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val style = rememberAppDialogStyle()
+    LegadoMiuixCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        color = palette.cardSurface,
+        contentColor = palette.primaryText,
+        cornerRadius = style.panelRadius,
+        insidePadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = message,
+                color = palette.primaryText,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            LegadoMiuixActionButton(
+                text = stringResource(R.string.undo),
+                palette = style.toMiuixPalette(),
+                onClick = onUndo,
+            )
+        }
     }
 }

@@ -19,17 +19,20 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.SearchBookOpenHelper
 import io.legado.app.ui.book.explore.ExploreShowActivity
+import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.rss.article.RssSortActivity
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,6 +51,8 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
     private val autoSetupRunningState = mutableStateOf(false)
     private val gotoTopSignalState = mutableIntStateOf(0)
     private val surfaceRefreshEpochState = mutableIntStateOf(0)
+    private val searchBarVisibleState = mutableStateOf(false)
+    private val undoHiddenModuleState = mutableStateOf<Pair<String, String>?>(null)
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -86,6 +91,8 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
                         gotoTopSignal = gotoTopSignalState.intValue,
                         surfaceRefreshEpoch = surfaceRefreshEpochState.intValue,
                         callbacks = this@HomepageFragment,
+                        searchBarVisible = searchBarVisibleState.value,
+                        undoHiddenModule = undoHiddenModuleState.value,
                     )
                 }
             }
@@ -124,11 +131,13 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
     }
 
     private fun syncPreloadMenuItem(state: HomepageUiState) {
-        val tabMode = state.layoutMode == 1
-        supportToolbar?.menu?.findItem(MENU_ID_PRELOAD)?.let { item ->
-            item.isVisible = tabMode
-            item.isChecked = state.preloadMode == 1
+        val menu = supportToolbar?.menu ?: return
+        menu.findItem(MENU_ID_PRELOAD)?.let {
+            it.isVisible = state.layoutMode == 1
+            it.isChecked = state.preloadMode == 1
         }
+        menu.findItem(MENU_ID_HIDE_IN_SHELF)?.isChecked = state.hideInShelf
+        menu.findItem(MENU_ID_CONTINUE_READING)?.isChecked = state.showContinueReading
     }
 
     override fun onResume() {
@@ -149,20 +158,38 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         super.onCompatCreateOptionsMenu(menu)
-        menu.add(Menu.NONE, MENU_ID_MANAGE, 0, R.string.homepage_module_manage).apply {
+        val state = viewModel.uiState.value
+        menu.add(Menu.NONE, MENU_ID_SEARCH, 0, R.string.search).apply {
+            setIcon(R.drawable.ic_search)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+        menu.add(Menu.NONE, MENU_ID_MANAGE, 1, R.string.homepage_module_manage).apply {
             setIcon(R.drawable.ic_settings)
             setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
-        menu.add(Menu.NONE, MENU_ID_SWITCH_LAYOUT, 1, R.string.homepage_switch_layout).apply {
+        menu.add(Menu.NONE, MENU_ID_SWITCH_LAYOUT, 2, R.string.homepage_switch_layout).apply {
             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         }
-        menu.add(Menu.NONE, MENU_ID_PRELOAD, 2, R.string.homepage_preload).apply {
+        menu.add(Menu.NONE, MENU_ID_PRELOAD, 3, R.string.homepage_preload).apply {
             isCheckable = true
-            isVisible = viewModel.uiState.value.layoutMode == 1
-            isChecked = viewModel.uiState.value.preloadMode == 1
+            isVisible = state.layoutMode == 1
+            isChecked = state.preloadMode == 1
             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         }
-        menu.add(Menu.NONE, MENU_ID_REFRESH, 3, R.string.refresh).apply {
+        menu.add(Menu.NONE, MENU_ID_HIDE_IN_SHELF, 4, R.string.homepage_hide_in_shelf).apply {
+            isCheckable = true
+            isChecked = state.hideInShelf
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        }
+        menu.add(Menu.NONE, MENU_ID_CONTINUE_READING, 5, R.string.homepage_show_continue_reading).apply {
+            isCheckable = true
+            isChecked = state.showContinueReading
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        }
+        menu.add(Menu.NONE, MENU_ID_CLEAR_CACHE, 6, R.string.homepage_clear_cache).apply {
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        }
+        menu.add(Menu.NONE, MENU_ID_REFRESH, 7, R.string.refresh).apply {
             setIcon(R.drawable.ic_refresh_black_24dp)
             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         }
@@ -171,6 +198,11 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {
+            MENU_ID_SEARCH -> {
+                val next = !searchBarVisibleState.value
+                searchBarVisibleState.value = next
+                if (!next) viewModel.setSearchQuery("")
+            }
             MENU_ID_MANAGE -> showManageSheet()
             MENU_ID_REFRESH -> viewModel.onRefresh()
             MENU_ID_SWITCH_LAYOUT -> showSwitchLayoutMenu()
@@ -179,6 +211,17 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
                 viewModel.setPreloadMode(newMode)
                 item.isChecked = newMode == 1
             }
+            MENU_ID_HIDE_IN_SHELF -> {
+                val next = !AppConfig.homepageHideInShelf
+                viewModel.setHideInShelf(next)
+                item.isChecked = next
+            }
+            MENU_ID_CONTINUE_READING -> {
+                val next = !AppConfig.homepageShowContinueReading
+                viewModel.setShowContinueReading(next)
+                item.isChecked = next
+            }
+            MENU_ID_CLEAR_CACHE -> viewModel.clearAllCacheAndRefresh()
         }
     }
 
@@ -264,18 +307,88 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
     }
 
     override fun onBookLongClick(book: SearchBook) {
-        showComposeChoiceListDialog(
-            title = book.name,
-            labels = listOf(
-                getString(R.string.homepage_add_to_shelf),
-                getString(R.string.homepage_view_info),
-            ),
-        ) { index ->
+        val labels = buildList {
+            add(getString(R.string.homepage_add_to_shelf))
+            add(getString(R.string.homepage_view_info))
+            add(getString(R.string.homepage_search_this_book))
+            if (book.author.isNotBlank()) add(getString(R.string.homepage_search_same_author))
+        }
+        showComposeChoiceListDialog(title = book.name, labels = labels) { index ->
             when (index) {
                 0 -> viewModel.onAddToShelf(book)
                 1 -> onBookClick(book)
+                2 -> SearchActivity.start(requireContext(), book.name)
+                3 -> SearchActivity.start(requireContext(), book.author)
             }
         }
+    }
+
+    override fun onModuleMoreClick(module: HomepageModuleUi) {
+        showComposeChoiceListDialog(
+            title = module.title,
+            labels = listOf(
+                getString(R.string.homepage_refresh_module),
+                getString(R.string.homepage_edit_module),
+                getString(R.string.homepage_hide_module),
+            ),
+        ) { index ->
+            when (index) {
+                0 -> viewModel.refreshSingleModule(module.globalId)
+                1 -> openModuleEditDialog(module)
+                2 -> {
+                    viewModel.toggleModule(module.globalId, false)
+                    undoHiddenModuleState.value = module.globalId to module.title
+                }
+            }
+        }
+    }
+
+    private fun openModuleEditDialog(module: HomepageModuleUi) {
+        val raw = viewModel.allModulesCache.value.find { it.id == module.globalId }
+        val manage = viewModel.manageStateFlow.value.allJoinedModules.find { it.id == module.globalId }
+        val sourceType = manage?.sourceType
+            ?: if (module.customSetId?.startsWith("rss_") == true) "rss" else "book"
+        val dialog = HomepageModuleEditDialog()
+        dialog.arguments = Bundle().apply {
+            putString("id", module.globalId)
+            putString("sourceUrl", module.sourceUrl)
+            putString("sourceName", manage?.sourceName ?: module.setName)
+            putString("moduleKey", raw?.moduleKey ?: manage?.moduleKey ?: "")
+            putString("title", module.title)
+            putString("type", raw?.type ?: module.type.key)
+            putString("url", raw?.url ?: module.exploreUrl)
+            putString("args", raw?.args ?: manage?.args)
+            putString("layoutConfig", raw?.layoutConfig ?: module.layoutConfig)
+            putString("setId", module.customSetId)
+            putString("sourceType", sourceType)
+            putBoolean("isCreate", false)
+        }
+        dialog.show(childFragmentManager, "homepageModuleEdit")
+    }
+
+    override fun onRetryAllFailed(targetSetId: String?) {
+        viewModel.retryAllFailedModules(targetSetId)
+    }
+
+    override fun onContinueReadingClick(book: Book) {
+        requireContext().startActivityForBook(book)
+    }
+
+    override fun onSearchQueryChange(query: String) {
+        viewModel.setSearchQuery(query)
+    }
+
+    override fun onGlobalSearchClick(query: String) {
+        SearchActivity.start(requireContext(), query.trim().ifBlank { null })
+    }
+
+    override fun onUndoHideModule(moduleId: String) {
+        viewModel.toggleModule(moduleId, true)
+        undoHiddenModuleState.value = null
+    }
+
+    override fun onDismissUndoHideModule() {
+        undoHiddenModuleState.value = null
     }
 
     override fun onModuleHeaderClick(module: HomepageModuleUi, exploreUrl: String?) {
@@ -327,9 +440,13 @@ class HomepageFragment : VMBaseFragment<HomepageViewModel>(0), HomepageScreenCal
     }
 
     private companion object {
-        const val MENU_ID_MANAGE = Menu.FIRST
-        const val MENU_ID_SWITCH_LAYOUT = Menu.FIRST + 1
-        const val MENU_ID_PRELOAD = Menu.FIRST + 2
-        const val MENU_ID_REFRESH = Menu.FIRST + 3
+        const val MENU_ID_SEARCH = Menu.FIRST
+        const val MENU_ID_MANAGE = Menu.FIRST + 1
+        const val MENU_ID_SWITCH_LAYOUT = Menu.FIRST + 2
+        const val MENU_ID_PRELOAD = Menu.FIRST + 3
+        const val MENU_ID_HIDE_IN_SHELF = Menu.FIRST + 4
+        const val MENU_ID_CONTINUE_READING = Menu.FIRST + 5
+        const val MENU_ID_CLEAR_CACHE = Menu.FIRST + 6
+        const val MENU_ID_REFRESH = Menu.FIRST + 7
     }
 }

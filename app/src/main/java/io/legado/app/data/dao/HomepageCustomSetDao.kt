@@ -39,6 +39,9 @@ interface HomepageCustomSetDao {
     @Query("DELETE FROM homepage_custom_sets WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM homepage_custom_sets")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM homepage_modules WHERE customSetId = :id")
     suspend fun deleteModulesByCustomSetId(id: String)
 

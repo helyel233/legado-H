@@ -58,21 +58,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
+import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.UiCorner
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.rememberThemeUiPalette
-import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.ui.glass.GlassSurfaceCard
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.imageBgTextShadow
 import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.StringUtils
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import io.legado.app.ui.widget.compose.AppLayoutTokens
@@ -84,29 +81,6 @@ private const val RANK_INITIAL_COUNT = 5
 private const val RANK_MAX_COUNT = 20
 private const val GRID_RANK_ROWS_PER_PAGE = 5
 private const val BUTTON_MAX_COLUMNS = 5
-
-internal data class HomepagePalette(
-    val cardSurface: Color,
-    val primaryText: Color,
-    val secondaryText: Color,
-    val accent: Color,
-    val outline: Color,
-)
-
-@Composable
-private fun rememberHomepagePalette(): HomepagePalette {
-    val context = LocalContext.current
-    val themePalette = rememberThemeUiPalette()
-    return remember(context, themePalette.signature) {
-        HomepagePalette(
-            cardSurface = Color(themePalette.cardColor),
-            primaryText = Color(context.primaryTextColor),
-            secondaryText = Color(context.secondaryTextColor),
-            accent = Color(context.accentColor),
-            outline = Color(UiCorner.borderLineColor(context)),
-        )
-    }
-}
 
 internal interface HomepageScreenCallbacks {
     fun onRefresh(targetSetUrl: String? = null)
@@ -123,6 +97,13 @@ internal interface HomepageScreenCallbacks {
     fun onLoadMore(module: HomepageModuleUi)
     fun onLoadMoreRankingTab(module: HomepageModuleUi, tabIndex: Int)
     fun onSelectRankingTab(module: HomepageModuleUi, index: Int)
+    fun onModuleMoreClick(module: HomepageModuleUi)
+    fun onRetryAllFailed(targetSetId: String?)
+    fun onContinueReadingClick(book: Book)
+    fun onSearchQueryChange(query: String)
+    fun onGlobalSearchClick(query: String)
+    fun onUndoHideModule(moduleId: String)
+    fun onDismissUndoHideModule()
 }
 
 @Composable
@@ -132,6 +113,8 @@ internal fun HomepageScreen(
     gotoTopSignal: Int,
     surfaceRefreshEpoch: Int,
     callbacks: HomepageScreenCallbacks,
+    searchBarVisible: Boolean = false,
+    undoHiddenModule: Pair<String, String>? = null,
 ) {
     val context = LocalContext.current
     val palette = rememberHomepagePalette()
@@ -146,26 +129,41 @@ internal fun HomepageScreen(
     }
     val bottomPadding = navBottom + extraBottom
 
-    if (uiState.layoutMode == 1) {
-        HomepageSourceTabContent(
-            uiState = uiState,
-            autoSetupRunning = autoSetupRunning,
-            gotoTopSignal = gotoTopSignal,
-            bottomPadding = bottomPadding,
-            palette = palette,
-            glassSignature = glassSignature,
-            callbacks = callbacks,
-        )
-    } else {
-        HomepageMixedContent(
-            uiState = uiState,
-            autoSetupRunning = autoSetupRunning,
-            gotoTopSignal = gotoTopSignal,
-            bottomPadding = bottomPadding,
-            palette = palette,
-            glassSignature = glassSignature,
-            callbacks = callbacks,
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (searchBarVisible) {
+                HomepageSearchFilterBar(
+                    query = uiState.searchQuery,
+                    onQueryChange = callbacks::onSearchQueryChange,
+                    onGlobalSearch = { callbacks.onGlobalSearchClick(uiState.searchQuery) },
+                    palette = palette,
+                )
+            }
+            if (uiState.showContinueReading && uiState.recentBooks.isNotEmpty()) {
+                HomepageContinueReadingStrip(
+                    books = uiState.recentBooks,
+                    palette = palette,
+                    glassSignature = glassSignature,
+                    onBookClick = callbacks::onContinueReadingClick,
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (uiState.layoutMode == 1) {
+                    HomepageSourceTabContent(uiState, autoSetupRunning, gotoTopSignal, bottomPadding, palette, glassSignature, callbacks)
+                } else {
+                    HomepageMixedContent(uiState, autoSetupRunning, gotoTopSignal, bottomPadding, palette, glassSignature, callbacks)
+                }
+            }
+        }
+        if (undoHiddenModule != null) {
+            LaunchedEffect(undoHiddenModule) { delay(4000); callbacks.onDismissUndoHideModule() }
+            HomepageUndoBanner(
+                message = stringResource(R.string.homepage_module_hidden, undoHiddenModule.second),
+                palette = palette,
+                onUndo = { callbacks.onUndoHideModule(undoHiddenModule.first) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding + 12.dp),
+            )
+        }
     }
 }
 
@@ -189,6 +187,8 @@ private fun HomepageMixedContent(
     ObserveVisibleModules(
         listState = listState,
         modules = uiState.modules,
+        hideInShelf = uiState.hideInShelf,
+        searchQuery = uiState.searchQuery,
         onVisibleModuleIdsChange = callbacks::onVisibleModuleIdsChange,
         onInfiniteGridReachEnd = { module ->
             val state = module.state
@@ -200,29 +200,33 @@ private fun HomepageMixedContent(
         },
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { callbacks.onRefresh(null) },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            HomepageModuleList(
-                modules = uiState.modules,
-                listState = listState,
-                bottomPadding = bottomPadding,
-                palette = palette,
-                glassSignature = glassSignature,
-                callbacks = callbacks,
-            )
+    val failedCount = remember(uiState.modules) {
+        HomepageModulePriority.findFailedModules(uiState.modules).size
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (failedCount >= 2) {
+            HomepageFailedModulesBanner(failedCount, palette, glassSignature) { callbacks.onRetryAllFailed(null) }
         }
-        if (uiState.modules.isEmpty() && !uiState.isRefreshing) {
-            HomepageEmptyState(
-                autoSetupRunning = autoSetupRunning,
-                palette = palette,
-                onAutoSetupClick = callbacks::onAutoSetupClick,
-                onOpenManageClick = callbacks::onOpenManageClick,
-                modifier = Modifier.align(Alignment.Center),
-            )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { callbacks.onRefresh(null) },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                HomepageModuleList(
+                    modules = uiState.modules, listState = listState, bottomPadding = bottomPadding,
+                    palette = palette, glassSignature = glassSignature, callbacks = callbacks,
+                    hideInShelf = uiState.hideInShelf, searchQuery = uiState.searchQuery, layoutMode = uiState.layoutMode,
+                )
+            }
+            if (uiState.modules.isEmpty() && !uiState.isRefreshing) {
+                HomepageEmptyState(
+                    autoSetupRunning = autoSetupRunning, palette = palette,
+                    onAutoSetupClick = callbacks::onAutoSetupClick,
+                    onOpenManageClick = callbacks::onOpenManageClick,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         }
     }
 }
@@ -324,13 +328,12 @@ private fun HomepageSourceTabContent(
                 .weight(1f),
         ) { pageIndex ->
             val set = sets.getOrNull(pageIndex) ?: return@HorizontalPager
-            val pageModules = remember(set.sourceUrl, uiState.modules) {
-                val setId = if (HomepageViewModel.isCustomSetUrl(set.sourceUrl)) {
-                    HomepageViewModel.customSetIdFromUrl(set.sourceUrl)
-                } else {
-                    set.sourceUrl
-                }
+            val setId = remember(set.sourceUrl) { HomepageTabSelectionPolicy.toSetId(set.sourceUrl) }
+            val pageModules = remember(setId, uiState.modules) {
                 uiState.modules.filter { it.customSetId == setId }
+            }
+            val pageFailedCount = remember(pageModules) {
+                HomepageModulePriority.findFailedModules(pageModules).size
             }
             val pageListState = rememberLazyListState()
             LaunchedEffect(gotoTopSignal) {
@@ -342,6 +345,8 @@ private fun HomepageSourceTabContent(
                 ObserveVisibleModules(
                     listState = pageListState,
                     modules = pageModules,
+                    hideInShelf = uiState.hideInShelf,
+                    searchQuery = uiState.searchQuery,
                     onVisibleModuleIdsChange = callbacks::onVisibleModuleIdsChange,
                     onInfiniteGridReachEnd = { module ->
                         val state = module.state
@@ -353,19 +358,21 @@ private fun HomepageSourceTabContent(
                     },
                 )
             }
-            PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = { callbacks.onRefresh(set.sourceUrl.ifBlank { null }) },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                HomepageModuleList(
-                    modules = pageModules,
-                    listState = pageListState,
-                    bottomPadding = bottomPadding,
-                    palette = palette,
-                    glassSignature = glassSignature,
-                    callbacks = callbacks,
-                )
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (pageFailedCount >= 2) {
+                    HomepageFailedModulesBanner(pageFailedCount, palette, glassSignature) { callbacks.onRetryAllFailed(setId) }
+                }
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { callbacks.onRefresh(set.sourceUrl.ifBlank { null }) },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    HomepageModuleList(
+                        modules = pageModules, listState = pageListState, bottomPadding = bottomPadding,
+                        palette = palette, glassSignature = glassSignature, callbacks = callbacks,
+                        hideInShelf = uiState.hideInShelf, searchQuery = uiState.searchQuery, layoutMode = uiState.layoutMode,
+                    )
+                }
             }
         }
     }
@@ -375,24 +382,23 @@ private fun HomepageSourceTabContent(
 private fun ObserveVisibleModules(
     listState: LazyListState,
     modules: List<HomepageModuleUi>,
+    hideInShelf: Boolean,
+    searchQuery: String,
     onVisibleModuleIdsChange: (Set<String>) -> Unit,
     onInfiniteGridReachEnd: (HomepageModuleUi) -> Unit,
 ) {
     val moduleById = remember(modules) { modules.associateBy { it.globalId } }
     val lastTriggeredBookCounts = remember { mutableStateMapOf<String, Int>() }
-    LaunchedEffect(listState, moduleById) {
+    LaunchedEffect(listState, moduleById, hideInShelf, searchQuery) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } }
             .distinctUntilChanged()
             .collect { keys ->
-                val visibleIds = HomepageModulePriority.extractVisibleModuleIds(
-                    visibleKeys = keys,
-                    knownModuleIds = moduleById.keys,
+                onVisibleModuleIdsChange(
+                    HomepageModulePriority.extractVisibleModuleIds(keys, moduleById.keys)
                 )
-                onVisibleModuleIdsChange(visibleIds)
-
-                val lastRow = keys.lastOrNull()?.let { HomepageModulePriority.parseInfiniteGridRowKey(it) }
-                    ?: return@collect
-                val (moduleId, lastVisibleRowIndex) = lastRow
+                if (searchQuery.isNotBlank()) return@collect
+                val (moduleId, lastVisibleRowIndex) = keys.lastOrNull()
+                    ?.let { HomepageModulePriority.parseInfiniteGridRowKey(it) } ?: return@collect
                 val lastModule = moduleById[moduleId] ?: return@collect
                 if (lastModule.type != HomepageModuleType.InfiniteGrid) return@collect
                 val (books, hasMore, isLoadingMore, moreKey) = when (val st = lastModule.state) {
@@ -401,17 +407,12 @@ private fun ObserveVisibleModules(
                         val tab = st.tabs.getOrNull(st.selectedIndex) ?: return@collect
                         Quad(tab.books.orEmpty(), tab.hasMore, tab.isLoadingMore, "$moduleId#${st.selectedIndex}")
                     }
-
                     else -> return@collect
                 }
-                val totalRows = (books.size + GRID_SPAN - 1) / GRID_SPAN
+                val filteredCount = HomepageModulePriority.filterBooks(books, hideInShelf, searchQuery).size
+                val totalRows = (filteredCount + GRID_SPAN - 1) / GRID_SPAN
                 if (HomepageModulePriority.shouldTriggerInfiniteGridLoadMore(
-                        lastVisibleRowIndex = lastVisibleRowIndex,
-                        totalRows = totalRows,
-                        totalBooks = books.size,
-                        hasMore = hasMore,
-                        isLoadingMore = isLoadingMore,
-                        lastTriggeredBookCount = lastTriggeredBookCounts[moreKey],
+                        lastVisibleRowIndex, totalRows, books.size, hasMore, isLoadingMore, lastTriggeredBookCounts[moreKey]
                     )
                 ) {
                     lastTriggeredBookCounts[moreKey] = books.size
@@ -440,10 +441,12 @@ private fun HomepageModuleList(
     palette: HomepagePalette,
     glassSignature: String,
     callbacks: HomepageScreenCallbacks,
+    hideInShelf: Boolean,
+    searchQuery: String,
+    layoutMode: Int,
 ) {
     val expandedRankingIds = remember { mutableStateMapOf<String, Boolean>() }
     val expandedGridKeys = remember { mutableStateMapOf<String, Boolean>() }
-
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding + 12.dp),
@@ -451,48 +454,30 @@ private fun HomepageModuleList(
         modifier = Modifier.fillMaxSize(),
     ) {
         modules.forEach { module ->
-            val infiniteBooks = module.infiniteGridLoadedBooks()
-            if (infiniteBooks != null) {
+            val rawInfinite = module.infiniteGridLoadedBooks()
+            val filteredInfinite = rawInfinite?.let { HomepageModulePriority.filterBooks(it, hideInShelf, searchQuery) }
+            if (rawInfinite != null && filteredInfinite!!.isNotEmpty()) {
                 item(key = module.globalId) {
                     HomepageModuleItem(
-                        module = module,
-                        rankingExpanded = false,
-                        onToggleRankingExpand = {},
-                        isGridMoreShown = { false },
-                        onMarkGridMoreShown = {},
-                        palette = palette,
-                        glassSignature = glassSignature,
-                        callbacks = callbacks,
-                        renderBody = false,
+                        module, false, {}, { false }, {}, palette, glassSignature, callbacks,
+                        hideInShelf, searchQuery, layoutMode, renderBody = false,
                     )
                 }
-                val rows = infiniteBooks.chunked(GRID_SPAN)
-                itemsIndexed(
-                    items = rows,
-                    key = { rowIndex, _ -> HomepageModulePriority.infiniteGridRowKey(module.globalId, rowIndex) },
-                ) { _, rowBooks ->
+                val rows = filteredInfinite.chunked(GRID_SPAN)
+                itemsIndexed(rows, key = { rowIndex, _ -> HomepageModulePriority.infiniteGridRowKey(module.globalId, rowIndex) }) { _, rowBooks ->
                     HomepageGridRow(
-                        rowBooks = rowBooks,
-                        palette = palette,
-                        onBookClick = callbacks::onBookClick,
-                        onBookLongClick = callbacks::onBookLongClick,
+                        rowBooks = rowBooks, palette = palette,
+                        onBookClick = callbacks::onBookClick, onBookLongClick = callbacks::onBookLongClick,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                     )
                 }
             } else {
                 item(key = module.globalId) {
                     HomepageModuleItem(
-                        module = module,
-                        rankingExpanded = expandedRankingIds[module.globalId] == true,
-                        onToggleRankingExpand = {
-                            val next = !(expandedRankingIds[module.globalId] == true)
-                            expandedRankingIds[module.globalId] = next
-                        },
-                        isGridMoreShown = { moreKey -> expandedGridKeys[moreKey] == true },
-                        onMarkGridMoreShown = { moreKey -> expandedGridKeys[moreKey] = true },
-                        palette = palette,
-                        glassSignature = glassSignature,
-                        callbacks = callbacks,
+                        module, expandedRankingIds[module.globalId] == true,
+                        { expandedRankingIds[module.globalId] = expandedRankingIds[module.globalId] != true },
+                        { expandedGridKeys[it] == true }, { expandedGridKeys[it] = true },
+                        palette, glassSignature, callbacks, hideInShelf, searchQuery, layoutMode,
                     )
                 }
             }
@@ -510,6 +495,9 @@ private fun HomepageModuleItem(
     palette: HomepagePalette,
     glassSignature: String,
     callbacks: HomepageScreenCallbacks,
+    hideInShelf: Boolean,
+    searchQuery: String,
+    layoutMode: Int,
     renderBody: Boolean = true,
 ) {
     val state = module.state
@@ -518,151 +506,95 @@ private fun HomepageModuleItem(
         is ModuleLoadState.RankingTabs -> state.tabs.getOrNull(state.selectedIndex)?.isRevalidating == true
         else -> false
     }
-    val showTabsBar = state is ModuleLoadState.RankingTabs && state.tabs.size >= 2
+    val updatedAt = when (state) {
+        is ModuleLoadState.Loaded -> state.updatedAt
+        is ModuleLoadState.RankingTabs -> state.tabs.getOrNull(state.selectedIndex)?.updatedAt ?: 0L
+        else -> 0L
+    }
+    val sourceLabel = if (layoutMode == 0 && module.setName.isNotBlank() && module.setName != module.title) module.setName else null
+    val freshnessText = if (isRevalidating) stringResource(R.string.homepage_updating)
+        else HomepageModulePriority.formatCacheAge(updatedAt, System.currentTimeMillis())
     val hideTitleForButtons = state is ModuleLoadState.Buttons && state.kinds.size >= 2
-    val showStaticTitle = !showTabsBar && !hideTitleForButtons
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 2.dp),
-    ) {
-        if (showStaticTitle) {
-            val titleShadow = imageBgTextShadow(palette.primaryText)
-            val clickableTitle = module.type != HomepageModuleType.ButtonGroup
-            val headerExploreUrl = (state as? ModuleLoadState.RankingTabs)
-                ?.tabs?.getOrNull(state.selectedIndex)?.exploreUrl
-                ?: module.exploreUrl
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (clickableTitle) {
-                            Modifier.clickable {
-                                callbacks.onModuleHeaderClick(module, headerExploreUrl)
-                            }
-                        } else {
-                            Modifier
-                        }
-                    ),
-            ) {
-                Text(
-                    text = module.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        color = palette.primaryText,
-                        fontWeight = FontWeight.Bold,
-                        shadow = titleShadow,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 2.dp)) {
+        when {
+            state is ModuleLoadState.RankingTabs && state.tabs.size >= 2 -> {
+                val activeTab = state.tabs.getOrNull(state.selectedIndex)
+                HomepageRankingTabBar(
+                    tabs = state.tabs, selectedIndex = state.selectedIndex, isRevalidating = isRevalidating,
+                    showJumpArrow = activeTab?.exploreUrl != null, palette = palette,
+                    onSelect = { callbacks.onSelectRankingTab(module, it) },
+                    onArrowClick = { activeTab?.let { callbacks.onModuleHeaderClick(module, it.exploreUrl) } },
+                    onMoreClick = { callbacks.onModuleMoreClick(module) },
                 )
-                if (isRevalidating) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    io.legado.app.ui.widget.compose.ListLoadingIndicator(
-                        accentColor = palette.accent,
-                        size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
+                HomepageModuleSubtitleRow(sourceLabel, freshnessText, palette)
+            }
+            !hideTitleForButtons -> {
+                val clickableTitle = module.type != HomepageModuleType.ButtonGroup
+                val headerExploreUrl = (state as? ModuleLoadState.RankingTabs)?.tabs?.getOrNull(state.selectedIndex)?.exploreUrl ?: module.exploreUrl
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).then(if (clickableTitle) Modifier.clickable { callbacks.onModuleHeaderClick(module, headerExploreUrl) } else Modifier),
+                    ) {
+                        Text(
+                            text = module.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium.copy(color = palette.primaryText, fontWeight = FontWeight.Bold, shadow = imageBgTextShadow(palette.primaryText)),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (isRevalidating) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = palette.accent, size = io.legado.app.ui.widget.compose.AppLoadingSize.Small)
+                        }
+                    }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.homepage_more),
+                        tint = palette.secondaryText, modifier = Modifier.size(24.dp).clickable { callbacks.onModuleMoreClick(module) }.padding(2.dp),
                     )
                 }
+                HomepageModuleSubtitleRow(sourceLabel, freshnessText, palette)
             }
-        }
-
-        if (showTabsBar && state is ModuleLoadState.RankingTabs) {
-            val activeTab = state.tabs.getOrNull(state.selectedIndex)
-            HomepageRankingTabBar(
-                tabs = state.tabs,
-                selectedIndex = state.selectedIndex,
-                isRevalidating = isRevalidating,
-                showJumpArrow = activeTab?.exploreUrl != null,
-                palette = palette,
-                onSelect = { index -> callbacks.onSelectRankingTab(module, index) },
-                onArrowClick = {
-                    activeTab?.let { tab ->
-                        callbacks.onModuleHeaderClick(module, tab.exploreUrl)
-                    }
-                },
-            )
         }
 
         Spacer(modifier = Modifier.height(6.dp))
-
         if (!renderBody) return
 
         when (state) {
-            is ModuleLoadState.Loading -> {
-                HomepageModuleSkeleton(type = module.type, palette = palette)
-            }
-
-            is ModuleLoadState.Error -> {
-                HomepageErrorCard(
-                    palette = palette,
-                    glassSignature = glassSignature,
-                    onRetry = { callbacks.onRetry(module) },
-                )
-            }
-
-            is ModuleLoadState.Buttons -> {
-                HomepageButtonGroup(
-                    kinds = state.kinds,
-                    palette = palette,
-                    glassSignature = glassSignature,
-                    onKindClick = { kind -> callbacks.onKindClick(module, kind) },
-                )
-            }
-
+            is ModuleLoadState.Loading -> HomepageModuleSkeleton(type = module.type, palette = palette)
+            is ModuleLoadState.Error -> HomepageErrorCard(palette, glassSignature) { callbacks.onRetry(module) }
+            is ModuleLoadState.Buttons -> if (hideTitleForButtons) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.weight(1f)) { HomepageButtonGroup(state.kinds, palette, glassSignature) { callbacks.onKindClick(module, it) } }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.homepage_more),
+                        tint = palette.secondaryText, modifier = Modifier.size(24.dp).clickable { callbacks.onModuleMoreClick(module) }.padding(2.dp),
+                    )
+                }
+            } else HomepageButtonGroup(state.kinds, palette, glassSignature) { callbacks.onKindClick(module, it) }
             is ModuleLoadState.Loaded -> {
+                val filtered = remember(state.books, hideInShelf, searchQuery) {
+                    HomepageModulePriority.filterBooks(state.books, hideInShelf, searchQuery)
+                }
                 HomepageBooksContent(
-                    module = module,
-                    books = state.books,
-                    hasMore = state.hasMore,
-                    isLoadingMore = state.isLoadingMore,
-                    showRankLoadMore = true,
-                    moreKey = module.globalId,
-                    rankingExpanded = rankingExpanded,
-                    onToggleRankingExpand = onToggleRankingExpand,
-                    isGridMoreShown = isGridMoreShown,
-                    onMarkGridMoreShown = onMarkGridMoreShown,
-                    palette = palette,
-                    glassSignature = glassSignature,
-                    onBookClick = callbacks::onBookClick,
-                    onBookLongClick = callbacks::onBookLongClick,
-                    onLoadMore = { callbacks.onLoadMore(module) },
+                    module, filtered, state.books.size, hideInShelf, searchQuery, state.hasMore, state.isLoadingMore,
+                    true, module.globalId, rankingExpanded, onToggleRankingExpand, isGridMoreShown, onMarkGridMoreShown,
+                    palette, glassSignature, callbacks::onBookClick, callbacks::onBookLongClick, { callbacks.onLoadMore(module) },
                 )
             }
-
             is ModuleLoadState.RankingTabs -> {
                 val activeTab = state.tabs.getOrNull(state.selectedIndex)
                 when {
-                    activeTab?.books == null && activeTab?.errorMessage != null -> {
-                        HomepageErrorCard(
-                            palette = palette,
-                            glassSignature = glassSignature,
-                            onRetry = { callbacks.onRetryRankingTab(module, state.selectedIndex) },
-                        )
-                    }
-
-                    activeTab?.books == null -> {
-                        HomepageModuleSkeleton(type = module.type, palette = palette)
-                    }
-
+                    activeTab?.books == null && activeTab?.errorMessage != null ->
+                        HomepageErrorCard(palette, glassSignature) { callbacks.onRetryRankingTab(module, state.selectedIndex) }
+                    activeTab?.books == null -> HomepageModuleSkeleton(type = module.type, palette = palette)
                     else -> {
+                        val filtered = remember(activeTab.books, hideInShelf, searchQuery) {
+                            HomepageModulePriority.filterBooks(activeTab.books, hideInShelf, searchQuery)
+                        }
                         HomepageBooksContent(
-                            module = module,
-                            books = activeTab.books,
-                            hasMore = activeTab.hasMore,
-                            isLoadingMore = activeTab.isLoadingMore,
-                            showRankLoadMore = false,
-                            moreKey = "${module.globalId}#${state.selectedIndex}",
-                            rankingExpanded = rankingExpanded,
-                            onToggleRankingExpand = onToggleRankingExpand,
-                            isGridMoreShown = isGridMoreShown,
-                            onMarkGridMoreShown = onMarkGridMoreShown,
-                            palette = palette,
-                            glassSignature = glassSignature,
-                            onBookClick = callbacks::onBookClick,
-                            onBookLongClick = callbacks::onBookLongClick,
-                            onLoadMore = { callbacks.onLoadMoreRankingTab(module, state.selectedIndex) },
+                            module, filtered, activeTab.books.size, hideInShelf, searchQuery, activeTab.hasMore, activeTab.isLoadingMore,
+                            false, "${module.globalId}#${state.selectedIndex}", rankingExpanded, onToggleRankingExpand, isGridMoreShown, onMarkGridMoreShown,
+                            palette, glassSignature, callbacks::onBookClick, callbacks::onBookLongClick, { callbacks.onLoadMoreRankingTab(module, state.selectedIndex) },
                         )
                     }
                 }
@@ -680,70 +612,42 @@ private fun HomepageRankingTabBar(
     palette: HomepagePalette,
     onSelect: (Int) -> Unit,
     onArrowClick: () -> Unit,
+    onMoreClick: () -> Unit,
 ) {
     val tabState = rememberLazyListState()
     LaunchedEffect(selectedIndex) {
-        if (selectedIndex in tabs.indices) {
-            tabState.animateScrollToItem(selectedIndex)
-        }
+        if (selectedIndex in tabs.indices) tabState.animateScrollToItem(selectedIndex)
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-    ) {
-        LazyRow(
-            state = tabState,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(1f),
-        ) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        LazyRow(state = tabState, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
             itemsIndexed(tabs, key = { index, tab -> "${tab.title}#$index" }) { index, tab ->
                 val selected = index == selectedIndex
                 val shape = MaterialTheme.shapes.small
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .clip(shape)
-                        .then(
-                            if (selected) {
-                                Modifier.background(palette.accent.copy(alpha = 0.12f), shape)
-                            } else {
-                                Modifier.border(AppStrokeTokens.Standard, palette.outline, shape)
-                            }
-                        )
-                        .clickable {
-                            if (index != selectedIndex) onSelect(index)
-                        }
+                    modifier = Modifier.clip(shape)
+                        .then(if (selected) Modifier.background(palette.accent.copy(alpha = 0.12f), shape) else Modifier.border(AppStrokeTokens.Standard, palette.outline, shape))
+                        .clickable { if (index != selectedIndex) onSelect(index) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
-                    Text(
-                        text = tab.title,
-                        color = if (selected) palette.accent else palette.secondaryText,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                    )
+                    Text(text = tab.title, color = if (selected) palette.accent else palette.secondaryText, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }
         }
         if (isRevalidating) {
             Spacer(modifier = Modifier.width(4.dp))
-            io.legado.app.ui.widget.compose.ListLoadingIndicator(
-                accentColor = palette.accent,
-                size = io.legado.app.ui.widget.compose.AppLoadingSize.Small
-            )
+            io.legado.app.ui.widget.compose.ListLoadingIndicator(accentColor = palette.accent, size = io.legado.app.ui.widget.compose.AppLoadingSize.Small)
         }
         if (showJumpArrow) {
             Icon(
-                painter = painterResource(R.drawable.ic_arrow_right),
-                contentDescription = stringResource(R.string.homepage_more),
-                tint = palette.secondaryText,
-                modifier = Modifier
-                    .padding(start = 4.dp, end = 4.dp)
-                    .size(20.dp)
-                    .clickable(onClick = onArrowClick),
+                painter = painterResource(R.drawable.ic_arrow_right), contentDescription = stringResource(R.string.homepage_more),
+                tint = palette.secondaryText, modifier = Modifier.padding(start = 4.dp).size(20.dp).clickable(onClick = onArrowClick),
             )
         }
+        Icon(
+            painter = painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.homepage_more),
+            tint = palette.secondaryText, modifier = Modifier.padding(start = 2.dp).size(22.dp).clickable(onClick = onMoreClick).padding(2.dp),
+        )
     }
 }
 
@@ -751,6 +655,9 @@ private fun HomepageRankingTabBar(
 private fun HomepageBooksContent(
     module: HomepageModuleUi,
     books: List<HomepageBookItemUi>,
+    rawBookCount: Int,
+    hideInShelf: Boolean,
+    searchQuery: String,
     hasMore: Boolean,
     isLoadingMore: Boolean,
     showRankLoadMore: Boolean,
@@ -765,6 +672,16 @@ private fun HomepageBooksContent(
     onBookLongClick: (SearchBook) -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    if (rawBookCount > 0 && books.isEmpty()) {
+        HomepageFilteredEmptyHint(
+            isSearchActive = searchQuery.isNotBlank(),
+            canLoadNextPage = hideInShelf && searchQuery.isBlank() && hasMore,
+            isLoadingMore = isLoadingMore,
+            palette = palette,
+            onLoadMore = onLoadMore,
+        )
+        return
+    }
     when (module.type) {
         HomepageModuleType.Banner -> {
             HomepageBannerRow(

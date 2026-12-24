@@ -42,56 +42,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import io.legado.app.R
 import splitties.init.appCtx
-
-internal data class TabSelectionState(
-    val index: Int = 0,
-    val setUrls: List<String> = emptyList(),
-)
-
-internal object HomepageTabSelectionPolicy {
-
-    fun toSetId(setUrl: String): String {
-        return if (HomepageViewModel.isCustomSetUrl(setUrl)) {
-            HomepageViewModel.customSetIdFromUrl(setUrl)
-        } else {
-            setUrl
-        }
-    }
-
-    fun resolveActiveSetId(
-        layoutMode: Int,
-        tabSelection: TabSelectionState,
-        fallbackSetUrls: List<String>,
-    ): String? {
-        if (layoutMode == 0) return null
-        val urls = tabSelection.setUrls.ifEmpty { fallbackSetUrls }
-        if (urls.isEmpty()) return null
-        val safeIndex = tabSelection.index.coerceIn(0, urls.lastIndex)
-        return toSetId(urls[safeIndex])
-    }
-
-    fun resolveLoadSetIds(
-        layoutMode: Int,
-        preloadMode: Int,
-        tabSelection: TabSelectionState,
-        fallbackSetUrls: List<String>,
-    ): Set<String>? {
-        if (layoutMode == 0) return null
-        val urls = tabSelection.setUrls.ifEmpty { fallbackSetUrls }
-        if (urls.isEmpty()) return emptySet()
-        val safeIndex = tabSelection.index.coerceIn(0, urls.lastIndex)
-        val preload = preloadMode == 1
-        val start = if (preload) (safeIndex - 1).coerceAtLeast(0) else safeIndex
-        val end = if (preload) (safeIndex + 1).coerceAtMost(urls.lastIndex) else safeIndex
-        return (start..end).mapNotNull { i ->
-            urls.getOrNull(i)?.let(::toSetId)
-        }.toSet()
-    }
-}
 
 /**
  * 聚合主页 ViewModel
@@ -127,17 +80,6 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                     || type == HomepageModuleType.InfiniteGrid.key
         }
 
-        /** 从书源的 homepageModules JSON 解析模块定义列表 */
-        private fun parseModuleDefs(sourceUrl: String, json: String): List<ModuleDef> =
-            GSON.fromJsonArray<ModuleDef>(json).getOrDefault(emptyList())
-                .map { it.copy(sourceUrl = sourceUrl) }
-
-        /** 计算 JSON 字符串的 MD5 哈希值，用于增量同步的变更检测 */
-        private fun jsonHash(json: String): String {
-            val digest = MessageDigest.getInstance("MD5").digest(json.toByteArray(Charsets.UTF_8))
-            return digest.joinToString("") { "%02x".format(it) }
-        }
-
         /** 按集分组并保持顺序（自定义集优先，书源集随后） */
         private fun List<HomepageModule>.groupBySourceOrdered(): Map<String, List<HomepageModule>> {
             val result = linkedMapOf<String, MutableList<HomepageModule>>()
@@ -169,7 +111,12 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     private val _bookSourcesCache =
         MutableStateFlow<Map<String, BookSourcePartLite>>(emptyMap())
     private val _rssSourceNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _allBookSourceHealth = MutableStateFlow<Pair<Set<String>, Set<String>>>(emptySet<String>() to emptySet())
+    private val _rssSourceHealth = MutableStateFlow<Pair<Set<String>, Set<String>>>(emptySet<String>() to emptySet())
+    private val _searchQuery = MutableStateFlow("")
     private val _visibleModuleIds = MutableStateFlow<Set<String>>(emptySet())
+    private val recentBooksFlow = appDb.bookDao.flowRecentRead(3)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** 分源Tab 模式：当前选中页索引与页对应的集 URL 列表（响应式驱动按需加载） */
     private val _tabSelection = MutableStateFlow(TabSelectionState())
@@ -329,39 +276,36 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         browseSourcesFlow,
         allModulesCache,
         _bookSourcesCache,
-        _rssSourceNames
-    ) { sets, browseSources, modules, sources, rssNames ->
+        combine(_rssSourceNames, _allBookSourceHealth, _rssSourceHealth) { names, bookH, rssH ->
+            Triple(names, bookH, rssH)
+        }
+    ) { sets, browseSources, modules, sources, (rssNames, bookHealth, rssHealth) ->
+        val (enabledBookUrls, allBookUrls) = bookHealth
+        val (enabledRssUrls, allRssUrls) = rssHealth
         val sourceNames = sources.values.associate { it.url to it.name } + rssNames
         val allJoined = modules.map { mod ->
+            // shortcut: deleted RSS modules inside user-created custom sets fall back to "book" label until sourceType is persisted on HomepageModule.
+            val sType = if (mod.sourceUrl in allRssUrls || mod.customSetId?.startsWith("rss_") == true) "rss" else "book"
             HomepageModuleManageUi(
-                id = mod.id,
-                sourceUrl = mod.sourceUrl,
+                id = mod.id, sourceUrl = mod.sourceUrl,
                 sourceName = sourceNames[mod.sourceUrl] ?: mod.sourceUrl,
-                moduleKey = mod.moduleKey,
-                title = mod.displayTitle,
-                customSetTitle = mod.customSetTitle,
-                customSetId = mod.customSetId,
-                isVisible = mod.isEnabled,
-                type = mod.type,
-                url = mod.url,
-                args = mod.args,
-                layoutConfig = mod.layoutConfig,
-                originalTitle = mod.title,
-                sourceType = if (rssNames.containsKey(mod.sourceUrl)) "rss" else "book",
+                moduleKey = mod.moduleKey, title = mod.displayTitle,
+                customSetTitle = mod.customSetTitle, customSetId = mod.customSetId,
+                isVisible = mod.isEnabled, type = mod.type, url = mod.url,
+                args = mod.args, layoutConfig = mod.layoutConfig,
+                originalTitle = mod.title, sourceType = sType,
+                sourceHealth = HomepageModulePriority.resolveSourceHealth(
+                    mod.sourceUrl, sType, enabledBookUrls, allBookUrls, enabledRssUrls, allRssUrls
+                ),
             )
         }
         HomepageManageUiState(
-            sets = sets,
-            browseSources = browseSources,
+            sets = sets, browseSources = browseSources,
             rssSources = rssNames.map { (url, name) ->
-                HomepageSourceManageUi(
-                    sourceUrl = url,
-                    sourceName = name,
-                    isCustomSet = false,
-                )
+                HomepageSourceManageUi(sourceUrl = url, sourceName = name, isCustomSet = false)
             },
-            allJoinedModules = allJoined,
-            sourceNames = sourceNames,
+            allJoinedModules = allJoined, sourceNames = sourceNames,
+            missingModuleCount = allJoined.count { it.sourceHealth == HomepageSourceHealth.MISSING },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomepageManageUiState())
 
@@ -394,18 +338,25 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         displayModulesFlow,
         _isRefreshing,
         visibleSetsFlow,
-        _configVersion
-    ) { modules, isRefreshing, visibleSets, _ ->
+        _configVersion,
+        combine(recentBooksFlow, _searchQuery) { recent, query -> recent to query },
+    ) { modules, isRefreshing, visibleSets, _, (recent, query) ->
         HomepageUiState(
-            modules = modules,
-            isRefreshing = isRefreshing,
-            visibleSets = visibleSets,
-            layoutMode = AppConfig.homepageLayoutMode,
-            preloadMode = AppConfig.homepagePreload,
+            modules = modules, isRefreshing = isRefreshing, visibleSets = visibleSets,
+            layoutMode = AppConfig.homepageLayoutMode, preloadMode = AppConfig.homepagePreload,
+            hideInShelf = AppConfig.homepageHideInShelf, recentBooks = recent,
+            showContinueReading = AppConfig.homepageShowContinueReading, searchQuery = query,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomepageUiState())
 
     init {
+        viewModelScope.launch {
+            appDb.bookSourceDao.flowAll().collect { sources ->
+                _allBookSourceHealth.value =
+                    sources.filter { it.enabled }.mapTo(HashSet()) { it.bookSourceUrl } to
+                        sources.mapTo(HashSet()) { it.bookSourceUrl }
+            }
+        }
         // 跟踪所有启用了发现功能的书源（用于浏览书源模块列表），不自动同步模块
         viewModelScope.launch {
             appDb.bookSourceDao.flowEnabledExplore().collect { sources ->
@@ -420,10 +371,13 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             }
         }
 
-        // 跟踪所有订阅源名称
+        // 跟踪所有订阅源名称与健康状态
         viewModelScope.launch {
             appDb.rssSourceDao.flowAll().collect { sources ->
                 _rssSourceNames.value = sources.associate { it.sourceUrl to it.sourceName }
+                _rssSourceHealth.value =
+                    sources.filter { it.enabled }.mapTo(HashSet()) { it.sourceUrl } to
+                        sources.mapTo(HashSet()) { it.sourceUrl }
             }
         }
 
@@ -501,54 +455,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
 
     // ==================== 模块加载 ====================
 
-    private suspend fun syncModulesFromSource(source: BookSource): SyncSourceResult {
-        val json = source.homepageModules
-        if (json.isNullOrBlank()) return SyncSourceResult(hasConfig = false, moduleCount = 0)
-        val parsedDefs = parseModuleDefs(source.bookSourceUrl, json)
-        if (parsedDefs.isEmpty()) return SyncSourceResult(hasConfig = false, moduleCount = 0)
-        ensureSetForSource(source.bookSourceUrl, source.bookSourceName)
-        val newHash = jsonHash(json)
-
-        val existingModules = moduleDao.flowBySource(source.bookSourceUrl).first()
-        val existingById = existingModules.associateBy { it.id }
-        val parsedIds = parsedDefs.map { it.globalId }.toSet()
-
-        val toUpsert = mutableListOf<HomepageModule>()
-        for (i in parsedDefs.indices) {
-            val def = parsedDefs[i]
-            val existing = existingById[def.globalId]
-            if (existing != null) {
-                if (existing.isUserCreated) continue
-                if (existing.sourceJsonHash == newHash) continue
-                toUpsert.add(
-                    existing.copy(
-                        type = def.type, title = def.title, args = def.args, url = def.url,
-                        sourceJsonHash = newHash, syncedAt = System.currentTimeMillis()
-                    )
-                )
-            } else {
-                toUpsert.add(
-                    HomepageModule(
-                        id = def.globalId,
-                        sourceUrl = source.bookSourceUrl,
-                        moduleKey = def.key,
-                        type = def.type,
-                        title = def.title,
-                        args = def.args,
-                        url = def.url,
-                        isEnabled = true,
-                        customSetId = "src_${source.bookSourceUrl}",
-                        sortOrder = i,
-                        sourceJsonHash = newHash,
-                        syncedAt = System.currentTimeMillis()
-                    )
-                )
-            }
-        }
-        if (toUpsert.isNotEmpty()) moduleDao.upsertAll(toUpsert)
-        if (parsedIds.isNotEmpty()) moduleDao.deleteStale(source.bookSourceUrl, parsedIds.toList())
-        return SyncSourceResult(hasConfig = true, moduleCount = parsedDefs.size)
-    }
+    private suspend fun syncModulesFromSource(source: BookSource): SyncSourceResult =
+        HomepageModuleBuilder.syncModulesFromSource(source)
 
     private suspend fun loadModule(
         module: HomepageModule,
@@ -665,6 +573,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                         hasMore = hit.data.hasMore,
                         isLoadingMore = false,
                         isRevalidating = !hit.isFresh,
+                        updatedAt = hit.updatedAt,
                     )
                     existingTab?.books != null -> existingTab.copy(
                         title = title,
@@ -729,6 +638,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                     page = 1,
                     isLoadingMore = false,
                     isRevalidating = !cacheHit.isFresh,
+                    updatedAt = cacheHit.updatedAt,
                 ))
             }
             if (cacheHit.isFresh) {
@@ -754,7 +664,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
             kotlin.runCatching {
                 fetchSingleModuleBooks(module)
             }.onSuccess { (books, hasMore) ->
-                withContext(Dispatchers.IO) { cacheStore.writeBooks(cacheKey, books, hasMore) }
+                val writtenAt = withContext(Dispatchers.IO) { cacheStore.writeBooks(cacheKey, books, hasMore) }
                 _moduleContentStates.update {
                     it + (module.id to ModuleLoadState.Loaded(
                         books = mapShelfItems(books),
@@ -762,6 +672,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                         page = 1,
                         isLoadingMore = false,
                         isRevalidating = false,
+                        updatedAt = writtenAt,
                     ))
                 }
             }.onFailure { e ->
@@ -881,7 +792,8 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                         books = lastState.books + deduped,
                         hasMore = finalHasMore,
                         isLoadingMore = false,
-                        page = nextPage
+                        page = nextPage,
+                        updatedAt = lastState.updatedAt,
                     ))
                 }
             }.onFailure { e ->
@@ -939,6 +851,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                             isLoadingMore = false,
                             errorMessage = null,
                             isRevalidating = !cacheHit.isFresh,
+                            updatedAt = cacheHit.updatedAt,
                         )
                         states + (globalId to cur.copy(tabs = updatedTabs))
                     }
@@ -1022,11 +935,11 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                 }
                 books to books.isNotEmpty()
             }.onSuccess { (books, hasMore) ->
-                if (page == 1) {
+                val writtenAt = if (page == 1) {
                     withContext(Dispatchers.IO) {
                         cacheStore.writeBooks(tabCacheKey, books, hasMore && rssSource == null)
                     }
-                }
+                } else 0L
                 val bookItems = mapShelfItems(books)
                 _moduleContentStates.update { states ->
                     val current = states[moduleId] as? ModuleLoadState.RankingTabs
@@ -1048,6 +961,7 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
                         isLoadingMore = false,
                         errorMessage = null,
                         isRevalidating = false,
+                        updatedAt = if (page == 1) writtenAt else oldTab.updatedAt,
                     )
                     states + (moduleId to current.copy(tabs = updatedTabs))
                 }
@@ -1187,10 +1101,100 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     }
 
     /** 设置分源Tab 预加载模式（0: 仅当前集, 1: 当前集 + 相邻集） */
-    fun setPreloadMode(mode: Int) {
-        AppConfig.homepagePreload = mode
+    fun setPreloadMode(mode: Int) { AppConfig.homepagePreload = mode; notifyConfigChanged() }
+
+    fun setHideInShelf(enabled: Boolean) { AppConfig.homepageHideInShelf = enabled; notifyConfigChanged() }
+
+    fun setShowContinueReading(enabled: Boolean) { AppConfig.homepageShowContinueReading = enabled; notifyConfigChanged() }
+
+    fun setSearchQuery(query: String) { _searchQuery.value = query }
+
+    fun refreshSingleModule(globalId: String) {
+        viewModelScope.launch {
+            val module = moduleDao.getById(globalId) ?: return@launch
+            val cur = _moduleContentStates.value[globalId]
+            withContext(Dispatchers.IO) {
+                when (cur) {
+                    is ModuleLoadState.RankingTabs -> {
+                        val tabUrl = cur.tabs.getOrNull(cur.selectedIndex)?.exploreUrl ?: ""
+                        cacheStore.invalidate(HomepageCachePolicy.rankingTabKey(module.id, module.sourceUrl, cur.selectedIndex, tabUrl))
+                    }
+                    is ModuleLoadState.Buttons -> cacheStore.invalidate(HomepageCachePolicy.buttonsKey(module.id, module.sourceUrl, module.args))
+                    else -> cacheStore.invalidate(HomepageCachePolicy.moduleKey(module.id, module.sourceUrl, module.url))
+                }
+            }
+            if (cur is ModuleLoadState.Loaded) _moduleContentStates.update { it + (globalId to cur.copy(isRevalidating = true)) }
+            loadModule(module, HomepageLoadScheduler.PRIORITY_VISIBLE, 0, forceRefresh = true)
+        }
+    }
+
+    fun retryAllFailedModules(targetSetId: String? = null) {
+        val scoped = uiState.value.modules.filter { targetSetId == null || it.customSetId == targetSetId }
+        HomepageModulePriority.findFailedModules(scoped).forEach { (id, tabIdx) ->
+            if (tabIdx != null) retryRankingTab(id, tabIdx) else retryModule(id)
+        }
+    }
+
+    fun clearAllCacheAndRefresh() { viewModelScope.launch {
+        withContext(Dispatchers.IO) { cacheStore.clearAll() }
+        resetLoadState()
+        _effects.tryEmit(HomepageEffect.ShowSnackbar(appCtx.getString(R.string.homepage_cache_cleared)))
+    } }
+
+    fun cleanOrphanModules(includeDisabled: Boolean = false, onDone: (Int) -> Unit) { viewModelScope.launch {
+        val missing = manageStateFlow.value.allJoinedModules.filter {
+            it.sourceHealth == HomepageSourceHealth.MISSING || (includeDisabled && it.sourceHealth == HomepageSourceHealth.DISABLED)
+        }
+        if (missing.isEmpty()) { onDone(0); return@launch }
+        val targets = missing.map { it.id }; val targetSet = targets.toSet()
+        val candidateSets = missing.mapNotNull { it.customSetId }.filter { it.startsWith("src_") || it.startsWith("rss_") }.toSet()
+        clearSetModulesInternal(targets)
+        val remainingSets = allModulesCache.value.filter { it.id !in targetSet }.mapNotNullTo(HashSet()) { it.customSetId }
+        val removedSets = candidateSets.filter { it !in remainingSets }
+        if (removedSets.isNotEmpty()) { removedSets.forEach { customSetDao.delete(it) }; notifyConfigChanged() }
+        onDone(targets.size)
+    } }
+
+    fun setSetModulesEnabled(moduleIds: List<String>, enabled: Boolean) {
+        if (moduleIds.isEmpty()) return
+        viewModelScope.launch {
+            moduleIds.chunked(500).forEach { moduleDao.setEnabledByIds(it, enabled) }
+            if (!enabled) cancelAndDropModules(moduleIds)
+            notifyConfigChanged()
+        }
+    }
+
+    fun clearSetModules(moduleIds: List<String>) {
+        if (moduleIds.isEmpty()) return
+        viewModelScope.launch { clearSetModulesInternal(moduleIds) }
+    }
+
+    private suspend fun clearSetModulesInternal(moduleIds: List<String>) {
+        val idSet = moduleIds.toSet()
+        allModulesCache.value.filter { it.id in idSet }.forEach { invalidateModuleCache(it) }
+        cancelAndDropModules(moduleIds)
+        moduleIds.chunked(500).forEach { moduleDao.deleteByIds(it) }
         notifyConfigChanged()
     }
+
+    private suspend fun cancelAndDropModules(moduleIds: List<String>) {
+        val idSet = moduleIds.toSet()
+        moduleIds.forEach { loadScheduler.cancel(it); loadScheduler.cancelByPrefix("${it}_tab_") }
+        _moduleContentStates.update { it.filterKeys { k -> k !in idSet } }
+    }
+
+    private suspend fun resetLoadState() {
+        loadScheduler.cancelAll(); dispatchedModuleIds.clear(); dispatchedTabKeys.clear()
+        _moduleContentStates.value = emptyMap()
+    }
+
+    fun exportHomepageConfig(onReady: (String) -> Unit) { viewModelScope.launch { onReady(HomepageConfigCodec.exportFromDb()) } }
+
+    fun importHomepageConfig(json: String, replaceExisting: Boolean, onDone: (Result<HomepageImportResult>) -> Unit) { viewModelScope.launch {
+        val result = HomepageConfigCodec.importIntoDb(json, replaceExisting)
+        if (result.isSuccess) { resetLoadState(); notifyConfigChanged() }
+        onDone(result)
+    } }
 
     /**
      * 更新分源Tab 模式下当前选中的页索引与集 URL 列表（驱动响应式按需加载）。
@@ -1774,11 +1778,3 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
     private fun parseKindTitlesFromArgs(args: String?): List<String>? =
         HomepageModuleBuilder.parseKindTitles(args)
 }
-
-/** 书源轻量缓存 DTO：避免大量书源时持有完整 BookSource */
-data class BookSourcePartLite(
-    val url: String,
-    val name: String,
-    val group: String?,
-    val exploreUrl: String?,
-)

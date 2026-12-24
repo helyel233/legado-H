@@ -1,5 +1,49 @@
 package io.legado.app.ui.main.homepage
 
+import io.legado.app.domain.model.BookShelfState
+
+internal data class TabSelectionState(
+    val index: Int = 0,
+    val setUrls: List<String> = emptyList(),
+)
+
+internal object HomepageTabSelectionPolicy {
+    private const val CUSTOM_SET_URL_PREFIX = "custom://"
+
+    fun toSetId(setUrl: String): String =
+        if (setUrl.startsWith(CUSTOM_SET_URL_PREFIX)) setUrl.removePrefix(CUSTOM_SET_URL_PREFIX) else setUrl
+
+    fun resolveActiveSetId(
+        layoutMode: Int,
+        tabSelection: TabSelectionState,
+        fallbackSetUrls: List<String>,
+    ): String? {
+        if (layoutMode == 0) return null
+        val urls = tabSelection.setUrls.ifEmpty { fallbackSetUrls }
+        if (urls.isEmpty()) return null
+        val safeIndex = tabSelection.index.coerceIn(0, urls.lastIndex)
+        return toSetId(urls[safeIndex])
+    }
+
+    fun resolveLoadSetIds(
+        layoutMode: Int,
+        preloadMode: Int,
+        tabSelection: TabSelectionState,
+        fallbackSetUrls: List<String>,
+    ): Set<String>? {
+        if (layoutMode == 0) return null
+        val urls = tabSelection.setUrls.ifEmpty { fallbackSetUrls }
+        if (urls.isEmpty()) return emptySet()
+        val safeIndex = tabSelection.index.coerceIn(0, urls.lastIndex)
+        val preload = preloadMode == 1
+        val start = if (preload) (safeIndex - 1).coerceAtLeast(0) else safeIndex
+        val end = if (preload) (safeIndex + 1).coerceAtMost(urls.lastIndex) else safeIndex
+        return (start..end).mapNotNull { i ->
+            urls.getOrNull(i)?.let(::toSetId)
+        }.toSet()
+    }
+}
+
 /**
  * 纯 JVM 主页模块加载优先级与分页边界判定（不依赖 `appCtx` / Android View），
  * 供 [HomepageViewModel] 与 [HomepageScreen] 共用，并可直接做 JVM 单测。
@@ -136,5 +180,76 @@ internal object HomepageModulePriority {
             hasHiddenLocal = hasHiddenLocal,
             shouldRequestRemote = hasMore,
         )
+    }
+
+    /** 按「隐藏已在书架」（含同名同作者）与页内关键词过滤书籍列表，不修改原列表 */
+    fun filterBooks(
+        books: List<HomepageBookItemUi>,
+        hideInShelf: Boolean,
+        query: String,
+    ): List<HomepageBookItemUi> {
+        val trimmed = query.trim()
+        if (!hideInShelf && trimmed.isEmpty()) return books
+        return books.filter { item ->
+            val shelfOk = !hideInShelf || item.shelfState == BookShelfState.NOT_IN_SHELF
+            val queryOk = trimmed.isEmpty() ||
+                item.book.name.contains(trimmed, ignoreCase = true) ||
+                item.book.author.contains(trimmed, ignoreCase = true) ||
+                item.book.kind?.contains(trimmed, ignoreCase = true) == true
+            shelfOk && queryOk
+        }
+    }
+
+    /** 返回失败模块 `(globalId, failedRankingTabIndexOrNull)`；排行榜仅统计当前选中 Tab */
+    fun findFailedModules(modules: List<HomepageModuleUi>): List<Pair<String, Int?>> {
+        val result = ArrayList<Pair<String, Int?>>()
+        for (module in modules) {
+            when (val state = module.state) {
+                is ModuleLoadState.Error -> result.add(module.globalId to null)
+                is ModuleLoadState.RankingTabs -> {
+                    val tab = state.tabs.getOrNull(state.selectedIndex)
+                    if (tab != null && tab.books == null && tab.errorMessage != null) {
+                        result.add(module.globalId to state.selectedIndex)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return result
+    }
+
+    /** 判断模块关联的书源/订阅源健康状态 */
+    fun resolveSourceHealth(
+        sourceUrl: String,
+        sourceType: String,
+        enabledBookUrls: Set<String>,
+        allBookUrls: Set<String>,
+        enabledRssUrls: Set<String>,
+        allRssUrls: Set<String>,
+    ): HomepageSourceHealth = if (sourceType == "rss") {
+        when (sourceUrl) {
+            in enabledRssUrls -> HomepageSourceHealth.ACTIVE
+            in allRssUrls -> HomepageSourceHealth.DISABLED
+            else -> HomepageSourceHealth.MISSING
+        }
+    } else {
+        when (sourceUrl) {
+            in enabledBookUrls -> HomepageSourceHealth.ACTIVE
+            in allBookUrls -> HomepageSourceHealth.DISABLED
+            else -> HomepageSourceHealth.MISSING
+        }
+    }
+
+    /** 格式化缓存相对时间；无时间戳返回 null */
+    fun formatCacheAge(updatedAt: Long, now: Long): String? {
+        if (updatedAt <= 0L) return null
+        val diffMs = (now - updatedAt).coerceAtLeast(0L)
+        val minutes = diffMs / 60_000L
+        return when {
+            minutes < 1L -> "刚刚"
+            minutes < 60L -> "$minutes 分钟前"
+            minutes < 24L * 60L -> "${minutes / 60L} 小时前"
+            else -> "${minutes / (24L * 60L)} 天前"
+        }
     }
 }

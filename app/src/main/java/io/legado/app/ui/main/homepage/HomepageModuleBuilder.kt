@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 
 data class SyncSourceResult(
     val hasConfig: Boolean,
@@ -289,5 +290,59 @@ internal object HomepageModuleBuilder {
             }
         }
         sets to modules
+    }
+
+    /** 从书源 homepageModules JSON 增量同步模块定义（基于 MD5 检测变更） */
+    suspend fun syncModulesFromSource(source: BookSource): SyncSourceResult {
+        val json = source.homepageModules
+        if (json.isNullOrBlank()) return SyncSourceResult(hasConfig = false, moduleCount = 0)
+        val parsedDefs = GSON.fromJsonArray<ModuleDef>(json).getOrDefault(emptyList())
+            .map { it.copy(sourceUrl = source.bookSourceUrl) }
+        if (parsedDefs.isEmpty()) return SyncSourceResult(hasConfig = false, moduleCount = 0)
+        val setId = "src_${source.bookSourceUrl}"
+        if (appDb.homepageCustomSetDao.getById(setId) == null) {
+            appDb.homepageCustomSetDao.upsert(HomepageCustomSet(id = setId, name = source.bookSourceName))
+        }
+        val newHash = MessageDigest.getInstance("MD5")
+            .digest(json.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val moduleDao = appDb.homepageModuleDao
+        val existingById = moduleDao.flowBySource(source.bookSourceUrl).first().associateBy { it.id }
+        val parsedIds = parsedDefs.map { it.globalId }.toSet()
+        val now = System.currentTimeMillis()
+        val toUpsert = mutableListOf<HomepageModule>()
+        for (i in parsedDefs.indices) {
+            val def = parsedDefs[i]
+            val existing = existingById[def.globalId]
+            if (existing != null) {
+                if (existing.isUserCreated || existing.sourceJsonHash == newHash) continue
+                toUpsert.add(
+                    existing.copy(
+                        type = def.type, title = def.title, args = def.args, url = def.url,
+                        sourceJsonHash = newHash, syncedAt = now,
+                    )
+                )
+            } else {
+                toUpsert.add(
+                    HomepageModule(
+                        id = def.globalId,
+                        sourceUrl = source.bookSourceUrl,
+                        moduleKey = def.key,
+                        type = def.type,
+                        title = def.title,
+                        args = def.args,
+                        url = def.url,
+                        isEnabled = true,
+                        customSetId = setId,
+                        sortOrder = i,
+                        sourceJsonHash = newHash,
+                        syncedAt = now,
+                    )
+                )
+            }
+        }
+        if (toUpsert.isNotEmpty()) moduleDao.upsertAll(toUpsert)
+        if (parsedIds.isNotEmpty()) moduleDao.deleteStale(source.bookSourceUrl, parsedIds.toList())
+        return SyncSourceResult(hasConfig = true, moduleCount = parsedDefs.size)
     }
 }

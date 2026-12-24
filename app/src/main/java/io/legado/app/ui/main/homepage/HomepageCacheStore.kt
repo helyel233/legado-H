@@ -216,7 +216,7 @@ internal class HomepageCacheStore(
         )
     }
 
-    fun writeBooks(key: String, books: List<SearchBook>, hasMore: Boolean) {
+    fun writeBooks(key: String, books: List<SearchBook>, hasMore: Boolean): Long {
         val now = nowProvider()
         val compactBooks = books
             .take(HomepageCachePolicy.MAX_CACHED_BOOKS)
@@ -226,8 +226,9 @@ internal class HomepageCacheStore(
             hasMore = hasMore,
             updatedAt = now,
         )
-        val json = HomepageCachePolicy.toBoundedJson(snapshot) ?: return
+        val json = HomepageCachePolicy.toBoundedJson(snapshot) ?: return now
         writeBounded(key, json, now)
+        return now
     }
 
     fun readButtons(key: String): HomepageCacheHit<HomepageButtonsSnapshot>? {
@@ -262,6 +263,18 @@ internal class HomepageCacheStore(
                 if (key in current) {
                     writeIndexLocked(dao, current.filter { it != key })
                 }
+            }
+        }
+    }
+
+    /** 仅删除 hp_lru_index 追踪的首页缓存键与索引本身，不误删其他业务缓存 */
+    fun clearAll() {
+        synchronized(writeLock) {
+            runCatching {
+                val dao = cacheDaoProvider()
+                val keys = readIndexLocked(dao)
+                keys.forEach { dao.delete(it) }
+                dao.delete(HomepageCachePolicy.INDEX_KEY)
             }
         }
     }

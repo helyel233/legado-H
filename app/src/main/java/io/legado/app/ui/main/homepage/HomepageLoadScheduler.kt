@@ -139,6 +139,18 @@ internal class HomepageLoadScheduler(
         }
     }
 
+    suspend fun cancelByPrefix(prefix: String) {
+        mutex.withLock {
+            val removed = pending.filter { it.key.startsWith(prefix) }
+            if (removed.isNotEmpty()) {
+                pending.removeAll { it.key.startsWith(prefix) }
+                removed.forEach { it.taskJob.cancel() }
+            }
+            val matchedKeys = runningJobs.keys.filter { it.startsWith(prefix) }
+            matchedKeys.forEach { runningJobs.remove(it)?.cancel() }
+        }
+    }
+
     suspend fun cancelAll() {
         mutex.withLock {
             pending.forEach { it.taskJob.cancel() }

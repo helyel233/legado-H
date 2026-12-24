@@ -41,11 +41,13 @@ import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.glass.BackdropCropGravity
+import io.legado.app.ui.widget.compose.AppBadgeTone
 import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppManagementIconAction
 import io.legado.app.ui.widget.compose.AppManagementPalette
 import io.legado.app.ui.widget.compose.AppSearchField
+import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.AppSurfaceDomain
 import io.legado.app.ui.widget.compose.AppSurfaceShell
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
@@ -87,6 +89,11 @@ fun HomepageModuleManageContent(
     onCreateSet: () -> Unit,
     onBrowseSources: () -> Unit,
     onBrowseRssSources: () -> Unit,
+    onCleanOrphanModules: () -> Unit = {},
+    onExportConfig: () -> Unit = {},
+    onImportConfig: () -> Unit = {},
+    onSetBatchVisible: (List<String>, Boolean) -> Unit = { _, _ -> },
+    onClearSetModules: (String, List<String>) -> Unit = { _, _ -> },
 ) {
         val surfaceState = rememberAppSurfaceState(
             domain = AppSurfaceDomain.SHEET,
@@ -217,6 +224,27 @@ fun HomepageModuleManageContent(
                     when (page) {
                         HomepageManagePage.SetList -> {
                             val sets = manageState.sets
+                            if (manageState.missingModuleCount > 0) {
+                                item(key = "clean_orphan_modules") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        LegadoMiuixActionButton(
+                                            text = stringResource(
+                                                R.string.homepage_clean_orphan_modules,
+                                                manageState.missingModuleCount,
+                                            ),
+                                            palette = palette.miuix,
+                                            danger = true,
+                                            onClick = onCleanOrphanModules,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                            }
                             if (sets.isEmpty()) {
                                 item(key = "empty_sets") {
                                     ManageSectionText(
@@ -247,11 +275,60 @@ fun HomepageModuleManageContent(
                                     onClick = onAutoSetup
                                 )
                             }
+                            item(key = "action_config_io") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.homepage_export_config),
+                                        palette = palette.miuix,
+                                        onClick = onExportConfig,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LegadoMiuixActionButton(
+                                        text = stringResource(R.string.homepage_import_config),
+                                        palette = palette.miuix,
+                                        onClick = onImportConfig,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
 
                         is HomepageManagePage.SetDetail -> {
                             val setId = HomepageModuleManageReducer.resolveSetId(page.setUrl)
                             val modules = manageState.allJoinedModules.filter { it.customSetId == setId }
+                            if (modules.isNotEmpty()) {
+                                val moduleIds = modules.map { it.id }
+                                item(key = "batch_set_actions") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        FooterActionText(
+                                            text = stringResource(R.string.homepage_show_all_in_set),
+                                            style = style,
+                                            onClick = { onSetBatchVisible(moduleIds, true) },
+                                        )
+                                        FooterActionText(
+                                            text = stringResource(R.string.homepage_hide_all_in_set),
+                                            style = style,
+                                            onClick = { onSetBatchVisible(moduleIds, false) },
+                                        )
+                                        FooterActionText(
+                                            text = stringResource(R.string.homepage_clear_set_modules),
+                                            style = style,
+                                            onClick = { onClearSetModules(page.setName, moduleIds) },
+                                        )
+                                    }
+                                }
+                            }
                             if (modules.isEmpty()) {
                                 item(key = "empty_set_detail") {
                                     ManageSectionText(
@@ -618,14 +695,33 @@ private fun ManageModuleRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = typeLabel,
-                color = style.secondaryText,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = style.bodyFontFamily,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = typeLabel,
+                    color = style.secondaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = style.bodyFontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (ui.sourceHealth == HomepageSourceHealth.MISSING) {
+                    AppStatusBadge(
+                        text = stringResource(R.string.homepage_source_deleted),
+                        tone = AppBadgeTone.Danger,
+                        palette = palette.miuix,
+                    )
+                } else if (ui.sourceHealth == HomepageSourceHealth.DISABLED) {
+                    AppStatusBadge(
+                        text = stringResource(R.string.homepage_source_disabled),
+                        tone = AppBadgeTone.Neutral,
+                        palette = palette.miuix,
+                    )
+                }
+            }
         }
         if (editable) {
             LegadoMiuixSwitch(

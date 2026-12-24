@@ -53,7 +53,11 @@ class HomepageModuleEditDialog : ComposeDialogFragment() {
     override val dialogSize: AppDialogSize = AppDialogSize.Form
 
     private val viewModel: HomepageViewModel
-        get() = (parentFragment as HomepageModuleManageSheet).viewModel
+        get() = when (val parent = parentFragment) {
+            is HomepageModuleManageSheet -> parent.viewModel
+            is HomepageFragment -> parent.viewModel
+            else -> error("Unsupported parentFragment for HomepageModuleEditDialog")
+        }
 
     private val typeEntries: List<HomepageModuleType>
         get() = HomepageModuleType.entries.filter { it != HomepageModuleType.Unknown }

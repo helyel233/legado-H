@@ -42,6 +42,15 @@ interface HomepageModuleDao {
     @Query("DELETE FROM homepage_modules WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM homepage_modules")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM homepage_modules WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
+    @Query("UPDATE homepage_modules SET isEnabled = :enabled WHERE id IN (:ids)")
+    suspend fun setEnabledByIds(ids: List<String>, enabled: Boolean)
+
     @Query("DELETE FROM homepage_modules WHERE sourceUrl = :sourceUrl AND moduleKey = :moduleKey")
     suspend fun deleteBySourceAndKey(sourceUrl: String, moduleKey: String)
 

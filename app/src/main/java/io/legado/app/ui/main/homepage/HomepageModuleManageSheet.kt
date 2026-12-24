@@ -5,23 +5,51 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.data.entities.rule.ExploreKind
-import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.AppChoiceChip
+import io.legado.app.ui.widget.compose.AppDialogFrame
+import io.legado.app.ui.widget.compose.AppDialogSize
+import io.legado.app.ui.widget.compose.AppTextField
 import io.legado.app.ui.widget.compose.ComposeDialogFragment
+import io.legado.app.ui.widget.compose.LegadoComposeTheme
+import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
+import io.legado.app.ui.widget.compose.rememberAppDialogStyle
+import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.showComposeConfirmDialog
 import io.legado.app.ui.widget.compose.showComposeTextInputDialog
+import io.legado.app.ui.widget.compose.toMiuixPalette
+import io.legado.app.utils.getClipText
+import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * 主页模块管理底部弹窗：集列表 → 集详情 → 浏览书源/订阅源 → 源模块详情（已加入/发现 两 Tab），
@@ -38,6 +66,66 @@ class HomepageModuleManageSheet : ComposeDialogFragment() {
 
     private var sheetState by mutableStateOf(HomepageManageSheetState())
     private var discoverLoadJob: Job? = null
+    private var pendingExportJson: String? = null
+    private var showImportDialog by mutableStateOf(false)
+    private var importJsonText by mutableStateOf("")
+    private var importReplaceExisting by mutableStateOf(false)
+
+    private val createExportFile = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val cached = pendingExportJson
+        pendingExportJson = null
+        if (uri == null) return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
+            val json = cached ?: HomepageConfigCodec.exportFromDb()
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireContext().contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("OutputStream null")
+                }
+            }
+            if (!isAdded) return@launch
+            result.onSuccess {
+                requireContext().toastOnUi(getString(R.string.homepage_export_saved))
+            }.onFailure { e ->
+                requireContext().toastOnUi(getString(R.string.homepage_export_failed, e.localizedMessage ?: ""))
+            }
+        }
+    }
+
+    private val openImportFile = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val maxBytes = 2 * 1024 * 1024
+                    requireContext().contentResolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) error("FILE_TOO_LARGE")
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }
+            }
+            if (!isAdded) return@launch
+            result.onSuccess { text ->
+                if (!text.isNullOrBlank()) importJsonText = text
+            }.onFailure {
+                requireContext().toastOnUi(getString(R.string.homepage_import_failed))
+            }
+        }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -140,7 +228,100 @@ class HomepageModuleManageSheet : ComposeDialogFragment() {
                     onCreateSet = ::showCreateSetDialog,
                     onBrowseSources = { pushPage(HomepageManagePage.BrowseSources) },
                     onBrowseRssSources = { pushPage(HomepageManagePage.BrowseRssSources) },
+                    onCleanOrphanModules = { showCleanOrphanDialog(manageState.missingModuleCount) },
+                    onExportConfig = ::startExportConfig,
+                    onImportConfig = {
+                        importJsonText = ""
+                        importReplaceExisting = false
+                        showImportDialog = true
+                    },
+                    onSetBatchVisible = viewModel::setSetModulesEnabled,
+                    onClearSetModules = ::showClearSetDialog,
                 )
+                if (showImportDialog) {
+                    val style = rememberAppDialogStyle()
+                    val miuixPalette = style.toMiuixPalette()
+                    AppDialogFrame(
+                        onDismissRequest = { showImportDialog = false },
+                        size = AppDialogSize.Form,
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = stringResource(R.string.homepage_import_config),
+                                color = style.primaryText,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.homepage_paste_clipboard),
+                                    palette = miuixPalette,
+                                    onClick = {
+                                        requireContext().getClipText()?.let { importJsonText = it }
+                                    },
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.homepage_choose_json_file),
+                                    palette = miuixPalette,
+                                    onClick = {
+                                        openImportFile.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                )
+                            }
+                            AppTextField(
+                                value = importJsonText,
+                                onValueChange = { importJsonText = it },
+                                hint = stringResource(R.string.homepage_import_hint),
+                                minLines = 4,
+                                maxLines = 8,
+                                style = style,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AppChoiceChip(
+                                    text = stringResource(R.string.homepage_import_mode_merge),
+                                    selected = !importReplaceExisting,
+                                    palette = miuixPalette,
+                                    onClick = { importReplaceExisting = false },
+                                )
+                                AppChoiceChip(
+                                    text = stringResource(R.string.homepage_import_mode_replace),
+                                    selected = importReplaceExisting,
+                                    palette = miuixPalette,
+                                    onClick = { importReplaceExisting = true },
+                                )
+                            }
+                            if (importReplaceExisting) {
+                                Text(
+                                    text = stringResource(R.string.homepage_import_replace_warning),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            ) {
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.cancel),
+                                    palette = miuixPalette,
+                                    onClick = { showImportDialog = false },
+                                )
+                                LegadoMiuixActionButton(
+                                    text = stringResource(R.string.ok),
+                                    palette = miuixPalette,
+                                    primary = true,
+                                    onClick = ::confirmImportConfig,
+                                )
+                            }
+                        }
+                    }
+                }
             }
                 }
         }
@@ -379,6 +560,82 @@ class HomepageModuleManageSheet : ComposeDialogFragment() {
             HomepageModuleManageReducer.resolveSetId(page.setId)
         )
         requireContext().toastOnUi(getString(R.string.homepage_copied))
+    }
+
+    private fun showCleanOrphanDialog(count: Int) {
+        if (count <= 0) return
+        showComposeConfirmDialog(
+            title = getString(R.string.homepage_clean_orphan_modules, count),
+            message = getString(R.string.homepage_clean_orphan_confirm, count),
+            dangerPositive = true,
+            onPositive = {
+                viewModel.cleanOrphanModules(includeDisabled = false) { cleaned ->
+                    if (isAdded) {
+                        requireContext().toastOnUi(getString(R.string.homepage_clean_orphan_done, cleaned))
+                    }
+                }
+            }
+        )
+    }
+
+    private fun startExportConfig() {
+        viewModel.exportHomepageConfig { json ->
+            if (!isAdded) return@exportHomepageConfig
+            showComposeChoiceListDialog(
+                title = getString(R.string.homepage_export_config),
+                labels = listOf(
+                    getString(R.string.homepage_copy_json),
+                    getString(R.string.homepage_save_json_file),
+                ),
+            ) { index ->
+                when (index) {
+                    0 -> {
+                        requireContext().sendToClip(json)
+                        requireContext().toastOnUi(getString(R.string.homepage_export_copied))
+                    }
+                    1 -> {
+                        pendingExportJson = json
+                        createExportFile.launch("legado-homepage-config.json")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun confirmImportConfig() {
+        val raw = importJsonText
+        val replace = importReplaceExisting
+        viewModel.importHomepageConfig(raw, replace) { result ->
+            if (!isAdded) return@importHomepageConfig
+            result.onSuccess { stats ->
+                showImportDialog = false
+                requireContext().toastOnUi(
+                    getString(
+                        R.string.homepage_import_done,
+                        stats.importedModules,
+                        stats.importedSets,
+                        stats.skippedMissingSource,
+                    )
+                )
+            }.onFailure { e ->
+                val msg = if (e.message == "NO_VALID_ITEMS") {
+                    getString(R.string.homepage_import_empty_valid)
+                } else {
+                    getString(R.string.homepage_import_failed)
+                }
+                requireContext().toastOnUi(msg)
+            }
+        }
+    }
+
+    private fun showClearSetDialog(setName: String, moduleIds: List<String>) {
+        if (moduleIds.isEmpty()) return
+        showComposeConfirmDialog(
+            title = getString(R.string.homepage_clear_set_modules),
+            message = getString(R.string.homepage_clear_set_confirm, moduleIds.size, setName),
+            dangerPositive = true,
+            onPositive = { viewModel.clearSetModules(moduleIds) },
+        )
     }
 
     private fun showEditDialog(

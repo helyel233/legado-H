@@ -349,6 +349,9 @@ interface BookDao {
     @get:Query("SELECT * FROM books where type & ${BookType.text} > 0 ORDER BY durChapterTime DESC limit 1")
     val lastReadBook: Book?
 
+    @Query("SELECT * FROM books WHERE durChapterTime > 0 ORDER BY durChapterTime DESC LIMIT :limit")
+    fun flowRecentRead(limit: Int = 3): Flow<List<Book>>
+
     @get:Query("SELECT bookUrl FROM books")
     val allBookUrls: List<String>
 

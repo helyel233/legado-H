@@ -1002,6 +1002,11 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefInt(PreferKey.homepagePreload, 0)
         set(value) = appCtx.putPrefInt(PreferKey.homepagePreload, value)
 
+    var homepageHideInShelf: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.homepageHideInShelf, false); set(v) = appCtx.putPrefBoolean(PreferKey.homepageHideInShelf, v)
+    var homepageShowContinueReading: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.homepageShowContinueReading, true); set(v) = appCtx.putPrefBoolean(PreferKey.homepageShowContinueReading, v)
+
     var remoteServerId: Long
         get() = appCtx.getPrefLong(PreferKey.remoteServerId)
         set(value) {

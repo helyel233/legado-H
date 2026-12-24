@@ -1,9 +1,13 @@
 package io.legado.app.ui.main.homepage
 
+import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.domain.model.BookShelfState
 import io.legado.app.domain.model.HomepageModuleType
+
+/** 首页模块对应源的可用状态 */
+enum class HomepageSourceHealth { ACTIVE, DISABLED, MISSING }
 
 /** 聚合主页书籍条目：书籍 + 书架状态 */
 data class HomepageBookItemUi(
@@ -21,6 +25,7 @@ data class RankingTabData(
     val hasMore: Boolean = true,
     val isLoadingMore: Boolean = false,
     val isRevalidating: Boolean = false,
+    val updatedAt: Long = 0L,
 )
 
 /** 模块内容加载状态 */
@@ -33,6 +38,7 @@ sealed interface ModuleLoadState {
         val page: Int = 1,
         val isLoadingMore: Boolean = false,
         val isRevalidating: Boolean = false,
+        val updatedAt: Long = 0L,
     ) : ModuleLoadState
 
     data class Buttons(
@@ -91,6 +97,7 @@ data class HomepageModuleManageUi(
     val layoutConfig: String? = null,
     val originalTitle: String,
     val sourceType: String = "book",
+    val sourceHealth: HomepageSourceHealth = HomepageSourceHealth.ACTIVE,
 )
 
 /** 管理界面整体状态 */
@@ -100,6 +107,7 @@ data class HomepageManageUiState(
     val rssSources: List<HomepageSourceManageUi> = emptyList(),
     val allJoinedModules: List<HomepageModuleManageUi> = emptyList(),
     val sourceNames: Map<String, String> = emptyMap(),
+    val missingModuleCount: Int = 0,
 )
 
 /** 主页整体 UI 状态 */
@@ -111,6 +119,18 @@ data class HomepageUiState(
     val layoutMode: Int = 0,
     /** 分源Tab 模式预加载：0 = 仅当前集，1 = 当前集 + 相邻集 */
     val preloadMode: Int = 0,
+    val hideInShelf: Boolean = false,
+    val recentBooks: List<Book> = emptyList(),
+    val showContinueReading: Boolean = true,
+    val searchQuery: String = "",
+)
+
+/** 书源轻量缓存 DTO：避免大量书源时持有完整 BookSource */
+data class BookSourcePartLite(
+    val url: String,
+    val name: String,
+    val group: String?,
+    val exploreUrl: String?,
 )
 
 /** 一次性 UI 事件 */

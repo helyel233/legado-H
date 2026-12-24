@@ -629,6 +629,8 @@ object PreferKey {
     const val homepageSourceHidden = "homepageSourceHidden"
     const val homepageLayoutMode = "homepageLayoutMode"
     const val homepagePreload = "homepagePreload"
+    const val homepageHideInShelf = "homepageHideInShelf"
+    const val homepageShowContinueReading = "homepageShowContinueReading"
     const val showLocalBookIcon = "showLocalBookIcon"
     const val rssNoImgIframe = "rssNoImgIframe"
     const val rssFontSize = "rssFontSize"
