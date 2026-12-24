@@ -1,6 +1,9 @@
 package io.legado.app.ui.main.homepage
 
+import io.legado.app.data.dao.BoundedCacheValue
+import io.legado.app.data.dao.CacheDao
 import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.Cache
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.rule.ExploreKind
@@ -164,5 +167,30 @@ class HomepageCacheAndTabPolicyTest {
         assertNull(def.args)
         assertNull(def.url)
         assertEquals("全部", def.title)
+    }
+
+    @Test
+    fun `cache store clearAll deletes only tracked homepage keys and index`() {
+        val store = linkedMapOf(
+            HomepageCachePolicy.INDEX_KEY to Cache(HomepageCachePolicy.INDEX_KEY, "hp_mod_1\nhp_tab_2", 0L),
+            "hp_mod_1" to Cache("hp_mod_1", "{}", 0L),
+            "hp_tab_2" to Cache("hp_tab_2", "{}", 0L),
+            "userInfo_s1" to Cache("userInfo_s1", "keep", 0L),
+            "explore_cache_1" to Cache("explore_cache_1", "keep", 0L),
+        )
+        val fakeDao = object : CacheDao {
+            override fun get(key: String): Cache? = store[key]
+            override fun get(key: String, now: Long): String? = store[key]?.value
+            override fun getBoundedValue(key: String, now: Long, maxBytes: Long): BoundedCacheValue? = null
+            override fun insert(vararg cache: Cache) { cache.forEach { store[it.key] = it } }
+            override fun getSourceRuntimeCaches(): List<Cache> = emptyList()
+            override fun delete(key: String) { store.remove(key) }
+            override fun deleteIfValueMatches(key: String, value: String?) = Unit
+            override fun deleteIfValueOversized(key: String, maxBytes: Long) = Unit
+            override fun deleteSourceVariables(key: String) = Unit
+            override fun clearDeadline(now: Long) = Unit
+        }
+        HomepageCacheStore(cacheDaoProvider = { fakeDao }, nowProvider = { 1000L }).clearAll()
+        assertEquals(setOf("userInfo_s1", "explore_cache_1"), store.keys)
     }
 }

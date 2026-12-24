@@ -1,5 +1,8 @@
 package io.legado.app.ui.main.homepage
 
+import io.legado.app.data.entities.SearchBook
+import io.legado.app.domain.model.BookShelfState
+import io.legado.app.domain.model.HomepageModuleType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -175,5 +178,85 @@ class HomepageModulePriorityTest {
         assertEquals(6, withRemote.visibleCount)
         assertTrue(withRemote.showLoadMoreBar)
         assertTrue(withRemote.shouldRequestRemote)
+    }
+
+    @Test
+    fun `filterBooks applies hideInShelf and case-insensitive query`() {
+        val items = listOf(
+            HomepageBookItemUi(SearchBook(bookUrl = "b1", name = "Kotlin实战", author = "张三", kind = "技术"), BookShelfState.NOT_IN_SHELF),
+            HomepageBookItemUi(SearchBook(bookUrl = "b2", name = "Kotlin进阶", author = "李四", kind = "技术"), BookShelfState.IN_SHELF),
+            HomepageBookItemUi(SearchBook(bookUrl = "b3", name = "红楼梦", author = "曹雪芹", kind = "古典"), BookShelfState.NOT_IN_SHELF),
+            HomepageBookItemUi(SearchBook(bookUrl = "b4", name = "Kotlin同名", author = "王五", kind = "技术"), BookShelfState.SAME_NAME_AUTHOR),
+        )
+        assertEquals(listOf("b1", "b2", "b3", "b4"), HomepageModulePriority.filterBooks(items, false, "  ").map { it.book.bookUrl })
+        assertEquals(listOf("b1"), HomepageModulePriority.filterBooks(items, true, "kotlin").map { it.book.bookUrl })
+        assertEquals(listOf("b3"), HomepageModulePriority.filterBooks(items, true, "古典").map { it.book.bookUrl })
+    }
+
+    @Test
+    fun `findFailedModules reports error modules and selected failed ranking tab only`() {
+        val modules = listOf(
+            HomepageModuleUi(sourceUrl = "s1", setName = "set", globalId = "m1", type = HomepageModuleType.Waterfall, title = "err", state = ModuleLoadState.Error("fail")),
+            HomepageModuleUi(
+                sourceUrl = "s1", setName = "set", globalId = "m2", type = HomepageModuleType.Waterfall, title = "rank",
+                state = ModuleLoadState.RankingTabs(
+                    tabs = listOf(
+                        RankingTabData(title = "t0", exploreUrl = "u0", books = emptyList(), errorMessage = null),
+                        RankingTabData(title = "t1", exploreUrl = "u1", books = null, errorMessage = "boom"),
+                    ),
+                    selectedIndex = 1,
+                ),
+            ),
+            HomepageModuleUi(
+                sourceUrl = "s1", setName = "set", globalId = "m3", type = HomepageModuleType.Waterfall, title = "rank_ok",
+                state = ModuleLoadState.RankingTabs(
+                    tabs = listOf(
+                        RankingTabData(title = "t0", exploreUrl = "u0", books = emptyList(), errorMessage = null),
+                        RankingTabData(title = "t1", exploreUrl = "u1", books = null, errorMessage = "boom"),
+                    ),
+                    selectedIndex = 0,
+                ),
+            ),
+        )
+        assertEquals(listOf("m1" to null, "m2" to 1), HomepageModulePriority.findFailedModules(modules))
+    }
+
+    @Test
+    fun `resolveSourceHealth distinguishes active disabled and missing`() {
+        assertEquals(
+            HomepageSourceHealth.ACTIVE,
+            HomepageModulePriority.resolveSourceHealth("b1", "book", setOf("b1"), setOf("b1", "b2"), emptySet(), emptySet()),
+        )
+        assertEquals(
+            HomepageSourceHealth.DISABLED,
+            HomepageModulePriority.resolveSourceHealth("b2", "book", setOf("b1"), setOf("b1", "b2"), emptySet(), emptySet()),
+        )
+        assertEquals(
+            HomepageSourceHealth.MISSING,
+            HomepageModulePriority.resolveSourceHealth("b3", "book", setOf("b1"), setOf("b1", "b2"), emptySet(), emptySet()),
+        )
+        assertEquals(
+            HomepageSourceHealth.ACTIVE,
+            HomepageModulePriority.resolveSourceHealth("r1", "rss", emptySet(), emptySet(), setOf("r1"), setOf("r1", "r2")),
+        )
+        assertEquals(
+            HomepageSourceHealth.DISABLED,
+            HomepageModulePriority.resolveSourceHealth("r2", "rss", emptySet(), emptySet(), setOf("r1"), setOf("r1", "r2")),
+        )
+        assertEquals(
+            HomepageSourceHealth.MISSING,
+            HomepageModulePriority.resolveSourceHealth("r3", "rss", emptySet(), emptySet(), setOf("r1"), setOf("r1", "r2")),
+        )
+    }
+
+    @Test
+    fun `formatCacheAge handles invalid and relative thresholds`() {
+        val now = 10L * 86_400_000L
+        assertNull(HomepageModulePriority.formatCacheAge(0L, now))
+        assertEquals("刚刚", HomepageModulePriority.formatCacheAge(now - 30_000L, now))
+        assertEquals("刚刚", HomepageModulePriority.formatCacheAge(now + 10_000L, now))
+        assertEquals("5 分钟前", HomepageModulePriority.formatCacheAge(now - 5 * 60_000L, now))
+        assertEquals("2 小时前", HomepageModulePriority.formatCacheAge(now - 2 * 3_600_000L, now))
+        assertEquals("3 天前", HomepageModulePriority.formatCacheAge(now - 3 * 86_400_000L, now))
     }
 }
