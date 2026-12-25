@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.util.LruCache
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -121,6 +122,7 @@ import io.legado.app.help.config.BookInfoQuickActionItem
 import io.legado.app.help.config.BookInfoQuickActionType
 import io.legado.app.help.book.BookCloudEntryMode
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
@@ -2622,14 +2624,37 @@ private fun bookInfoUseWebThemeCss(style: BookInfoComposeStyle): String {
     """.trimIndent()
 }
 
-internal suspend fun loadCoverThemeColor(context: Context, coverPath: String?): Int? {
+private val coverThemeColorCache = LruCache<String, Int>(64)
+
+internal fun peekCachedCoverThemeColor(coverPath: String?): Int? {
     if (coverPath.isNullOrBlank()) return null
+    return coverThemeColorCache.get(coverPath)
+}
+
+internal suspend fun loadCoverThemeColor(
+    context: Context,
+    coverPath: String?,
+    sourceOrigin: String? = null,
+    loadOnlyWifi: Boolean = AppConfig.loadCoverOnlyWifi
+): Int? {
+    if (coverPath.isNullOrBlank()) return null
+    coverThemeColorCache.get(coverPath)?.let { return it }
     return withContext(Dispatchers.IO) {
         runCatching {
-            val target = ImageLoader.loadBitmap(context, coverPath)
-                .submit(48, 72)
+            val request = ImageLoader.loadBitmap(context, coverPath)
+                .set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
+                .let { builder ->
+                    if (sourceOrigin != null) {
+                        builder.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
+                    } else {
+                        builder
+                    }
+                }
+            val target = request.submit(48, 72)
             try {
-                runInterruptible { target.get() }.extractThemeColor()
+                runInterruptible { target.get() }.extractThemeColor()?.also { color ->
+                    coverThemeColorCache.put(coverPath, color)
+                }
             } finally {
                 Glide.with(context).clear(target)
             }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -53,6 +54,7 @@ import io.legado.app.data.dao.BookShelfDisplay
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.UiAestheticPrefs
 import io.legado.app.help.config.CoverCollectionManager
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.CoverWarmup
@@ -72,6 +74,8 @@ import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfCollectionItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfFolderItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfGridItem
+import io.legado.app.ui.main.bookshelf.compose.BookshelfHeroPolicy
+import io.legado.app.ui.main.bookshelf.compose.BookshelfHeroSpotlightCard
 import io.legado.app.ui.main.bookshelf.compose.BookshelfItemUi
 import io.legado.app.ui.main.bookshelf.compose.computeLocalChangedBookUrls
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
@@ -164,6 +168,7 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
     private var composeScrollToTopTick by mutableStateOf(0)
     private var composeListItemStyle by mutableIntStateOf(AppConfig.bookshelfListItemStyle)
     private var composeListIntroLines by mutableIntStateOf(AppConfig.bookshelfListIntroLines)
+    private var showHeroSpotlight by mutableStateOf(UiAestheticPrefs.bookshelfHeroSpotlight)
     private var composeAppearanceVersion by mutableIntStateOf(0)
     private val appearanceRefreshRunnable = Runnable { refreshAppearanceNow() }
 
@@ -319,11 +324,19 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
         LaunchedEffect(canScrollBackward) {
             composeCanScrollBackward = canScrollBackward
         }
+        val heroBook = remember(composeItems, currentGroupId, showHeroSpotlight) {
+            BookshelfHeroPolicy.pickHeroBook(
+                items = composeItems,
+                isAllOrRootGroup = currentGroupId == BookGroup.IdRoot,
+                enabledByPref = showHeroSpotlight
+            )
+        }
         LaunchedEffect(currentGroupId, pendingScrollRestoreGroupId, composeDataVersion) {
             if (pendingScrollRestoreGroupId == currentGroupId && composeDataVersion > 0) {
                 val scrollPosition = composeScrollPositions[currentGroupId]
-                if (scrollPosition != null && composeItems.isNotEmpty()) {
-                    val targetIndex = scrollPosition.index.coerceAtMost(composeItems.lastIndex)
+                val maxIndex = (composeItems.size + if (heroBook != null) 1 else 0) - 1
+                if (scrollPosition != null && maxIndex >= 0) {
+                    val targetIndex = scrollPosition.index.coerceAtMost(maxIndex)
                     val targetOffset = if (targetIndex == scrollPosition.index) {
                         scrollPosition.offset
                     } else {
@@ -361,6 +374,26 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
                         bottom = marginDp + bottomBarPadding + 12.dp
                     )
                 ) {
+                    if (heroBook != null) {
+                        item(
+                            key = "bookshelf_hero",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = "hero"
+                        ) {
+                            BookshelfHeroSpotlightCard(
+                                hero = heroBook,
+                                glassSignature = glassSignature,
+                                onResumeClick = ::onComposeItemClick,
+                                onLongClick = ::onComposeItemLongClick,
+                                modifier = Modifier.padding(
+                                    horizontal = marginDp.coerceAtLeast(2.dp),
+                                    vertical = 6.dp
+                                ),
+                                fragment = this@BookshelfFragment2,
+                                lifecycle = viewLifecycleOwner.lifecycle
+                            )
+                        }
+                    }
                     items(
                         items = composeItems,
                         key = { it.key },
@@ -414,11 +447,19 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
         LaunchedEffect(canScrollBackward) {
             composeCanScrollBackward = canScrollBackward
         }
+        val heroBook = remember(composeItems, currentGroupId, showHeroSpotlight) {
+            BookshelfHeroPolicy.pickHeroBook(
+                items = composeItems,
+                isAllOrRootGroup = currentGroupId == BookGroup.IdRoot,
+                enabledByPref = showHeroSpotlight
+            )
+        }
         LaunchedEffect(currentGroupId, pendingScrollRestoreGroupId, composeDataVersion) {
             if (pendingScrollRestoreGroupId == currentGroupId && composeDataVersion > 0) {
                 val scrollPosition = composeScrollPositions[currentGroupId]
-                if (scrollPosition != null && composeItems.isNotEmpty()) {
-                    val targetIndex = scrollPosition.index.coerceAtMost(composeItems.lastIndex)
+                val maxIndex = (composeItems.size + if (heroBook != null) 1 else 0) - 1
+                if (scrollPosition != null && maxIndex >= 0) {
+                    val targetIndex = scrollPosition.index.coerceAtMost(maxIndex)
                     val targetOffset = if (targetIndex == scrollPosition.index) {
                         scrollPosition.offset
                     } else {
@@ -456,6 +497,22 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
                         bottom = marginDp + bottomBarPadding + 12.dp
                     )
                 ) {
+                    if (heroBook != null) {
+                        item(
+                            key = "bookshelf_hero",
+                            contentType = "hero"
+                        ) {
+                            BookshelfHeroSpotlightCard(
+                                hero = heroBook,
+                                glassSignature = glassSignature,
+                                onResumeClick = ::onComposeItemClick,
+                                onLongClick = ::onComposeItemLongClick,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                fragment = this@BookshelfFragment2,
+                                lifecycle = viewLifecycleOwner.lifecycle
+                            )
+                        }
+                    }
                     items(
                         items = composeItems,
                         key = { it.key },
@@ -762,6 +819,7 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
             bookshelfMargin = AppConfig.bookshelfMargin
             composeListItemStyle = AppConfig.bookshelfListItemStyle
             composeListIntroLines = AppConfig.bookshelfListIntroLines
+            showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight
             updateComposeItems()
         }
         observeEvent<String>(EventBus.BOOKSHELF_STRUCTURE_CHANGED) {
@@ -805,6 +863,7 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
         bookshelfMargin = AppConfig.bookshelfMargin
         composeListItemStyle = AppConfig.bookshelfListItemStyle
         composeListIntroLines = AppConfig.bookshelfListIntroLines
+        showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight
         composeAppearanceVersion++
     }
 
@@ -816,6 +875,7 @@ class BookshelfFragment2 : BaseBookshelfFragment(0),
         bookshelfMargin = AppConfig.bookshelfMargin
         composeListItemStyle = AppConfig.bookshelfListItemStyle
         composeListIntroLines = AppConfig.bookshelfListIntroLines
+        showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight
         composeScrollPositions.clear()
         composeItems = emptyList()
         composeCanScrollBackward = false

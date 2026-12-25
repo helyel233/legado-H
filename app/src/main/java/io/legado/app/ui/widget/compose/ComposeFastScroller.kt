@@ -159,7 +159,7 @@ fun ComposeLazyGridFastScroller(
             val visible = info.visibleItemsInfo
             val first = visible.firstOrNull()
             if (first == null || visible.isEmpty() || info.viewportSize.height <= 0) return@derivedStateOf 0f
-            val columns = columnsInFirstRow(visible)
+            val columns = columnsInVisibleGrid(visible)
             val avgLineHeight = visible.sumOf { it.size.height }.toFloat() / visible.size
             if (avgLineHeight <= 0f) return@derivedStateOf 0f
             val lineCount = ceil(info.totalItemsCount / columns.toFloat()).toInt()
@@ -179,7 +179,7 @@ fun ComposeLazyGridFastScroller(
             val info = state.layoutInfo
             val visible = info.visibleItemsInfo
             if (visible.isNotEmpty() && info.totalItemsCount > 0) {
-                val columns = columnsInFirstRow(visible)
+                val columns = columnsInVisibleGrid(visible)
                 val avgLineHeight = visible.sumOf { it.size.height }.toFloat() / visible.size
                 val lineCount = ceil(info.totalItemsCount / columns.toFloat()).toInt()
                 val maxScroll = avgLineHeight * lineCount - info.viewportSize.height
@@ -199,10 +199,24 @@ fun ComposeLazyGridFastScroller(
     )
 }
 
-/** 首行可见项数即列数：同一行的项 offset.y 相同，且 visibleItemsInfo 按下标升序。 */
-private fun columnsInFirstRow(visibleItems: List<LazyGridItemInfo>): Int {
-    val first = visibleItems.firstOrNull() ?: return 1
-    return visibleItems.count { it.offset.y == first.offset.y }.coerceAtLeast(1)
+/** 取可见行中同一 offset.y 的最大列数，兼容顶部跨全宽的 Hero / Header 项。 */
+private fun columnsInVisibleGrid(visibleItems: List<LazyGridItemInfo>): Int {
+    if (visibleItems.isEmpty()) return 1
+    var maxCols = 1
+    var currentY = visibleItems[0].offset.y
+    var currentCount = 0
+    for (i in visibleItems.indices) {
+        val y = visibleItems[i].offset.y
+        if (y == currentY) {
+            currentCount++
+        } else {
+            if (currentCount > maxCols) maxCols = currentCount
+            currentY = y
+            currentCount = 1
+        }
+    }
+    if (currentCount > maxCols) maxCols = currentCount
+    return maxCols.coerceAtLeast(1)
 }
 
 @Composable

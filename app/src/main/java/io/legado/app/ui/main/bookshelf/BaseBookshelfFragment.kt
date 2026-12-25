@@ -20,6 +20,7 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.UiAestheticPrefs
 import io.legado.app.help.storage.Restore
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.cache.CacheActivity
@@ -323,6 +324,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                     showFastScroller = AppConfig.showBookshelfFastScroller,
                     showReadProgress = AppConfig.showReadProgress,
                     returnToTopAfterRead = AppConfig.bookshelfReturnToTopAfterRead,
+                    showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight,
                     layout = bookshelfLayout,
                     sort = bookshelfSort,
                     showBookname = showBookname,
@@ -411,6 +413,10 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         }
         if (AppConfig.bookshelfReturnToTopAfterRead != values.returnToTopAfterRead) {
             AppConfig.bookshelfReturnToTopAfterRead = values.returnToTopAfterRead
+        }
+        if (UiAestheticPrefs.bookshelfHeroSpotlight != values.showHeroSpotlight) {
+            UiAestheticPrefs.bookshelfHeroSpotlight = values.showHeroSpotlight
+            refreshBookshelf = true
         }
         if (previousSort != sort) {
             AppConfig.bookshelfSort = sort

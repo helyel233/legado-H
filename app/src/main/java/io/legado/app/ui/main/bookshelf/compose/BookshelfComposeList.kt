@@ -388,10 +388,16 @@ private fun BookshelfListCover(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false
 ) {
+    val tokens = LocalLegadoTokens.current
+    val isEInk = tokens?.env?.isEInk ?: AppConfig.isEInkMode
     BookshelfComposeCover(
         item = item,
         modifier = modifier
-            .then(if (fillWidth) Modifier else Modifier.width(width).aspectRatio(0.75f)),
+            .then(if (fillWidth) Modifier else Modifier.width(width).aspectRatio(0.75f))
+            .bookSpineRealismOverlay(
+                enabled = !isEInk,
+                cornerRadius = style.radiusDp.dp
+            ),
         fragment = fragment,
         lifecycle = lifecycle,
         fillBounds = true,

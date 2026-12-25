@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,6 +93,7 @@ data class BookshelfConfigValues(
     val showFastScroller: Boolean,
     val showReadProgress: Boolean,
     val returnToTopAfterRead: Boolean,
+    val showHeroSpotlight: Boolean = true,
     val layout: Int,
     val sort: Int,
     val showBookname: Int,
@@ -173,6 +176,7 @@ class BookshelfConfigDialog : ComposeDialogFragment() {
         showFastScroller = false,
         showReadProgress = false,
         returnToTopAfterRead = true,
+        showHeroSpotlight = true,
         layout = 0,
         sort = 0,
         showBookname = 0,
@@ -425,6 +429,13 @@ private fun BookshelfConfigContent(
             summaryLabel = stringResource(R.string.bookshelf_return_to_top_after_read_short),
             checked = values.returnToTopAfterRead,
             onCheckedChange = { onValuesChange(values.copy(returnToTopAfterRead = it)) }
+        ),
+        BookshelfSwitchItem(
+            key = "heroSpotlight",
+            label = stringResource(R.string.ui_bookshelf_hero_spotlight_title),
+            summaryLabel = stringResource(R.string.ui_bookshelf_hero_spotlight_short),
+            checked = values.showHeroSpotlight,
+            onCheckedChange = { onValuesChange(values.copy(showHeroSpotlight = it)) }
         )
     )
     ConfigSection(
@@ -773,6 +784,7 @@ private fun BookshelfChoiceChip(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BookshelfDisplaySummaryCard(
     title: String,
@@ -830,9 +842,10 @@ private fun BookshelfDisplaySummaryCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (activeItems.isEmpty()) {
                         BookshelfSummaryChip(

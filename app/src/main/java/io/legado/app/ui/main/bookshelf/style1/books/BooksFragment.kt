@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -53,6 +54,7 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.SmartGroupEngine
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.UiAestheticPrefs
 import io.legado.app.help.CoverWarmup
 import splitties.init.appCtx
 import io.legado.app.lib.theme.accentColor
@@ -66,6 +68,8 @@ import io.legado.app.ui.main.bookshelf.BookCollectionActivity
 import io.legado.app.ui.main.bookshelf.compose.BookshelfBookItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfCollectionItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfGridItem
+import io.legado.app.ui.main.bookshelf.compose.BookshelfHeroPolicy
+import io.legado.app.ui.main.bookshelf.compose.BookshelfHeroSpotlightCard
 import io.legado.app.ui.main.bookshelf.compose.BookshelfItemUi
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItem
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItemStyle
@@ -152,6 +156,7 @@ class BooksFragment() : BaseFragment(0) {
     private var composeImmediateScrollToTopTick by mutableStateOf(0)
     private var composeListItemStyle by mutableIntStateOf(AppConfig.bookshelfListItemStyle)
     private var composeListIntroLines by mutableIntStateOf(AppConfig.bookshelfListIntroLines)
+    private var showHeroSpotlight by mutableStateOf(UiAestheticPrefs.bookshelfHeroSpotlight)
     private var composeAppearanceVersion by mutableIntStateOf(0)
     private var scrollToTopWhenReturnFromRead = false
 
@@ -375,6 +380,13 @@ class BooksFragment() : BaseFragment(0) {
             }
         }
         val appearanceVersion = composeAppearanceVersion
+        val heroBook = remember(composeItems, groupId, showHeroSpotlight) {
+            BookshelfHeroPolicy.pickHeroBook(
+                items = composeItems,
+                isAllOrRootGroup = groupId == BookGroup.IdAll,
+                enabledByPref = showHeroSpotlight
+            )
+        }
         androidx.compose.runtime.CompositionLocalProvider(
             io.legado.app.ui.main.bookshelf.compose.LocalBookshelfAppearanceVersion provides appearanceVersion
         ) {
@@ -390,6 +402,26 @@ class BooksFragment() : BaseFragment(0) {
                         bottom = marginDp + bottomBarPadding + 12.dp
                     )
                 ) {
+                    if (heroBook != null) {
+                        item(
+                            key = "bookshelf_hero",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = "hero"
+                        ) {
+                            BookshelfHeroSpotlightCard(
+                                hero = heroBook,
+                                glassSignature = glassSignature,
+                                onResumeClick = ::onComposeItemClick,
+                                onLongClick = ::onComposeItemLongClick,
+                                modifier = Modifier.padding(
+                                    horizontal = marginDp.coerceAtLeast(2.dp),
+                                    vertical = 6.dp
+                                ),
+                                fragment = this@BooksFragment,
+                                lifecycle = viewLifecycleOwner.lifecycle
+                            )
+                        }
+                    }
                     items(
                         items = composeItems,
                         key = { it.key },
@@ -470,6 +502,13 @@ class BooksFragment() : BaseFragment(0) {
         }
         val appearanceVersion = composeAppearanceVersion
         val listHorizontalPadding = if (composeListItemStyle == BookshelfListItemStyle.RoundedCard) 12.dp else 8.dp
+        val heroBook = remember(composeItems, groupId, showHeroSpotlight) {
+            BookshelfHeroPolicy.pickHeroBook(
+                items = composeItems,
+                isAllOrRootGroup = groupId == BookGroup.IdAll,
+                enabledByPref = showHeroSpotlight
+            )
+        }
         androidx.compose.runtime.CompositionLocalProvider(
             io.legado.app.ui.main.bookshelf.compose.LocalBookshelfAppearanceVersion provides appearanceVersion
         ) {
@@ -484,6 +523,22 @@ class BooksFragment() : BaseFragment(0) {
                         bottom = marginDp + bottomBarPadding + 12.dp
                     )
                 ) {
+                    if (heroBook != null) {
+                        item(
+                            key = "bookshelf_hero",
+                            contentType = "hero"
+                        ) {
+                            BookshelfHeroSpotlightCard(
+                                hero = heroBook,
+                                glassSignature = glassSignature,
+                                onResumeClick = ::onComposeItemClick,
+                                onLongClick = ::onComposeItemLongClick,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                fragment = this@BooksFragment,
+                                lifecycle = viewLifecycleOwner.lifecycle
+                            )
+                        }
+                    }
                     items(
                         items = composeItems,
                         key = { it.key },
@@ -813,6 +868,7 @@ class BooksFragment() : BaseFragment(0) {
         bookshelfMargin = AppConfig.bookshelfMargin
         composeListItemStyle = AppConfig.bookshelfListItemStyle
         composeListIntroLines = AppConfig.bookshelfListIntroLines
+        showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight
         composeAppearanceVersion++
     }
 
@@ -834,6 +890,7 @@ class BooksFragment() : BaseFragment(0) {
             bookshelfMargin = AppConfig.bookshelfMargin
             composeListItemStyle = AppConfig.bookshelfListItemStyle
             composeListIntroLines = AppConfig.bookshelfListIntroLines
+            showHeroSpotlight = UiAestheticPrefs.bookshelfHeroSpotlight
             updateComposeItems(shelfDisplays)
             startLastUpdateTimeJob()
             lifecycleScope.launch(IO) {

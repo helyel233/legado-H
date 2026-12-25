@@ -1,9 +1,11 @@
 package io.legado.app.ui.main.bookshelf.compose
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,8 +52,13 @@ import io.legado.app.lib.theme.titleTextColor
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.main.GlassMaterialPreset
+import io.legado.app.ui.widget.compose.AppHapticType
 import io.legado.app.ui.widget.compose.LocalLegadoTokens
 import io.legado.app.ui.widget.compose.imageBgAdaptiveScrim
+import io.legado.app.ui.widget.compose.isTactileMotionDisabled
+import io.legado.app.ui.widget.compose.rememberSemanticHaptic
+import io.legado.app.ui.widget.compose.tactilePressScale
+import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isUri
 import io.legado.app.utils.toTimeAgo
@@ -256,12 +263,27 @@ fun BookshelfGridItem(
         0.dp
     }
     val coverShape = RoundedCornerShape(coverCorner)
+    val spineCorner = maxOf(coverCorner, CoverImageView.CoverStyle.GRID.radiusDp.dp)
+    val tactileDisabled = tokens.env.isEInk || isTactileMotionDisabled()
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptic = rememberSemanticHaptic()
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .tactilePressScale(
+                interactionSource = interactionSource,
+                pressedScale = 0.965f,
+                enabled = !tokens.env.isEInk
+            )
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = if (tactileDisabled) LocalIndication.current else null,
+                hapticFeedbackEnabled = false,
                 onClick = { onClick(item) },
-                onLongClick = { onLongClick(item) }
+                onLongClick = {
+                    haptic(AppHapticType.Threshold)
+                    onLongClick(item)
+                }
             )
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -275,16 +297,40 @@ fun BookshelfGridItem(
         ) {
             BookshelfCover(
                 item = item,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bookSpineRealismOverlay(
+                        enabled = !tokens.env.isEInk,
+                        cornerRadius = spineCorner
+                    ),
                 fragment = fragment,
                 lifecycle = lifecycle
             )
+            val readProgress = if (item is BookshelfBookItemUi && showBookName != 2) {
+                BookCoverCraftPolicy.computeReadProgressFraction(
+                    durChapterIndex = item.display.durChapterIndex,
+                    totalChapterNum = item.display.totalChapterNum
+                )
+            } else {
+                null
+            }
             if (item is BookshelfBookItemUi) {
                 BookshelfStatusBadge(item)
             }
             if (item is BookshelfBookItemUi && item.localFileChanged && !item.isUpdating) {
                 BookshelfLocalFileChangedBadge(
-                    modifier = Modifier.align(Alignment.BottomEnd)
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .then(if (readProgress != null) Modifier.padding(bottom = 6.dp) else Modifier)
+                )
+            }
+            if (readProgress != null) {
+                BookCoverProgressMicroBar(
+                    progress = readProgress,
+                    accentColor = Color(tokens.colors.accentArgb),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 4.dp, vertical = 3.dp)
                 )
             }
             if (showBookName == 2) {
