@@ -3676,4 +3676,10 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="rss_rule_sub_sync_summary">更新 %1$d · 无变化 %2$d · 失败 %3$d</string>
     <string name="rss_source_diff_update_rules">更新规则（保留本地分组与开关）</string>
     <string name="rss_source_diff_overwrite_all">全部覆盖</string>
+    <string name="ui_tactile_haptics_title">触觉反馈</string>
+    <string name="ui_tactile_haptics_summary">开关、滑块与分页切换时的细腻语义震动（墨水屏自动关闭）</string>
+    <string name="ui_bookshelf_hero_spotlight_title">书架在读焦点</string>
+    <string name="ui_bookshelf_hero_spotlight_summary">在书架顶部展示最近在读书籍的快捷续读卡</string>
+    <string name="ui_reader_floating_capsule_title">阅读悬浮胶囊菜单</string>
+    <string name="ui_reader_floating_capsule_summary">阅读器顶栏与底栏以悬浮圆角光学玻璃胶囊呈现</string>
 </resources>

@@ -5,11 +5,13 @@ import android.view.View
 import android.widget.ImageView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,14 +92,14 @@ import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.lib.theme.composePanelRadius
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
+import io.legado.app.ui.glass.OpticalGlassPolicy
+import io.legado.app.ui.glass.tonalSurfaceSheen
 import io.legado.app.ui.widget.ModernActionPopup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -219,11 +221,18 @@ fun LegadoMiuixCard(
     } else {
         null
     }
+    val cardShape = RoundedCornerShape(cornerRadius)
+    val env = LocalLegadoTokens.current?.env
+    val sheenAlpha = OpticalGlassPolicy.resolveTonalSheenAlpha(
+        isDark = env?.isNight ?: AppConfig.isNightTheme,
+        glassActive = !outline || color.alpha < 0.99f,
+        isEInk = env?.isEInk ?: AppConfig.isEInkMode
+    )
     // 统一用标准圆角 Surface 绘制填充、裁剪与内缩描边，避免 MiuixCard G2 超椭圆与
     // RoundedCornerShape / drawRoundRect 圆弧在四角错位分离。
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
+        modifier = modifier.tonalSurfaceSheen(cardShape, sheenAlpha),
+        shape = cardShape,
         color = color,
         contentColor = contentColor,
         border = borderStroke,
@@ -283,42 +292,17 @@ fun LegadoMiuixActionButton(
     }
     val effectiveTextColor = if (enabled) content else content.copy(alpha = 0.45f)
     val fontWeight = if (primary || prominentOutline) FontWeight.SemiBold else FontWeight.Medium
-    if (canUseRealMiuix() && !prominentOutline) {
-        MiuixButton(
-            onClick = onClick,
-            modifier = modifier,
-            enabled = enabled,
-            cornerRadius = resolvedCornerRadius,
-            minWidth = minWidth,
-            minHeight = effectiveMinHeight,
-            insideMargin = insidePadding,
-            colors = MiuixButtonDefaults.buttonColors(
-                color = background,
-                disabledColor = background.copy(alpha = 0.46f),
-                contentColor = content,
-                disabledContentColor = content.copy(alpha = 0.38f)
-            )
-        ) {
-            Text(
-                text = text,
-                color = effectiveTextColor,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = fontWeight,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        return
-    }
     val surfaceColor = if (enabled || (prominentOutline && isEInk)) {
         background
     } else {
         background.copy(alpha = 0.46f)
     }
+    val pressInteraction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
+            .tactilePressScale(pressInteraction, pressedScale = 0.965f, enabled = enabled)
             .defaultMinSize(minWidth = minWidth, minHeight = effectiveMinHeight)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(interactionSource = pressInteraction, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(resolvedCornerRadius),
         color = surfaceColor,
         contentColor = effectiveTextColor,
@@ -328,8 +312,7 @@ fun LegadoMiuixActionButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = effectiveMinHeight)
+                .defaultMinSize(minWidth = minWidth, minHeight = effectiveMinHeight)
                 .padding(insidePadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
@@ -354,6 +337,8 @@ fun LegadoMiuixSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val haptic = rememberSemanticHaptic()
+    val handleCheckedChange: (Boolean) -> Unit = { next -> haptic(AppHapticType.Tap); onCheckedChange(next) }
     val switchModifier = modifier.shadow(
         elevation = if (enabled) AppElevationTokens.Subtle else 0.dp,
         shape = RoundedCornerShape(50),
@@ -362,7 +347,7 @@ fun LegadoMiuixSwitch(
     if (canUseRealMiuix()) {
         MiuixSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = handleCheckedChange,
             enabled = enabled,
             modifier = switchModifier,
             colors = MiuixSwitchDefaults.switchColors(
@@ -380,7 +365,7 @@ fun LegadoMiuixSwitch(
     }
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = handleCheckedChange,
         enabled = enabled,
         modifier = switchModifier,
         colors = SwitchDefaults.colors(
@@ -471,6 +456,7 @@ fun AppThemedStepperSlider(
     val clampedValue = value.coerceIn(range)
     val rangeSize = (range.last - range.first).coerceAtLeast(1)
     val fraction = ((clampedValue - range.first).toFloat() / rangeSize).coerceIn(0f, 1f)
+    val haptic = rememberSemanticHaptic()
     val latestValue by rememberUpdatedState(clampedValue)
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
@@ -536,6 +522,7 @@ fun AppThemedStepperSlider(
                             if (next != currentValue) {
                                 currentValue = next
                                 didChange = true
+                                haptic(AppHapticType.Tick)
                                 latestOnValueChange(next)
                             }
                         }

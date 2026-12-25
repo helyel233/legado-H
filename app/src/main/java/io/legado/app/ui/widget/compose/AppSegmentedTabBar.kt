@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.composeActionRadius
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
+import io.legado.app.ui.glass.progressiveEdgeFade
 
 enum class AppTabBarMode {
     EqualWidth,
@@ -59,13 +61,23 @@ fun AppSegmentedTabBar(
     val borderColor = if (isEInk) palette.primaryText else Color(UiCorner.borderLineColor(context))
     val standardStroke = AppStrokeTokens.current(AppStrokeTokens.Standard)
     val emphasisStroke = AppStrokeTokens.current(AppStrokeTokens.Emphasis)
-    val colorAnimSpec = AppMotionTokens.currentTween<Color>(AppMotionTokens.FastMs)
+    val colorAnimSpec = AppSpringTokens.current<Color>(AppSpringTier.Snappy)
+    val haptic = rememberSemanticHaptic()
 
     if (mode == AppTabBarMode.Scrollable) {
+        val scrollState = rememberScrollState()
+        val fadeStart = if (scrollState.canScrollBackward) 8.dp else 0.dp
+        val fadeEnd = if (scrollState.canScrollForward) 16.dp else 0.dp
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .progressiveEdgeFade(
+                    Orientation.Horizontal,
+                    startFadeDp = fadeStart,
+                    endFadeDp = fadeEnd,
+                    enabled = !isEInk && (fadeStart > 0.dp || fadeEnd > 0.dp)
+                )
+                .horizontalScroll(scrollState)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -98,7 +110,10 @@ fun AppSegmentedTabBar(
                         .clip(outerShape)
                         .background(bg, outerShape)
                         .border(if (selected) emphasisStroke else standardStroke, stroke, outerShape)
-                        .clickable(enabled = enabled, role = Role.Tab) { onSelected(index) }
+                        .clickable(enabled = enabled, role = Role.Tab) {
+                            if (index != selectedIndex) haptic(AppHapticType.Tick)
+                            onSelected(index)
+                        }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -157,7 +172,10 @@ fun AppSegmentedTabBar(
                                 Modifier
                             }
                         )
-                        .clickable(enabled = enabled, role = Role.Tab) { onSelected(index) }
+                        .clickable(enabled = enabled, role = Role.Tab) {
+                            if (index != selectedIndex) haptic(AppHapticType.Tick)
+                            onSelected(index)
+                        }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {

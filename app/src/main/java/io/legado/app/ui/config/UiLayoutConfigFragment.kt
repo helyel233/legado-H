@@ -10,6 +10,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.MainBottomNavConfig
 import io.legado.app.help.config.MainLayoutPresetConfig
 import io.legado.app.help.config.TopBarConfig
+import io.legado.app.help.config.UiAestheticPrefs
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
 import io.legado.app.ui.config.compose.SettingChoiceOption
@@ -288,6 +289,17 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             summary = str(R.string.book_info_manage_summary),
                             searchKeys = listOf("书籍详情", "book info"),
                             onClick = { startActivity<BookInfoManageActivity>() }
+                        ),
+                        SettingSwitchSpec(
+                            key = PreferKey.uiTactileHaptics,
+                            title = str(R.string.ui_tactile_haptics_title),
+                            summary = str(R.string.ui_tactile_haptics_summary),
+                            checked = UiAestheticPrefs.tactileHaptics,
+                            onCheckedChange = { checked ->
+                                UiAestheticPrefs.tactileHaptics = checked
+                                refreshSettings()
+                            },
+                            searchKeys = listOf("触觉反馈", "震动", "振动", "haptics", "tactile")
                         )
                     )
                 ),

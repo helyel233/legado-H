@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,10 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.rememberResolvedThemeTokens
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
+import io.legado.app.ui.glass.GlassSurface
+import io.legado.app.ui.glass.OpticalGlassPolicy
+import io.legado.app.ui.glass.rememberGlassAvailability
+import io.legado.app.ui.glass.tonalSurfaceSheen
 import io.legado.app.ui.main.GlassMaterialPreset
 
 @Composable
@@ -54,11 +59,29 @@ fun AppBottomActionBar(
             baseBg.copy(alpha = baseBg.alpha * bottomScope.alphaFraction)
         else -> baseBg
     }
-    val glassActive = !glassSignature.isNullOrBlank() && !isEInk && bottomScope.usesGlassSampling
+    val glassAvailable = rememberGlassAvailability(bottomScope.materialMode, isEInk) {
+        !isEInk && bottomScope.usesGlassSampling && GlassSurface.isAvailable(GlassSamplingDomain.WALLPAPER, context)
+    }
+    val glassActive = !glassSignature.isNullOrBlank() && glassAvailable
+    val topOpticalAlpha = if (!showTopDivider) {
+        0f
+    } else if (glassActive) {
+        OpticalGlassPolicy.resolveRimSpec(
+            glassActive = true,
+            isDark = tokens.env.isNight,
+            isEInk = isEInk
+        ).topLeftAlpha * 0.5f
+    } else {
+        OpticalGlassPolicy.resolveTonalSheenAlpha(
+            isDark = tokens.env.isNight,
+            glassActive = bottomScope.isClearMode,
+            isEInk = isEInk
+        )
+    }
 
     val barInner: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (showTopDivider && !glassActive) {
+            if (showTopDivider && !glassActive && topOpticalAlpha <= 0f) {
                 HorizontalDivider(
                     thickness = AppStrokeTokens.current(AppStrokeTokens.Standard),
                     color = dividerColor
@@ -77,12 +100,15 @@ fun AppBottomActionBar(
     }
 
     if (glassActive) {
+        val panelStrokeAlpha = if (topOpticalAlpha > 0f) 0f else strokeAlphaFraction
         GlassPanel(
             domain = GlassSamplingDomain.WALLPAPER,
             cornerRadiusPx = 0f,
-            configSignature = "$glassSignature|bot=${bottomScope.materialMode}:${bottomScope.alphaPercent}|sa=$strokeAlphaFraction",
-            strokeAlphaFraction = strokeAlphaFraction,
-            modifier = modifier.fillMaxWidth(),
+            configSignature = "$glassSignature|bot=${bottomScope.materialMode}:${bottomScope.alphaPercent}|sa=$panelStrokeAlpha",
+            strokeAlphaFraction = panelStrokeAlpha,
+            modifier = modifier
+                .fillMaxWidth()
+                .tonalSurfaceSheen(RectangleShape, topOpticalAlpha),
             fallback = Modifier.background(barBgColor)
         ) {
             barInner()
@@ -92,6 +118,7 @@ fun AppBottomActionBar(
             modifier = modifier
                 .fillMaxWidth()
                 .background(barBgColor)
+                .tonalSurfaceSheen(RectangleShape, topOpticalAlpha)
         ) {
             barInner()
         }

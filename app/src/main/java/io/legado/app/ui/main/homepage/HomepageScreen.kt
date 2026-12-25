@@ -447,6 +447,11 @@ private fun HomepageModuleList(
 ) {
     val expandedRankingIds = remember { mutableStateMapOf<String, Boolean>() }
     val expandedGridKeys = remember { mutableStateMapOf<String, Boolean>() }
+    val anyLoading = modules.any { m ->
+        m.state is ModuleLoadState.Loading ||
+            (m.state is ModuleLoadState.RankingTabs && m.state.tabs.getOrNull(m.state.selectedIndex)?.books == null && m.state.tabs.getOrNull(m.state.selectedIndex)?.errorMessage == null)
+    }
+    val sharedSkeletonPulse = if (anyLoading) io.legado.app.ui.widget.compose.rememberSkeletonPulseAlpha() else 0.5f
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding + 12.dp),
@@ -478,6 +483,7 @@ private fun HomepageModuleList(
                         { expandedRankingIds[module.globalId] = expandedRankingIds[module.globalId] != true },
                         { expandedGridKeys[it] == true }, { expandedGridKeys[it] = true },
                         palette, glassSignature, callbacks, hideInShelf, searchQuery, layoutMode,
+                        skeletonPulseAlpha = sharedSkeletonPulse,
                     )
                 }
             }
@@ -499,6 +505,7 @@ private fun HomepageModuleItem(
     searchQuery: String,
     layoutMode: Int,
     renderBody: Boolean = true,
+    skeletonPulseAlpha: Float = 0.5f,
 ) {
     val state = module.state
     val isRevalidating = when (state) {
@@ -560,7 +567,7 @@ private fun HomepageModuleItem(
         if (!renderBody) return
 
         when (state) {
-            is ModuleLoadState.Loading -> HomepageModuleSkeleton(type = module.type, palette = palette)
+            is ModuleLoadState.Loading -> HomepageModuleSkeleton(type = module.type, palette = palette, pulseAlpha = skeletonPulseAlpha)
             is ModuleLoadState.Error -> HomepageErrorCard(palette, glassSignature) { callbacks.onRetry(module) }
             is ModuleLoadState.Buttons -> if (hideTitleForButtons) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -586,7 +593,7 @@ private fun HomepageModuleItem(
                 when {
                     activeTab?.books == null && activeTab?.errorMessage != null ->
                         HomepageErrorCard(palette, glassSignature) { callbacks.onRetryRankingTab(module, state.selectedIndex) }
-                    activeTab?.books == null -> HomepageModuleSkeleton(type = module.type, palette = palette)
+                    activeTab?.books == null -> HomepageModuleSkeleton(type = module.type, palette = palette, pulseAlpha = skeletonPulseAlpha)
                     else -> {
                         val filtered = remember(activeTab.books, hideInShelf, searchQuery) {
                             HomepageModulePriority.filterBooks(activeTab.books, hideInShelf, searchQuery)

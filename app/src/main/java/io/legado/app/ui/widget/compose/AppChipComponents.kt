@@ -1,8 +1,11 @@
 package io.legado.app.ui.widget.compose
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +59,7 @@ fun AppChoiceChip(
     val radius = palette.actionRadius ?: context.composeActionRadius()
     val shape = RoundedCornerShape(radius)
     val baseBorderColor = if (isEInk) palette.primaryText else Color(UiCorner.borderLineColor(context))
-    val containerColor = when {
+    val targetContainerColor = when {
         selected && isEInk -> palette.accent
         selected -> palette.accent.copy(alpha = 0.16f)
         isEInk -> palette.surface
@@ -65,22 +70,33 @@ fun AppChoiceChip(
         selected -> palette.accent
         else -> palette.primaryText
     }.let { if (enabled) it else it.copy(alpha = 0.52f) }
-    val borderColor = when {
+    val targetBorderColor = when {
         selected && isEInk -> palette.accent
         selected -> palette.accent.copy(alpha = 0.65f)
         else -> baseBorderColor
     }.let { if (enabled) it else it.copy(alpha = it.alpha * 0.45f) }
+    val colorAnimSpec = AppSpringTokens.current<Color>(AppSpringTier.Snappy)
+    val containerColor by animateColorAsState(targetContainerColor, animationSpec = colorAnimSpec, label = "chipContainer")
+    val borderColor by animateColorAsState(targetBorderColor, animationSpec = colorAnimSpec, label = "chipBorder")
     val borderWidth = AppStrokeTokens.current(
         if (selected) AppStrokeTokens.Emphasis else AppStrokeTokens.Standard
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
+            .tactilePressScale(interactionSource, pressedScale = 0.965f, enabled = enabled)
             .defaultMinSize(minHeight = AppLayoutTokens.ControlHeightCompact)
             .clip(shape)
             .background(containerColor, shape)
             .border(width = borderWidth, color = borderColor, shape = shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(contentPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically

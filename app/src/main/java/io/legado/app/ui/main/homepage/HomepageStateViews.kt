@@ -49,8 +49,11 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.rememberThemeUiPalette
 import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.ui.glass.GlassSurfaceCard
+import io.legado.app.ui.widget.compose.AppBookGridSkeletonRow
+import io.legado.app.ui.widget.compose.AppSkeletonBox
 import io.legado.app.ui.widget.compose.AppStrokeTokens
 import io.legado.app.ui.widget.compose.AppTextField
+import io.legado.app.ui.widget.compose.rememberSkeletonPulseAlpha
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
@@ -262,18 +265,19 @@ internal fun HomepageEmptyState(
 internal fun HomepageModuleSkeleton(
     type: HomepageModuleType,
     palette: HomepagePalette,
+    pulseAlpha: Float = rememberSkeletonPulseAlpha(),
 ) {
-    val placeholder = palette.secondaryText.copy(alpha = 0.14f)
     val shape = MaterialTheme.shapes.small
     when (type) {
         HomepageModuleType.Banner -> {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(3) {
-                    Box(
+                    AppSkeletonBox(
                         modifier = Modifier
                             .width(96.dp)
-                            .aspectRatio(0.75f)
-                            .background(placeholder, shape),
+                            .aspectRatio(0.75f),
+                        shape = shape,
+                        pulseAlpha = pulseAlpha,
                     )
                 }
             }
@@ -283,18 +287,20 @@ internal fun HomepageModuleSkeleton(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(3) {
                     Column(modifier = Modifier.width(110.dp)) {
-                        Box(
+                        AppSkeletonBox(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(0.75f)
-                                .background(placeholder, shape),
+                                .aspectRatio(0.75f),
+                            shape = shape,
+                            pulseAlpha = pulseAlpha,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Box(
+                        AppSkeletonBox(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(14.dp)
-                                .background(placeholder, shape),
+                                .height(14.dp),
+                            shape = shape,
+                            pulseAlpha = pulseAlpha,
                         )
                     }
                 }
@@ -304,28 +310,7 @@ internal fun HomepageModuleSkeleton(
         HomepageModuleType.Grid, HomepageModuleType.InfiniteGrid -> {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(2) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        repeat(3) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(0.75f)
-                                        .background(placeholder, shape),
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(12.dp)
-                                        .background(placeholder, shape),
-                                )
-                            }
-                        }
-                    }
+                    AppBookGridSkeletonRow(columns = 3, pulseAlpha = pulseAlpha)
                 }
             }
         }
@@ -344,27 +329,30 @@ internal fun HomepageModuleSkeleton(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Box(
+                        AppSkeletonBox(
                             modifier = Modifier
                                 .width(48.dp)
-                                .aspectRatio(0.75f)
-                                .background(placeholder, shape),
+                                .aspectRatio(0.75f),
+                            shape = shape,
+                            pulseAlpha = pulseAlpha,
                         )
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Box(
+                            AppSkeletonBox(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(14.dp)
-                                    .background(placeholder, shape),
+                                    .height(14.dp),
+                                shape = shape,
+                                pulseAlpha = pulseAlpha,
                             )
-                            Box(
+                            AppSkeletonBox(
                                 modifier = Modifier
                                     .fillMaxWidth(0.6f)
-                                    .height(10.dp)
-                                    .background(placeholder, shape),
+                                    .height(10.dp),
+                                shape = shape,
+                                pulseAlpha = pulseAlpha,
                             )
                         }
                     }
@@ -385,17 +373,19 @@ internal fun HomepageModuleSkeleton(
                             .background(palette.cardSurface.copy(alpha = 0.6f), MaterialTheme.shapes.small)
                             .padding(8.dp),
                     ) {
-                        Box(
+                        AppSkeletonBox(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(0.75f)
-                                .background(placeholder, shape),
+                                .aspectRatio(0.75f),
+                            shape = shape,
+                            pulseAlpha = pulseAlpha,
                         )
-                        Box(
+                        AppSkeletonBox(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(14.dp)
-                                .background(placeholder, shape),
+                                .height(14.dp),
+                            shape = shape,
+                            pulseAlpha = pulseAlpha,
                         )
                     }
                 }

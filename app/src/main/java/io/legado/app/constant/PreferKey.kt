@@ -671,6 +671,10 @@ object PreferKey {
     const val disableReturnKey = "disableReturnKey"
     const val autoUpdateVariant = "autoUpdateVariant"
 
+    const val uiTactileHaptics = "uiTactileHaptics"
+    const val uiBookshelfHeroSpotlight = "uiBookshelfHeroSpotlight"
+    const val uiReaderFloatingCapsule = "uiReaderFloatingCapsule"
+
     /**
      * EPUB 排版下同一项要存两份（默认排版 / EPUB 排版），拼接前缀区分。
      * 值里带结尾的点，拼法固定为「前缀 + 原键」。

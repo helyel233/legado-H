@@ -40,6 +40,7 @@ import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.main.bookshelf.compose.BookshelfListItemStyle
 import io.legado.app.ui.main.bookshelf.compose.rememberBookshelfListRenderConfig
 import io.legado.app.ui.widget.compose.AppBadgeTone
+import io.legado.app.ui.widget.compose.AppBookRowSkeletonList
 import io.legado.app.ui.widget.compose.AppBottomSheetFrame
 import io.legado.app.ui.widget.compose.AppChoiceChip
 import io.legado.app.ui.widget.compose.AppDialogFrame
@@ -47,7 +48,6 @@ import io.legado.app.ui.widget.compose.AppStatusBadge
 import io.legado.app.ui.widget.compose.ComposeLazyListFastScroller
 import io.legado.app.ui.widget.compose.LegadoComposeTheme
 import io.legado.app.ui.widget.compose.LegadoMiuixActionButton
-import io.legado.app.ui.widget.compose.ListLoadingIndicator
 import io.legado.app.ui.widget.compose.ListStatePlaceholder
 import io.legado.app.ui.widget.compose.SearchBookListItem
 import io.legado.app.ui.widget.compose.SearchBookPreviewOverlay
@@ -157,9 +157,9 @@ fun SearchResultScreen(
                 // 三态：初次加载指示 / 搜索结束空态 / 正常列表
                 val palette = renderConfig.palette
                 if (displayedBooks.isEmpty() && isLoading) {
-                    ListLoadingIndicator(
-                        accentColor = palette.accent,
-                        modifier = Modifier.align(Alignment.Center)
+                    AppBookRowSkeletonList(
+                        count = 5,
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else if (displayedBooks.isEmpty() && (searchFinished || books.isNotEmpty()) && !isLoading) {
                     ListStatePlaceholder(

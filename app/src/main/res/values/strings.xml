@@ -3747,4 +3747,10 @@ Built-in bubbles are read-only; to customize, create a new bubble via Add or Imp
     <string name="rss_rule_sub_sync_summary">Updated %1$d · Unchanged %2$d · Failed %3$d</string>
     <string name="rss_source_diff_update_rules">Update rules (keep local group &amp; switch)</string>
     <string name="rss_source_diff_overwrite_all">Overwrite all</string>
+    <string name="ui_tactile_haptics_title">Tactile haptics</string>
+    <string name="ui_tactile_haptics_summary">Subtle semantic vibration on switches, sliders, and tabs (auto-disabled in E-Ink)</string>
+    <string name="ui_bookshelf_hero_spotlight_title">Currently reading spotlight</string>
+    <string name="ui_bookshelf_hero_spotlight_summary">Show a quick-resume hero card at the top of the bookshelf</string>
+    <string name="ui_reader_floating_capsule_title">Floating glass menu capsule</string>
+    <string name="ui_reader_floating_capsule_summary">Display reader top and bottom bars as floating rounded capsules</string>
 </resources>

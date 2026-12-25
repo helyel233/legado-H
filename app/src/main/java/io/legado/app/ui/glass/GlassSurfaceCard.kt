@@ -13,8 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.legado.app.lib.theme.rememberResolvedThemeTokens
 import io.legado.app.ui.main.GlassMaterialPreset
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
 
 /**
  * 卡片级玻璃壳：页面内卡片与弹窗面板共用的单一入口。
@@ -46,6 +49,7 @@ fun GlassSurfaceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
+    val tokens = LocalLegadoTokens.current ?: rememberResolvedThemeTokens()
     // 壁纸可用性走可观察入口：背景图开关不进 configSignature（类注释），只靠父级重组
     // 会命中旧结论，卡片停在玻璃上 / 玻璃不出现。
     // screenAligned 换的是整套判定入口（对话框按屏幕对齐 / 页面按根视图），必须进 key：
@@ -77,13 +81,24 @@ fun GlassSurfaceCard(
         )
         return
     }
+    val cardShape = RoundedCornerShape(cornerRadius)
+    val rimSpec = OpticalGlassPolicy.resolveRimSpec(
+        glassActive = true,
+        isDark = tokens.env.isNight,
+        isEInk = tokens.env.isEInk
+    )
+    val rimTint = Color(tokens.colors.borderArgb ?: tokens.colors.dividerArgb)
+    val rimStroke = AppStrokeTokens.current(AppStrokeTokens.Standard)
     val radiusPx = with(LocalDensity.current) { cornerRadius.toPx() }
     GlassPanel(
         domain = GlassSamplingDomain.WALLPAPER,
         cornerRadiusPx = radiusPx,
         configSignature = configSignature,
         screenAligned = screenAligned,
-        modifier = modifier.clip(RoundedCornerShape(cornerRadius))
+        strokeAlphaFraction = if (rimSpec.enabled) 0f else 1f,
+        modifier = modifier
+            .clip(cardShape)
+            .opticalGlassRim(cardShape, rimTint, rimSpec, rimStroke)
     ) {
         LegadoMiuixCard(
             modifier = Modifier.fillMaxWidth(),

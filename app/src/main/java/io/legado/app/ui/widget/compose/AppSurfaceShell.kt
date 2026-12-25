@@ -39,10 +39,13 @@ import io.legado.app.ui.glass.ContentGlassBackdropResult
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.GlassSurface
+import io.legado.app.ui.glass.OpticalGlassPolicy
 import io.legado.app.ui.glass.buildContentGlassBackdrop
 import io.legado.app.ui.glass.findContentBackdropHost
+import io.legado.app.ui.glass.opticalGlassRim
 import io.legado.app.ui.glass.rememberGlassAvailability
 import io.legado.app.ui.glass.rememberGlassConfigSignature
+import io.legado.app.ui.glass.tonalSurfaceSheen
 
 enum class AppSurfaceDomain {
     DIALOG,
@@ -174,6 +177,11 @@ fun rememberAppSurfaceState(
         val metrics = context.resources.displayMetrics
         val widthFraction = if (domain == AppSurfaceDomain.DIALOG) 0.88f else 1f
         val heightFraction = if (domain == AppSurfaceDomain.DIALOG) 0.45f else 0.55f
+        val contentRimEnabled = OpticalGlassPolicy.resolveRimSpec(
+            glassActive = true,
+            isDark = tokens.env.isNight,
+            isEInk = tokens.env.isEInk
+        ).enabled
         buildContentGlassBackdrop(
             context = context,
             host = backdropHost,
@@ -183,7 +191,7 @@ fun rememberAppSurfaceState(
             corners = corners,
             gravity = gravity,
             strokeColor = style.stroke.toArgb(),
-            strokeWidthPx = with(density) { 1.dp.roundToPx() }.coerceAtLeast(1),
+            strokeWidthPx = if (contentRimEnabled) 0 else with(density) { 1.dp.roundToPx() }.coerceAtLeast(1),
             modeOverride = dialogScope.materialMode.takeIf { dialogScope.isCustomOverride },
             includeClearShell = false
         )
@@ -250,6 +258,19 @@ fun AppSurfaceShell(
         Modifier
     }
 
+    val isGlassSurface = state.glassEnabled || state.contentGlass != null
+    val rimSpec = OpticalGlassPolicy.resolveRimSpec(
+        glassActive = isGlassSurface,
+        isDark = state.tokens.env.isNight,
+        isEInk = state.tokens.env.isEInk
+    )
+    val rimStroke = AppStrokeTokens.current(AppStrokeTokens.Standard)
+    val sheenAlpha = OpticalGlassPolicy.resolveTonalSheenAlpha(
+        isDark = state.tokens.env.isNight,
+        glassActive = isGlassSurface || state.clearOnly,
+        isEInk = state.tokens.env.isEInk
+    )
+
     CompositionLocalProvider(
         LocalLegadoTokens provides state.tokens,
         LocalLayoutTokens provides state.tokens.layout,
@@ -266,7 +287,10 @@ fun AppSurfaceShell(
                     // 独立窗口按屏幕对齐采样；底抽屉如全屏宽度，屏幕对齐与窗口对齐一致。
                     screenAligned = true,
                     modeOverride = dialogScope.materialMode.takeIf { dialogScope.isCustomOverride },
-                    modifier = modifier.clip(frameShape)
+                    strokeAlphaFraction = if (rimSpec.enabled) 0f else 1f,
+                    modifier = modifier
+                        .clip(frameShape)
+                        .opticalGlassRim(frameShape, style.stroke, rimSpec, rimStroke)
                 ) {
                     ShellBodyContainer(
                         state = state,
@@ -292,6 +316,7 @@ fun AppSurfaceShell(
                             )
                             drawIntoCanvas { canvas -> drawable.draw(canvas.nativeCanvas) }
                         }
+                        .opticalGlassRim(frameShape, style.stroke, rimSpec, rimStroke)
                 ) {
                     ShellBodyContainer(
                         state = state,
@@ -309,7 +334,9 @@ fun AppSurfaceShell(
                     surfaceColor = state.surfaceColor,
                     contentPadding = contentPadding,
                     border = BorderStroke(AppStrokeTokens.Standard, style.stroke),
-                    modifier = modifier.then(shadowModifier),
+                    modifier = modifier
+                        .then(shadowModifier)
+                        .tonalSurfaceSheen(frameShape, sheenAlpha),
                     content = content
                 )
             }
