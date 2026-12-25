@@ -331,6 +331,12 @@ class MoreConfigDialog : BasePrefDialogFragment() {
                                 onClick = ::showReadMenuAlphaDialog
                             ),
                             switch(
+                                key = PreferKey.uiReaderFloatingCapsule,
+                                title = getString(R.string.ui_reader_floating_capsule_title),
+                                summary = getString(R.string.ui_reader_floating_capsule_summary),
+                                defaultValue = false
+                            ),
+                            switch(
                                 key = PreferKey.autoChangeSource,
                                 title = getString(R.string.auto_change_source),
                                 defaultValue = true
@@ -466,7 +472,8 @@ class MoreConfigDialog : BasePrefDialogFragment() {
                 }
 
                 PreferKey.showReadTitleAddition,
-                PreferKey.readMenuAlpha -> {
+                PreferKey.readMenuAlpha,
+                PreferKey.uiReaderFloatingCapsule -> {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
                 }
 

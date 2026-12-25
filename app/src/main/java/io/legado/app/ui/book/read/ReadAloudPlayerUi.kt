@@ -9,6 +9,7 @@ import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -80,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -107,7 +110,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.ui.widget.compose.AppElevationTokens
+import io.legado.app.ui.widget.compose.AppHapticType
 import io.legado.app.ui.widget.compose.AppMotionTokens
+import io.legado.app.ui.widget.compose.AppSpringTier
+import io.legado.app.ui.widget.compose.AppSpringTokens
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
+import io.legado.app.ui.widget.compose.rememberSemanticHaptic
 import io.legado.app.ui.widget.compose.BookCoverImage
 import io.legado.app.ui.widget.compose.LegadoMiuixSlider
 import io.legado.app.ui.widget.compose.releaseComposeImage
@@ -161,7 +169,8 @@ internal fun ReadAloudPlayerContent(
     onRoleSegmentAssign: (AiReadAloudRolePreviewSegment, String, Long, String) -> Unit
 ) {
     val palette = ReaderSheetStyle.resolve(LocalContext.current)
-    val colors = rememberPlayerColors(palette)
+    val coverArgb = rememberReadAloudCoverArgb(state.coverUrl)
+    val colors = rememberPlayerColors(palette, coverArgb)
     val density = LocalDensity.current
     var activeSheet by remember { mutableStateOf(PlayerSheet.None) }
     var sheetVisible by remember { mutableStateOf(false) }
@@ -456,9 +465,14 @@ internal const val READ_ALOUD_CAPSULE_WIDTH_DP = 146
 internal const val READ_ALOUD_CAPSULE_HEIGHT_DP = 54
 
 @Composable
-internal fun rememberPlayerColors(palette: ReaderSheetStyle.Palette): PlayerColors {
+internal fun rememberPlayerColors(
+    palette: ReaderSheetStyle.Palette,
+    coverArgb: Int? = null
+): PlayerColors {
+    val tokens = LocalLegadoTokens.current
+    val isEInk = tokens?.env?.isEInk ?: AppConfig.isEInkMode
     val accent = Color(palette.accentColor)
-    val night = AppConfig.isNightTheme || !ColorUtils.isColorLight(palette.surface)
+    val night = (tokens?.env?.isNight ?: AppConfig.isNightTheme) || !ColorUtils.isColorLight(palette.surface)
     val panel = if (night) {
         Color(ColorUtils.blendColors(palette.panel, android.graphics.Color.BLACK, 0.50f))
     } else {
@@ -469,6 +483,18 @@ internal fun rememberPlayerColors(palette: ReaderSheetStyle.Palette): PlayerColo
     } else {
         Color(ColorUtils.blendColors(palette.panelStrong, android.graphics.Color.WHITE, 0.88f))
     }
+    val fluidTarget = remember(coverArgb, palette.accentColor, palette.primaryColor, night, isEInk) {
+        ReadAloudAtmospherePolicy.deriveFluidPalette(
+            coverArgb = if (isEInk) null else coverArgb,
+            accentArgb = palette.accentColor,
+            primaryArgb = palette.primaryColor,
+            isDark = night
+        )
+    }
+    val fluidSpec = AppSpringTokens.current<Color>(AppSpringTier.Gentle, disabled = isEInk)
+    val fluidA by animateColorAsState(Color(fluidTarget.fluidAArgb), fluidSpec, label = "readAloudFluidA")
+    val fluidB by animateColorAsState(Color(fluidTarget.fluidBArgb), fluidSpec, label = "readAloudFluidB")
+    val fluidC by animateColorAsState(Color(fluidTarget.fluidCArgb), fluidSpec, label = "readAloudFluidC")
     return PlayerColors(
         night = night,
         background = if (night) {
@@ -484,9 +510,9 @@ internal fun rememberPlayerColors(palette: ReaderSheetStyle.Palette): PlayerColo
         subtleText = Color(palette.secondaryTextColor).copy(alpha = 0.66f),
         accent = accent,
         accentText = if (ColorUtils.isColorLight(palette.accentColor)) Color.Black else Color.White,
-        fluidA = accent,
-        fluidB = Color(ColorUtils.blendColors(palette.accentColor, 0xFF9E5A2A.toInt(), 0.38f)), // visual-token-ignore: fluid-atmosphere-gradient
-        fluidC = Color(ColorUtils.blendColors(palette.primaryColor, 0xFF24505A.toInt(), 0.42f)) // visual-token-ignore: fluid-atmosphere-gradient
+        fluidA = fluidA,
+        fluidB = fluidB,
+        fluidC = fluidC
     )
 }
 
@@ -833,6 +859,8 @@ private fun FluidBackdropLayer(
     state: ReadAloudPlayerPanel.PlayerUiState,
     colors: PlayerColors
 ) {
+    val isEInk = LocalLegadoTokens.current?.env?.isEInk ?: AppConfig.isEInkMode
+    if (isEInk) return
     val visualActive = state.foregroundActive && state.playing
     val shift = if (visualActive) {
         val transition = rememberInfiniteTransition(label = "readAloudFluid")
@@ -1991,9 +2019,10 @@ private fun LyricCueBody(
             }
         ) {
             itemsIndexed(cues, key = { _, cue -> cue.key }) { _, cue ->
+                val distance = kotlin.math.abs((cue.index - 1) - currentIndex)
                 LyricCueLine(
                     cue = cue,
-                    current = cue.index - 1 == currentIndex,
+                    distance = distance,
                     colors = colors,
                     compact = compact,
                     currentMaxLines = currentMaxLines,
@@ -2012,7 +2041,7 @@ private fun LyricCueBody(
 @Composable
 private fun LyricCueLine(
     cue: ReadAloudPlayerPanel.TextCueUi,
-    current: Boolean,
+    distance: Int,
     colors: PlayerColors,
     compact: Boolean,
     currentMaxLines: Int,
@@ -2020,14 +2049,20 @@ private fun LyricCueLine(
     animate: Boolean,
     onClick: () -> Unit
 ) {
-    val emphasis by animateFloatAsState(
-        targetValue = if (current) 1f else 0f,
-        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animate),
-        label = "readAloudCueEmphasis"
-    )
+    val isEInk = LocalLegadoTokens.current?.env?.isEInk ?: AppConfig.isEInkMode
+    val current = distance == 0
+    val targetFocus = ReadAloudAtmospherePolicy.lyricFocusForDistance(distance, isEInk)
+    val focusSpec = AppSpringTokens.current<Float>(AppSpringTier.Gentle, disabled = !animate || isEInk)
+    val focusAlpha by animateFloatAsState(targetFocus.alpha, focusSpec, label = "readAloudCueAlpha")
+    val focusScale by animateFloatAsState(targetFocus.scale, focusSpec, label = "readAloudCueScale")
+    val pivotX = when (textAlign) {
+        TextAlign.Start -> 0f
+        TextAlign.End -> 1f
+        else -> 0.5f
+    }
     Text(
         text = cue.text,
-        color = colors.primaryText.copy(alpha = 0.36f + emphasis * 0.58f),
+        color = colors.primaryText,
         style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
         fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
         maxLines = if (current) currentMaxLines else 2,
@@ -2035,42 +2070,13 @@ private fun LyricCueLine(
         textAlign = textAlign,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = focusAlpha
+                scaleX = focusScale
+                scaleY = focusScale
+                transformOrigin = TransformOrigin(pivotX, 0.5f)
+            }
             .clickable(onClick = onClick)
-    )
-}
-
-@Composable
-private fun LyricParagraphLine(
-    paragraph: ReadAloudPlayerPanel.ParagraphUi,
-    colors: PlayerColors,
-    compact: Boolean,
-    currentMaxLines: Int,
-    textAlign: TextAlign,
-    animate: Boolean
-) {
-    val emphasis by animateFloatAsState(
-        targetValue = if (paragraph.current) 1f else 0f,
-        animationSpec = AppMotionTokens.currentTween(AppMotionTokens.PanelMs, disabled = !animate),
-        label = "readAloudLyricEmphasis"
-    )
-    val fontSize = when {
-        compact -> 14f + emphasis * 6f
-        else -> 15f + emphasis * 8f
-    }
-    val lineHeight = when {
-        compact -> 21f + emphasis * 7f
-        else -> 23f + emphasis * 9f
-    }
-    Text(
-        text = paragraph.text,
-        color = colors.primaryText.copy(alpha = 0.36f + emphasis * 0.58f),
-        fontSize = fontSize.sp,
-        lineHeight = lineHeight.sp,
-        fontWeight = if (paragraph.current) FontWeight.SemiBold else FontWeight.Normal,
-        maxLines = if (paragraph.current) currentMaxLines else 2,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = textAlign,
-        modifier = Modifier.fillMaxWidth()
     )
 }
 
@@ -2081,12 +2087,13 @@ private fun MinimalProgress(
     onProgressSeek: (Float) -> Unit
 ) {
     val actionShape = LocalContext.current.composeActionShape()
+    val haptic = rememberSemanticHaptic()
     var draggingProgress by remember(state.chapterKey) { mutableStateOf<Float?>(null) }
-    fun snapProgress(value: Float): Float {
+    var lastSnappedParagraph by remember(state.chapterKey) { mutableIntStateOf(-1) }
+    fun snapParagraph(value: Float): Int {
         val maxIndex = state.paragraphCount - 1
-        if (maxIndex <= 0) return 0f
-        return ((value.coerceIn(0f, 1f) * maxIndex).roundToInt() / maxIndex.toFloat())
-            .coerceIn(0f, 1f)
+        if (maxIndex <= 0) return 0
+        return (value.coerceIn(0f, 1f) * maxIndex).roundToInt().coerceIn(0, maxIndex)
     }
     val progress = draggingProgress ?: state.progress
     val sliderPalette = rememberAppDialogStyle().toMiuixPalette().copy(
@@ -2100,42 +2107,28 @@ private fun MinimalProgress(
     ) {
         LegadoMiuixSlider(
             value = progress.coerceIn(0f, 1f),
-            onValueChange = { draggingProgress = snapProgress(it) },
+            onValueChange = {
+                val maxIndex = state.paragraphCount - 1
+                val nextParagraph = snapParagraph(it)
+                if (ReadAloudAtmospherePolicy.shouldTickOnParagraphChange(lastSnappedParagraph, nextParagraph)) {
+                    haptic(AppHapticType.Tick)
+                }
+                lastSnappedParagraph = nextParagraph
+                draggingProgress = if (maxIndex <= 0) 0f else (nextParagraph / maxIndex.toFloat()).coerceIn(0f, 1f)
+            },
             palette = sliderPalette,
             valueRange = 0f..1f,
             enabled = state.paragraphCount > 1,
             onValueChangeFinished = {
                 draggingProgress?.let(onProgressSeek)
                 draggingProgress = null
+                lastSnappedParagraph = -1
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
                 .clip(actionShape)
         )
-        if (false) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = state.chapterIndexText.ifBlank { appCtx.getString(R.string.manga_check_chapter) },
-                color = colors.subtleText,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = state.progressText,
-                color = colors.subtleText,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
-            )
-        }
-        }
     }
 }
 

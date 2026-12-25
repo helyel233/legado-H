@@ -78,7 +78,7 @@ object BookCoverCraftPolicy {
         return hslToArgb(hsl[0], clampedS, clampedL)
     }
 
-    private fun argbToHsl(argb: Int): FloatArray {
+    internal fun argbToHsl(argb: Int): FloatArray {
         val r = ((argb ushr 16) and 0xFF) / 255f
         val g = ((argb ushr 8) and 0xFF) / 255f
         val b = (argb and 0xFF) / 255f
@@ -100,7 +100,7 @@ object BookCoverCraftPolicy {
         return floatArrayOf(h, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
     }
 
-    private fun hslToArgb(h: Float, s: Float, l: Float): Int {
+    internal fun hslToArgb(h: Float, s: Float, l: Float): Int {
         val c = (1f - abs(2f * l - 1f)) * s
         val x = c * (1f - abs(((h / 60f) % 2f) - 1f))
         val m = l - c / 2f

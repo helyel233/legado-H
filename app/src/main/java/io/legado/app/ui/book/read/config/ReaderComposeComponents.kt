@@ -192,8 +192,10 @@ fun ReaderBottomSheetFrame(
     modifier: Modifier = Modifier,
     maxHeightFraction: Float = ReaderSheetDefaults.MaxHeightFraction,
     contentPadding: PaddingValues = ReaderSheetDefaults.ContentPadding,
+    backdropAlpha: Float = 1f,
     content: @Composable (AppDialogStyle) -> Unit
 ) {
+    val clampedBackdropAlpha = backdropAlpha.coerceIn(0f, 1f)
     val style = rememberReaderMenuDialogStyle()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * maxHeightFraction)
         .toInt()
@@ -218,6 +220,7 @@ fun ReaderBottomSheetFrame(
                 .clip(shape)
                 .drawBehind {
                     frost?.drawable?.let { drawable ->
+                        drawable.alpha = (clampedBackdropAlpha * 255f).toInt().coerceIn(0, 255)
                         drawable.bounds = Rect(
                             0,
                             0,
@@ -231,7 +234,11 @@ fun ReaderBottomSheetFrame(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = shape,
-                color = if (frost != null) Color.Transparent else style.surface,
+                color = if (frost != null) {
+                    Color.Transparent
+                } else {
+                    style.surface.copy(alpha = style.surface.alpha * clampedBackdropAlpha)
+                },
                 contentColor = style.primaryText,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp
@@ -294,12 +301,14 @@ fun ReaderSectionCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     contentPadding: PaddingValues = ReaderSheetDefaults.SectionPadding,
+    containerAlpha: Float = 1f,
     content: @Composable () -> Unit
 ) {
+    val clampedContainerAlpha = containerAlpha.coerceIn(0f, 1f)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(style.actionRadius),
-        color = style.fieldSurface,
+        color = style.fieldSurface.copy(alpha = style.fieldSurface.alpha * clampedContainerAlpha),
         contentColor = style.primaryText,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp

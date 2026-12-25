@@ -3,9 +3,11 @@ package io.legado.app.ui.book.read
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +62,8 @@ import io.legado.app.ui.book.read.ReadMenuButtonConfig
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.compose.AppDialogStyle
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
+import io.legado.app.ui.widget.compose.tactilePressScale
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.dpToPx
 import splitties.init.appCtx
@@ -303,18 +307,32 @@ private fun ReadMenuTitleIconButton(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = indication,
             onClick = onClick,
             onLongClick = onLongClick
         )
     } else {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = indication,
+            onClick = onClick
+        )
     }
 
     Box(
         modifier = modifier
             .size(READ_MENU_TITLE_TOUCH_SIZE)
+            .tactilePressScale(
+                interactionSource = interactionSource,
+                pressedScale = 0.94f,
+                enabled = !isEInk
+            )
             .clip(RoundedCornerShape(style.actionRadius))
             .then(clickModifier),
         contentAlignment = Alignment.Center
@@ -728,10 +746,19 @@ private fun ReadMenuButton(
         ref.id.toLongOrNull()?.let { customButtonMetadata[it]?.iconPath }
     } else null
 
+    val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .heightIn(min = READ_MENU_BUTTON_MIN_HEIGHT)
+            .tactilePressScale(
+                interactionSource = interactionSource,
+                pressedScale = 0.95f,
+                enabled = !isEInk
+            )
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
                 onLongClick = { onLongClick() }
             )

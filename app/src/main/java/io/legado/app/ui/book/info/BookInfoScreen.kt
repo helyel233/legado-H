@@ -5,11 +5,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.webkit.WebView
 import android.widget.ImageView
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -90,17 +87,18 @@ import io.legado.app.ui.book.info.compose.BookInfoUiState as ComposeRouteUiState
 import io.legado.app.ui.book.info.compose.bookInfoComposeCardAlpha
 import io.legado.app.ui.book.info.compose.bookInfoComposeStyle
 import io.legado.app.ui.book.info.compose.loadCoverThemeColor
+import io.legado.app.ui.book.info.compose.peekCachedCoverThemeColor
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.widget.compose.AppComposeTopBar
 import io.legado.app.ui.widget.compose.AppManagementAction
 import io.legado.app.ui.widget.compose.AppManagementMenuAction
 import io.legado.app.ui.widget.compose.AppRuleTabRow
 import io.legado.app.ui.widget.compose.AppSearchField
-import io.legado.app.ui.widget.compose.BookCoverImage
+import io.legado.app.ui.widget.compose.AppStrokeTokens
 import io.legado.app.ui.widget.compose.LegadoMiuixCard
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
 import io.legado.app.ui.widget.compose.rememberAppManagementPalette
 import io.legado.app.ui.widget.compose.releaseComposeImage
-import io.legado.app.ui.widget.image.CoverImageView
 import io.legado.app.utils.CenterCropBitmapDrawable
 import io.legado.app.utils.getPrefString
 
@@ -158,23 +156,43 @@ internal fun BookInfoScreen(
     actions: BookInfoScreenActions,
 ) {
     val context = LocalContext.current
-    var coverColor by remember { mutableStateOf<Int?>(null) }
+    var coverColor by remember(state.coverPath) {
+        mutableStateOf(peekCachedCoverThemeColor(state.coverPath))
+    }
     LaunchedEffect(state.coverPath) {
         coverColor = loadCoverThemeColor(context, state.coverPath)
     }
+    val tokens = LocalLegadoTokens.current
+    val isEInk = tokens?.env?.isEInk ?: AppConfig.isEInkMode
     val configuration = LocalConfiguration.current
-    val night = AppConfig.isNightTheme
+    val night = tokens?.env?.isNight ?: AppConfig.isNightTheme
     val glassSignature = rememberGlassConfigSignature()
     val style = remember(context, coverColor, configuration, night, glassSignature) {
         bookInfoComposeStyle(context, coverColor)
     }
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val layoutMode = BookInfoLayoutPolicy.layoutMode(isLandscape)
+    val borderlessHero = remember(isLandscape, state.visibleComponents) {
+        BookInfoEditorialPolicy.shouldUseBorderlessCollapsingHero(
+            isLandscape = isLandscape,
+            visibleOrderedTypes = state.visibleComponents
+        )
+    }
     val nestedScrollInterop = rememberNestedScrollInteropConnection()
     val portraitScrollState = rememberScrollState()
     val leftScrollState = rememberScrollState()
     val rightScrollState = rememberScrollState()
     val catalogListState = rememberLazyListState()
+    val collapseDistancePx = with(LocalDensity.current) { 148.dp.toPx() }
+    val collapseFractionState = remember(borderlessHero, collapseDistancePx, isEInk) {
+        derivedStateOf {
+            BookInfoEditorialPolicy.computeTopBarCollapseFraction(
+                scrollValuePx = portraitScrollState.value,
+                collapseDistancePx = collapseDistancePx,
+                enabled = borderlessHero && !isEInk
+            )
+        }
+    }
     val refreshAtTop by remember(layoutMode, state.hasCatalogComponent) {
         derivedStateOf {
             val pageAtTop = when (layoutMode) {
@@ -204,44 +222,66 @@ internal fun BookInfoScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        Column(
+        val useOverlayTopBar = layoutMode == BookInfoLayoutMode.PORTRAIT_SINGLE_COLUMN && borderlessHero && !isEInk
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
         ) {
-            BookInfoTopBar(state = state, actions = actions)
-
-            when (layoutMode) {
-                BookInfoLayoutMode.PORTRAIT_SINGLE_COLUMN -> {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(portraitScrollState)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        state.visibleComponents.forEach { type ->
-                            BookInfoDynamicComponent(
-                                type = type,
-                                state = state,
-                                style = style,
-                                isLandscape = false,
-                                catalogListState = catalogListState,
-                                actions = actions
-                            )
-                        }
-                    }
-                    BookInfoBottomActionBar(
-                        inBookshelf = state.inBookshelf,
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!useOverlayTopBar) {
+                    BookInfoTopBar(
+                        state = state,
                         style = style,
-                        actions = actions,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                        collapseFractionProvider = { 1f },
+                        borderlessHero = false,
+                        actions = actions
                     )
                 }
+
+                when (layoutMode) {
+                    BookInfoLayoutMode.PORTRAIT_SINGLE_COLUMN -> {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(portraitScrollState)
+                                .padding(
+                                    top = if (useOverlayTopBar) 0.dp else 10.dp,
+                                    bottom = 10.dp
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            state.visibleComponents.forEach { type ->
+                                val itemModifier = if (type == BookInfoComponentType.HEADER && useOverlayTopBar) {
+                                    Modifier
+                                } else {
+                                    Modifier.padding(horizontal = 14.dp)
+                                }
+                                Box(modifier = itemModifier) {
+                                    BookInfoDynamicComponent(
+                                        type = type,
+                                        state = state,
+                                        style = style,
+                                        coverColor = coverColor,
+                                        borderlessHero = useOverlayTopBar,
+                                        isLandscape = false,
+                                        catalogListState = catalogListState,
+                                        actions = actions
+                                    )
+                                }
+                            }
+                        }
+                        BookInfoBottomActionBar(
+                            inBookshelf = state.inBookshelf,
+                            style = style,
+                            actions = actions,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
 
                 BookInfoLayoutMode.LANDSCAPE_TWO_COLUMN -> {
                     val (leftTypes, rightTypes) = remember(state.visibleComponents) {
@@ -272,6 +312,8 @@ internal fun BookInfoScreen(
                                         type = type,
                                         state = state,
                                         style = style,
+                                        coverColor = coverColor,
+                                        borderlessHero = false,
                                         isLandscape = true,
                                         catalogListState = catalogListState,
                                         actions = actions
@@ -298,6 +340,8 @@ internal fun BookInfoScreen(
                                     type = type,
                                     state = state,
                                     style = style,
+                                    coverColor = coverColor,
+                                    borderlessHero = false,
                                     isLandscape = true,
                                     catalogListState = catalogListState,
                                     actions = actions
@@ -306,6 +350,17 @@ internal fun BookInfoScreen(
                         }
                     }
                 }
+            }
+            }
+            if (useOverlayTopBar) {
+                BookInfoTopBar(
+                    state = state,
+                    style = style,
+                    collapseFractionProvider = { collapseFractionState.value },
+                    borderlessHero = true,
+                    actions = actions,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             }
         }
     }
@@ -416,7 +471,11 @@ private fun BookInfoScreenBackdrop(
 @Composable
 private fun BookInfoTopBar(
     state: BookInfoUiState,
+    style: BookInfoComposeStyle,
+    collapseFractionProvider: () -> Float,
+    borderlessHero: Boolean,
     actions: BookInfoScreenActions,
+    modifier: Modifier = Modifier,
 ) {
     val matrix = state.actionMatrix
     val cloudEntryLabel = stringResource(
@@ -527,12 +586,44 @@ private fun BookInfoTopBar(
         )
     }
 
-    AppComposeTopBar(
-        title = stringResource(R.string.book_info),
-        onBack = actions.onBack,
-        actions = topActions,
-        wallpaperVisible = false
-    )
+    val collapseFraction = collapseFractionProvider()
+    val resolvedTitle = if (borderlessHero) {
+        if (collapseFraction >= 0.45f) state.name.ifBlank { stringResource(R.string.book_info) } else ""
+    } else {
+        stringResource(R.string.book_info)
+    }
+    if (borderlessHero) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(style.colors.surface.copy(alpha = collapseFraction * 0.92f))
+        ) {
+            AppComposeTopBar(
+                title = resolvedTitle,
+                onBack = actions.onBack,
+                actions = topActions,
+                wallpaperVisible = false,
+                transparentOverlay = true,
+                contentColorOverride = style.colors.primaryText
+            )
+            if (collapseFraction > 0.05f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(AppStrokeTokens.current(AppStrokeTokens.Hairline))
+                        .background(style.colors.secondaryText.copy(alpha = collapseFraction * 0.16f))
+                )
+            }
+        }
+    } else {
+        AppComposeTopBar(
+            title = resolvedTitle,
+            modifier = modifier,
+            onBack = actions.onBack,
+            actions = topActions,
+            wallpaperVisible = false
+        )
+    }
 }
 
 @Composable
@@ -540,12 +631,20 @@ private fun BookInfoDynamicComponent(
     type: BookInfoComponentType,
     state: BookInfoUiState,
     style: BookInfoComposeStyle,
+    coverColor: Int?,
+    borderlessHero: Boolean,
     isLandscape: Boolean,
     catalogListState: LazyListState,
     actions: BookInfoScreenActions,
 ) {
     when (type) {
-        BookInfoComponentType.HEADER -> BookInfoHeaderCard(state, style, actions)
+        BookInfoComponentType.HEADER -> BookInfoEditorialHeader(
+            state = state,
+            style = style,
+            coverColor = coverColor,
+            borderlessHero = borderlessHero,
+            actions = actions
+        )
         BookInfoComponentType.META -> BookInfoMetaCard(state, style, actions)
         BookInfoComponentType.DETAIL -> BookInfoDetailCard(state, style, actions)
         BookInfoComponentType.CATALOG -> BookInfoCatalogCard(state, style, isLandscape, catalogListState, actions)
@@ -562,140 +661,6 @@ private fun bookCardColor(style: BookInfoComposeStyle, opaqueAlpha: Float = 0.92
         opaqueAlpha = opaqueAlpha
     )
     return style.colors.surface.copy(alpha = alpha)
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BookInfoHeaderCard(
-    state: BookInfoUiState,
-    style: BookInfoComposeStyle,
-    actions: BookInfoScreenActions,
-) {
-    val hasOutline = style.colors.glassStroke != Color.Transparent
-    val downloadingLabel = stringResource(R.string.downloading)
-    val latestDisplay = BookInfoLayoutPolicy.formatLatestDisplay(
-        latestChapterTitle = state.latestChapterTitle,
-        isWebFile = state.isWebFile,
-        downloadingLabel = downloadingLabel
-    )
-    LegadoMiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        color = bookCardColor(style),
-        contentColor = style.colors.primaryText,
-        cornerRadius = style.metrics.panelRadius,
-        insidePadding = PaddingValues(14.dp),
-        outline = hasOutline
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            BookCoverImage(
-                path = state.coverPath,
-                name = state.name,
-                author = state.author,
-                sourceOrigin = state.sourceUrl,
-                style = CoverImageView.CoverStyle.DETAIL,
-                fillBounds = true,
-                modifier = Modifier
-                    .width(104.dp)
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(style.metrics.panelRadius))
-                    .combinedClickable(
-                        onClick = actions.onChangeCover,
-                        onLongClick = actions.onPreviewCover
-                    )
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = state.name.ifBlank { stringResource(R.string.book_name) },
-                    color = style.colors.primaryText,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.combinedClickable(
-                        onClick = actions.onNameClick,
-                        onLongClick = actions.onNameLongClick
-                    )
-                )
-                Text(
-                    text = stringResource(R.string.author_show, state.author.ifBlank { stringResource(R.string.author) }),
-                    color = style.colors.secondaryText,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.combinedClickable(
-                        onClick = actions.onAuthorClick,
-                        onLongClick = actions.onAuthorLongClick
-                    )
-                )
-                IconMetaLine(
-                    iconRes = R.drawable.ic_book_last,
-                    text = stringResource(R.string.lasted_show, latestDisplay),
-                    color = style.colors.secondaryText
-                )
-                if (state.readTimeText.isNotBlank()) {
-                    IconMetaLine(
-                        iconRes = R.drawable.ic_timer_black_24dp,
-                        text = state.readTimeText,
-                        color = style.colors.secondaryText
-                    )
-                }
-                if (state.kinds.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        state.kinds.forEach { kind ->
-                            Text(
-                                text = kind,
-                                color = style.colors.accent,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(style.colors.accent.copy(alpha = 0.14f))
-                                    .combinedClickable(
-                                        onClick = { actions.onKindClick(kind) },
-                                        onLongClick = { actions.onKindLongClick(kind) }
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun IconMetaLine(iconRes: Int, text: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(15.dp)
-        )
-        Text(
-            text = text,
-            color = color,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
 }
 
 @Composable

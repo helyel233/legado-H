@@ -7,11 +7,16 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,10 +69,15 @@ import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.book.read.ReadFloatingChromePolicy
 import io.legado.app.ui.font.FontSelectDialog
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppMotionTokens
+import io.legado.app.ui.widget.compose.AppSpringTier
+import io.legado.app.ui.widget.compose.AppSpringTokens
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LegadoMiuixSlider
+import io.legado.app.ui.widget.compose.LocalLegadoTokens
 import io.legado.app.ui.widget.compose.showComposeChoiceListDialog
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.ui.widget.image.CircleImageView
@@ -108,40 +118,93 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     @Composable
     private fun ReadStyleContent() {
         var selectedAnim by rememberSaveable { mutableIntStateOf(ReadBook.pageAnim()) }
+        var activeMetricKey by remember { mutableStateOf<String?>(null) }
+        var activeMetricLabel by remember { mutableStateOf("") }
+        var activeMetricValue by remember { mutableStateOf("") }
         val templateOnly = ReadBook.usesPageTemplate()
-        ReaderBottomSheetFrame(maxHeightFraction = maxSheetHeightFraction) { style ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(if (templateOnly) R.string.reader_template_title else if (ReadBookConfig.usingEpubLayout) R.string.epub_layout_profile else R.string.native_layout_profile),
-                    color = style.primaryText,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-                if (templateOnly) {
-                    ReaderTextAction(
-                        text = stringResource(R.string.reader_template_title),
-                        style = style,
-                        onClick = { showDialogFragment<ReaderTemplateDialog>() }
+        val isEInk = LocalLegadoTokens.current?.env?.isEInk ?: AppConfig.isEInkMode
+        val peekSpec = AppSpringTokens.current<Float>(AppSpringTier.Snappy, disabled = isEInk)
+        val passiveAlpha by animateFloatAsState(
+            targetValue = ReadFloatingChromePolicy.resolveLivePeekAlpha(
+                activeMetricKey = activeMetricKey,
+                tileKey = "__passive__",
+                isEInk = isEInk
+            ),
+            animationSpec = peekSpec,
+            label = "readStyleLivePeekPassive"
+        )
+        ReaderBottomSheetFrame(
+            maxHeightFraction = maxSheetHeightFraction,
+            backdropAlpha = passiveAlpha
+        ) { style ->
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(if (templateOnly) R.string.reader_template_title else if (ReadBookConfig.usingEpubLayout) R.string.epub_layout_profile else R.string.native_layout_profile),
+                        color = style.primaryText,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = passiveAlpha }
+                            .padding(horizontal = 8.dp)
                     )
-                    return@Column
+                    if (templateOnly) {
+                        ReaderTextAction(
+                            text = stringResource(R.string.reader_template_title),
+                            style = style,
+                            onClick = { showDialogFragment<ReaderTemplateDialog>() }
+                        )
+                        return@Column
+                    }
+                    TextMetricSection(
+                        style = style,
+                        activeMetricKey = activeMetricKey,
+                        passiveAlpha = passiveAlpha,
+                        isEInk = isEInk,
+                        onMetricDragChange = { key, label, valueText ->
+                            activeMetricKey = key
+                            if (key != null) {
+                                activeMetricLabel = label
+                                activeMetricValue = valueText
+                            }
+                        }
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = passiveAlpha },
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnimAndToolsSection(
+                            style = style,
+                            selectedAnim = selectedAnim,
+                            onSelectedAnimChange = { selectedAnim = it }
+                        )
+                        StyleLibrarySection(
+                            style = style,
+                            onThemeApplied = { selectedAnim = ReadBook.pageAnim() }
+                        )
+                    }
                 }
-                TextMetricSection(style = style)
-                AnimAndToolsSection(
-                    style = style,
-                    selectedAnim = selectedAnim,
-                    onSelectedAnimChange = { selectedAnim = it }
-                )
-                StyleLibrarySection(
-                    style = style,
-                    onThemeApplied = { selectedAnim = ReadBook.pageAnim() }
-                )
+                AnimatedVisibility(
+                    visible = activeMetricKey != null && !isEInk,
+                    enter = fadeIn(animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
+                    exit = fadeOut(animationSpec = AppMotionTokens.currentTween(AppMotionTokens.FastMs)),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    ReadStyleLivePeekBanner(
+                        label = activeMetricLabel,
+                        valueText = activeMetricValue,
+                        accentColor = style.accent,
+                        surfaceColor = style.surface
+                    )
+                }
             }
         }
     }
@@ -319,14 +382,24 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
     }
 
     @Composable
-    private fun TextMetricSection(style: AppDialogStyle) {
+    private fun TextMetricSection(
+        style: AppDialogStyle,
+        activeMetricKey: String?,
+        passiveAlpha: Float,
+        isEInk: Boolean,
+        onMetricDragChange: (key: String?, label: String, valueText: String) -> Unit,
+    ) {
         var textSize by rememberSaveable { mutableIntStateOf(ReadBookConfig.textSize - 5) }
         var letterSpacing by rememberSaveable {
             mutableIntStateOf((ReadBookConfig.letterSpacing * 100).toInt() + 50)
         }
         var lineSpacing by rememberSaveable { mutableIntStateOf(ReadBookConfig.lineSpacingExtra) }
         var paragraphSpacing by rememberSaveable { mutableIntStateOf(ReadBookConfig.paragraphSpacing) }
-        ReaderSectionCard(style = style, title = null) {
+        val textSizeLabel = stringResource(R.string.text_size)
+        val letterSpacingLabel = stringResource(R.string.text_letter_spacing)
+        val lineSpacingLabel = stringResource(R.string.line_size)
+        val paragraphSpacingLabel = stringResource(R.string.paragraph_size)
+        ReaderSectionCard(style = style, title = null, containerAlpha = passiveAlpha) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -336,7 +409,10 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     MetricSliderTile(
-                        label = stringResource(R.string.text_size),
+                        tileKey = "textSize",
+                        activeMetricKey = activeMetricKey,
+                        isEInk = isEInk,
+                        label = textSizeLabel,
                         value = textSize,
                         valueText = (textSize + 5).toString(),
                         range = 0..45,
@@ -346,10 +422,15 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             textSize = it
                             ReadBookConfig.textSize = it + 5
                             postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
-                        }
+                            onMetricDragChange("textSize", textSizeLabel, (it + 5).toString())
+                        },
+                        onValueChangeFinished = { onMetricDragChange(null, "", "") }
                     )
                     MetricSliderTile(
-                        label = stringResource(R.string.text_letter_spacing),
+                        tileKey = "letterSpacing",
+                        activeMetricKey = activeMetricKey,
+                        isEInk = isEInk,
+                        label = letterSpacingLabel,
                         value = letterSpacing,
                         valueText = ((letterSpacing - 50) / 100f).toString(),
                         range = 0..100,
@@ -359,7 +440,9 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             letterSpacing = it
                             ReadBookConfig.letterSpacing = (it - 50) / 100f
                             postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
-                        }
+                            onMetricDragChange("letterSpacing", letterSpacingLabel, ((it - 50) / 100f).toString())
+                        },
+                        onValueChangeFinished = { onMetricDragChange(null, "", "") }
                     )
                 }
                 Row(
@@ -367,7 +450,10 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     MetricSliderTile(
-                        label = stringResource(R.string.line_size),
+                        tileKey = "lineSpacing",
+                        activeMetricKey = activeMetricKey,
+                        isEInk = isEInk,
+                        label = lineSpacingLabel,
                         value = lineSpacing,
                         valueText = ((lineSpacing - 10) / 10f).toString(),
                         range = 0..20,
@@ -377,10 +463,15 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             lineSpacing = it
                             ReadBookConfig.lineSpacingExtra = it
                             postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
-                        }
+                            onMetricDragChange("lineSpacing", lineSpacingLabel, ((it - 10) / 10f).toString())
+                        },
+                        onValueChangeFinished = { onMetricDragChange(null, "", "") }
                     )
                     MetricSliderTile(
-                        label = stringResource(R.string.paragraph_size),
+                        tileKey = "paragraphSpacing",
+                        activeMetricKey = activeMetricKey,
+                        isEInk = isEInk,
+                        label = paragraphSpacingLabel,
                         value = paragraphSpacing,
                         valueText = (paragraphSpacing / 10f).toString(),
                         range = 0..20,
@@ -390,7 +481,9 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                             paragraphSpacing = it
                             ReadBookConfig.paragraphSpacing = it
                             postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
-                        }
+                            onMetricDragChange("paragraphSpacing", paragraphSpacingLabel, (it / 10f).toString())
+                        },
+                        onValueChangeFinished = { onMetricDragChange(null, "", "") }
                     )
                 }
             }
@@ -399,16 +492,31 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
 
     @Composable
     private fun MetricSliderTile(
+        tileKey: String,
+        activeMetricKey: String?,
+        isEInk: Boolean,
         label: String,
         value: Int,
         valueText: String,
         range: IntRange,
         style: AppDialogStyle,
         modifier: Modifier = Modifier,
-        onValueChange: (Int) -> Unit
+        onValueChange: (Int) -> Unit,
+        onValueChangeFinished: () -> Unit,
     ) {
+        val tileAlpha by animateFloatAsState(
+            targetValue = ReadFloatingChromePolicy.resolveLivePeekAlpha(
+                activeMetricKey = activeMetricKey,
+                tileKey = tileKey,
+                isEInk = isEInk
+            ),
+            animationSpec = AppSpringTokens.current<Float>(AppSpringTier.Snappy, disabled = isEInk),
+            label = "metricTileAlpha"
+        )
         Surface(
-            modifier = modifier.heightIn(min = 58.dp),
+            modifier = modifier
+                .heightIn(min = 58.dp)
+                .graphicsLayer { alpha = tileAlpha },
             shape = RoundedCornerShape(style.actionRadius),
             color = style.fieldSurface,
             contentColor = style.primaryText,
@@ -446,6 +554,7 @@ class ReadStyleDialog : ReaderBottomSheetComposeDialogFragment(),
                     value = value.coerceIn(range),
                     range = range,
                     onValueChange = { onValueChange(it.coerceIn(range)) },
+                    onValueChangeFinished = onValueChangeFinished,
                     palette = style.toMiuixPalette(),
                     trackHeight = 34.dp,
                     thumbSize = 26.dp,
