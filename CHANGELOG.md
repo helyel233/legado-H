@@ -1,5 +1,40 @@
 # 更新日志
 
+## 3.15.0 版（2026-12-26）
+
+UI/UX 美学升级 Wave 1–4（UI-AESTHETIC）：光学玻璃与弹簧物理底座、实体书脊与「在读焦点 Hero」、无界书详头图与阅读悬浮胶囊、Bento 阅读仪表盘与 3 套书摘海报模板。**新特性 → minor + 1。**
+
+### Wave 1 — 光学通透 + 丝滑灵动底座
+
+- 3 项高语义美学偏好真源 + `UiAestheticPolicy` E-Ink / 系统减弱动画降级策略
+- 光学级液态玻璃：`OpticalGlassModifiers` 定向高光边 / 暗黑明度微高光 / 边缘渐隐遮罩
+- `AppSpringMotion` 全域弹簧物理 Token + 触感按压微形变
+- `Haptics` 4 档语义触觉引擎 + `AppSkeletonComponents` 结构化呼吸骨架屏
+
+### Wave 2 — 实体书质感 & 杂志编辑风书架
+
+- `BookCoverCraft` 零解码实体书封面微工艺（书脊折痕 + 1px 内高光 + 2dp 进度微轨 + 单本主角取色钳位）
+- 书架顶部「在读焦点 Hero」杂志卡（`BookshelfHeroPolicy` / `BookshelfHeroSpotlight`，配置开关 `uiBookshelfHeroSpotlight`）
+- `ComposeFastScroller` 兼容跨列 Hero；封面主题色 LruCache(64)
+
+### Wave 3 — 沉浸式内容驱动色彩与旗舰门面
+
+- 书籍详情「无界氛围头图」+ 折叠吸顶玻璃顶栏（兼容动态排序与横屏双栏）
+- 阅读器「真悬浮分离光学玻璃胶囊菜单」+ 实时透视收拢条与排版滑块
+- 听书播放器「封面流光引擎 + 歌词焦距层次 + 章节刻度触觉」
+
+### Wave 4 — Bento 阅读馆 & 出版物级书摘分享引擎
+
+- Bento 非对称阅读仪表盘（`ReadRecordBentoDashboard` / `ReadRecordBentoPolicy`，零 DB 改动）
+- 出版物级书摘海报内置模板库：3 套离线杂志 / 信笺 / 氛围模板 + 多内置模板注册表
+- 视觉设计系统规范同步（`docs/visual-design-system.md`）
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 790 文件 0 违规 / 豁免 23；`check_ui_layout_tokens --baseline` 790 文件 0/0/0；`check_ui_perf_hotspots --strict` 1757 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1757 文件 59 基线 0 违规；`check_work_ledger` 94 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.14.0 版（2026-12-24）
 
 首页模块 11 项功能与体验优化（HOMEPAGE-SUITE）：隐藏书架书、模块快捷菜单、批量重试失败、继续阅读条、配置 JSON 导出导入、长按全网搜、孤儿源清理、缓存清空与鲜度、顶栏过滤与搜书、混合模式来源角标、按集批量显隐清空。**新特性 → minor + 1。**
