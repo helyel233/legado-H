@@ -321,6 +321,7 @@
 | 2026-12-26 | antigravity:1cbf62c9 | UI-AESTHETIC-W4 | [角色合并] 2026-12-26 用户明确授权 antigravity:1cbf62c9 自审（命中 R-1/R-7，已告知风险）：全方案（Wave 1–4）通审并按 `/ponytail 全部修复` 完成 6 项跨波次修复；`:app:compileAppDebugKotlin --offline` PASS（3m40s，0 警告）+ 11 项静态门禁全绿；状态保持待评审，单测/打包/提交留待独立测试与发版方 |
 | 2026-12-26 | dsh:lead | UI-AESTHETIC-W4 | 待评审 → 进行中（按 2026-12-26 Wave 4 交接文档接手独立测试 / 发版安全网；保留既有 [角色合并] 留痕） |
 | 2026-12-26 | dsh:lead | UI-AESTHETIC-W4 | 进行中 → 完成（独立测试/发版安全网全绿：定向 5 类 18 例 + 全量 465 套件 2928 例 0 失败 + 11 项门禁 PASS；入库 f4f4b352c） |
+| 2026-12-26 | dsh:lead | UI-AESTHETIC-W1–W4 | 3.15.0 发版安全网复核：`:app:compileAppDebugKotlin` RC=0；15 项静态门禁全绿（`check_visual_tokens --strict` 790 文件 0 违规 / 豁免 23；`check_ui_layout_tokens --baseline` 790 文件 0/0/0；`check_ui_perf_hotspots --strict` 1757 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1757 文件 59 基线 0 违规；`check_work_ledger` 94 项 = 完成 72 / 待开始 1 / 待评审 20 / 搁置 1）；按用户指示不重复单测；实现提交 `59ce3aecb` / `d1a056645` / `87ed0b8cc` / `f4f4b352c` |
 
 ## 6. 机器校验
 
