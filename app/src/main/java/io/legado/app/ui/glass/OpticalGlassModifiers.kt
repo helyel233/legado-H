@@ -3,7 +3,6 @@ package io.legado.app.ui.glass
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -163,24 +162,30 @@ fun Modifier.progressiveEdgeFade(
     if (!enabled || (startFadeDp <= 0.dp && endFadeDp <= 0.dp)) return this
     return this
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-        .drawWithContent {
-            drawContent()
+        .drawWithCache {
             val span = if (orientation == Orientation.Horizontal) size.width else size.height
-            if (span <= 0f) return@drawWithContent
-            val startFrac = (startFadeDp.toPx() / span).coerceIn(0f, 0.45f)
-            val endFrac = (endFadeDp.toPx() / span).coerceIn(0f, 0.45f)
-            if (startFrac <= 0f && endFrac <= 0f) return@drawWithContent
-            val stops = arrayOf(
-                0f to if (startFrac > 0f) Color.Transparent else Color.Black,
-                startFrac to Color.Black,
-                (1f - endFrac) to Color.Black,
-                1f to if (endFrac > 0f) Color.Transparent else Color.Black
-            )
-            val brush = if (orientation == Orientation.Horizontal) {
-                Brush.horizontalGradient(colorStops = stops)
+            val startFrac = if (span > 0f) (startFadeDp.toPx() / span).coerceIn(0f, 0.45f) else 0f
+            val endFrac = if (span > 0f) (endFadeDp.toPx() / span).coerceIn(0f, 0.45f) else 0f
+            val brush = if (startFrac <= 0f && endFrac <= 0f) {
+                null
             } else {
-                Brush.verticalGradient(colorStops = stops)
+                val stops = arrayOf(
+                    0f to if (startFrac > 0f) Color.Transparent else Color.Black,
+                    startFrac to Color.Black,
+                    (1f - endFrac) to Color.Black,
+                    1f to if (endFrac > 0f) Color.Transparent else Color.Black
+                )
+                if (orientation == Orientation.Horizontal) {
+                    Brush.horizontalGradient(colorStops = stops)
+                } else {
+                    Brush.verticalGradient(colorStops = stops)
+                }
             }
-            drawRect(brush = brush, blendMode = BlendMode.DstIn)
+            onDrawWithContent {
+                drawContent()
+                if (brush != null) {
+                    drawRect(brush = brush, blendMode = BlendMode.DstIn)
+                }
+            }
         }
 }

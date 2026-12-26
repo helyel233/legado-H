@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="reeden-template-version" content="1">
+  <meta name="reeden-template-name" content="活版纸笺">
+  <meta name="reeden-template-type" content="note">
+  <meta name="reeden-template-canvas" content="long">
+  <meta name="reeden-template-width" content="375">
+  <meta name="reeden-template-radius" content="0">
+  <title>活版纸笺</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --lp-bg: var(--reeden-share-bg, #efe9dc);
+      --lp-surface: var(--reeden-share-surface, #fbf8f1);
+      --lp-text: var(--reeden-share-text, #2b2620);
+      --lp-secondary: var(--reeden-share-secondary, #766c5f);
+      --lp-accent: var(--reeden-share-accent, #8c4b32);
+      --lp-divider: var(--reeden-share-divider, #d5cbb8);
+      --lp-font: var(--reeden-share-font, "Songti SC", "Noto Serif CJK SC", Georgia, serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 375px;
+      margin: 0;
+      padding: 0;
+      background: var(--lp-bg);
+      color: var(--lp-text);
+      font-family: var(--lp-font);
+      -webkit-font-smoothing: antialiased;
+    }
+    .poster {
+      width: 375px;
+      padding: 20px;
+      background:
+        repeating-radial-gradient(circle at 0 0, rgba(128, 128, 128, 0.06) 0 1px, transparent 1px 6px),
+        var(--lp-bg);
+      color: var(--lp-text);
+    }
+    .frame-outer {
+      background: var(--lp-surface);
+      border: 1px solid var(--lp-divider);
+      padding: 8px;
+    }
+    .frame-inner {
+      border: 1px solid var(--lp-divider);
+      padding: 24px 20px 20px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .seal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border: 1px solid var(--lp-accent);
+      color: var(--lp-accent);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      font-weight: 700;
+    }
+    .date-tag {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--lp-secondary);
+    }
+    .quote-body {
+      margin: 0;
+      padding: 4px 0 4px 14px;
+      border-left: 2px solid var(--lp-accent);
+      font-size: 18px;
+      line-height: 1.82;
+      color: var(--lp-text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .comment-card {
+      margin-top: 18px;
+      padding: 14px 14px;
+      background: rgba(127, 127, 127, 0.08);
+      border-top: 1px dashed var(--lp-divider);
+      border-bottom: 1px dashed var(--lp-divider);
+    }
+    .comment-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--lp-accent);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .comment-text {
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--lp-secondary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .rule {
+      height: 1px;
+      margin: 20px 0 14px;
+      background: var(--lp-divider);
+    }
+    .book-line {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--lp-text);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+    .book-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--lp-secondary);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .footer-meta {
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--lp-secondary);
+    }
+  </style>
+</head>
+<body>
+  <main class="poster" data-reeden-capture>
+    <div class="frame-outer">
+      <article class="frame-inner">
+        <header class="header-row">
+          <span class="seal">纸笺摘录</span>
+          <span class="date-tag" data-red-text="date">2026.12.25</span>
+        </header>
+
+        <blockquote class="quote-body" data-red-text="quote"></blockquote>
+
+        <section class="comment-card" data-red-comment-wrap>
+          <div class="comment-label">眉批</div>
+          <div class="comment-text" data-red-text="comment"></div>
+        </section>
+
+        <div class="rule"></div>
+
+        <div class="book-line" data-red-text="bookTitle"></div>
+        <div class="book-sub" data-red-text="bookSub"></div>
+
+        <footer class="footer-meta">
+          <span data-red-text="reader"></span>
+          <span data-red-text="readInfo"></span>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    window.ReedenShareTemplateMock = {
+      type: "note",
+      generatedAt: "2026-12-25 21:30:00",
+      profile: { name: "读者", bio: "一纸短笺", avatar: null },
+      appearance: { hideComment: false },
+      book: {
+        title: "浮生六记",
+        author: "沈复",
+        cover: "",
+        readTimeText: "1小时45分钟",
+        readProgressText: "48%"
+      },
+      note: {
+        createAt: "2026-12-25",
+        sectionName: "卷二·闲情记趣",
+        description: "夏蚊成雷，私拟作群鹤舞空，心之所向，则或千或百果然鹤也。",
+        comment: "细微之处见心境，活版纸笺适合留存这种安静的片刻。"
+      }
+    };
+
+    window.ReedenShareTemplate = {
+      render(payload) {
+        const data = payload || window.ReedenShareTemplateMock || {};
+        const root = document.querySelector("[data-reeden-capture]") || document.body;
+        const colors = (data.appearance && data.appearance.colorTheme) || {};
+        const pick = (v) => (v != null && String(v).trim() !== "" ? String(v).trim() : "");
+        if (pick(colors.backgroundColor)) root.style.setProperty("--lp-bg", pick(colors.backgroundColor));
+        if (pick(colors.surfaceColor)) root.style.setProperty("--lp-surface", pick(colors.surfaceColor));
+        if (pick(colors.textColor)) root.style.setProperty("--lp-text", pick(colors.textColor));
+        if (pick(colors.secondaryTextColor)) root.style.setProperty("--lp-secondary", pick(colors.secondaryTextColor));
+        if (pick(colors.mutedColor)) root.style.setProperty("--lp-accent", pick(colors.mutedColor));
+        if (pick(colors.dividerColor)) root.style.setProperty("--lp-divider", pick(colors.dividerColor));
+        root.style.setProperty(
+          "background",
+          "repeating-radial-gradient(circle at 0 0, rgba(128, 128, 128, 0.06) 0 1px, transparent 1px 6px), var(--lp-bg)",
+          "important"
+        );
+
+        const book = data.book || {};
+        const note = data.note || {};
+        const profile = data.profile || {};
+        const setText = (key, val) => {
+          const el = root.querySelector('[data-red-text="' + key + '"]');
+          if (el) el.textContent = pick(val);
+        };
+
+        const rawDate = pick(note.createAt) || pick(data.generatedAt);
+        const match = rawDate.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+        const formattedDate = match
+          ? match[1] + "." + String(Number(match[2])).padStart(2, "0") + "." + String(Number(match[3])).padStart(2, "0")
+          : rawDate;
+
+        setText("date", formattedDate);
+        setText("quote", pick(note.description) || pick(book.description));
+
+        const hideComment = Boolean(data.appearance && data.appearance.hideComment);
+        const comment = hideComment ? "" : pick(note.comment);
+        const wrap = root.querySelector("[data-red-comment-wrap]");
+        if (wrap) wrap.style.display = comment ? "" : "none";
+        setText("comment", comment);
+
+        const title = pick(book.title) || "阅读摘录";
+        setText("bookTitle", "《" + title + "》");
+        setText("bookSub", [pick(book.author), pick(note.sectionName)].filter(Boolean).join(" · "));
+        setText("reader", pick(profile.name) || "LETTERPRESS");
+        setText("readInfo", [pick(book.readProgressText), pick(book.readTimeText)].filter(Boolean).join(" · "));
+      }
+    };
+    window.ReedenShareTemplate.render(window.ReedenShareTemplateMock);
+  </script>
+</body>
+</html>

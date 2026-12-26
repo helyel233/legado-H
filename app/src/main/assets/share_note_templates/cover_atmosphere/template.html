@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="reeden-template-version" content="1">
+  <meta name="reeden-template-name" content="封面氛围">
+  <meta name="reeden-template-type" content="note">
+  <meta name="reeden-template-canvas" content="long">
+  <meta name="reeden-template-width" content="375">
+  <meta name="reeden-template-radius" content="0">
+  <title>封面氛围</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ca-bg: var(--reeden-share-bg, #1f2937);
+      --ca-surface: var(--reeden-share-surface, #ffffff);
+      --ca-text: var(--reeden-share-text, #1c1f24);
+      --ca-secondary: var(--reeden-share-secondary, #626b78);
+      --ca-accent: var(--reeden-share-accent, #3b6ea5);
+      --ca-divider: var(--reeden-share-divider, #e4e8ee);
+      --ca-font: var(--reeden-share-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 375px;
+      margin: 0;
+      padding: 0;
+      background: var(--ca-bg);
+      color: var(--ca-text);
+      font-family: var(--ca-font);
+      -webkit-font-smoothing: antialiased;
+    }
+    .poster {
+      position: relative;
+      width: 375px;
+      overflow: hidden;
+      background: linear-gradient(160deg, var(--ca-accent), var(--ca-bg));
+      padding: 24px 20px 26px;
+    }
+    .backdrop-img {
+      position: absolute;
+      inset: -24px;
+      width: calc(100% + 48px);
+      height: calc(100% + 48px);
+      object-fit: cover;
+      filter: blur(26px) saturate(1.18);
+      transform: scale(1.08);
+      opacity: 0.52;
+      pointer-events: none;
+    }
+    .backdrop-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(16, 20, 28, 0.28), rgba(16, 20, 28, 0.56));
+      pointer-events: none;
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--ca-surface);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--ca-divider);
+    }
+    .hero.no-cover {
+      grid-template-columns: 1fr;
+    }
+    .cover {
+      width: 64px;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--ca-divider);
+      display: block;
+    }
+    .book-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.3;
+      font-weight: 700;
+      color: var(--ca-text);
+      overflow-wrap: anywhere;
+    }
+    .book-meta {
+      margin-top: 5px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ca-secondary);
+      overflow-wrap: anywhere;
+    }
+    .quote {
+      margin: 18px 0 0;
+      font-size: 18px;
+      line-height: 1.72;
+      font-weight: 600;
+      color: var(--ca-text);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .note-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(127, 127, 127, 0.10);
+      border-left: 3px solid var(--ca-accent);
+      color: var(--ca-text);
+    }
+    .note-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ca-accent);
+      margin-bottom: 4px;
+    }
+    .note-body {
+      font-size: 13px;
+      line-height: 1.68;
+      color: var(--ca-secondary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--ca-divider);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--ca-secondary);
+    }
+  </style>
+</head>
+<body>
+  <main class="poster" data-reeden-capture>
+    <img class="backdrop-img" data-red-src="backdrop.cover" alt="">
+    <div class="backdrop-scrim" aria-hidden="true"></div>
+    <article class="card">
+      <header class="hero" data-red-hero>
+        <img class="cover" data-red-src="book.cover" alt="">
+        <div>
+          <h1 class="book-title" data-red-text="bookTitle"></h1>
+          <div class="book-meta" data-red-text="bookMeta"></div>
+        </div>
+      </header>
+
+      <blockquote class="quote" data-red-text="quote"></blockquote>
+
+      <section class="note-box" data-red-note-wrap>
+        <div class="note-label">读后想法</div>
+        <div class="note-body" data-red-text="comment"></div>
+      </section>
+
+      <footer class="footer">
+        <span data-red-text="reader"></span>
+        <span data-red-text="date"></span>
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    window.ReedenShareTemplateMock = {
+      type: "note",
+      generatedAt: "2026-12-25 22:00:00",
+      profile: { name: "读者", bio: "读书笔记", avatar: null },
+      appearance: { hideComment: false },
+      book: {
+        title: "海风中失落的血色馈赠",
+        author: "阿利斯泰尔·麦克劳德",
+        cover: "",
+        readTimeText: "2小时10分钟",
+        readProgressText: "82%"
+      },
+      note: {
+        createAt: "2026-12-25",
+        sectionName: "船",
+        description: "冬天来临时，海面像一块被反复打磨的冷铁，而灯塔的光依然准时亮起。",
+        comment: "冷冽的海风和温柔的记忆形成强烈反差，封面氛围卡很适合这种画面感强的摘录。"
+      }
+    };
+
+    window.ReedenShareTemplate = {
+      render(payload) {
+        const data = payload || window.ReedenShareTemplateMock || {};
+        const root = document.querySelector("[data-reeden-capture]") || document.body;
+        const colors = (data.appearance && data.appearance.colorTheme) || {};
+        const pick = (v) => (v != null && String(v).trim() !== "" ? String(v).trim() : "");
+        if (pick(colors.backgroundColor)) root.style.setProperty("--ca-bg", pick(colors.backgroundColor));
+        if (pick(colors.surfaceColor)) root.style.setProperty("--ca-surface", pick(colors.surfaceColor));
+        if (pick(colors.textColor)) root.style.setProperty("--ca-text", pick(colors.textColor));
+        if (pick(colors.secondaryTextColor)) root.style.setProperty("--ca-secondary", pick(colors.secondaryTextColor));
+        if (pick(colors.mutedColor)) root.style.setProperty("--ca-accent", pick(colors.mutedColor));
+        if (pick(colors.dividerColor)) root.style.setProperty("--ca-divider", pick(colors.dividerColor));
+        root.style.setProperty("background", "linear-gradient(160deg, var(--ca-accent), var(--ca-bg))", "important");
+
+        const book = data.book || {};
+        const note = data.note || {};
+        const profile = data.profile || {};
+        const setText = (key, val) => {
+          const el = root.querySelector('[data-red-text="' + key + '"]');
+          if (el) el.textContent = pick(val);
+        };
+
+        setText("bookTitle", pick(book.title) || "阅读摘录");
+        setText("bookMeta", [pick(book.author), pick(note.sectionName)].filter(Boolean).join(" · "));
+        setText("quote", pick(note.description) || pick(book.description));
+
+        const hideComment = Boolean(data.appearance && data.appearance.hideComment);
+        const comment = hideComment ? "" : pick(note.comment);
+        const noteWrap = root.querySelector("[data-red-note-wrap]");
+        if (noteWrap) noteWrap.style.display = comment ? "" : "none";
+        setText("comment", comment);
+
+        const rawDate = pick(note.createAt) || pick(data.generatedAt);
+        const match = rawDate.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+        const formattedDate = match
+          ? match[1] + "." + String(Number(match[2])).padStart(2, "0") + "." + String(Number(match[3])).padStart(2, "0")
+          : rawDate;
+        setText("reader", [pick(profile.name) || "读者", pick(book.readProgressText)].filter(Boolean).join(" · "));
+        setText("date", formattedDate);
+
+        const coverSrc = pick(book.cover);
+        const hero = root.querySelector("[data-red-hero]");
+        const cover = root.querySelector('[data-red-src="book.cover"]');
+        const backdrop = root.querySelector('[data-red-src="backdrop.cover"]');
+        if (hero) hero.classList.toggle("no-cover", !coverSrc);
+        [cover, backdrop].forEach((img) => {
+          if (!img) return;
+          if (coverSrc) {
+            img.src = coverSrc;
+            img.style.display = "";
+          } else {
+            img.removeAttribute("src");
+            img.style.display = "none";
+          }
+        });
+      }
+    };
+    window.ReedenShareTemplate.render(window.ReedenShareTemplateMock);
+  </script>
+</body>
+</html>

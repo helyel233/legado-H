@@ -90,23 +90,26 @@ internal class ReadMenuGlassHelper(
         bottomGlassActive = true
         glassTintAlpha = spec.tintAlpha
         bottomGlassRefractionPx = spec.refractionHeightPx
-        lastBottomGlassCornerRadiusPx = -1f
-        bottomGlassGeometried = false
-        bottomGlassRect = null
-        val defaultRadius = UiCorner.panelRadius(context)
-        bottomGlass.setCornerRadius(defaultRadius)
-        lastBottomGlassCornerRadiusPx = defaultRadius
+        val bottomRadius = if (lastBottomGlassCornerRadiusPx >= 0f) {
+            lastBottomGlassCornerRadiusPx
+        } else {
+            UiCorner.panelRadius(context)
+        }
+        bottomGlass.setCornerRadius(bottomRadius)
+        lastBottomGlassCornerRadiusPx = bottomRadius
         bottomGlass.applyLiquidGlassSpec(spec)
         bottomGlass.bind(validSource)
         bottomGlass.visibility = View.VISIBLE
+        applyRect(bottomGlass, bottomGlassRect)
 
         topGlassActive = true
-        lastTopGlassCornerRadiusPx = -1f
-        topGlassGeometried = false
-        topGlassRect = null
         topGlass.applyLiquidGlassSpec(spec)
+        if (lastTopGlassCornerRadiusPx >= 0f) {
+            topGlass.setCornerRadius(lastTopGlassCornerRadiusPx)
+        }
         topGlass.bind(validSource)
         topGlass.visibility = View.VISIBLE
+        applyRect(topGlass, topGlassRect)
     }
 
     fun hide() {

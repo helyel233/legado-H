@@ -62,6 +62,8 @@ internal fun ShareNoteTemplateManageScreen(
     val applyText = stringResource(R.string.theme_apply)
     val appliedText = stringResource(R.string.theme_applied_state)
     val editText = stringResource(R.string.edit)
+    val builtinEntries = entries.filter { it.source == ShareNoteTemplateManager.Source.BUILTIN }
+    val localEntries = entries.filter { it.source == ShareNoteTemplateManager.Source.LOCAL }
     AppPackageManageScreen(
         title = stringResource(R.string.share_note_template_manage),
         onBack = onBack,
@@ -81,26 +83,69 @@ internal fun ShareNoteTemplateManageScreen(
             }
         }
     ) { palette ->
-        items(entries, key = { it.dirName }) { entry ->
-            val active = activeDirName == entry.dirName
-            AppPackageManageItemCard(
-                title = entry.meta.name,
-                info = buildInfoText(entry),
-                isActive = active,
-                canEdit = entry.source == ShareNoteTemplateManager.Source.LOCAL,
-                applyText = if (active) appliedText else applyText,
-                editText = editText,
-                moreActions = onMoreActions(entry),
-                palette = palette,
-                onApply = { onApply(entry) },
-                onEdit = { onEdit(entry) },
-                leadingContent = {
-                    ShareNoteTemplatePreview(
-                        previewFile = previewFiles[entry.dirName],
-                        palette = palette
-                    )
-                }
-            )
+        if (builtinEntries.isNotEmpty()) {
+            item(key = "section_builtin") {
+                Text(
+                    text = stringResource(R.string.share_note_section_builtin),
+                    color = palette.settings.secondaryText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+            }
+            items(builtinEntries, key = { it.dirName }) { entry ->
+                val active = activeDirName == entry.dirName
+                AppPackageManageItemCard(
+                    title = entry.meta.name,
+                    info = buildInfoText(entry),
+                    isActive = active,
+                    canEdit = false,
+                    applyText = if (active) appliedText else applyText,
+                    editText = editText,
+                    moreActions = onMoreActions(entry),
+                    palette = palette,
+                    onApply = { onApply(entry) },
+                    onEdit = { onEdit(entry) },
+                    leadingContent = {
+                        ShareNoteTemplatePreview(
+                            previewFile = previewFiles[entry.dirName],
+                            palette = palette
+                        )
+                    }
+                )
+            }
+        }
+        if (localEntries.isNotEmpty()) {
+            item(key = "section_local") {
+                Text(
+                    text = stringResource(R.string.share_note_section_local),
+                    color = palette.settings.secondaryText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                )
+            }
+            items(localEntries, key = { it.dirName }) { entry ->
+                val active = activeDirName == entry.dirName
+                AppPackageManageItemCard(
+                    title = entry.meta.name,
+                    info = buildInfoText(entry),
+                    isActive = active,
+                    canEdit = true,
+                    applyText = if (active) appliedText else applyText,
+                    editText = editText,
+                    moreActions = onMoreActions(entry),
+                    palette = palette,
+                    onApply = { onApply(entry) },
+                    onEdit = { onEdit(entry) },
+                    leadingContent = {
+                        ShareNoteTemplatePreview(
+                            previewFile = previewFiles[entry.dirName],
+                            palette = palette
+                        )
+                    }
+                )
+            }
         }
     }
 }
@@ -232,10 +277,14 @@ private fun buildInfoText(entry: ShareNoteTemplateManager.Entry): String {
             ShareNoteTemplateManager.Source.LOCAL -> R.string.share_note_source_local
         }
     )
+    val builtinDesc = ShareNoteTemplateManager.resolveBuiltinSpec(entry.dirName)?.let {
+        stringResource(it.descRes)
+    }
     val time = entry.meta.updatedAt.takeIf { it > 0L }?.let {
         noteTemplateDateFormat.format(Date(it))
     }
     return listOfNotNull(
+        builtinDesc,
         entry.meta.canvasLabel(),
         entry.meta.sizeLabel(),
         source,

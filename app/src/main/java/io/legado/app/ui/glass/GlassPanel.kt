@@ -81,7 +81,7 @@ fun GlassPanel(
         pageWallpaperAllowed = wallpaperGlassAllowed,
         domainAvailable = GlassSurface.isAvailable(domain, context, modeOverride)
     )
-    Box(modifier = modifier) {
+    Box(modifier = modifier, propagateMinConstraints = true) {
         if (available) {
             AndroidView(
                 factory = { GlassPanelHost(it) },

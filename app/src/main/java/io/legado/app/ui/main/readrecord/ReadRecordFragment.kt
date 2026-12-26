@@ -51,6 +51,7 @@ import io.legado.app.ui.about.formatReadRecordDuring
 import io.legado.app.ui.about.openReadRecordBook
 import io.legado.app.ui.about.showReadRecordBookActionDialog
 import io.legado.app.ui.about.showReadRecordGoalDialog
+import io.legado.app.ui.about.toBentoUi
 import io.legado.app.ui.about.toOverviewUi
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.glass.wallpaperGlassSignature
@@ -467,6 +468,7 @@ class ReadRecordFragment : BaseFragment(0) {
             showHeader = !regular,
             componentItems = ensureAtLeastOneComponentEnabled(),
             overviewUi = dashboard.toOverviewUi(ctx),
+            bentoUi = dashboard.toBentoUi(),
             heatmapCells = dashboard.heatmapCells,
             heatmapMonthStart = startDate.format(monthFormatter),
             heatmapMonthCenter = centerDate.format(monthFormatter),

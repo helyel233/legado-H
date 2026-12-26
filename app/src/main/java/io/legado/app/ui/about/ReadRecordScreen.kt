@@ -65,6 +65,7 @@ data class ReadRecordScreenState(
     val showHeader: Boolean = true,
     val componentItems: List<ReadRecordComponentItem> = emptyList(),
     val overviewUi: ReadRecordOverviewUi? = null,
+    val bentoUi: ReadRecordBentoUi? = null,
     val heatmapCells: List<ReadHeatmapCell> = emptyList(),
     val heatmapMonthStart: String = "",
     val heatmapMonthCenter: String = "",
@@ -192,8 +193,13 @@ fun ReadRecordScreen(
                 enabledItems.forEach { item ->
                     when (item.type) {
                         ReadRecordComponentType.OVERVIEW -> {
-                            state.overviewUi?.let { ui ->
-                                ReadRecordOverviewCard(ui = ui)
+                            val bentoUi = state.bentoUi
+                            if (bentoUi != null) {
+                                ReadRecordBentoDashboard(ui = bentoUi)
+                            } else {
+                                state.overviewUi?.let { ui ->
+                                    ReadRecordOverviewCard(ui = ui)
+                                }
                             }
                         }
 
@@ -494,7 +500,8 @@ data class ReadRecordDashboard(
     val rankItems: List<ReadRecordRankItem>,
     val goalConfig: ReadRecordGoalConfig,
     val readBookCount: Int,
-    val latestRecentReadTime: Long
+    val latestRecentReadTime: Long,
+    val dailyMap: Map<LocalDate, Long> = emptyMap()
 )
 
 data class RecentReadBook(
@@ -547,7 +554,8 @@ internal fun buildReadRecordDashboard(selectedDate: LocalDate): ReadRecordDashbo
         rankItems = ReadRecordWidgetStore.buildRankItems(),
         goalConfig = ReadRecordWidgetStore.loadGoalConfig(),
         readBookCount = appDb.readRecordDao.allShow.size,
-        latestRecentReadTime = appDb.readRecentBookDao.latestReadTime() ?: 0L
+        latestRecentReadTime = appDb.readRecentBookDao.latestReadTime() ?: 0L,
+        dailyMap = dailyMap
     )
 }
 
@@ -566,6 +574,20 @@ internal fun ReadRecordDashboard.toOverviewUi(context: Context): ReadRecordOverv
         totalLabel = context.getString(R.string.read_record_total_label),
         activeDaysValue = context.getString(R.string.read_record_active_days_value, activeDays),
         activeDaysLabel = context.getString(R.string.read_record_active_days_label)
+    )
+}
+
+internal fun ReadRecordDashboard.toBentoUi(): ReadRecordBentoUi {
+    val resolvedDailyMap = dailyMap.ifEmpty { heatmapCells.associate { it.date to it.readTime } }
+    return ReadRecordBentoPolicy.build(
+        today = today,
+        dailyMap = resolvedDailyMap,
+        monthMillis = monthTime,
+        readBookCount = readBookCount,
+        hasDailyStats = hasDailyStats,
+        isTodaySelected = today == LocalDate.now(),
+        totalMillis = totalTime,
+        activeDays = activeDays
     )
 }
 

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="reeden-template-version" content="1">
+  <meta name="reeden-template-name" content="杂志衬线">
+  <meta name="reeden-template-type" content="note">
+  <meta name="reeden-template-canvas" content="long">
+  <meta name="reeden-template-width" content="375">
+  <meta name="reeden-template-radius" content="0">
+  <title>杂志衬线</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ed-bg: var(--reeden-share-bg, #f7f4ee);
+      --ed-surface: var(--reeden-share-surface, #fffdf9);
+      --ed-text: var(--reeden-share-text, #1f1c18);
+      --ed-secondary: var(--reeden-share-secondary, #6e675e);
+      --ed-accent: var(--reeden-share-accent, #8b3a2b);
+      --ed-divider: var(--reeden-share-divider, #dfd8cc);
+      --ed-font: var(--reeden-share-font, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 375px;
+      margin: 0;
+      padding: 0;
+      background: var(--ed-bg);
+      color: var(--ed-text);
+      font-family: var(--ed-font);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    .poster {
+      width: 375px;
+      padding: 26px 24px 28px;
+      background: var(--ed-bg);
+      color: var(--ed-text);
+    }
+    .sheet {
+      background: var(--ed-surface);
+      border-top: 3px solid var(--ed-text);
+      border-bottom: 1px solid var(--ed-divider);
+      padding: 22px 22px 24px;
+    }
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--ed-divider);
+    }
+    .masthead-kicker {
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ed-accent);
+      font-weight: 700;
+    }
+    .masthead-date {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--ed-secondary);
+      white-space: nowrap;
+    }
+    .quote-mark {
+      margin-top: 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 46px;
+      line-height: 0.7;
+      color: var(--ed-accent);
+      opacity: 0.85;
+      user-select: none;
+    }
+    blockquote {
+      margin: 10px 0 0;
+      font-size: 20px;
+      line-height: 1.72;
+      font-weight: 600;
+      color: var(--ed-text);
+      letter-spacing: 0.015em;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .note-block {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--ed-divider);
+    }
+    .note-label {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ed-accent);
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .note-text {
+      font-size: 14px;
+      line-height: 1.78;
+      color: var(--ed-secondary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .book-footer {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--ed-divider);
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+    .book-footer.no-cover {
+      grid-template-columns: 1fr;
+    }
+    .cover {
+      width: 54px;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border: 1px solid var(--ed-divider);
+      display: block;
+    }
+    .book-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.35;
+      font-weight: 700;
+      color: var(--ed-text);
+      overflow-wrap: anywhere;
+    }
+    .book-meta {
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ed-secondary);
+      overflow-wrap: anywhere;
+    }
+    .colophon {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--ed-secondary);
+    }
+  </style>
+</head>
+<body>
+  <main class="poster" data-reeden-capture>
+    <article class="sheet">
+      <header class="masthead">
+        <span class="masthead-kicker">READING EDITION</span>
+        <span class="masthead-date" data-red-text="date">2026.12.25</span>
+      </header>
+
+      <div class="quote-mark" aria-hidden="true">“</div>
+      <blockquote data-red-text="quote"></blockquote>
+
+      <section class="note-block" data-red-note-wrap>
+        <div class="note-label">MARGINALIA · 读后随笔</div>
+        <div class="note-text" data-red-text="comment"></div>
+      </section>
+
+      <section class="book-footer" data-red-book-footer>
+        <img class="cover" data-red-src="book.cover" alt="">
+        <div>
+          <h1 class="book-title" data-red-text="bookTitle"></h1>
+          <div class="book-meta" data-red-text="bookMeta"></div>
+        </div>
+      </section>
+
+      <footer class="colophon">
+        <span data-red-text="reader"></span>
+        <span data-red-text="progress"></span>
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    window.ReedenShareTemplateMock = {
+      type: "note",
+      generatedAt: "2026-12-25 21:10:00",
+      profile: { name: "读者", bio: "安静读书的人", avatar: null },
+      appearance: { hideComment: false },
+      book: {
+        title: "看不见的城市",
+        author: "伊塔洛·卡尔维诺",
+        cover: "",
+        tags: "外国文学",
+        readTimeText: "3小时40分钟",
+        readProgressText: "64%"
+      },
+      note: {
+        createAt: "2026-12-25",
+        sectionName: "城市与记忆·五",
+        description: "记忆中的形象一旦被词语固定下来，便会逐渐抹去。也许我在谈论威尼斯时，害怕一下子失去它。",
+        comment: "每次读到这一段都会停顿很久，语言既是留住记忆的容器，也是重新塑形它的刻刀。"
+      }
+    };
+
+    window.ReedenShareTemplate = {
+      render(payload) {
+        const data = payload || window.ReedenShareTemplateMock || {};
+        const root = document.querySelector("[data-reeden-capture]") || document.body;
+        const colors = (data.appearance && data.appearance.colorTheme) || {};
+        const pick = (v) => (v != null && String(v).trim() !== "" ? String(v).trim() : "");
+        if (pick(colors.backgroundColor)) root.style.setProperty("--ed-bg", pick(colors.backgroundColor));
+        if (pick(colors.surfaceColor)) root.style.setProperty("--ed-surface", pick(colors.surfaceColor));
+        if (pick(colors.textColor)) root.style.setProperty("--ed-text", pick(colors.textColor));
+        if (pick(colors.secondaryTextColor)) root.style.setProperty("--ed-secondary", pick(colors.secondaryTextColor));
+        if (pick(colors.mutedColor)) root.style.setProperty("--ed-accent", pick(colors.mutedColor));
+        if (pick(colors.dividerColor)) root.style.setProperty("--ed-divider", pick(colors.dividerColor));
+        root.style.setProperty("background", "var(--ed-bg)", "important");
+
+        const book = data.book || {};
+        const note = data.note || {};
+        const profile = data.profile || {};
+        const setText = (key, val) => {
+          const el = root.querySelector('[data-red-text="' + key + '"]');
+          if (el) el.textContent = pick(val);
+        };
+
+        const rawDate = pick(note.createAt) || pick(data.generatedAt);
+        const dateMatch = rawDate.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+        const formattedDate = dateMatch
+          ? dateMatch[1] + "." + String(Number(dateMatch[2])).padStart(2, "0") + "." + String(Number(dateMatch[3])).padStart(2, "0")
+          : rawDate;
+
+        setText("date", formattedDate);
+        setText("quote", pick(note.description) || pick(book.description));
+
+        const hideComment = Boolean(data.appearance && data.appearance.hideComment);
+        const comment = hideComment ? "" : pick(note.comment);
+        const noteWrap = root.querySelector("[data-red-note-wrap]");
+        if (noteWrap) noteWrap.style.display = comment ? "" : "none";
+        setText("comment", comment);
+
+        setText("bookTitle", pick(book.title) || "阅读摘录");
+        setText("bookMeta", [pick(book.author), pick(note.sectionName)].filter(Boolean).join(" · "));
+        setText("reader", pick(profile.name) || "BOOK NOTE");
+        setText("progress", [pick(book.readProgressText), pick(book.readTimeText)].filter(Boolean).join(" · "));
+
+        const footer = root.querySelector("[data-red-book-footer]");
+        const cover = root.querySelector('[data-red-src="book.cover"]');
+        const coverSrc = pick(book.cover);
+        if (footer) footer.classList.toggle("no-cover", !coverSrc);
+        if (cover) {
+          if (coverSrc) {
+            cover.src = coverSrc;
+            cover.style.display = "";
+          } else {
+            cover.removeAttribute("src");
+            cover.style.display = "none";
+          }
+        }
+      }
+    };
+    window.ReedenShareTemplate.render(window.ReedenShareTemplateMock);
+  </script>
+</body>
+</html>

@@ -164,6 +164,7 @@ fun AppComposeTopBar(
     glassSignature: String = rememberGlassConfigSignature(),
     transparentOverlay: Boolean = false,
     contentColorOverride: Color? = null,
+    titleAlpha: Float = 1f,
     onChromeResolved: ((TopBarChromeSpec.Chrome) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -286,7 +287,9 @@ fun AppComposeTopBar(
                     ) {
                         Text(
                             text = title,
-                            color = topBarContentColor,
+                            color = topBarContentColor.copy(
+                                alpha = topBarContentColor.alpha * titleAlpha.coerceIn(0f, 1f)
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = palette.settings.titleFontFamily,

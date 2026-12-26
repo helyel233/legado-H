@@ -181,7 +181,11 @@ internal class ReaderSelectionShareCoordinator(
                 activity.toastOnUi(it.localizedMessage ?: activity.getString(R.string.error))
                 return@launch
             }
-            val entry = entries.firstOrNull { it.dirName == ShareNoteTemplateManager.lastDirName() }
+            val effectiveId = ShareNoteTemplateManager.resolveEffectiveTemplateId(
+                savedId = ShareNoteTemplateManager.lastDirName(),
+                availableIds = entries.mapTo(hashSetOf()) { it.dirName }
+            )
+            val entry = entries.firstOrNull { it.dirName == effectiveId }
                 ?: entries.firstOrNull()
             if (entry == null) {
                 activity.toastOnUi(R.string.share_note_no_template)

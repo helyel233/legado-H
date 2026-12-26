@@ -588,11 +588,12 @@ private fun BookInfoTopBar(
 
     val collapseFraction = collapseFractionProvider()
     val resolvedTitle = if (borderlessHero) {
-        if (collapseFraction >= 0.45f) state.name.ifBlank { stringResource(R.string.book_info) } else ""
+        state.name.ifBlank { stringResource(R.string.book_info) }
     } else {
         stringResource(R.string.book_info)
     }
     if (borderlessHero) {
+        val titleAlpha = ((collapseFraction - 0.35f) / 0.45f).coerceIn(0f, 1f)
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -604,7 +605,8 @@ private fun BookInfoTopBar(
                 actions = topActions,
                 wallpaperVisible = false,
                 transparentOverlay = true,
-                contentColorOverride = style.colors.primaryText
+                contentColorOverride = style.colors.primaryText,
+                titleAlpha = titleAlpha
             )
             if (collapseFraction > 0.05f) {
                 Box(

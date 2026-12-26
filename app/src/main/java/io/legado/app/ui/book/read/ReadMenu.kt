@@ -103,12 +103,14 @@ class ReadMenu @JvmOverloads constructor(
     var canShowMenu: Boolean = false
 
     fun reset() {
-        floatingCapsuleEnabled = UiAestheticPrefs.readerFloatingCapsule
+        val nextCapsule = UiAestheticPrefs.readerFloatingCapsule
+        val capsuleChanged = floatingCapsuleEnabled != nextCapsule
+        floatingCapsuleEnabled = nextCapsule
         updateColorConfig()
         updateButtonLayout()
         upBookView()
         upSeekBar()
-        if (visibility == VISIBLE) {
+        if (visibility == VISIBLE && (capsuleChanged || !glassHelper.bottomGlassActive)) {
             refreshMenuGlass()
             callBack.upSystemUiVisibility()
         }

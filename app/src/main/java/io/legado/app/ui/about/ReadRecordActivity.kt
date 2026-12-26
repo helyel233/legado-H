@@ -329,6 +329,7 @@ class ReadRecordActivity : BaseActivity<ViewBinding>() {
             showHeader = true,
             componentItems = ensureAtLeastOneComponentEnabled(),
             overviewUi = dashboard.toOverviewUi(this),
+            bentoUi = dashboard.toBentoUi(),
             heatmapCells = dashboard.heatmapCells,
             heatmapMonthStart = startDate.format(monthFormatter),
             heatmapMonthCenter = centerDate.format(monthFormatter),

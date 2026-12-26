@@ -61,8 +61,10 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.read.ReadMenuButtonConfig
 import io.legado.app.ui.widget.ModernActionPopup
 import io.legado.app.ui.widget.compose.AppDialogStyle
+import io.legado.app.ui.widget.compose.AppHapticType
 import io.legado.app.ui.widget.compose.AppThemedStepperSlider
 import io.legado.app.ui.widget.compose.LocalLegadoTokens
+import io.legado.app.ui.widget.compose.rememberSemanticHaptic
 import io.legado.app.ui.widget.compose.tactilePressScale
 import io.legado.app.ui.widget.compose.toMiuixPalette
 import io.legado.app.utils.dpToPx
@@ -310,12 +312,17 @@ private fun ReadMenuTitleIconButton(
     val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
     val interactionSource = remember { MutableInteractionSource() }
     val indication = LocalIndication.current
+    val haptic = rememberSemanticHaptic()
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = indication,
+            hapticFeedbackEnabled = false,
             onClick = onClick,
-            onLongClick = onLongClick
+            onLongClick = {
+                haptic(AppHapticType.Threshold)
+                onLongClick()
+            }
         )
     } else {
         Modifier.clickable(
@@ -748,6 +755,7 @@ private fun ReadMenuButton(
 
     val isEInk = LocalLegadoTokens.current?.env?.isEInk == true
     val interactionSource = remember { MutableInteractionSource() }
+    val haptic = rememberSemanticHaptic()
     Column(
         modifier = modifier
             .heightIn(min = READ_MENU_BUTTON_MIN_HEIGHT)
@@ -759,8 +767,12 @@ private fun ReadMenuButton(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
+                hapticFeedbackEnabled = false,
                 onClick = onClick,
-                onLongClick = { onLongClick() }
+                onLongClick = {
+                    haptic(AppHapticType.Threshold)
+                    onLongClick()
+                }
             )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally

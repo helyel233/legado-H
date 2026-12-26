@@ -18,12 +18,66 @@ import java.io.File
 object ShareNoteTemplateManager {
 
     const val BUILTIN_DIR_NAME = "builtin_default"
+    const val BUILTIN_EDITORIAL_SERIF = "builtin_editorial_serif"
+    const val BUILTIN_LETTERPRESS_PAPER = "builtin_letterpress_paper"
+    const val BUILTIN_COVER_ATMOSPHERE = "builtin_cover_atmosphere"
     private const val TEMPLATE_FILE_NAME = "template.html"
     private const val PREF_ACTIVE_TEMPLATE = "shareNoteTemplateActive"
     private const val PREF_LAST_TEMPLATE = "shareNoteTemplateLast"
     private const val PREF_STYLE_PALETTE = "shareNoteStylePalette"
     private const val PREF_STYLE_FONT = "shareNoteStyleFont"
     private const val ASSET_ROOT = "share_note_templates/default"
+
+    data class BuiltinTemplateSpec(
+        val id: String,
+        val assetDir: String,
+        val nameRes: Int,
+        val descRes: Int
+    )
+
+    val builtinTemplates: List<BuiltinTemplateSpec> = listOf(
+        BuiltinTemplateSpec(
+            id = BUILTIN_DIR_NAME,
+            assetDir = ASSET_ROOT,
+            nameRes = R.string.share_note_builtin_default_name,
+            descRes = R.string.share_note_builtin_default_desc
+        ),
+        BuiltinTemplateSpec(
+            id = BUILTIN_EDITORIAL_SERIF,
+            assetDir = "share_note_templates/editorial_serif",
+            nameRes = R.string.share_note_builtin_editorial_name,
+            descRes = R.string.share_note_builtin_editorial_desc
+        ),
+        BuiltinTemplateSpec(
+            id = BUILTIN_LETTERPRESS_PAPER,
+            assetDir = "share_note_templates/letterpress_paper",
+            nameRes = R.string.share_note_builtin_letterpress_name,
+            descRes = R.string.share_note_builtin_letterpress_desc
+        ),
+        BuiltinTemplateSpec(
+            id = BUILTIN_COVER_ATMOSPHERE,
+            assetDir = "share_note_templates/cover_atmosphere",
+            nameRes = R.string.share_note_builtin_cover_name,
+            descRes = R.string.share_note_builtin_cover_desc
+        )
+    )
+
+    fun resolveBuiltinSpec(id: String?): BuiltinTemplateSpec? {
+        val normalized = id?.trim().orEmpty()
+        if (normalized.isEmpty()) return null
+        return builtinTemplates.firstOrNull { it.id == normalized }
+    }
+
+    fun isBuiltinId(dirName: String?): Boolean {
+        val normalized = dirName?.trim().orEmpty()
+        if (normalized.isEmpty()) return false
+        return resolveBuiltinSpec(normalized) != null || normalized.startsWith("builtin_")
+    }
+
+    fun resolveEffectiveTemplateId(savedId: String?, availableIds: Set<String>): String {
+        val candidate = savedId?.trim().orEmpty()
+        return if (candidate.isNotEmpty() && candidate in availableIds) candidate else BUILTIN_DIR_NAME
+    }
     const val FONT_SYSTEM = "system"
     const val FONT_SERIF = "serif"
     const val FONT_ROUND = "round"
@@ -209,34 +263,44 @@ object ShareNoteTemplateManager {
 
     suspend fun loadEntries(): List<Entry> = withContext(IO) {
         val local = loadLocal()
-        listOf(builtinEntry()) + local.sortedWith(
+        builtinEntries() + local.sortedWith(
             compareByDescending<Entry> { it.meta.updatedAt }
                 .thenBy { it.meta.name }
                 .thenBy { it.dirName }
         )
     }
 
-    fun builtinEntry(): Entry {
-        val html = readBuiltinHtml()
+    fun builtinEntry(): Entry = builtinEntry(builtinTemplates.first())
+
+    fun builtinEntries(): List<Entry> = builtinTemplates.map(::builtinEntry)
+
+    private fun builtinEntry(spec: BuiltinTemplateSpec): Entry {
+        val html = readBuiltinHtml(spec)
         return Entry(
-            meta = parseMeta(html).copy(updatedAt = 0L),
+            meta = parseMeta(html).copy(
+                name = appCtx.getString(spec.nameRes),
+                updatedAt = 0L
+            ),
             source = Source.BUILTIN,
-            dirName = BUILTIN_DIR_NAME,
+            dirName = spec.id,
             localDir = null
         )
     }
 
     fun readTemplateHtml(entry: Entry): String {
-        return if (entry.source == Source.BUILTIN || entry.dirName == BUILTIN_DIR_NAME) {
-            readBuiltinHtml()
+        val builtinSpec = resolveBuiltinSpec(entry.dirName)
+        return if (entry.source == Source.BUILTIN || builtinSpec != null) {
+            readBuiltinHtml(builtinSpec ?: builtinTemplates.first())
         } else {
             File(entry.localDir ?: localDir(entry.dirName), TEMPLATE_FILE_NAME).readText()
         }
     }
 
     fun baseUrl(entry: Entry): String {
-        return if (entry.source == Source.BUILTIN || entry.dirName == BUILTIN_DIR_NAME) {
-            "file:///android_asset/$ASSET_ROOT/"
+        val builtinSpec = resolveBuiltinSpec(entry.dirName)
+        return if (entry.source == Source.BUILTIN || builtinSpec != null) {
+            val assetDir = (builtinSpec ?: builtinTemplates.first()).assetDir
+            "file:///android_asset/$assetDir/"
         } else {
             (entry.localDir ?: localDir(entry.dirName)).toURI().toString()
         }
@@ -246,7 +310,7 @@ object ShareNoteTemplateManager {
         val meta = parseMeta(html)
         require(meta.type.equals("note", ignoreCase = true)) { appCtx.getString(R.string.share_note_error_type) }
         val editableOld = oldEntry?.takeIf {
-            it.source == Source.LOCAL && it.dirName.isNotBlank() && it.dirName != BUILTIN_DIR_NAME
+            it.source == Source.LOCAL && it.dirName.isNotBlank() && !isBuiltinId(it.dirName)
         }
         val dirName = editableOld?.dirName ?: uniqueDirName(
             meta.name.normalizeFileName().ifBlank { "share_note_${System.currentTimeMillis()}" }
@@ -265,6 +329,7 @@ object ShareNoteTemplateManager {
     fun copyToLocal(entry: Entry): Entry {
         val html = readTemplateHtml(entry)
         val meta = parseMeta(html)
+        val baseName = entry.meta.name.ifBlank { meta.name }
         val nameMetaRegex = Regex(
             """(<meta\s+name=["']reeden-template-name["']\s+content=["'])([^"']*)(["'][^>]*>)""",
             RegexOption.IGNORE_CASE
@@ -272,14 +337,14 @@ object ShareNoteTemplateManager {
         val copied = nameMetaRegex.find(html)?.let { matchResult ->
             html.replaceRange(
                 matchResult.range,
-                "${matchResult.groupValues[1]}${appCtx.getString(R.string.share_note_copy_suffix, meta.name)}${matchResult.groupValues[3]}"
+                "${matchResult.groupValues[1]}${appCtx.getString(R.string.share_note_copy_suffix, baseName)}${matchResult.groupValues[3]}"
             )
         } ?: html
         return addOrUpdate(copied)
     }
 
     fun deleteLocal(entry: Entry) {
-        if (entry.source != Source.LOCAL || entry.dirName == BUILTIN_DIR_NAME) return
+        if (entry.source != Source.LOCAL || isBuiltinId(entry.dirName)) return
         FileUtils.delete(entry.localDir ?: localDir(entry.dirName), deleteRootDir = true)
         clearPreview(entry.dirName)
         if (activeDirName() == entry.dirName) {
@@ -323,11 +388,12 @@ object ShareNoteTemplateManager {
 
     suspend fun exportZip(entry: Entry): File = withContext(IO) {
         if (entry.source == Source.BUILTIN) {
-            val dir = tempDir.getFile(BUILTIN_DIR_NAME).apply {
+            val spec = resolveBuiltinSpec(entry.dirName) ?: builtinTemplates.first()
+            val dir = tempDir.getFile(spec.id).apply {
                 if (exists()) FileUtils.delete(this, deleteRootDir = true)
                 mkdirs()
             }
-            File(dir, TEMPLATE_FILE_NAME).writeText(readBuiltinHtml())
+            File(dir, TEMPLATE_FILE_NAME).writeText(readBuiltinHtml(spec))
             zipDir(dir, "${entry.dirName}.zip")
         } else {
             zipDir(entry.localDir ?: localDir(entry.dirName), "${entry.dirName}.zip")
@@ -389,7 +455,7 @@ object ShareNoteTemplateManager {
     private fun loadLocal(): List<Entry> {
         if (!rootDir.exists()) return emptyList()
         return rootDir.listFiles()
-            ?.filter { it.isDirectory && it.name !in setOf("temp", ".preview", BUILTIN_DIR_NAME) }
+            ?.filter { it.isDirectory && it.name !in setOf("temp", ".preview") && !isBuiltinId(it.name) }
             ?.mapNotNull(::readLocalEntry)
             .orEmpty()
     }
@@ -414,14 +480,14 @@ object ShareNoteTemplateManager {
         val normalized = base.normalizeFileName().ifBlank { "share_note" }
         var candidate = normalized
         var index = 1
-        while (localDir(candidate).exists() || candidate == BUILTIN_DIR_NAME) {
+        while (localDir(candidate).exists() || isBuiltinId(candidate)) {
             candidate = "${normalized}_${index++}"
         }
         return candidate
     }
 
-    private fun readBuiltinHtml(): String {
-        return appCtx.assets.open("$ASSET_ROOT/$TEMPLATE_FILE_NAME").bufferedReader().use { it.readText() }
+    private fun readBuiltinHtml(spec: BuiltinTemplateSpec = builtinTemplates.first()): String {
+        return appCtx.assets.open("${spec.assetDir}/$TEMPLATE_FILE_NAME").bufferedReader().use { it.readText() }
     }
 
     const val CANVAS_LONG = "long"

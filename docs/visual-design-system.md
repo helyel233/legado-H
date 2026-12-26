@@ -57,7 +57,8 @@
    - Compose 页面统一读取 `LocalLegadoTokens.current`、`MaterialTheme.colorScheme`、`AppSurfaceShell`。
    - 危险操作 / 错误状态统一走 `MaterialTheme.colorScheme.error`（映射自 `tokens.colors.dangerArgb`）；深色底对比度不足时允许与浅色按比例混色兜底。
    - 保持 `ThemeTokenColors` 精简，不新增单页专属分类色字段（如 `warningArgb` / `infoArgb`）。
-4. **E-Ink 红线**：当 `env.isEInk == true` 时强制 `0ms` 动画（`tokens.transitionDurationMs(...) == 0`）、`GlassMaterialPreset.SOLID` 实底（`alpha == 1f`）、高对比实线边框，禁止引入半透明遮罩或非零颜色过渡。
+4. **光学玻璃与暗黑质感（Wave 1）**：命中液态/毛玻璃的卡片、弹窗壳与底部操作条统一经 `OpticalGlassPolicy` / `Modifier.opticalGlassRim(...)` / `Modifier.tonalSurfaceSheen(...)` / `Modifier.progressiveEdgeFade(...)` 绘制顶边高光与暗黑微高光；`GlassSurfaceCard` 在命中高光描边时自动置零底层 `GlassPanel` 描边避免双边框。
+5. **E-Ink 红线**：当 `env.isEInk == true` 时强制 `0ms` / `snap()` 动画（`tokens.transitionDurationMs(...) == 0`、`AppSpringTokens` 零弹簧回弹）、`GlassMaterialPreset.SOLID` 实底（`alpha == 1f`）、零光学玻璃高光/微高光/骨架脉冲、高对比实线边框（`>= AppStrokeTokens.Standard`），禁止引入半透明遮罩、呼吸动效或非零颜色过渡。
 
 ---
 
@@ -100,7 +101,10 @@ E-Ink 模式下调用 `AppStrokeTokens.resolve(tier, isEInk)` 或 `AppStrokeToke
 | 底部操作条 | `AppBottomActionBar` | 统一安全区 `navigationBarsPadding()`、顶边线 `AppStrokeTokens.Standard`、壁纸玻璃/实底自动切换与水平留白 |
 | 弹窗 | `AppDialogFrame` | 居中模态窗口统一走 `AppDialogFrame`，禁止业务层直用裸 `AlertDialog(`/`Dialog(` |
 | 底部抽屉 | `AppBottomSheetFrame` | 贴底面板与轻预览抽屉统一走 `AppBottomSheetFrame` |
-| 空态 / 加载 | `ListStatePlaceholder` / `ListLoadingIndicator` | 空态支持 `compact = true`（内嵌卡片）；加载指示支持 `AppLoadingSize.Small` (16dp) / `Medium` (36dp)、可选提示文案与确定进度 |
+| 空态 / 加载 / 骨架 | `ListStatePlaceholder` / `ListLoadingIndicator` / `AppSkeletonBox`（`AppBookRowSkeletonList` / `AppBookGridSkeletonRow`） | 空态支持 `compact = true`；加载指示支持 `AppLoadingSize.Small/Medium`；列表/宫格骨架共享单实例呼吸脉冲，E-Ink 下静态实线框 |
+| 弹簧动效与触感反馈 | `AppSpringTokens` / `Modifier.tactilePressScale` / `rememberSemanticHaptic`（`AppHapticType`） | 三档弹簧（`Snappy`/`Expressive`/`Gentle`）与四档语义触觉（`Tick`/`Tap`/`Confirm`/`Threshold`），统一遵守 `LocalReducedMotion` 与 E-Ink `snap()` 零动效 |
+| 书脊工艺与书架焦点 | `Modifier.bookSpineRealismOverlay` / `BookshelfHeroSpotlightCard` | 零位图解码的书脊高光折痕与封面微进度轨；书架顶部在读焦点 Hero 卡支持配置开关 |
+| 阅读统计概览与书摘模板 | `ReadRecordBentoDashboard` / `ShareNoteTemplateManager.builtinTemplates` | 非对称两列 Bento 仪表盘（7 日柱状趋势 + 连续阅读 + 日均时长，零 DB 改动）；内置 4 套离线出版物级书摘模板（邮票/杂志衬线/活版纸笺/封面氛围） |
 
 1. **列表页**：`AppManagementScaffold` / `AppSurfaceShell` 外壳 + `AppLayoutTokens.currentPageContentPadding()` + `Arrangement.spacedBy(AppLayoutTokens.currentCardGap())` + `LegadoMiuixCard` + `titleSmall`/`bodySmall` 双行信息结构。
 2. **设置页**：`AppSettingSection` 分区标题（`labelMedium` / `titleSmall`）+ `LegadoMiuixCard` / `MaterialTheme.shapes.medium` + `AppLayoutTokens.RowMinHeight` 最小行高 + `bodyMedium` 主标题与 `bodySmall` 说明。

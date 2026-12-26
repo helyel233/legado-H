@@ -155,7 +155,10 @@ class ShareNoteTemplateManageActivity : BaseActivity<ViewBinding>() {
                 return@launch
             }
             entriesState.value = entries
-            activeDirNameState.value = ShareNoteTemplateManager.activeDirName()
+            activeDirNameState.value = ShareNoteTemplateManager.resolveEffectiveTemplateId(
+                savedId = ShareNoteTemplateManager.activeDirName(),
+                availableIds = entries.mapTo(hashSetOf()) { it.dirName }
+            )
             refreshPreviews(entries)
         }
     }
