@@ -4,6 +4,12 @@
 Rules:
 - REMEMBER_APP_DB: scans app/src/main/java/io/legado/app/ui/**/*.kt for
   `remember(...) { ... appDb.* }` synchronous database access during composition.
+- REMEMBER_SYNC_HEAVY_IO: scans app/src/main/java/io/legado/app/ui/**/*.kt for
+  `remember(...) { ... }` calling synchronous blur or file-stream probing
+  (`ImageTypeUtils.isAnimatedImage(`, `stackBlurSoftware(`, `buildContentGlassBackdrop(`,
+  `MainThemeBackgroundState.from(`).
+- UI_SYNC_COVER_THUMB_EXISTING: scans app/src/main/java/io/legado/app/ui/**/*.kt for
+  synchronous `CoverThumbnailCache.existing(` calls (use `existingOnIo` / `peekExisting`).
 - RAW_SIMPLE_DATE_FORMAT: scans app/src/main/java/io/legado/app/**/*.kt for
   direct `SimpleDateFormat(` instantiation outside DateFormatPool.kt and frozen files.
 
@@ -34,6 +40,16 @@ IGNORE_MARKER_RE = re.compile(r"perf-token-ignore(?::|\b)")
 RAW_SDF_RE = re.compile(r"\bSimpleDateFormat\s*\(")
 REMEMBER_START_RE = re.compile(r"\bremember\b")
 APP_DB_RE = re.compile(r"\bappDb\.")
+REMEMBER_HEAVY_IO_RE = re.compile(
+    r"\b(?:ImageTypeUtils\.isAnimatedImage|stackBlurSoftware|buildContentGlassBackdrop|MainThemeBackgroundState\.from)\s*\("
+)
+UI_SYNC_COVER_THUMB_RE = re.compile(r"\bCoverThumbnailCache\.existing\s*\(")
+FROZEN_UI_SUFFIXES = (
+    "ui/widget/dialog/BottomWebViewDialog.kt",
+    "ui/book/read/ReadBookActivity.kt",
+    "ui/book/read/epub/EpubDirectWebLayer.kt",
+    "ui/book/read/page/provider/TextChapterLayout.kt",
+)
 
 
 def strip_comments_and_strings_preserve_lines(text: str) -> list[str]:
@@ -146,8 +162,12 @@ def is_ignored(raw_lines: list[str], line_idx: int) -> bool:
     return False
 
 
-def find_remember_app_db_hits(clean_lines: list[str], raw_lines: list[str]) -> list[tuple[int, str]]:
-    """Find `remember(...) { ... appDb. ... }` blocks with brace-depth tracking."""
+def find_remember_pattern_hits(
+    clean_lines: list[str],
+    raw_lines: list[str],
+    target_re: re.Pattern[str],
+) -> list[tuple[int, str]]:
+    """Find `remember(...) { ... <target_re> ... }` blocks with brace-depth tracking."""
     code = "\n".join(clean_lines)
     # Build line start offsets
     offsets = [0]
@@ -207,15 +227,23 @@ def find_remember_app_db_hits(clean_lines: list[str], raw_lines: list[str]) -> l
                 depth -= 1
             pos += 1
         body = code[body_start : pos - 1] if depth == 0 else code[body_start:]
-        db_match = APP_DB_RE.search(body)
-        if not db_match:
+        target_match = target_re.search(body)
+        if not target_match:
             continue
-        db_line = line_of(body_start + db_match.start())
+        match_line = line_of(body_start + target_match.start())
         rem_line = line_of(m.start())
-        if is_ignored(raw_lines, rem_line) or is_ignored(raw_lines, db_line):
+        if is_ignored(raw_lines, rem_line) or is_ignored(raw_lines, match_line):
             continue
         hits.append((rem_line + 1, raw_lines[rem_line].strip()))
     return hits
+
+
+def find_remember_app_db_hits(clean_lines: list[str], raw_lines: list[str]) -> list[tuple[int, str]]:
+    return find_remember_pattern_hits(clean_lines, raw_lines, APP_DB_RE)
+
+
+def find_remember_heavy_io_hits(clean_lines: list[str], raw_lines: list[str]) -> list[tuple[int, str]]:
+    return find_remember_pattern_hits(clean_lines, raw_lines, REMEMBER_HEAVY_IO_RE)
 
 
 def scan_repo(root: Path) -> tuple[list[tuple[str, str, int, str]], int]:
@@ -234,10 +262,16 @@ def scan_repo(root: Path) -> tuple[list[tuple[str, str, int, str]], int]:
             continue
         raw_lines = raw_text.splitlines()
         clean_lines = strip_comments_and_strings_preserve_lines(raw_text)
-        # Rule 1: REMEMBER_APP_DB (inside ui/)
+        # Rule 1 & 3 & 4 (inside ui/)
         if ui_pkg in path.parents:
             for line_no, snippet in find_remember_app_db_hits(clean_lines, raw_lines):
                 findings.append(("REMEMBER_APP_DB", rel, line_no, snippet))
+            if not any(rel.endswith(suffix) for suffix in FROZEN_UI_SUFFIXES):
+                for line_no, snippet in find_remember_heavy_io_hits(clean_lines, raw_lines):
+                    findings.append(("REMEMBER_SYNC_HEAVY_IO", rel, line_no, snippet))
+                for idx, clean in enumerate(clean_lines):
+                    if UI_SYNC_COVER_THUMB_RE.search(clean) and not is_ignored(raw_lines, idx):
+                        findings.append(("UI_SYNC_COVER_THUMB_EXISTING", rel, idx + 1, raw_lines[idx].strip()))
         # Rule 2: RAW_SIMPLE_DATE_FORMAT (entire app/)
         if not any(rel.endswith(suffix) for suffix in RAW_SDF_WHITELIST_SUFFIXES):
             for idx, clean in enumerate(clean_lines):
@@ -255,6 +289,8 @@ def main() -> int:
 
     findings, files_scanned = scan_repo(args.root)
     remember_count = sum(1 for rule, *_ in findings if rule == "REMEMBER_APP_DB")
+    heavy_io_count = sum(1 for rule, *_ in findings if rule == "REMEMBER_SYNC_HEAVY_IO")
+    thumb_sync_count = sum(1 for rule, *_ in findings if rule == "UI_SYNC_COVER_THUMB_EXISTING")
     sdf_count = sum(1 for rule, *_ in findings if rule == "RAW_SIMPLE_DATE_FORMAT")
 
     for rule, rel, line_no, snippet in findings:
@@ -263,6 +299,8 @@ def main() -> int:
     print(
         f"check_ui_perf_hotspots: {files_scanned} files scanned, "
         f"{len(findings)} violation(s) (REMEMBER_APP_DB={remember_count}, "
+        f"REMEMBER_SYNC_HEAVY_IO={heavy_io_count}, "
+        f"UI_SYNC_COVER_THUMB_EXISTING={thumb_sync_count}, "
         f"RAW_SIMPLE_DATE_FORMAT={sdf_count})"
     )
 

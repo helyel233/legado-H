@@ -2,7 +2,6 @@ package io.legado.app.ui.book.read.config
 
 import android.annotation.SuppressLint
 import android.content.DialogInterface
-import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -10,6 +9,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import io.legado.app.R
 import io.legado.app.base.BasePrefDialogFragment
 import io.legado.app.constant.EventBus
@@ -30,7 +31,8 @@ import io.legado.app.ui.config.compose.SettingSwitchSpec
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.glass.BackdropCropGravity
-import io.legado.app.ui.glass.buildContentGlassBackdrop
+import io.legado.app.ui.glass.ContentGlassBackdropHandle
+import io.legado.app.ui.glass.prepareContentGlassBackdrop
 import io.legado.app.ui.widget.compose.showComposeNumberPickerDialog
 import io.legado.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.legado.app.utils.dpToPx
@@ -53,7 +55,7 @@ class MoreConfigDialog : BasePrefDialogFragment() {
      * 守卫（`draw` 里的 `takeUnless(Bitmap::isRecycled)`），所以即便退出动画
      * 期间位图已被回收也只是不画底图，不会崩。
      */
-    private var panelBackdropBitmap: Bitmap? = null
+    private var panelBackdropHandle: ContentGlassBackdropHandle? = null
 
     /**
      * 本次面板**实际**铺了磨砂表面（正文位图拿到且未回退实底）。
@@ -94,8 +96,8 @@ class MoreConfigDialog : BasePrefDialogFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        panelBackdropBitmap?.recycle()
-        panelBackdropBitmap = null
+        panelBackdropHandle?.release()
+        panelBackdropHandle = null
     }
 
     /**
@@ -131,7 +133,8 @@ class MoreConfigDialog : BasePrefDialogFragment() {
      */
     private fun readerPanelBackground(): Drawable {
         val context = requireContext()
-        val result = buildContentGlassBackdrop(
+        panelBackdropHandle?.release()
+        val handle = prepareContentGlassBackdrop(
             context = context,
             targetWidthPx = resources.displayMetrics.widthPixels,
             targetHeightPx = panelHeightPx(),
@@ -141,13 +144,19 @@ class MoreConfigDialog : BasePrefDialogFragment() {
             strokeColor = UiCorner.borderLineColor(context),
             strokeWidthPx = 1.dpToPx()
         )
-        panelBackdropBitmap = result?.bitmap
-        panelSurfaceFrosted = result?.isFrosted == true
-        return result?.drawable ?: context.dialogSurfaceBackground
+        panelBackdropHandle = handle
+        panelSurfaceFrosted = handle?.isFrosted == true
+        return handle?.drawable ?: context.dialogSurfaceBackground
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        panelBackdropHandle?.let { handle ->
+            handle.attachFallbackScope(viewLifecycleOwner.lifecycleScope)
+            viewLifecycleOwner.lifecycleScope.launch {
+                handle.completeBlurIfNeeded()
+            }
+        }
         var preferenceFragment = childFragmentManager.findFragmentByTag(readPreferTag)
         if (preferenceFragment == null) preferenceFragment = ReadPreferenceFragment()
         childFragmentManager.beginTransaction()

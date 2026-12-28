@@ -37,6 +37,14 @@ object CoverMemoryCache {
         cache.put(key, bmp)
     }
 
+    fun trimMemory(aggressive: Boolean) {
+        if (aggressive) {
+            cache.evictAll()
+        } else {
+            cache.trimToSize(MAX_CACHE_BYTES / 2)
+        }
+    }
+
     fun clear() {
         cache.evictAll()
     }

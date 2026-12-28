@@ -916,15 +916,26 @@ class ReadMenu @JvmOverloads constructor(
     }
     // endregion
 
+    private var buttonLayoutGeneration = 0L
+
     // region Button handling
     private fun updateButtonLayout() {
         val layout = ReadMenuButtonConfig.load(context)
-        customButtonMetadata = if ((layout.firstRow + layout.secondRow).any { it.type == ReadMenuButtonConfig.TYPE_CUSTOM }) {
-            appDb.readMenuCustomButtonDao.all().associateBy { it.id }
-        } else {
-            emptyMap()
-        }
         buttonLayout = layout
+        val generation = ++buttonLayoutGeneration
+        val hasCustom = (layout.firstRow + layout.secondRow).any { it.type == ReadMenuButtonConfig.TYPE_CUSTOM }
+        if (!hasCustom) {
+            customButtonMetadata = emptyMap()
+            return
+        }
+        viewScope()?.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                appDb.readMenuCustomButtonDao.all().associateBy { it.id }
+            }
+            if (buttonLayoutGeneration == generation) {
+                customButtonMetadata = loaded
+            }
+        }
     }
 
     private fun handleMenuButtonClick(ref: ReadMenuButtonConfig.ButtonRef) {
@@ -1037,26 +1048,30 @@ class ReadMenu @JvmOverloads constructor(
     // endregion
 
     // region Custom button
-    private fun handleCustomButtonClick() {
+    private fun dispatchCustomButton(event: String) {
         val book = ReadBook.book ?: return
-        val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex)
-        activity?.let { act ->
-            SourceCallBack.callBackBtn(
-                act, SourceCallBack.CLICK_CUSTOM_BUTTON,
-                ReadBook.bookSource, book, chapter, BookType.text
-            )
+        val act = activity ?: return
+        val durIndex = ReadBook.durChapterIndex
+        val memChapter = ReadBook.curTextChapter?.chapter?.takeIf { it.index == durIndex }
+        if (memChapter != null) {
+            SourceCallBack.callBackBtn(act, event, ReadBook.bookSource, book, memChapter, BookType.text)
+            return
+        }
+        viewScope()?.launch {
+            val chapter = withContext(Dispatchers.IO) {
+                appDb.bookChapterDao.getChapter(book.bookUrl, durIndex)
+            }
+            val currentAct = activity ?: return@launch
+            SourceCallBack.callBackBtn(currentAct, event, ReadBook.bookSource, book, chapter, BookType.text)
         }
     }
 
+    private fun handleCustomButtonClick() {
+        dispatchCustomButton(SourceCallBack.CLICK_CUSTOM_BUTTON)
+    }
+
     private fun handleCustomButtonLongClick() {
-        val book = ReadBook.book ?: return
-        val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex)
-        activity?.let { act ->
-            SourceCallBack.callBackBtn(
-                act, SourceCallBack.LONG_CLICK_CUSTOM_BUTTON,
-                ReadBook.bookSource, book, chapter, BookType.text
-            )
-        }
+        dispatchCustomButton(SourceCallBack.LONG_CLICK_CUSTOM_BUTTON)
     }
     // endregion
 

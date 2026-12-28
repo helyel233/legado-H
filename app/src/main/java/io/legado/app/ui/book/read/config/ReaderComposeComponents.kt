@@ -32,7 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,8 +59,8 @@ import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.glass.BackdropCropGravity
-import io.legado.app.ui.glass.ContentGlassBackdropResult
-import io.legado.app.ui.glass.buildContentGlassBackdrop
+import io.legado.app.ui.glass.ContentGlassBackdropHandle
+import io.legado.app.ui.glass.prepareContentGlassBackdrop
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.widget.compose.AppDialogStyle
@@ -163,13 +165,13 @@ private fun rememberReaderSheetFrost(
     cornerRadiusPx: Float,
     tintBaseRgb: Int,
     strokeColor: Int
-): ContentGlassBackdropResult? {
+): ContentGlassBackdropHandle? {
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val signature = rememberGlassConfigSignature()
     val frost = remember(context, cornerRadiusPx, tintBaseRgb, strokeColor, signature, density) {
         val metrics = context.resources.displayMetrics
-        buildContentGlassBackdrop(
+        prepareContentGlassBackdrop(
             context = context,
             targetWidthPx = metrics.widthPixels,
             targetHeightPx = (metrics.heightPixels * 0.72f).toInt(),
@@ -181,8 +183,13 @@ private fun rememberReaderSheetFrost(
             tintBaseColor = tintBaseRgb
         )
     }
+    val blurScope = rememberCoroutineScope()
+    LaunchedEffect(frost, blurScope) {
+        frost?.attachFallbackScope(blurScope)
+        frost?.completeBlurIfNeeded()
+    }
     DisposableEffect(frost) {
-        onDispose { frost?.bitmap?.recycle() }
+        onDispose { frost?.release() }
     }
     return frost
 }
@@ -219,6 +226,8 @@ fun ReaderBottomSheetFrame(
                 .navigationBarsPadding()
                 .clip(shape)
                 .drawBehind {
+                    @Suppress("UNUSED_VARIABLE")
+                    val frameTick = frost?.backdropVersion
                     frost?.drawable?.let { drawable ->
                         drawable.alpha = (clampedBackdropAlpha * 255f).toInt().coerceIn(0, 255)
                         drawable.bounds = Rect(

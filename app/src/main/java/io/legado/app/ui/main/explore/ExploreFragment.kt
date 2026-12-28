@@ -1573,7 +1573,7 @@ class ExploreFragment : VMBaseFragment<ExploreViewModel>(0),
         val cleanName = display.name?.replace(AppPattern.bdRegex, "")?.trim()
         val cleanAuthor = display.author?.replace(AppPattern.bdRegex, "")?.trim()
         val thumbKey = "${display.sourceOrigin}|$path|$cleanName|$cleanAuthor"
-        val thumbFile = CoverThumbnailCache.existing(context, thumbKey)
+        val thumbFile = CoverThumbnailCache.existing(context, thumbKey) // perf-token-ignore: already on Dispatchers.IO preloader
         var options = RequestOptions()
             .format(DecodeFormat.PREFER_RGB_565)
             .disallowHardwareConfig()

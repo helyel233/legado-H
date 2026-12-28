@@ -17,12 +17,7 @@ import androidx.lifecycle.LifecycleOwner
 import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
-import io.legado.app.data.appDb
-import io.legado.app.data.entities.AiReadAloudUsageRecord
 import io.legado.app.data.entities.AiReadAloudRoleCache
-import io.legado.app.data.entities.BookCharacter
-import io.legado.app.data.entities.HttpTTS
-import io.legado.app.help.ai.AiReadAloudBgmService
 import io.legado.app.help.ai.AiReadAloudRoleService
 import io.legado.app.help.ai.AiReadAloudRolePreviewSegment
 import io.legado.app.help.ai.AiReadAloudRoleState
@@ -37,20 +32,17 @@ import io.legado.app.help.readaloud.ReadAloudSpeechPlanItem
 import io.legado.app.help.readaloud.ReadAloudSpeechPlanner
 import io.legado.app.help.readaloud.ReadAloudPlaybackState
 import io.legado.app.help.readaloud.speech.SpeechRoute
-import io.legado.app.help.readaloud.speech.SpeechVoiceCatalogRepository
 import io.legado.app.help.readaloud.speech.SpeechVoiceEngineGroup
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.book.read.config.ReadAloudConfigDialog
-import io.legado.app.ui.book.read.config.routeMatchesGroup
 import io.legado.app.ui.book.read.page.entities.ReadAloudCue
 import io.legado.app.ui.book.read.page.entities.ReadAloudTextCleaner
 import io.legado.app.ui.book.read.page.entities.TextParagraph
 import io.legado.app.ui.book.read.page.entities.buildReadAloudCues
 import io.legado.app.ui.book.read.page.entities.indexForChapterPosition
 import io.legado.app.ui.login.SourceLoginActivity
-import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
@@ -261,8 +253,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
     private var switchingTtsEngine = false
     private var pendingTtsEngineSwitch: PendingTtsEngineSwitch? = null
     private var chapterModelCache: PlayerChapterModel? = null
-    private var ttsEngineOptionsCacheKey = ""
-    private var ttsEngineOptionsCache: List<TtsEngineUi> = emptyList()
+    private val snapshotLoader = ReadAloudPanelSnapshotLoader()
 
     private var uiState by mutableStateOf(PlayerUiState())
 
@@ -408,6 +399,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
 
     fun onChapterContentChanged() {
         chapterModelCache = null
+        snapshotLoader.invalidateChapterCaches()
         playbackCueIndex = -1
         playbackCueCount = 0
         playbackCueChapterPosition = -1
@@ -470,6 +462,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
         }
         if (roleState != state) {
             chapterModelCache = null
+            snapshotLoader.invalidateChapterCaches()
         }
         roleState = state
         roleStatusText = buildRoleStatusText(state)
@@ -507,6 +500,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
         val chapter = ReadBook.curTextChapter ?: return
         AiReadAloudRoleService.clearChapterCache(bookUrl, chapter.chapter.index)
         chapterModelCache = null
+        snapshotLoader.invalidateChapterCaches()
         roleDetailCollapsed = true
         roleDetailClosed = false
         roleStatusText = appCtx.getString(R.string.ra_panel_reassigning_roles_current_chapter)
@@ -563,6 +557,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
                     error = ""
                 )
                 chapterModelCache = null
+                snapshotLoader.invalidateChapterCaches()
                 ReadAloudConfigChangeNotifier.notifySpeech()
             }
             refresh()
@@ -644,9 +639,9 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
         lastChapterStart = 0
         val bookUrl = ReadBook.book?.bookUrl.orEmpty()
         val chapterCount = ReadBook.chapterSize.coerceAtLeast(chapterIndex + 1)
-        val title = runCatching {
-            ReadBook.book?.let { appDb.bookChapterDao.getChapter(it.bookUrl, chapterIndex)?.title }
-        }.getOrNull().orEmpty().ifBlank { appCtx.getString(R.string.ra_panel_chapter, chapterIndex + 1) }
+        val fallbackTitle = appCtx.getString(R.string.ra_panel_chapter, chapterIndex + 1)
+        val memTitle = ReadBook.curTextChapter?.chapter?.takeIf { it.index == chapterIndex }?.title.orEmpty()
+        val title = memTitle.ifBlank { fallbackTitle }
         uiState = uiState.copy(
             chapterTitle = title,
             chapterIndexText = "${chapterIndex + 1}/$chapterCount",
@@ -673,6 +668,13 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
             roleBlockingCurrentContent = false,
             roleBlockingText = ""
         )
+        if (memTitle.isBlank() && bookUrl.isNotBlank()) {
+            snapshotLoader.loadChapterTitleAsync(bookUrl, chapterIndex) { loadedTitle ->
+                if (!loadedTitle.isNullOrBlank() && uiState.chapterIndex == chapterIndex) {
+                    uiState = uiState.copy(chapterTitle = loadedTitle)
+                }
+            }
+        }
     }
 
     private fun buildRoleStatusText(state: AiReadAloudRoleState): String {
@@ -766,6 +768,7 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
                 chapterModelCache = null
             }
         }
+        snapshotLoader.invalidateChapterCaches()
         refresh()
     }
 
@@ -925,15 +928,12 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
             pendingTtsEngineSwitch = null
         }
         ReadAloud.upReadAloudClass()
-        route.engineValue.toLongOrNull()
-            ?.let { appDb.httpTTSDao.get(it) }
-            ?.takeIf { !it.loginUrl.isNullOrBlank() && it.getLoginInfo().isNullOrBlank() }
-            ?.let { httpTts ->
-                context.startActivity<SourceLoginActivity> {
-                    putExtra("type", "httpTts")
-                    putExtra("key", httpTts.id.toString())
-                }
+        snapshotLoader.loadHttpTtsLoginAsync(route.engineValue) { loginId ->
+            context.startActivity<SourceLoginActivity> {
+                putExtra("type", "httpTts")
+                putExtra("key", loginId.toString())
             }
+        }
         uiState = buildState(uiState.mode)
     }
 
@@ -1002,7 +1002,10 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
         } else {
             null
         }
-        val exactRoleCache = exactRoleCacheKey?.let { appDb.aiReadAloudRoleCacheDao.get(it) }
+        val exactRoleCache = snapshotLoader.peekRoleCache(exactRoleCacheKey) {
+            chapterModelCache = null
+            uiState = buildState(uiState.mode)
+        }
         val roleCache = if (multiRoleEnabled) {
             AiReadAloudRoleService.cacheForPlayback(book, chapter, cueTexts) ?: exactRoleCache
         } else {
@@ -1374,84 +1377,20 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
         currentIndex: Int,
         chapterCount: Int
     ): List<ChapterPreviewUi> {
-        if (bookUrl.isNullOrBlank() || chapterCount <= 0) return emptyList()
-        val start = (currentIndex - 5).coerceAtLeast(0)
-        val end = (currentIndex + 6).coerceAtMost(chapterCount - 1)
-        return runCatching {
-            appDb.bookChapterDao.getChapterList(bookUrl, start, end).map { chapter ->
-                ChapterPreviewUi(
-                    index = chapter.index,
-                    title = chapter.title.ifBlank { appCtx.getString(R.string.ra_panel_untitled_chapter) },
-                    indexText = if (chapter.isVolume) {
-                        appCtx.getString(R.string.ra_panel_volume)
-                    } else {
-                        "${chapter.index + 1}/$chapterCount"
-                    },
-                    current = chapter.index == currentIndex,
-                    volume = chapter.isVolume,
-                    key = "$bookUrl:${chapter.index}:${chapter.title}"
-                )
-            }
-        }.getOrDefault(emptyList())
+        return snapshotLoader.peekChapterPreview(bookUrl, currentIndex, chapterCount) {
+            chapterModelCache = null
+            uiState = buildState(uiState.mode)
+        }
     }
 
     private fun buildTtsEngineOptions(): List<TtsEngineUi> {
-        val httpTtsList = runCatching { appDb.httpTTSDao.all }.getOrDefault(emptyList())
-        val cacheKey = buildTtsEngineOptionsCacheKey(httpTtsList)
-        if (ttsEngineOptionsCacheKey == cacheKey && ttsEngineOptionsCache.isNotEmpty()) {
-            return ttsEngineOptionsCache
-        }
-        val currentRoute = SpeechRoute.fromTtsEngineValue(ReadAloud.ttsEngine)
-        return SpeechVoiceCatalogRepository
-            .allGroups(context, httpTtsList)
-            .map { group ->
-            TtsEngineUi(
-                    title = group.title,
-                    subtitle = group.subtitle,
-                    value = group.engineValue,
-                    selected = routeMatchesGroup(currentRoute, group),
-                    key = group.key,
-                    group = group
-            )
-        }.also {
-            ttsEngineOptionsCacheKey = cacheKey
-            ttsEngineOptionsCache = it
+        return snapshotLoader.peekTtsEngineOptions(context) {
+            uiState = buildState(uiState.mode)
         }
     }
 
     private fun invalidateTtsEngineOptions() {
-        ttsEngineOptionsCacheKey = ""
-        ttsEngineOptionsCache = emptyList()
-    }
-
-    private fun buildTtsEngineOptionsCacheKey(httpTtsList: List<HttpTTS>): String {
-        return buildString {
-            append(ReadAloud.ttsEngine.orEmpty())
-            httpTtsList.forEach { httpTts ->
-                append('|')
-                append(httpTts.id)
-                append(':')
-                append(httpTts.lastUpdateTime)
-                append(':')
-                append(httpTts.name.hashCode())
-                append(':')
-                append(httpTts.url.hashCode())
-                append(':')
-                append(MD5Utils.md5Encode(httpTts.speakersJson))
-                append(':')
-                append(MD5Utils.md5Encode(httpTts.emotionsJson))
-            }
-            append("|speakerGroups=")
-            append(runCatching {
-                val groups = appDb.readAloudSpeakerGroupDao.groups()
-                    .joinToString(";") { "${it.id}:${it.name}:${it.enabled}:${it.updatedAt}" }
-                val items = appDb.readAloudSpeakerGroupDao.items()
-                    .joinToString(";") {
-                        "${it.groupId}:${it.engineType}:${it.engineValue}:${it.speakerName}:${it.toneID}:${it.updatedAt}"
-                    }
-                MD5Utils.md5Encode("$groups\n$items")
-            }.getOrDefault(""))
-        }
+        snapshotLoader.invalidateTtsEngineOptions()
     }
 
     private fun refreshTtsEngineOptions() {
@@ -1460,66 +1399,17 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
     }
 
     private fun buildCharacterPreview(bookUrl: String?): List<CharacterPreviewUi> {
-        if (bookUrl.isNullOrBlank()) return emptyList()
-        return runCatching {
-            appDb.bookCharacterDao.characters(bookUrl).take(8).map { character ->
-                CharacterPreviewUi(
-                    id = character.id,
-                    name = character.displayName(),
-                    role = character.roleLabel(),
-                    summary = character.previewSummary(),
-                    key = "character:${character.id}"
-                )
-            }
-        }.getOrDefault(emptyList())
+        return snapshotLoader.peekCharacterPreview(bookUrl) {
+            chapterModelCache = null
+            uiState = buildState(uiState.mode)
+        }
     }
 
     private fun buildAudioInfo(bookUrl: String?, chapterIndex: Int): AudioInfoUi {
-        if (bookUrl.isNullOrBlank() || chapterIndex < 0) {
-            return AudioInfoUi(enabled = AppConfig.aiReadAloudBgmEnabled)
+        return snapshotLoader.peekAudioInfo(bookUrl, chapterIndex) {
+            chapterModelCache = null
+            uiState = buildState(uiState.mode)
         }
-        val cached = runCatching {
-            AiReadAloudBgmService.cachedAudioInfoForChapter(bookUrl, chapterIndex)
-        }.getOrNull()
-        val usage = runCatching {
-            appDb.aiReadAloudUsageRecordDao
-                .list(AiReadAloudUsageRecord.TYPE_AUDIO, bookUrl, limit = 80)
-                .firstOrNull { it.chapterIndex == chapterIndex }
-        }.getOrNull()
-        val fingerprint = buildString {
-            append(AppConfig.aiReadAloudBgmEnabled)
-            append('|')
-            append(cached?.cacheKey.orEmpty())
-            append('|')
-            append(cached?.status.orEmpty())
-            append('|')
-            append(cached?.assignmentCount ?: 0)
-            append('|')
-            append(cached?.soundEffectCount ?: 0)
-            append('|')
-            append(cached?.updatedAt ?: 0L)
-            append('|')
-            append(usage?.id ?: 0L)
-            append('|')
-            append(usage?.totalTokens ?: 0)
-        }
-        return AudioInfoUi(
-            enabled = AppConfig.aiReadAloudBgmEnabled,
-            cacheKey = cached?.cacheKey.orEmpty(),
-            status = cached?.status.orEmpty(),
-            bgmCount = cached?.assignmentCount ?: 0,
-            soundEffectCount = cached?.soundEffectCount ?: 0,
-            bgmNames = cached?.bgmTrackNames.orEmpty(),
-            soundEffectNames = cached?.soundEffectTrackNames.orEmpty(),
-            elapsedMillis = usage?.elapsedMillis ?: 0L,
-            requestCount = usage?.requestCount ?: 0,
-            inputTokens = usage?.inputTokens ?: 0,
-            cachedInputTokens = usage?.cachedInputTokens ?: 0,
-            outputTokens = usage?.outputTokens ?: 0,
-            totalTokens = usage?.totalTokens ?: 0,
-            error = usage?.error.orEmpty(),
-            fingerprint = fingerprint
-        )
     }
 
     private fun List<ReadAloudSpeechPlanItem>.toSceneSegmentUi(
@@ -1544,14 +1434,6 @@ class ReadAloudPlayerPanel @JvmOverloads constructor(
     }
 
 
-    private fun BookCharacter.previewSummary(): String {
-        return listOf(identity, skills, attributes, biography)
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
-            .take(80)
-            .ifBlank { appCtx.getString(R.string.ra_panel_no_character_summary) }
-    }
 
     private fun String.focusSentenceAt(offset: Int): Pair<Int, String> {
         if (isBlank()) return 0 to ""

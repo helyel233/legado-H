@@ -21,6 +21,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
@@ -122,25 +126,29 @@ class AddToBookshelfDialog() : ComposeDialogFragment() {
             dismissAllowingStateLoss()
             return
         }
-        appDb.bookDao.getBook(bookUrl)?.let { //已在书架时直接跳转到书籍详情页
-            AppLog.put("${it.name} 已在书架", null, true)
-            BookInfoNavigator.open(requireContext(), it)
-            dismissAllowingStateLoss()
-            return
-        }
-        viewModel.loadStateLiveData.observe(viewLifecycleOwner) { loading ->
-            isLoading = loading
-        }
-        viewModel.loadErrorLiveData.observe(viewLifecycleOwner) { error ->
-            toastOnUi(error)
-            dismissAllowingStateLoss()
-        }
-        viewModel.load(bookUrl) { book ->
-            viewModel.saveSearchBook(book) {
-                if (isAdded) {
-                    BookInfoNavigator.open(requireContext(), book)
-                }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val existing = withContext(Dispatchers.IO) { appDb.bookDao.getBook(bookUrl) }
+            if (!isAdded) return@launch
+            if (existing != null) { //已在书架时直接跳转到书籍详情页
+                AppLog.put("${existing.name} 已在书架", null, true)
+                BookInfoNavigator.open(requireContext(), existing)
                 dismissAllowingStateLoss()
+                return@launch
+            }
+            viewModel.loadStateLiveData.observe(viewLifecycleOwner) { loading ->
+                isLoading = loading
+            }
+            viewModel.loadErrorLiveData.observe(viewLifecycleOwner) { error ->
+                toastOnUi(error)
+                dismissAllowingStateLoss()
+            }
+            viewModel.load(bookUrl) { book ->
+                viewModel.saveSearchBook(book) {
+                    if (isAdded) {
+                        BookInfoNavigator.open(requireContext(), book)
+                    }
+                    dismissAllowingStateLoss()
+                }
             }
         }
     }

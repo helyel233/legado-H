@@ -84,6 +84,7 @@ import io.legado.app.ui.book.toc.TocActivityResult
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.glass.BackdropCropGravity
 import io.legado.app.ui.glass.ContentBackdropHost
+import io.legado.app.ui.glass.captureRawViewBackdrop
 import io.legado.app.ui.glass.captureViewBackdrop
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.main.ai.AiImageGalleryActivity
@@ -147,18 +148,14 @@ class BookInfoActivity :
         }
     }
 
-    /**
-     * 本页背景是满屏书籍封面而不是主题壁纸：从本页弹出的对话框
-     * 若采壁纸域玻璃会画出用户看不见的背景，保持主题实底。
-     */
+    /** 本页背景是满屏书籍封面而非壁纸：弹窗走内容域毛玻璃或主题实底。 */
     override val showsWallpaperBehindContent: Boolean get() = false
 
-    override fun captureContentBackdrop(
-        gravity: BackdropCropGravity,
-        targetWidth: Int,
-        targetHeight: Int,
-        blurRadius: Int
-    ): Bitmap? = captureViewBackdrop(composeView, gravity, targetWidth, targetHeight, blurRadius)
+    override fun captureContentBackdrop(gravity: BackdropCropGravity, targetWidth: Int, targetHeight: Int, blurRadius: Int): Bitmap? =
+        captureViewBackdrop(composeView, gravity, targetWidth, targetHeight, blurRadius)
+
+    override fun captureRawContentBackdrop(gravity: BackdropCropGravity, targetWidth: Int, targetHeight: Int): Bitmap? =
+        captureRawViewBackdrop(composeView, gravity, targetWidth, targetHeight)
 
     override fun contentGlassTintBaseColor(): Int = bottomBackground
 
@@ -249,15 +246,14 @@ class BookInfoActivity :
         }
     }
 
-    private val editSourceResult = registerForActivityResult(
-        StartActivityContract(BookSourceEditActivity::class.java)
-    ) {
+    private val editSourceResult = registerForActivityResult(StartActivityContract(BookSourceEditActivity::class.java)) {
         if (it.resultCode == RESULT_CANCELED) return@registerForActivityResult
         book?.let { currentBook ->
-            viewModel.bookSource = appDb.bookSourceDao.getBookSource(currentBook.origin)?.also { source ->
-                viewModel.hasCustomBtn = source.customButton
+            lifecycleScope.launch {
+                viewModel.bookSource = withContext(IO) { appDb.bookSourceDao.getBookSource(currentBook.origin) }
+                    ?.also { source -> viewModel.hasCustomBtn = source.customButton }
+                viewModel.refreshBook(currentBook)
             }
-            viewModel.refreshBook(currentBook)
         }
     }
 
@@ -396,12 +392,12 @@ class BookInfoActivity :
             onEditSource = {
                 viewModel.getBook()?.let { targetBook ->
                     if (targetBook.isLocal) return@let
-                    if (!appDb.bookSourceDao.has(targetBook.origin)) {
-                        toastOnUi(R.string.error_no_source)
-                        return@let
-                    }
-                    editSourceResult.launch {
-                        putExtra("sourceUrl", targetBook.origin)
+                    lifecycleScope.launch {
+                        if (!withContext(IO) { appDb.bookSourceDao.has(targetBook.origin) }) {
+                            toastOnUi(R.string.error_no_source)
+                        } else {
+                            editSourceResult.launch { putExtra("sourceUrl", targetBook.origin) }
+                        }
                     }
                 }
             },

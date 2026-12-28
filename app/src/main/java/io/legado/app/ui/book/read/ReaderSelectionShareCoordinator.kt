@@ -27,6 +27,7 @@ import io.legado.app.ui.about.ReadRecordWidgetStore
 import io.legado.app.ui.book.read.epub.EpubReadView
 import io.legado.app.ui.book.read.page.ReadView
 import io.legado.app.ui.glass.BackdropCropGravity
+import io.legado.app.ui.glass.CONTENT_BACKDROP_RAW_BLUR_SENTINEL
 import io.legado.app.ui.glass.computeBackdropTranslateY
 import io.legado.app.utils.BookIntroUtils
 import io.legado.app.utils.share
@@ -93,6 +94,9 @@ internal class ReaderSelectionShareCoordinator(
             )
             return null
         }
+        if (blurRadius == CONTENT_BACKDROP_RAW_BLUR_SENTINEL) {
+            return raw
+        }
         val blurred = runCatching { raw.stackBlurSoftware(blurRadius) }.getOrNull()
         if (blurred == null || blurred === raw) {
             raw.recycle()
@@ -153,6 +157,10 @@ internal class ReaderSelectionShareCoordinator(
             canvas.scale(scale, scale)
             canvas.translate(0f, computeBackdropTranslateY(gravity, sampledHeight, sourceHeight))
             canvas.drawBitmap(raw, 0f, 0f, null)
+            if (blurRadius == CONTENT_BACKDROP_RAW_BLUR_SENTINEL) {
+                result = cropped
+                return cropped
+            }
             val blurred = runCatching { cropped.stackBlurSoftware(blurRadius) }.getOrNull()
             if (blurred == null || blurred === cropped) return null
             result = blurred
@@ -170,11 +178,10 @@ internal class ReaderSelectionShareCoordinator(
     fun showShareNotePreviewOverlay(selection: String) {
         val text = selection.trim()
         if (text.isBlank()) return
-        val payload = buildShareNotePayload(text)
         activity.lifecycleScope.launch {
-            val entries = runCatching {
+            val (payload, entries) = runCatching {
                 withContext(IO) {
-                    ShareNoteTemplateManager.loadEntries()
+                    buildShareNotePayload(text) to ShareNoteTemplateManager.loadEntries()
                 }
             }.getOrElse {
                 AppLog.put("摘录分享模板加载失败\n${it.localizedMessage}", it, true)
@@ -213,9 +220,9 @@ internal class ReaderSelectionShareCoordinator(
         text: String,
         entry: ShareNoteTemplateManager.Entry
     ) {
-        val payload = buildShareNotePayload(text)
         activity.lifecycleScope.launch {
             activity.toastOnUi(appCtx.getString(R.string.ui_book_generating_share_image))
+            val payload = withContext(IO) { buildShareNotePayload(text) }
             kotlin.runCatching {
                 ShareNoteImageRenderer.renderShareImage(activity, entry, payload)
             }.onSuccess { file ->

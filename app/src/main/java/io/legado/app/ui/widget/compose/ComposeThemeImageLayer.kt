@@ -18,7 +18,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,7 +66,9 @@ fun ComposeThemeImageLayer(
                 alpha = state.alpha,
                 crop = state.crop,
                 transform = state.transform,
-                stableWidthScale = stableWidthScale
+                stableWidthScale = stableWidthScale,
+                preProbedLength = state.fileLength,
+                preProbedLastModified = state.fileLastModified
             )
         }
     }
@@ -73,11 +81,29 @@ private fun ComposeThemeImage(
     alpha: Float,
     crop: ComposeThemeImageCrop?,
     transform: WallpaperTransform?,
-    stableWidthScale: Boolean
+    stableWidthScale: Boolean,
+    preProbedLength: Long?,
+    preProbedLastModified: Long?
 ) {
-    // Include file stamp so same-path wallpaper replacements bypass stale Glide cache.
-    val fileLength = file.length()
-    val fileLastModified = file.lastModified()
+    // Prefer pre-probed IO file stamp so composition performs zero main-thread stat().
+    var fileStamp by remember(file.absolutePath, preProbedLength, preProbedLastModified) {
+        mutableStateOf(
+            if (preProbedLength != null && preProbedLastModified != null) {
+                preProbedLength to preProbedLastModified
+            } else {
+                null
+            }
+        )
+    }
+    LaunchedEffect(file.absolutePath, preProbedLength, preProbedLastModified) {
+        if (preProbedLength == null || preProbedLastModified == null) {
+            fileStamp = withContext(Dispatchers.IO) {
+                runCatching { file.length() to file.lastModified() }.getOrDefault(0L to 0L)
+            }
+        }
+    }
+    val resolvedStamp = fileStamp ?: return
+    val (fileLength, fileLastModified) = resolvedStamp
     val activeTransform = transform?.takeUnless { it.isDefault }
     val loadKey = remember(file.absolutePath, fileLength, fileLastModified, animate, crop, activeTransform) {
         ComposeThemeImageLoadKey(file.absolutePath, fileLength, fileLastModified, animate, crop, activeTransform)
@@ -292,7 +318,9 @@ data class ComposeThemeImageState(
     val alpha: Float = 1f,
     val crop: ComposeThemeImageCrop? = null,
     val transform: WallpaperTransform? = null,
-    val fallbackColor: Int
+    val fallbackColor: Int,
+    val fileLength: Long? = null,
+    val fileLastModified: Long? = null
 )
 
 private data class ComposeThemeImageLoadKey(

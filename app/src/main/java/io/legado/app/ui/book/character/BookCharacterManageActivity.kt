@@ -40,14 +40,13 @@ class BookCharacterManageActivity : BaseActivity<ViewBinding>(
 
     private var bookUrl: String = ""
     private var characterBookKey: String = ""
-    private var book: Book? = null
+    private var book by mutableStateOf<Book?>(null)
     private var characters by mutableStateOf<List<BookCharacter>>(emptyList())
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         bookUrl = intent.getStringExtra(EXTRA_BOOK_URL)
             ?: ReadBook.book?.bookUrl
             ?: ""
-        book = appDb.bookDao.getBook(bookUrl)
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         composeView.setContent {
             LegadoComposeTheme {
@@ -78,11 +77,13 @@ class BookCharacterManageActivity : BaseActivity<ViewBinding>(
         }
         lifecycleScope.launch {
             val data = withContext(IO) {
-                val key = BookCharacterIdentityMigrator.migrate(book)
-                key to appDb.bookCharacterDao.characters(key)
+                val loadedBook = book ?: appDb.bookDao.getBook(bookUrl)
+                val key = BookCharacterIdentityMigrator.migrate(loadedBook)
+                Triple(loadedBook, key, appDb.bookCharacterDao.characters(key))
             }
-            characterBookKey = data.first
-            characters = data.second
+            book = data.first
+            characterBookKey = data.second
+            characters = data.third
         }
     }
 

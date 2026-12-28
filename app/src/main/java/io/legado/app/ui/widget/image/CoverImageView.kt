@@ -1,6 +1,8 @@
 package io.legado.app.ui.widget.image
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -87,6 +89,9 @@ class CoverImageView @JvmOverloads constructor(
     private var viewWidth: Float = 0f
     private var viewHeight: Float = 0f
     private var currentJob: Job? = null
+    private var thumbLookupJob: Job? = null
+    internal var loadGeneration: Long = 0L
+        private set
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
     private val outlineRect = RectF()
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -447,6 +452,9 @@ class CoverImageView @JvmOverloads constructor(
             return
         }
         loadKey = newLoadKey
+        thumbLookupJob?.cancel()
+        thumbLookupJob = null
+        val requestGen = ++loadGeneration
         this.bitmapPath = path
         val thumbKey = "$sourceOrigin|$path|$currentName|$currentAuthor"
         val hasRealCover = path.isRealCoverPath()
@@ -480,73 +488,143 @@ class CoverImageView @JvmOverloads constructor(
             if (sourceOrigin != null) {
                 options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
             }
-            val thumbFile = if (useThumb) CoverThumbnailCache.existing(context, thumbKey) else null
-            var builder = if (thumbFile != null) {
-                ImageLoader.load(context, thumbFile)
-            } else if (fragment != null && lifecycle != null) {
-                ImageLoader.load(fragment, lifecycle, path)
-            } else {
-                ImageLoader.load(context, path)//Glide自动识别http://,content://和file://
+            if (!useThumb) {
+                launchGlideCoverLoad(
+                    path = path,
+                    thumbKey = thumbKey,
+                    thumbFile = null,
+                    useThumb = false,
+                    options = options,
+                    fragment = fragment,
+                    lifecycle = lifecycle,
+                    onLoadFinish = onLoadFinish,
+                    requestGen = requestGen
+                )
+                return
             }
-            builder = builder.apply(options)
-                .let {
-                    if (thumbFile == null) it.placeholder(BookCover.defaultDrawable) else it
-                }
-                .error(BookCover.defaultDrawable)
-                .listener(glideListener)
-            if (onLoadFinish != null) {
-                builder = builder.addListener(object : RequestListener<Drawable> {
-                    override fun onLoadFailed(
-                        e: GlideException?,
-                        model: Any?,
-                        target: Target<Drawable?>,
-                        isFirstResource: Boolean
-                    ): Boolean {
-                        onLoadFinish.invoke()
-                        return false
-                    }
-
-                    override fun onResourceReady(
-                        resource: Drawable,
-                        model: Any,
-                        target: Target<Drawable>?,
-                        dataSource: DataSource,
-                        isFirstResource: Boolean
-                    ): Boolean {
-                        onLoadFinish.invoke()
-                        return false
-                    }
-                })
+            val cachedThumb = CoverThumbnailCache.peekExisting(thumbKey)
+            if (cachedThumb != null || CoverThumbnailCache.isKnownMissing(thumbKey)) {
+                launchGlideCoverLoad(
+                    path = path,
+                    thumbKey = thumbKey,
+                    thumbFile = cachedThumb,
+                    useThumb = true,
+                    options = options,
+                    fragment = fragment,
+                    lifecycle = lifecycle,
+                    onLoadFinish = onLoadFinish,
+                    requestGen = requestGen
+                )
+                return
             }
-            builder
-                .priority(Priority.HIGH)
-                .override(if (useThumb) 240 else Target.SIZE_ORIGINAL, if (useThumb) 320 else Target.SIZE_ORIGINAL)
-                .centerCrop()
-                .addListener(object : RequestListener<Drawable> {
-                    override fun onLoadFailed(
-                        e: GlideException?,
-                        model: Any?,
-                        target: Target<Drawable?>,
-                        isFirstResource: Boolean
-                    ): Boolean {
-                        return false
-                    }
-
-                    override fun onResourceReady(
-                        resource: Drawable,
-                        model: Any,
-                        target: Target<Drawable>?,
-                        dataSource: DataSource,
-                        isFirstResource: Boolean
-                    ): Boolean {
-                        if (useThumb && thumbFile == null) {
-                            CoverThumbnailCache.saveAsync(context, thumbKey, resource)
-                        }
-                        return false
-                    }
-                })
-                .into(this)
+            setImageDrawable(BookCover.defaultDrawable)
+            val appContext = context.applicationContext
+            thumbLookupJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+                val resolvedThumb = CoverThumbnailCache.existingOnIo(appContext, thumbKey)
+                if (loadGeneration != requestGen || !isHostAlive(fragment)) return@launch
+                launchGlideCoverLoad(
+                    path = path,
+                    thumbKey = thumbKey,
+                    thumbFile = resolvedThumb,
+                    useThumb = true,
+                    options = options,
+                    fragment = fragment,
+                    lifecycle = lifecycle,
+                    onLoadFinish = onLoadFinish,
+                    requestGen = requestGen
+                )
+            }
         }
+    }
+
+    private fun isHostAlive(fragment: Fragment?): Boolean {
+        if (fragment != null && (!fragment.isAdded || fragment.isDetached)) return false
+        var ctx: Context? = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) {
+                return !ctx.isFinishing && !ctx.isDestroyed
+            }
+            ctx = ctx.baseContext
+        }
+        return true
+    }
+
+    private fun launchGlideCoverLoad(
+        path: String?,
+        thumbKey: String,
+        thumbFile: java.io.File?,
+        useThumb: Boolean,
+        options: RequestOptions,
+        fragment: Fragment?,
+        lifecycle: Lifecycle?,
+        onLoadFinish: (() -> Unit)?,
+        requestGen: Long
+    ) {
+        var builder = if (thumbFile != null) {
+            ImageLoader.load(context, thumbFile)
+        } else if (fragment != null && lifecycle != null) {
+            ImageLoader.load(fragment, lifecycle, path)
+        } else {
+            ImageLoader.load(context, path)//Glide自动识别http://,content://和file://
+        }
+        builder = builder.apply(options)
+            .let {
+                if (thumbFile == null) it.placeholder(BookCover.defaultDrawable) else it
+            }
+            .error(BookCover.defaultDrawable)
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?,
+                    model: Any?,
+                    target: Target<Drawable>,
+                    isFirstResource: Boolean
+                ): Boolean {
+                    if (thumbFile != null) {
+                        CoverThumbnailCache.invalidateKey(thumbKey)
+                        if (!path.isNullOrBlank() && loadGeneration == requestGen) {
+                            post {
+                                if (loadGeneration == requestGen && isHostAlive(fragment)) {
+                                    launchGlideCoverLoad(
+                                        path = path,
+                                        thumbKey = thumbKey,
+                                        thumbFile = null,
+                                        useThumb = useThumb,
+                                        options = options,
+                                        fragment = fragment,
+                                        lifecycle = lifecycle,
+                                        onLoadFinish = onLoadFinish,
+                                        requestGen = requestGen
+                                    )
+                                }
+                            }
+                            return true
+                        }
+                    }
+                    glideListener.onLoadFailed(e, model, target, isFirstResource)
+                    onLoadFinish?.invoke()
+                    return false
+                }
+
+                override fun onResourceReady(
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean
+                ): Boolean {
+                    glideListener.onResourceReady(resource, model, target, dataSource, isFirstResource)
+                    if (useThumb && thumbFile == null) {
+                        CoverThumbnailCache.saveAsync(context, thumbKey, resource)
+                    }
+                    onLoadFinish?.invoke()
+                    return false
+                }
+            })
+        builder
+            .priority(Priority.HIGH)
+            .override(if (useThumb) 240 else Target.SIZE_ORIGINAL, if (useThumb) 320 else Target.SIZE_ORIGINAL)
+            .centerCrop()
+            .into(this)
     }
 
     /**
@@ -585,6 +663,9 @@ class CoverImageView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        loadGeneration++
+        thumbLookupJob?.cancel()
+        thumbLookupJob = null
         currentJob?.cancel()
         currentJob = null
         super.onDetachedFromWindow()

@@ -3,6 +3,7 @@ package io.legado.app.ui.book.import
 import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -18,7 +19,10 @@ import io.legado.app.utils.ArchiveUtils
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 abstract class BaseImportBookActivity<VM : ViewModel> :
@@ -85,16 +89,21 @@ abstract class BaseImportBookActivity<VM : ViewModel> :
     }
 
     protected fun onArchiveFileClick(fileDoc: FileDoc) {
-        val fileNames = ArchiveUtils.getArchiveFilesName(fileDoc) {
-            it.matches(AppPattern.bookFileRegex)
-        }
-        if (fileNames.size == 1) {
-            val name = fileNames[0]
-            appDb.bookDao.getBookByFileName(name)?.let {
-                startReadBook(it)
-            } ?: showImportAlert(fileDoc, name)
-        } else {
-            showSelectBookReadAlert(fileDoc, fileNames)
+        lifecycleScope.launch {
+            val fileNames = withContext(Dispatchers.IO) {
+                ArchiveUtils.getArchiveFilesName(fileDoc) {
+                    it.matches(AppPattern.bookFileRegex)
+                }
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (fileNames.size == 1) {
+                val name = fileNames[0]
+                val book = withContext(Dispatchers.IO) { appDb.bookDao.getBookByFileName(name) }
+                if (isFinishing || isDestroyed) return@launch
+                book?.let { startReadBook(it) } ?: showImportAlert(fileDoc, name)
+            } else {
+                showSelectBookReadAlert(fileDoc, fileNames)
+            }
         }
     }
 
@@ -108,9 +117,11 @@ abstract class BaseImportBookActivity<VM : ViewModel> :
             labels = fileNames
         ) { index ->
             val name = fileNames[index]
-            appDb.bookDao.getBookByFileName(name)?.let {
-                startReadBook(it)
-            } ?: showImportAlert(fileDoc, name)
+            lifecycleScope.launch {
+                val book = withContext(Dispatchers.IO) { appDb.bookDao.getBookByFileName(name) }
+                if (isFinishing || isDestroyed) return@launch
+                book?.let { startReadBook(it) } ?: showImportAlert(fileDoc, name)
+            }
         }
     }
 

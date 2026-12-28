@@ -81,7 +81,8 @@ fun BookListCardSurface(
     } else {
         renderConfig.classicCardMetrics(compact)
     }
-    val shape = RoundedCornerShape(if (rounded) palette.panelRadius else metrics.cornerRadius)
+    val shapeRadius = if (rounded) palette.panelRadius else metrics.cornerRadius
+    val shape = remember(shapeRadius) { RoundedCornerShape(shapeRadius) }
     val hasBgImage = palette.hasUsableWallpaper
     val shadowModifier = if (rounded && !palette.isEInk && palette.cardShadowDp > 0.dp) {
         Modifier.shadow(palette.cardShadowDp, shape, clip = false)

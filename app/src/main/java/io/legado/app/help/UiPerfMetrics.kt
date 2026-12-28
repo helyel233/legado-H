@@ -175,7 +175,9 @@ object UiPerfMetrics {
     const val METRIC_CONFIG_OPEN = "config_open_ms"
     const val METRIC_THEME_TOKEN_COMPILE = "theme_token_compile_ms"
     const val METRIC_TXT_TOC_PARSE = "txt_toc_parse_ms"
+    const val METRIC_CONTENT_GLASS_BUILD = "content_glass_build_ms"
     const val THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS = 2.0
+    const val CONTENT_GLASS_BUILD_LOG_THRESHOLD_MS = 4.0
 
     private const val TAG = "UiPerfMetrics"
     private val tracker = UiPerfTracker()
@@ -263,8 +265,11 @@ object UiPerfMetrics {
         else -> null
     }
 
-    internal fun shouldLogPerfMetric(metric: String, durationMs: Double): Boolean =
-        metric != METRIC_THEME_TOKEN_COMPILE || durationMs >= THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS
+    internal fun shouldLogPerfMetric(metric: String, durationMs: Double): Boolean = when (metric) {
+        METRIC_THEME_TOKEN_COMPILE -> durationMs >= THEME_TOKEN_COMPILE_LOG_THRESHOLD_MS
+        METRIC_CONTENT_GLASS_BUILD -> durationMs >= CONTENT_GLASS_BUILD_LOG_THRESHOLD_MS
+        else -> true
+    }
 
     private fun logMetric(metric: String, durationMs: Double, tag: String?) {
         if (!shouldLogPerfMetric(metric, durationMs)) return

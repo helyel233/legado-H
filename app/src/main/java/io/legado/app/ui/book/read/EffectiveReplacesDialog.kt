@@ -7,6 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +167,9 @@ class EffectiveReplacesDialog : ComposeDialogFragment() {
                                                         AppConfig.chineseConverterType = 0
                                                     } else {
                                                         item.isEnabled = false
-                                                        appDb.replaceRuleDao.insert(item)
+                                                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                                                            appDb.replaceRuleDao.insert(item)
+                                                        }
                                                     }
                                                 },
                                             contentAlignment = Alignment.Center

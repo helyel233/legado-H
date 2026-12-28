@@ -15,8 +15,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -35,14 +37,14 @@ import io.legado.app.lib.theme.ResolvedThemeTokens
 import io.legado.app.lib.theme.rememberResolvedThemeTokens
 import io.legado.app.lib.theme.surface.SurfaceCorners
 import io.legado.app.ui.glass.BackdropCropGravity
-import io.legado.app.ui.glass.ContentGlassBackdropResult
+import io.legado.app.ui.glass.ContentGlassBackdropHandle
 import io.legado.app.ui.glass.GlassPanel
 import io.legado.app.ui.glass.GlassSamplingDomain
 import io.legado.app.ui.glass.GlassSurface
 import io.legado.app.ui.glass.OpticalGlassPolicy
-import io.legado.app.ui.glass.buildContentGlassBackdrop
 import io.legado.app.ui.glass.findContentBackdropHost
 import io.legado.app.ui.glass.opticalGlassRim
+import io.legado.app.ui.glass.prepareContentGlassBackdrop
 import io.legado.app.ui.glass.rememberGlassAvailability
 import io.legado.app.ui.glass.rememberGlassConfigSignature
 import io.legado.app.ui.glass.tonalSurfaceSheen
@@ -103,7 +105,7 @@ class AppSurfaceState internal constructor(
     val domain: AppSurfaceDomain,
     val glassEnabled: Boolean,
     val clearOnly: Boolean,
-    internal val contentGlass: ContentGlassBackdropResult?,
+    internal val contentGlass: ContentGlassBackdropHandle?,
     val shadow: Dp,
     val surfaceColor: Color,
     val style: AppDialogStyle,
@@ -182,7 +184,7 @@ fun rememberAppSurfaceState(
             isDark = tokens.env.isNight,
             isEInk = tokens.env.isEInk
         ).enabled
-        buildContentGlassBackdrop(
+        prepareContentGlassBackdrop(
             context = context,
             host = backdropHost,
             targetWidthPx = (metrics.widthPixels * widthFraction).toInt().coerceAtLeast(1),
@@ -197,8 +199,14 @@ fun rememberAppSurfaceState(
         )
     }
 
+    val blurScope = rememberCoroutineScope()
+    LaunchedEffect(contentGlass, blurScope) {
+        contentGlass?.attachFallbackScope(blurScope)
+        contentGlass?.completeBlurIfNeeded()
+    }
+
     DisposableEffect(contentGlass) {
-        onDispose { contentGlass?.bitmap?.recycle() }
+        onDispose { contentGlass?.release() }
     }
 
     val containerSurfaceColor = when {
@@ -307,6 +315,8 @@ fun AppSurfaceShell(
                         .then(shadowModifier)
                         .clip(frameShape)
                         .drawBehind {
+                            @Suppress("UNUSED_VARIABLE")
+                            val frameTick = state.contentGlass.backdropVersion
                             val drawable = state.contentGlass.drawable
                             drawable.bounds = AndroidRect(
                                 0,

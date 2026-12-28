@@ -69,6 +69,7 @@ import io.legado.app.ui.book.audio.SliderPopup.Companion.SPEED
 import io.legado.app.ui.book.audio.SliderPopup.Companion.TIMER
 import io.legado.app.ui.glass.BackdropCropGravity
 import io.legado.app.ui.glass.ContentBackdropHost
+import io.legado.app.ui.glass.captureRawViewBackdrop
 import io.legado.app.ui.glass.captureViewBackdrop
 import io.legado.app.model.SourceCallBack
 import io.legado.app.utils.gone
@@ -100,6 +101,17 @@ class AudioPlayActivity :
         targetWidth = targetWidth,
         targetHeight = targetHeight,
         blurRadius = blurRadius
+    )
+
+    override fun captureRawContentBackdrop(
+        gravity: BackdropCropGravity,
+        targetWidth: Int,
+        targetHeight: Int
+    ): Bitmap? = captureRawViewBackdrop(
+        source = binding.ivBg,
+        gravity = gravity,
+        targetWidth = targetWidth,
+        targetHeight = targetHeight
     )
 
     override fun contentGlassTintBaseColor(): Int = bottomBackground

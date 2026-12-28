@@ -442,13 +442,18 @@ class ImportBookActivity : BaseImportBookActivity<ImportBookViewModel>() {
 
     private fun startRead(fileDoc: FileDoc) {
         if (!ArchiveUtils.isArchive(fileDoc.name)) {
-            appDb.bookDao.getBookByFileName(fileDoc.name)?.let {
-                val filePath = fileDoc.toString()
-                if (it.bookUrl != filePath) {
-                    it.bookUrl = filePath
-                    appDb.bookDao.insert(it)
+            lifecycleScope.launch {
+                val book = withContext(IO) {
+                    appDb.bookDao.getBookByFileName(fileDoc.name)?.also {
+                        val filePath = fileDoc.toString()
+                        if (it.bookUrl != filePath) {
+                            it.bookUrl = filePath
+                            appDb.bookDao.insert(it)
+                        }
+                    }
                 }
-                startReadBook(it)
+                if (isFinishing || isDestroyed) return@launch
+                book?.let { startReadBook(it) }
             }
         } else {
             onArchiveFileClick(fileDoc)

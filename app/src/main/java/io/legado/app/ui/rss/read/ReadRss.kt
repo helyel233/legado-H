@@ -3,7 +3,11 @@ package io.legado.app.ui.rss.read
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import io.legado.app.help.coroutine.Coroutine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.SourceType
 import io.legado.app.data.appDb
@@ -104,7 +108,9 @@ object ReadRss {
         readNoHtmlBlock: (Int) -> Unit
     ) {
         val rssReadRecord = rssArticle.toRecord()
-        appDb.rssReadRecordDao.insertRecord(rssReadRecord)
+        Coroutine.async(Coroutine.defaultScope) {
+            appDb.rssReadRecordDao.insertRecord(rssReadRecord)
+        }
         val type = rssArticle.type
         if (type == 0) {
             //web网页
@@ -147,29 +153,47 @@ object ReadRss {
         requireNonBlankBody: Boolean,
         showPhoto: (String) -> Unit
     ) {
-        val resolvedSource = rssSource ?: appDb.rssSourceDao.getByKey(rssArticle.origin)
-        resolvedSource?.let { s ->
-            val ruleContent = s.ruleContent
-            if (ruleContent.isNullOrBlank()) {
-                when (type) {
-                    1 -> showPhoto(fallbackLink)
-                }
-            } else {
-                Rss.getContent(scope, rssArticle, ruleContent, s)
-                    // 回调必须留在主线程：showDialogFragment 走 FragmentTransaction.commit，
-                    // 在 IO 线程执行会抛 IllegalStateException(Must be called from main thread)
-                    .onSuccess { body ->
-                        if (requireNonBlankBody && body.isBlank()) {
-                            throw ContentEmptyException("正文为空")
-                        }
-                        val url = NetworkUtils.getAbsoluteURL(fallbackLink, body)
-                        when (type) {
-                            1 -> showPhoto(url)
-                        }
-                    }.onError {
-                        AppLog.put("加载为链接的正文失败", it, true)
-                    }
+        if (rssSource != null) {
+            dispatchReadNoHtml(scope, rssArticle, fallbackLink, rssSource, type, requireNonBlankBody, showPhoto)
+            return
+        }
+        scope.launch {
+            val resolvedSource = withContext(Dispatchers.IO) {
+                appDb.rssSourceDao.getByKey(rssArticle.origin)
+            } ?: return@launch
+            dispatchReadNoHtml(scope, rssArticle, fallbackLink, resolvedSource, type, requireNonBlankBody, showPhoto)
+        }
+    }
+
+    private fun dispatchReadNoHtml(
+        scope: CoroutineScope,
+        rssArticle: RssArticle,
+        fallbackLink: String,
+        s: RssSource,
+        type: Int,
+        requireNonBlankBody: Boolean,
+        showPhoto: (String) -> Unit
+    ) {
+        val ruleContent = s.ruleContent
+        if (ruleContent.isNullOrBlank()) {
+            when (type) {
+                1 -> showPhoto(fallbackLink)
             }
+        } else {
+            Rss.getContent(scope, rssArticle, ruleContent, s)
+                // 回调必须留在主线程：showDialogFragment 走 FragmentTransaction.commit，
+                // 在 IO 线程执行会抛 IllegalStateException(Must be called from main thread)
+                .onSuccess { body ->
+                    if (requireNonBlankBody && body.isBlank()) {
+                        throw ContentEmptyException("正文为空")
+                    }
+                    val url = NetworkUtils.getAbsoluteURL(fallbackLink, body)
+                    when (type) {
+                        1 -> showPhoto(url)
+                    }
+                }.onError {
+                    AppLog.put("加载为链接的正文失败", it, true)
+                }
         }
     }
 

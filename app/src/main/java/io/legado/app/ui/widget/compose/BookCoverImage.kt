@@ -88,6 +88,8 @@ private const val COVER_LOAD_RETRY_DELAY_MS = 1500L
 
 private var cachedDefaultDrawable: Drawable? = null
 private var cachedDefaultBitmap: Bitmap? = null
+private val COVER_STYLE_SHAPES: Map<CoverImageView.CoverStyle, RoundedCornerShape> =
+    CoverImageView.CoverStyle.entries.associateWith { RoundedCornerShape(it.radiusDp.dp) }
 
 @Composable
 fun BookCoverImage(
@@ -235,15 +237,29 @@ fun BookCoverImage(
             bitmap = HtmlCoverRenderer.load(cleanName.orEmpty(), cleanAuthor) ?: defaultBitmap
             return@LaunchedEffect
         }
-        val thumbFile = if (useThumb) CoverThumbnailCache.existing(context, thumbKey) else null
-        if (thumbFile != null) {
-            // 缩略图文件已在磁盘：自己解码（位图归自己所有，可安全进进程缓存），
-            // 不必再走 Glide 往返；解码失败回退 Glide
-            val own = withContext(Dispatchers.IO) { decodeCoverThumbFile(thumbFile) }
-            if (own != null) {
-                CoverMemoryCache.put(loadKey, own)
-                bitmap = own
-                return@LaunchedEffect
+        var thumbFile: java.io.File? = null
+        if (useThumb) {
+            val cachedThumb = CoverThumbnailCache.peekExisting(thumbKey)
+            if (cachedThumb != null || !CoverThumbnailCache.isKnownMissing(thumbKey)) {
+                val decoded = withContext(Dispatchers.IO) {
+                    val resolved = cachedThumb ?: CoverThumbnailCache.existingOnIo(context, thumbKey)
+                    thumbFile = resolved
+                    if (resolved == null) {
+                        null
+                    } else {
+                        val own = decodeCoverThumbFile(resolved)
+                        if (own == null && !resolved.exists()) {
+                            CoverThumbnailCache.invalidateKey(thumbKey)
+                            thumbFile = null
+                        }
+                        own
+                    }
+                }
+                if (decoded != null) {
+                    CoverMemoryCache.put(loadKey, decoded)
+                    bitmap = decoded
+                    return@LaunchedEffect
+                }
             }
         }
         var loaded: Bitmap? = null
@@ -280,9 +296,9 @@ fun BookCoverImage(
     }
 
     val currentOnBoundsChanged by rememberUpdatedState(onBoundsChanged)
-    val themeSignature = rememberThemeUiPalette().signature
+    val themeSignature = LocalLegadoTokens.current?.paletteSignature ?: rememberThemeUiPalette().signature
     val coverShadowEnabled = remember(themeSignature) { AppConfig.bookCoverShadow }
-    val shape = RoundedCornerShape(style.radiusDp.dp)
+    val shape = COVER_STYLE_SHAPES[style] ?: RoundedCornerShape(style.radiusDp.dp)
     val frameModifier = modifier
         .then(if (fillBounds) Modifier else Modifier.aspectRatio(BOOK_COVER_ASPECT_RATIO))
         .then(
@@ -297,9 +313,11 @@ fun BookCoverImage(
         .coverOuterShadow(style, coverShadowEnabled)
         .clip(shape)
 
+    val activeBitmap = bitmap.takeIf { !it.isRecycled } ?: defaultBitmap
+    val imageBitmap = remember(activeBitmap) { activeBitmap.asImageBitmap() }
     Box(modifier = frameModifier) {
         Image(
-            bitmap = (bitmap.takeIf { !it.isRecycled } ?: defaultBitmap).asImageBitmap(),
+            bitmap = imageBitmap,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop

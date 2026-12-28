@@ -139,8 +139,9 @@ class App : Application() {
         DebugFloatingBallManager.init()
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
         Coroutine.async(Coroutine.defaultScope) {
-            // Prewarm wallpaper bitmap+blur and custom UI typeface on IO before Activity first draw.
+            // Prewarm wallpaper bitmap+blur, wallpaper file meta, and custom UI typeface on IO before Activity first draw.
             launch { ThemeConfig.prewarmBgImage(this@App) }
+            launch { runCatching { io.legado.app.ui.main.MainThemeBackgroundMetaCache.prewarm(this@App) } }
             launch { runCatching { this@App.prewarmUiTypefaces() } }
             // Silently disassemble legacy packages into Art + Param packages once on upgrade.
             if (!getPrefBoolean(PreferKey.useLegacyPackageManager, false)) {
@@ -254,7 +255,12 @@ class App : Application() {
             Handler(Looper.getMainLooper()).post { glideTrim() }
         }
         if (tier != MemoryTrimTier.NONE) {
-            ExploreInfoMapStore.trimMemory(aggressive = tier == MemoryTrimTier.AGGRESSIVE)
+            val aggressive = tier == MemoryTrimTier.AGGRESSIVE
+            ExploreInfoMapStore.trimMemory(aggressive = aggressive)
+            io.legado.app.help.CoverMemoryCache.trimMemory(aggressive = aggressive)
+            if (aggressive) {
+                io.legado.app.help.CoverThumbnailCache.clearMemoryIndex()
+            }
         }
     }
 

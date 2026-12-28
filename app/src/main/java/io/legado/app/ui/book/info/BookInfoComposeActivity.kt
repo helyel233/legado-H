@@ -191,10 +191,11 @@ class BookInfoComposeActivity :
     ) {
         if (it.resultCode == Activity.RESULT_CANCELED) return@registerForActivityResult
         viewModel.getBook(false)?.let { book ->
-            viewModel.bookSource = appDb.bookSourceDao.getBookSource(book.origin)?.also { source ->
-                viewModel.hasCustomBtn = source.customButton
+            lifecycleScope.launch {
+                val source = withContext(IO) { appDb.bookSourceDao.getBookSource(book.origin) }
+                viewModel.bookSource = source?.also { s -> viewModel.hasCustomBtn = s.customButton }
+                viewModel.refreshBook(book)
             }
-            viewModel.refreshBook(book)
         }
     }
 
@@ -368,12 +369,15 @@ class BookInfoComposeActivity :
             onEditSource = {
                 viewModel.getBook()?.let { book ->
                     if (book.isLocal) return@let
-                    if (!appDb.bookSourceDao.has(book.origin)) {
-                        toastOnUi(R.string.error_no_source)
-                        return@let
-                    }
-                    editSourceResult.launch {
-                        putExtra("sourceUrl", book.origin)
+                    lifecycleScope.launch {
+                        val hasSource = withContext(IO) { appDb.bookSourceDao.has(book.origin) }
+                        if (!hasSource) {
+                            toastOnUi(R.string.error_no_source)
+                            return@launch
+                        }
+                        editSourceResult.launch {
+                            putExtra("sourceUrl", book.origin)
+                        }
                     }
                 }
             },

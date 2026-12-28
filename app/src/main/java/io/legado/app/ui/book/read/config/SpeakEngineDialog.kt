@@ -108,6 +108,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import splitties.init.appCtx
 import io.legado.app.ui.widget.compose.AppStrokeTokens
@@ -199,15 +200,18 @@ class SpeakEngineDialog : ComposeDialogFragment(), SpeakEngineDialogActions {
         AppConfig.ttsEngine = ttsEngine
         callBack?.upSpeakEngineSummary()
         notifyReadAloudEngineChanged()
-        route.engineValue.toLongOrNull()
-            ?.let { appDb.httpTTSDao.get(it) }
-            ?.takeIf { !it.loginUrl.isNullOrBlank() && it.getLoginInfo().isNullOrBlank() }
-            ?.let { loginKey ->
+        route.engineValue.toLongOrNull()?.let { httpId ->
+            lifecycleScope.launch {
+                val httpTts = withContext(IO) { appDb.httpTTSDao.get(httpId) }
+                    ?.takeIf { !it.loginUrl.isNullOrBlank() && it.getLoginInfo().isNullOrBlank() }
+                    ?: return@launch
+                if (!isAdded) return@launch
                 startActivity<SourceLoginActivity> {
                     putExtra("type", "httpTts")
-                    putExtra("key", loginKey.id.toString())
+                    putExtra("key", httpTts.id.toString())
                 }
             }
+        }
     }
 
     override fun addHttpTts() {
@@ -324,12 +328,19 @@ class SpeakEngineDialog : ComposeDialogFragment(), SpeakEngineDialogActions {
 
     override fun exportSelected() {
         val id = SpeechRoute.fromTtsEngineValue(ttsEngine).engineValue.toLongOrNull()
-        val tts = id?.let { appDb.httpTTSDao.get(it) }
-        if (tts == null) {
+        if (id == null) {
             toastOnUi(R.string.is_system_tts_no_export)
             return
         }
-        exportHttpTts(tts)
+        lifecycleScope.launch {
+            val tts = withContext(IO) { appDb.httpTTSDao.get(id) }
+            if (!isAdded) return@launch
+            if (tts == null) {
+                toastOnUi(R.string.is_system_tts_no_export)
+                return@launch
+            }
+            exportHttpTts(tts)
+        }
     }
 
     override fun exportHttpTts(httpTTS: HttpTTS) {

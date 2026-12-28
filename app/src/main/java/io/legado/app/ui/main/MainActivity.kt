@@ -846,12 +846,12 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         invalidateLiquidGlassSampleTarget()
     }
 
-    private fun refreshMainThemeBackground(
-        force: Boolean = false,
-        scheduleWarmup: Boolean = true
-    ): Boolean {
+    private fun refreshMainThemeBackground(force: Boolean = false, scheduleWarmup: Boolean = true): Boolean {
         val signature = MainThemeBackgroundState.signature(this)
         if (!force && signature == mainBackgroundSignature) {
+            scheduleMainThemeBackgroundFileCheck(lifecycleScope, signature) {
+                refreshMainThemeBackground(force = true, scheduleWarmup = scheduleWarmup)
+            }
             return false
         }
         mainBackgroundSignature = signature

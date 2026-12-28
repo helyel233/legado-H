@@ -379,7 +379,9 @@ class BookshelfFragment1 : BaseBookshelfFragment(0) {
     @Synchronized
     override fun upGroup(data: List<BookGroup>) {
         if (data.isEmpty()) {
-            appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
+            lifecycleScope.launch(IO) {
+                appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
+            }
         } else if (data != bookGroups) {
             val hadGroups = bookGroups.isNotEmpty()
             val previousGroupId = if (hadGroups) selectedGroup?.groupId else null

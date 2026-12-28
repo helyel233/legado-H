@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BasePrefDialogFragment
 import io.legado.app.constant.EventBus
@@ -299,9 +300,10 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
         private val speakEngineSummary: String
             get() {
                 val route = SpeechRoute.fromTtsEngineValue(ReadAloud.ttsEngine)
+                val cached = io.legado.app.ui.book.read.ReadAloudConfigSummaryCache.snapshot
                 val engineName = when (route.engineType) {
                     SpeechRoute.ENGINE_HTTP -> route.engineValue.toLongOrNull()
-                        ?.let { appDb.httpTTSDao.getName(it) }
+                        ?.let { id -> cached.httpEngineName?.takeIf { cached.httpEngineId == id } }
                         ?: "HTTP TTS"
                     SpeechRoute.ENGINE_SYSTEM -> route.displaySpeakerName().ifBlank { str(R.string.system_tts) }
                     else -> str(R.string.system_tts)
@@ -334,7 +336,8 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
 
         override fun onResume() {
             super.onResume()
-            // 定位只做一次：从「发言人管理」「消耗记录」等二级页返回时不该再跳回目标项
+            val httpId = SpeechRoute.fromTtsEngineValue(ReadAloud.ttsEngine).takeIf { it.engineType == SpeechRoute.ENGINE_HTTP }?.engineValue?.toLongOrNull()
+            io.legado.app.ui.book.read.ReadAloudConfigSummaryCache.refreshAsync(lifecycleScope, httpId) { if (isAdded) refreshSettings() }
             if (targetScrollDone) return
             val targetKey = innerTargetKey() ?: return
             targetScrollDone = true
@@ -556,14 +559,9 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
             val hasModel = AppConfig.aiReadAloudRoleModelConfig != null
             val fullMode = AppConfig.aiReadAloudRoleMode == AppConfig.AI_READ_ALOUD_ROLE_MODE_FULL
             val audioEnabled = enabled && AppConfig.aiReadAloudBgmEnabled
-            // 搜索索引只要标题和别名，摘要里的计数没必要为它跑数据库（配乐、音效、消耗记录
-            // 各一次查询，还会把 1000 条记录捞到主线程）。索引态下让摘要留空。
-            val bgmCount = if (indexAllGroups) -1 else appDb.readAloudBgmDao
-                .enabledTracksByType(io.legado.app.data.entities.ReadAloudBgmTrack.TYPE_BGM)
-                .size
-            val sfxCount = if (indexAllGroups) -1 else appDb.readAloudBgmDao
-                .enabledTracksByType(io.legado.app.data.entities.ReadAloudBgmTrack.TYPE_SFX)
-                .size
+            val cachedSummary = io.legado.app.ui.book.read.ReadAloudConfigSummaryCache.snapshot
+            val bgmCount = if (indexAllGroups) -1 else cachedSummary.bgmCount
+            val sfxCount = if (indexAllGroups) -1 else cachedSummary.sfxCount
             val loudnessCount = if (indexAllGroups) -1 else
                 ReadAloudSpeakerLoudnessManager.learnedSpeakerCount()
             return listOf(
@@ -700,7 +698,7 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
                     key = KEY_AI_READ_ALOUD_USAGE_RECORDS,
                     title = str(R.string.ra_usage_records),
                     summary = if (indexAllGroups) null
-                    else appDb.aiReadAloudUsageRecordDao.list(limit = 1000).size
+                    else cachedSummary.usageCount
                         .let { if (it > 0) str(R.string.ra_usage_records_summary, it) else str(R.string.ra_usage_records_empty) },
                     onClick = {
                         startActivity(

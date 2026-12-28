@@ -22,6 +22,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.main.GlassMaterialPreset
+import io.legado.app.ui.main.MainThemeBackgroundMetaCache
 import io.legado.app.ui.main.MainThemeBackgroundState
 import io.legado.app.ui.widget.compose.ComposeThemeImageCrop
 import io.legado.app.utils.ColorUtils as AppColorUtils
@@ -456,7 +457,34 @@ object ExploreGlassBackdrop {
         material: GlassMaterialPreset.Params,
         onReady: (GlassBackdrop?) -> Unit
     ): GlassBackdrop? {
-        val state = MainThemeBackgroundState.from(context)
+        val signature = MainThemeBackgroundState.signature(context)
+        val cachedState = MainThemeBackgroundMetaCache.peek(signature)
+        if (cachedState == null) {
+            val appContext = context.applicationContext
+            Coroutine.async(Coroutine.defaultScope) {
+                MainThemeBackgroundMetaCache.resolveOnIo(appContext, signature)
+            }.onSuccess { resolvedState ->
+                if (resolvedState.file != null && resolvedState.animated && config.animatedSolid) {
+                    onReady(null)
+                    return@onSuccess
+                }
+                val ready = resolveBackdropForState(appContext, resolvedState, config, material, onReady)
+                if (ready != null) {
+                    onReady(ready)
+                }
+            }
+            return synchronized(this) { cache?.backdrop }
+        }
+        return resolveBackdropForState(context, cachedState, config, material, onReady)
+    }
+
+    private fun resolveBackdropForState(
+        context: Context,
+        state: MainThemeBackgroundState,
+        config: ExploreGlassConfig,
+        material: GlassMaterialPreset.Params,
+        onReady: (GlassBackdrop?) -> Unit
+    ): GlassBackdrop? {
         // 动图壁纸（gif/webp）由背景层 ComposeThemeImage 逐帧播放，而解码只能取首帧：
         // 若照常采样会产生「壁纸在动、玻璃静止」的错乱。默认返回 null 走纯 shell 实底；
         // 设置页关掉「动图壁纸使用纯色底」后，用户可接受静止首帧玻璃，此时照常构建。
@@ -470,8 +498,8 @@ object ExploreGlassBackdrop {
         // 不重新 decode + 裁剪（设置页预览拖动模糊滑杆的流畅度取决于此）。
         val rawKey = listOf(
             file?.absolutePath.orEmpty(),
-            file?.length() ?: 0L,
-            file?.lastModified() ?: 0L,
+            state.fileLength,
+            state.fileLastModified,
             state.crop?.let { "${it.left},${it.top},${it.right},${it.bottom}" }.orEmpty(),
             AppConfig.isNightTheme,
             targetW,

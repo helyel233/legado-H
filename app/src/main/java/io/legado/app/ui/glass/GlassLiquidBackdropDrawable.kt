@@ -23,6 +23,7 @@ import io.legado.app.ui.main.GlassMaterialPreset
 import io.legado.app.ui.main.explore.ROW_LIQUID_MIN_SDK
 import io.legado.app.ui.main.explore.RowGlassLiquidRenderer
 import io.legado.app.ui.main.explore.rowSampleTransform
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
@@ -84,10 +85,15 @@ internal class GlassLiquidBackdropDrawable(
     private val hostView: View? = null,
     private val backdropRootView: View? = null,
     /** 液态/GPU 高斯模糊半径（像素）；已预模糊的裁剪底图传 0f，全屏共享底图传硬件模糊像素。 */
-    private val blurSigmaPx: Float = 0f
+    private val blurSigmaPx: Float = 0f,
+    /** 底图是否已预先软模糊；false 时在 GPU AGSL 失败分支禁止直接绘制未模糊原图。 */
+    private var backdropIsPreBlurred: Boolean = true,
+    /** GPU AGSL 首帧绘制失败且底图未预模糊时，触发一次后台软模糊兜底。 */
+    private val onLiquidFallback: (() -> Unit)? = null
 ) : Drawable() {
 
     private val appContext = context.applicationContext
+    private val fallbackTriggered = AtomicBoolean(false)
 
     private var liquid: RowGlassLiquidRenderer? =
         if (backdrop != null && Build.VERSION.SDK_INT >= ROW_LIQUID_MIN_SDK) {
@@ -102,9 +108,10 @@ internal class GlassLiquidBackdropDrawable(
     private val rootLocation = IntArray(2)
 
     /** 更新共享底图并触发重绘（支持单底图异步到达或清除，不重建 drawable）。 */
-    fun updateBackdrop(next: Bitmap?) {
-        if (backdrop === next) return
+    fun updateBackdrop(next: Bitmap?, preBlurred: Boolean = true) {
+        if (backdrop === next && backdropIsPreBlurred == preBlurred) return
         backdrop = next
+        backdropIsPreBlurred = preBlurred
         if (next != null && liquid == null && Build.VERSION.SDK_INT >= ROW_LIQUID_MIN_SDK) {
             liquid = runCatching { RowGlassLiquidRenderer(appContext, material, density) }.getOrNull()
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -217,14 +224,20 @@ internal class GlassLiquidBackdropDrawable(
                 false
             }
             if (!drewLiquid) {
-                // 软件回退：直接铺模糊底图 + 弱白着色（材质自带 tintAlpha），仍是磨砂面。
-                backdropPaint.alpha = drawableAlpha
-                backdropPaint.colorFilter = colorFilter
-                canvas.drawBitmap(usableBackdrop, matrix, backdropPaint)
-                tintPaint.color = Color.WHITE
-                tintPaint.alpha = (255 * material.tintAlpha * drawableAlpha / 255f).roundToInt()
-                tintPaint.colorFilter = colorFilter
-                canvas.drawPath(path, tintPaint)
+                if (backdropIsPreBlurred) {
+                    // 软件回退：直接铺模糊底图 + 弱白着色（材质自带 tintAlpha），仍是磨砂面。
+                    backdropPaint.alpha = drawableAlpha
+                    backdropPaint.colorFilter = colorFilter
+                    canvas.drawBitmap(usableBackdrop, matrix, backdropPaint)
+                    tintPaint.color = Color.WHITE
+                    tintPaint.alpha = (255 * material.tintAlpha * drawableAlpha / 255f).roundToInt()
+                    tintPaint.colorFilter = colorFilter
+                    canvas.drawPath(path, tintPaint)
+                } else if (fallbackTriggered.compareAndSet(false, true)) {
+                    // GPU AGSL 首帧失败且底图为未模糊原图：跳过底图直画（走下方半透壳层防锐利正文透出），
+                    // 并触发一次后台软件模糊无缝接管。
+                    onLiquidFallback?.invoke()
+                }
             }
         }
 

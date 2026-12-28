@@ -670,15 +670,16 @@ class ChangeBookSourceDialog() : ComposeDialogFragment() {
         waitDialog.show()
         val book = viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()
         if (book.isWebFile) { // 文件类书源不解析目录
-            val source = appDb.bookSourceDao.getBookSource(book.origin)
-            if (source == null) {
+            lifecycleScope.launch {
+                val source = withContext(IO) { appDb.bookSourceDao.getBookSource(book.origin) }
                 waitDialog.dismiss()
-                AppLog.put("书源不存在", null, true)
-                return
+                if (source == null) {
+                    AppLog.put("书源不存在", null, true)
+                    return@launch
+                }
+                callBack?.changeTo(source, book, emptyList())
+                onSuccess?.invoke()
             }
-            waitDialog.dismiss()
-            callBack?.changeTo(source, book, emptyList())
-            onSuccess?.invoke()
             return
         }
         val coroutine = viewModel.getToc(book, { toc, source ->
