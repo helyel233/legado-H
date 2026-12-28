@@ -4,6 +4,11 @@ Release 下载：https://github.com/helyel233/legado-H/releases
 
 ## LegadoH
 
+**vH.3.15.1 · 2026/12/28**
+
+- 流畅度无损优化：封面滑屏去扫盘与内存分级回收、毛玻璃异步 GPU 加速、壁纸零主线程读盘
+- 全仓 UI 主线程查库清扫与性能门禁扩展、Baseline Profile 覆盖扩展
+
 **vH.3.15.0 · 2026/12/26**
 
 - UI/UX 美学升级 Wave 1–4：光学玻璃、弹簧物理、4 档语义触觉、呼吸骨架

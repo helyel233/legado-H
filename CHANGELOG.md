@@ -1,5 +1,40 @@
 # 更新日志
 
+## 3.15.1 版（2026-12-28）
+
+使用流畅度无损优化专项（FLUIDITY-OPT，方案 A Wave 1–4）：封面滑屏去扫盘与内存回收、毛玻璃无损异步/GPU 加速与壁纸零主线程读盘、全仓非冻结 UI 主线程查库清扫与门禁扩展、Baseline Profile 扩展。**纯优化 → patch + 1。**
+
+### Wave 1 — 封面与列表滑屏管线无损加速
+
+- 新增 `CoverThumbnailTrimGate`：`CoverThumbnailCache` 清理节流、单飞与 1024 内存存在性索引
+- `CoverMemoryCache` 接入 `App.onTrimMemory` 分级回收
+- `BookCoverImage` / `CoverImageView` / `BookListCardComponents` 去除主线程磁盘探测与组合减负
+
+### Wave 2 — 毛玻璃无损异步 / GPU 加速 + 主背景与探索玻璃零主线程读盘
+
+- 新增 `ContentGlassPipelinePolicy`；`GlassLiquidBackdropDrawable` 防未模糊原图直画守卫
+- `ContentBackdropHost.prepareContentGlassBackdrop`：API 33+ GPU 模糊，API < 33 后台软模糊立即回填 + 位图释放竞态锁；接入 3 宿主与 3 弹窗（0 改动 `ReadBookActivity`）
+- `MainThemeBackgroundLayer` / `ComposeThemeImageLayer` / `ExploreGlassBackdrop` 零主线程读盘 + `App.onCreate` 预热
+
+### Wave 3 — 全仓非冻结 UI 主线程阻塞清扫 + 性能门禁扩展
+
+- 新增 `ReadAloudPanelSnapshotLoader`；清扫 14 个非冻结 UI 文件的 `appDb.*` 主线程调用
+- `tools/check_ui_perf_hotspots.py` 新增 `REMEMBER_SYNC_HEAVY_IO` 与 `UI_SYNC_COVER_THUMB_EXISTING` 规则
+
+### Wave 4 — Baseline Profile 旅程扩展
+
+- `BaselineProfileGenerator.mainNavigationAndReading` 覆盖主界面 Tab / 发现 / 搜索 / 书情 / 阅读翻页轨迹
+
+### 测试
+
+- 新增 `CoverThumbnailTrimGateTest` 与 `ContentGlassPipelinePolicyTest`
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 792 文件 0 违规 / 豁免 23；`check_ui_layout_tokens --baseline` 792 文件 0/0/0；`check_ui_perf_hotspots --strict` 1760 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1760 文件 59 基线 0 违规；`check_work_ledger` 95 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.15.0 版（2026-12-26）
 
 UI/UX 美学升级 Wave 1–4（UI-AESTHETIC）：光学玻璃与弹簧物理底座、实体书脊与「在读焦点 Hero」、无界书详头图与阅读悬浮胶囊、Bento 阅读仪表盘与 3 套书摘海报模板。**新特性 → minor + 1。**
