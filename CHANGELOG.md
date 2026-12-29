@@ -1,5 +1,38 @@
 # 更新日志
 
+## 3.15.2 版（2026-12-29）
+
+设置体系结构与交互精修（UI-SETTINGS-REFINE，方案 B Wave 1–4）：设置引擎父子依赖与搜索回退协议、入口闭环与遗留页清理、7 个常规设置页层级规范、AI / 备份 / 朗读配置重构。**精修/重构 → patch + 1。**
+
+### Wave 1 — 控件底座与搜索回退协议
+
+- `SettingSpecs` / `SettingSpecScreen` 新增 `indentLevel`、`fallbackTargetKey`、`valueBadge`、`danger`、`allowNumericInput`、`shouldUseChoiceListDialog`
+- `ComposeSettingFragment` / `SettingsSearchIndex` / `MySettingsScreen` 升级：搜索回退索引与无障碍 `toggleable`
+- 搜索命中隐藏项时定位到 `fallbackTargetKey` 并高亮
+
+### Wave 2 — 入口闭环、失联页清理与面包屑
+
+- 封面设置入口闭环，`MyFragment` 死分支清理
+- 发现页玻璃性能开关迁入 `AdvancedConfigFragment`，下线 `ExploreGlassConfigFragment`
+- 5 个独立 Activity 补面包屑；接通 `RelaySettingsActivity` 搜索索引
+- 恢复 R58 冻结词条 `ai_setting_summary`，新增 `ai_setting_entry_summary`
+
+### Wave 3 — 父子联动与控件统一
+
+- `UiLayoutConfigFragment` / `CoverConfigFragment` / `ReadingConfigFragment` / `NetworkConfigFragment` / `NetworkDnsConfigFragment` / `MangaVideoConfigFragment` / `AdvancedConfigFragment` 父子层级规范、枚举改 `SettingChoiceSpec`、数值滑块直输、危险色与角标精修
+
+### Wave 4 — 重点页重整与朗读去重
+
+- `AiConfigFragment` 重排（5 组任务序、折叠默认技能、新增 MCP 入口）
+- 新建 `BackupConfigSpecBuilder`，`BackupConfigFragment` 1488→1306 行，备份/恢复单选弹窗
+- 新建 `ReadAloudCommonSettingItems`，`AudioConfigFragment` 与 `ReadAloudConfigDialog`（1478→1413 行）去重
+
+### 发版证据
+
+- `:app:compileAppDebugKotlin` → RC=0
+- 15 项静态门禁全绿（`check_visual_tokens --strict` 793 文件 0 违规 / 豁免 23；`check_ui_layout_tokens --baseline` 793 文件 0/0/0；`check_ui_perf_hotspots --strict` 1761 文件 0 违规；`check_compose_theme_coverage` 205/205；`check_file_size` 1761 文件 59 基线 0 违规；`check_work_ledger` 96 项）
+- 按用户说明测试已由其他 harness 完成，本轮不重复单测
+
 ## 3.15.1 版（2026-12-28）
 
 使用流畅度无损优化专项（FLUIDITY-OPT，方案 A Wave 1–4）：封面滑屏去扫盘与内存回收、毛玻璃无损异步/GPU 加速与壁纸零主线程读盘、全仓非冻结 UI 主线程查库清扫与门禁扩展、Baseline Profile 扩展。**纯优化 → patch + 1。**
