@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,7 +128,8 @@ internal fun AppearanceStudioScreen(
     onGlassLevelDrag: (Int) -> Unit,
     onGlassLevelCommit: () -> Unit,
     onToggleLegacyTokenPipeline: (Boolean) -> Unit,
-    onToggleLegacyPackageManager: (Boolean) -> Unit
+    onToggleLegacyPackageManager: (Boolean) -> Unit,
+    onOpenCoverConfig: () -> Unit
 ) {
     val palette = rememberAppManagementPalette()
     val wallpaperVisible = rememberHasUsableBgImage() && !AppConfig.isEInkMode
@@ -141,6 +144,7 @@ internal fun AppearanceStudioScreen(
     ) {
         AppComposeTopBar(
             title = stringResource(R.string.appearance_studio_title),
+            subtitle = stringResource(R.string.config_category_appearance),
             palette = palette,
             actions = listOf(
                 AppManagementAction(
@@ -251,6 +255,10 @@ internal fun AppearanceStudioScreen(
                             palette = palette,
                             onToggleLocked = onToggleCoverSlotLocked
                         )
+                        CoverConfigEntryBanner(
+                            palette = palette,
+                            onClick = onOpenCoverConfig
+                        )
                     },
                     canDeleteEntry = { entry ->
                         entry.manifest.id != UnifiedPackageRepository.BUILTIN_DEFAULT_COVER_SLOT_ID
@@ -328,6 +336,45 @@ private fun CoverSlotFollowModeBanner(
             checked = coverSlotLocked,
             onCheckedChange = onToggleLocked,
             palette = palette.miuix
+        )
+    }
+}
+
+@Composable
+private fun CoverConfigEntryBanner(
+    palette: AppManagementPalette,
+    onClick: () -> Unit
+) {
+    val bannerShape = RoundedCornerShape(palette.miuix.actionRadius ?: 8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(bannerShape)
+            .background(Color(palette.settings.slot))
+            .border(AppStrokeTokens.Standard, palette.settings.divider, bannerShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.cover_config),
+                color = palette.settings.primaryText,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = stringResource(R.string.cover_config_summary),
+                color = palette.settings.secondaryText,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_right),
+            contentDescription = null,
+            tint = palette.settings.secondaryText,
+            modifier = Modifier.size(18.dp)
         )
     }
 }

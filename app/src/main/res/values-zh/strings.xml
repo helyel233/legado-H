@@ -135,7 +135,7 @@
     <string name="ps_auto_download">更新书籍时自动下载最新章节</string>
     <string name="backup_restore">备份与恢复</string>
     <string name="web_dav_set">WebDav 设置</string>
-    <string name="web_dav_set_import_old">WebDav 设置/导入旧版本数据</string>
+    <string name="web_dav_set_import_old">WebDAV / S3 云端备份、进度同步与本地恢复</string>
     <string name="backup">备份</string>
     <string name="restore">恢复</string>
     <string name="backup_permission">备份请给予存储权限</string>
@@ -908,7 +908,7 @@
     <string name="auto_read_mode_timed">定时翻页</string>
     <string name="sort_by_url">地址排序</string>
     <string name="backup_summary">本地和 WebDav 一起备份</string>
-    <string name="restore_summary">优先从 WebDav 恢复，长按从本地恢复</string>
+    <string name="restore_summary">从云端（WebDAV / S3）或本地文件恢复</string>
     <string name="import_old_summary">选择旧版数据文件夹或备份压缩包（zip）</string>
     <string name="select_zip_backup">选择旧版备份压缩包（zip）</string>
     <string name="enabled">已启用</string>
@@ -3703,4 +3703,16 @@ SVG 模板支持 ${color} 和 ${num} 两个占位。
     <string name="bookshelf_hero_remaining_chapters">剩余 %1$d 章</string>
     <string name="ui_reader_floating_capsule_title">阅读悬浮胶囊菜单</string>
     <string name="ui_reader_floating_capsule_summary">阅读器顶栏与底栏以悬浮圆角光学玻璃胶囊呈现</string>
+    <string name="setting_search_switch_parent_hint">请先开启或切换上方对应模式以查看该选项</string>
+    <string name="ai_setting_entry_summary">模型配置、AI 助手、工具技能、MCP 与联网搜索</string>
+    <string name="ui_layout_section_system_haptics">图标、状态栏与触觉</string>
+    <string name="cover_section_loading">封面加载与规则</string>
+    <string name="cover_section_default_html">默认与 HTML 封面</string>
+    <string name="reading_content_interaction_section">正文交互</string>
+    <string name="ai_section_tools_knowledge">工具、技能与知识</string>
+    <string name="backup_section_actions">备份与恢复操作</string>
+    <string name="backup_section_policy">备份与恢复策略</string>
+    <string name="backup_mode_full">完整备份</string>
+    <string name="restore_source_cloud">从云端恢复</string>
+    <string name="restore_source_local">从本地文件恢复</string>
 </resources>

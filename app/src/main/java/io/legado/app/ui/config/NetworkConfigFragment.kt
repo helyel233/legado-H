@@ -43,21 +43,6 @@ class NetworkConfigFragment : ComposeSettingFragment() {
             titleRes = titleRes,
             sections = listOf(
                 SettingSectionSpec(
-                    items = listOf(
-                        SettingActionSpec(
-                            key = "networkDns",
-                            title = str(R.string.network_dns_title),
-                            summary = str(R.string.network_dns_summary),
-                            navigates = true,
-                            onClick = {
-                                startActivity<ConfigActivity> {
-                                    putExtra("configTag", ConfigTag.NETWORK_DNS_CONFIG)
-                                }
-                            }
-                        )
-                    )
-                ),
-                SettingSectionSpec(
                     title = str(R.string.network_web_service_section),
                     items = listOf(
                         // 开关放在这里读的是运行时状态，不是偏好值：服务可能因端口被占用
@@ -79,6 +64,8 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.copy_text),
                             summary = WebService.hostAddress,
                             visible = WebService.isRun,
+                            indentLevel = 1,
+                            fallbackTargetKey = PreferKey.webService,
                             searchKeys = listOf("复制地址", "web服务地址"),
                             onClick = { ctx.sendToClip(WebService.hostAddress) }
                         ),
@@ -87,16 +74,18 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.open_in_browser),
                             summary = WebService.hostAddress,
                             visible = WebService.isRun,
+                            indentLevel = 1,
+                            fallbackTargetKey = PreferKey.webService,
                             searchKeys = listOf("浏览器打开", "web服务地址"),
                             onClick = { ctx.openUrl(WebService.hostAddress) }
                         ),
                         numberAction(
                             key = PreferKey.webPort,
                             title = str(R.string.web_port_title),
-                            summary = str(R.string.web_port_summary, AppConfig.webPort.toString()),
                             min = 1024,
                             max = 60000,
                             value = AppConfig.webPort,
+                            valueBadge = AppConfig.webPort.toString(),
                             onSelected = { AppConfig.webPort = it }
                         ),
                         SettingActionSpec(
@@ -149,6 +138,17 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                     title = str(R.string.network_connection_section),
                     items = listOf(
                         SettingActionSpec(
+                            key = "networkDns",
+                            title = str(R.string.network_dns_title),
+                            summary = str(R.string.network_dns_summary),
+                            navigates = true,
+                            onClick = {
+                                startActivity<ConfigActivity> {
+                                    putExtra("configTag", ConfigTag.NETWORK_DNS_CONFIG)
+                                }
+                            }
+                        ),
+                        SettingActionSpec(
                             key = PreferKey.userAgent,
                             title = str(R.string.user_agent),
                             summary = userAgentValue(),
@@ -157,10 +157,10 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                         numberAction(
                             key = PreferKey.threadCount,
                             title = str(R.string.threads_num_title),
-                            summary = str(R.string.threads_num, AppConfig.threadCount.toString()),
                             min = 1,
                             max = 999,
                             value = AppConfig.threadCount,
+                            valueBadge = AppConfig.threadCount.toString(),
                             onSelected = { AppConfig.threadCount = it }
                         ),
                         // 从 DNS 三级页移来：Cronet 是全局网络栈选择，不是 DoH 的子项，
@@ -184,12 +184,14 @@ class NetworkConfigFragment : ComposeSettingFragment() {
                     items = listOf(
                         SettingActionSpec(
                             key = PreferKey.checkSource,
+                            navigates = true,
                             title = str(R.string.check_source_config),
                             summary = CheckSource.summary,
                             onClick = { showDialogFragment<CheckSourceConfig>() }
                         ),
                         SettingActionSpec(
                             key = PreferKey.uploadRule,
+                            navigates = true,
                             title = str(R.string.direct_link_upload_rule),
                             summary = str(R.string.direct_link_upload_rule_summary),
                             onClick = { showDialogFragment<ComposeDirectLinkUploadDialog>() }

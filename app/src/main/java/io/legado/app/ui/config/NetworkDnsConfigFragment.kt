@@ -20,6 +20,8 @@ import io.legado.app.help.http.dns.NetworkDnsConfig
 import io.legado.app.help.http.dns.NetworkDnsStore
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
+import io.legado.app.ui.config.compose.SettingChoiceOption
+import io.legado.app.ui.config.compose.SettingChoiceSpec
 import io.legado.app.ui.config.compose.SettingItemSpec
 import io.legado.app.ui.config.compose.SettingPageSpec
 import io.legado.app.ui.config.compose.SettingSectionSpec
@@ -83,10 +85,23 @@ class NetworkDnsConfigFragment : ComposeSettingFragment() {
             SettingSectionSpec(items = listOf(
                 SettingSwitchSpec(PreferKey.networkDnsConfig, str(R.string.dns_doh_enabled_title), config.enabled,
                     { save(config.copy(enabled = it)) }, str(R.string.dns_doh_enabled_summary)),
-                action("dns_provider", str(R.string.dns_provider_title),
-                    selected?.let { str(it.nameRes) } ?: str(R.string.dns_provider_custom), ::chooseProvider),
+                SettingChoiceSpec(
+                    key = "dns_provider",
+                    title = str(R.string.dns_provider_title),
+                    options = DohProvider.presets.map { SettingChoiceOption(it.id, str(it.nameRes)) },
+                    selectedValue = selected?.id.orEmpty(),
+                    labelOverride = if (selected == null) str(R.string.dns_provider_custom) else null,
+                    enabled = config.enabled,
+                    indentLevel = 1,
+                    onSelected = { id ->
+                        DohProvider.presets.find { it.id == id }?.let {
+                            save(config.copy(endpoint = it.url, bootstrap = it.bootstrap))
+                        }
+                    }
+                ),
                 action("dns_custom", str(R.string.dns_endpoint_title),
-                    selected?.url ?: str(R.string.dns_endpoint_saved_custom), ::editEndpoint),
+                    selected?.url ?: str(R.string.dns_endpoint_saved_custom),
+                    enabled = config.enabled, indentLevel = 1, click = ::editEndpoint),
                 action("dns_restart", str(R.string.dns_restart_title),
                     lastError ?: str(R.string.dns_restart_summary)) {
                     showComposeConfirmDialog(
@@ -99,17 +114,19 @@ class NetworkDnsConfigFragment : ComposeSettingFragment() {
             SettingSectionSpec(title = str(R.string.dns_section_by_feature), items = DnsScope.entries.map { scope ->
                 SettingSwitchSpec("dns_scope_${scope.key}", str(scope.titleRes), scope in config.scopes,
                     { checked -> save(config.copy(scopes = if (checked) config.scopes + scope else config.scopes - scope)) },
-                    str(if (scope in config.scopes) R.string.dns_scope_on_summary else R.string.dns_scope_off_summary))
+                    str(if (scope in config.scopes) R.string.dns_scope_on_summary else R.string.dns_scope_off_summary),
+                    enabled = config.enabled)
             }),
             SettingSectionSpec(title = str(R.string.dns_section_domain_exceptions), items = listOf(
-                action("dns_rule_add", str(R.string.dns_rule_add_title), str(R.string.dns_rule_add_summary)) {
+                action("dns_rule_add", str(R.string.dns_rule_add_title), str(R.string.dns_rule_add_summary), enabled = config.enabled) {
                     editRule(null)
                 }
             ) + config.rules.map { rule ->
                 action(
                     "dns_rule_${rule.pattern}",
                     rule.pattern,
-                    str(if (rule.doh) R.string.dns_rule_use_doh else R.string.dns_scope_off_summary)
+                    str(if (rule.doh) R.string.dns_rule_use_doh else R.string.dns_scope_off_summary),
+                    enabled = config.enabled
                 ) { editRule(rule) }
             }),
             SettingSectionSpec(title = str(R.string.dns_section_benchmark), items = buildList {
@@ -135,38 +152,49 @@ class NetworkDnsConfigFragment : ComposeSettingFragment() {
                 }
             }),
             SettingSectionSpec(title = str(R.string.dns_section_advanced), items = listOf(
-                toggle("dns_ipv6", R.string.dns_ipv6_title, R.string.dns_ipv6_summary, config.includeIpv6) {
+                toggle("dns_ipv6", R.string.dns_ipv6_title, R.string.dns_ipv6_summary, config.includeIpv6, enabled = config.enabled) {
                     save(config.copy(includeIpv6 = it))
                 },
-                toggle("dns_local", R.string.dns_local_title, R.string.dns_local_summary, config.localNamesUseSystem) {
+                toggle("dns_local", R.string.dns_local_title, R.string.dns_local_summary, config.localNamesUseSystem, enabled = config.enabled) {
                     save(config.copy(localNamesUseSystem = it))
                 },
-                toggle("dns_fallback", R.string.dns_fallback_title, R.string.dns_fallback_summary, config.fallbackToSystem) {
+                toggle("dns_fallback", R.string.dns_fallback_title, R.string.dns_fallback_summary, config.fallbackToSystem, enabled = config.enabled) {
                     save(config.copy(fallbackToSystem = it))
                 },
-                action(PreferKey.customHosts, str(R.string.dns_hosts_title), str(R.string.dns_hosts_summary), ::editHosts),
+                action(PreferKey.customHosts, str(R.string.dns_hosts_title), str(R.string.dns_hosts_summary), click = ::editHosts),
                 // 「优先使用 Cronet」不是 DNS 的子项（它是全局网络栈选择），已移到
                 // 网络设置 › 连接与请求区，与 User-Agent、线程数并列
-                action("dns_help", str(R.string.dns_help_title), str(R.string.dns_help_summary), ::showHelp)
+                action("dns_help", str(R.string.dns_help_title), str(R.string.dns_help_summary), click = ::showHelp)
             ))
         )
         return SettingPageSpec(titleRes, sections)
     }
 
-    private fun action(key: String, title: String, summary: String, click: () -> Unit): SettingItemSpec =
-        SettingActionSpec(key = key, title = title, summary = summary, onClick = click)
+    private fun action(
+        key: String,
+        title: String,
+        summary: String,
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
+        click: () -> Unit
+    ): SettingItemSpec =
+        SettingActionSpec(key = key, title = title, summary = summary, enabled = enabled, indentLevel = indentLevel, onClick = click)
 
     private fun toggle(
         key: String,
         @StringRes titleRes: Int,
         @StringRes summaryRes: Int,
         checked: Boolean,
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
         onCheckedChange: (Boolean) -> Unit
     ): SettingItemSpec = SettingSwitchSpec(
         key = key,
         title = str(titleRes),
         summary = str(summaryRes),
         checked = checked,
+        enabled = enabled,
+        indentLevel = indentLevel,
         onCheckedChange = onCheckedChange
     )
 
@@ -193,18 +221,6 @@ class NetworkDnsConfigFragment : ComposeSettingFragment() {
                 }
             } finally { applyingSettings = false }
         }
-    }
-
-    private fun chooseProvider() {
-        val config = NetworkDnsStore.load(ctx)
-        showComposeChoiceListDialog(
-            str(R.string.dns_provider_title),
-            DohProvider.presets.map { str(it.nameRes) } + str(R.string.dns_provider_custom_option),
-            selectedIndex = DohProvider.presets.indexOfFirst { it.url == config.endpoint && it.bootstrap == config.bootstrap }
-                .let { if (it < 0) DohProvider.presets.size else it },
-            onSelected = { index ->
-                DohProvider.presets.getOrNull(index)?.let { save(config.copy(endpoint = it.url, bootstrap = it.bootstrap)) } ?: editEndpoint()
-            })
     }
 
     private fun editEndpoint() {

@@ -407,7 +407,8 @@ private fun SettingRow(
             showDivider = showDivider,
             isLast = isLast,
             isHighlighted = isHighlighted,
-            onTargetPositioned = onTargetPositioned
+            onTargetPositioned = onTargetPositioned,
+            onItemClick = onItemClick
         )
         return
     }
@@ -430,7 +431,7 @@ private fun SettingRow(
     }
     fun openChoicePopup(choice: SettingChoiceSpec) {
         val anchor = choiceAnchor
-        if (anchor == null) {
+        if (shouldUseChoiceListDialog(choice) || anchor == null) {
             onItemClick(choice)
             return
         }
@@ -440,6 +441,7 @@ private fun SettingRow(
             previousPopup = choicePopupHandle
         )
     }
+    val isDangerAction = item is SettingActionSpec && item.danger
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -455,6 +457,8 @@ private fun SettingRow(
                 showDivider = showDivider,
                 radiusPx = panelRadiusPx,
                 isLast = isLast,
+                danger = isDangerAction,
+                dangerColor = colors.danger,
                 highlightColor = colors.accent.copy(alpha = 0.14f * highlightAlpha)
             )
             .settingRowClick(
@@ -473,6 +477,7 @@ private fun SettingRow(
                 vertical = AppLayoutTokens.RowPaddingVertical
             )
     ) {
+        SettingIndentGuide(item = item, colors = colors)
         SettingText(
             item = item,
             colors = colors,
@@ -530,6 +535,24 @@ private fun SettingRow(
 
             is SettingSliderSpec -> Unit
             is SettingActionSpec -> {
+                item.valueBadge?.takeIf { it.isNotBlank() }?.let { badge ->
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(miuixPalette.actionRadius ?: 12.dp))
+                            .background(Color(colors.slot))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = badge.toString(),
+                            color = if (item.enabled) colors.secondaryText else colors.disabledText,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 if (item.navigates && item.enabled) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
@@ -542,6 +565,25 @@ private fun SettingRow(
             }
         }
     }
+}
+
+@Composable
+private fun SettingIndentGuide(
+    item: SettingItemSpec,
+    colors: AppSettingPalette
+) {
+    if (item.indentLevel <= 0) return
+    Spacer(modifier = Modifier.width((item.indentLevel.coerceAtMost(2) * 14).dp))
+    Box(
+        modifier = Modifier
+            .width(2.dp)
+            .height(20.dp) // ui-token-ignore: decorative vertical hierarchy guide bar
+            .clip(RoundedCornerShape(1.dp))
+            .background(
+                if (item.enabled) colors.divider else colors.disabledText.copy(alpha = 0.35f)
+            )
+    )
+    Spacer(modifier = Modifier.width(10.dp))
 }
 
 private fun SettingChoiceSpec.toPopupActions(): List<ModernActionPopup.Action> {
@@ -614,7 +656,8 @@ private fun SettingSliderRow(
     showDivider: Boolean,
     isLast: Boolean,
     isHighlighted: Boolean,
-    onTargetPositioned: (Float) -> Unit
+    onTargetPositioned: (Float) -> Unit,
+    onItemClick: (SettingItemSpec) -> Unit
 ) {
     val palette = rememberAppManagementPalette().miuix
     val sliderValue = item.value.coerceIn(item.valueRange)
@@ -646,28 +689,55 @@ private fun SettingSliderRow(
             )
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingIndentGuide(item = item, colors = colors)
             SettingText(
                 item = item,
                 colors = colors,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = item.valueFormatter(sliderValue),
-                color = if (item.enabled) colors.accent else colors.disabledText,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (item.allowNumericInput && item.enabled) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(palette.actionRadius ?: 12.dp))
+                        .background(Color(colors.slot))
+                        .clickable(role = Role.Button) { onItemClick(item) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = item.valueFormatter(sliderValue),
+                        color = colors.accent,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Text(
+                    text = item.valueFormatter(sliderValue),
+                    color = if (item.enabled) colors.accent else colors.disabledText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
+        val sliderStartPadding = if (item.indentLevel > 0) {
+            (item.indentLevel.coerceAtMost(2) * 14 + 12).dp
+        } else {
+            0.dp
+        }
         AppThemedStepperSlider(
             value = sliderValue,
             range = item.valueRange,
             onValueChange = { item.onValueChange(it.coerceIn(item.valueRange)) },
             palette = palette,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = sliderStartPadding),
             enabled = item.enabled,
             step = item.step,
             onValueChangeFinished = item.onValueChangeFinished
@@ -681,7 +751,11 @@ private fun SettingText(
     colors: AppSettingPalette,
     modifier: Modifier = Modifier
 ) {
-    val titleColor = if (item.enabled) colors.primaryText else colors.disabledText
+    val titleColor = when {
+        !item.enabled -> colors.disabledText
+        item is SettingActionSpec && item.danger -> colors.danger
+        else -> colors.primaryText
+    }
     val summaryColor = if (item.enabled) colors.secondaryText else colors.disabledText
     Column(modifier = modifier) {
         Text(

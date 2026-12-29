@@ -36,6 +36,7 @@ import io.legado.app.lib.theme.themeCardColorOrDefault
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadAloud
 import io.legado.app.service.BaseReadAloudService
+import io.legado.app.ui.config.ReadAloudCommonSettingItems
 import io.legado.app.ui.config.compose.ComposeSettingFragment
 import io.legado.app.ui.config.compose.SettingActionSpec
 import io.legado.app.ui.config.compose.SettingChoiceOption
@@ -453,53 +454,15 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
         }
 
         private fun baseItems(): List<SettingItemSpec> {
-            return listOf(
-                switch(
-                    key = PreferKey.ignoreAudioFocus,
-                    title = str(R.string.ignore_audio_focus_title),
-                    summary = str(R.string.ignore_audio_focus_summary),
-                    defaultValue = false
-                ),
-                switch(
-                    key = PreferKey.pauseReadAloudWhilePhoneCalls,
-                    title = str(R.string.pause_read_aloud_while_phone_calls_title),
-                    summary = str(R.string.pause_read_aloud_while_phone_calls_summary),
-                    defaultValue = false,
-                    enabled = AppConfig.ignoreAudioFocus
-                ),
-                switch(
-                    key = PreferKey.readAloudWakeLock,
-                    title = str(R.string.read_aloud_wake_lock),
-                    summary = str(R.string.read_aloud_wake_lock_summary),
-                    defaultValue = false
-                ),
-                switch(
-                    key = PreferKey.showReadAloudFloatingBall,
-                    title = str(R.string.read_aloud_floating_ball),
-                    summary = str(R.string.read_aloud_floating_ball_summary),
-                    checked = booleanSetting(PreferKey.showReadAloudFloatingBall, true),
-                    onCheckedChange = ::setReadAloudFloatingBallEnabled
-                ),
-                switch(
-                    key = KEY_MEDIA_BUTTON_PER_NEXT,
-                    title = str(R.string.pref_media_button_per_next),
-                    summary = str(R.string.pref_media_button_per_next_summary),
-                    defaultValue = false
-                ),
-                // 下面两项从「高级设置 › 媒体按键」迁来：三枚媒体键开关收敛到朗读域，
-                // 避免同一件事要在两个设置页各改一半
-                switch(
-                    key = PreferKey.readAloudByMediaButton,
-                    title = str(R.string.read_aloud_by_media_button_title),
-                    summary = str(R.string.read_aloud_by_media_button_summary),
-                    defaultValue = false
-                ),
-                switch(
-                    key = PreferKey.mediaButtonOnExit,
-                    title = str(R.string.media_button_on_exit_title),
-                    summary = str(R.string.media_button_on_exit_summary),
-                    defaultValue = true
-                )
+            return ReadAloudCommonSettingItems.buildAudioBehaviorItems(
+                context = ctx,
+                readBool = ::booleanSetting,
+                writeBool = ::updateBooleanSetting,
+                onFloatingBallChange = ::setReadAloudFloatingBallEnabled
+            ) + ReadAloudCommonSettingItems.buildMediaButtonItems(
+                context = ctx,
+                readBool = ::booleanSetting,
+                writeBool = ::updateBooleanSetting
             )
         }
 
@@ -524,33 +487,11 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
         }
 
         private fun readingItems(): List<SettingItemSpec> {
-            return listOf(
-                switch(
-                    key = PreferKey.readAloudByPage,
-                    title = str(R.string.read_aloud_by_page),
-                    summary = str(R.string.read_aloud_by_page_summary),
-                    defaultValue = false
-                ),
-                switch(
-                    key = PreferKey.streamReadAloudAudio,
-                    title = str(R.string.stream_read_aloud_audio),
-                    summary = str(R.string.stream_read_aloud_audio_summary),
-                    defaultValue = false
-                ),
-                switch(
-                    key = PreferKey.ttsFollowSys,
-                    title = str(R.string.flow_sys),
-                    summary = str(R.string.tts_follow_sys_summary),
-                    defaultValue = true
-                ),
-                slider(
-                    key = PreferKey.ttsSpeechRate,
-                    title = str(R.string.read_aloud_speed),
-                    summary = formatSpeechRate(AppConfig.ttsSpeechRate),
-                    value = AppConfig.ttsSpeechRate.coerceIn(0, 45),
-                    range = 0..45,
-                    enabled = !AppConfig.ttsFlowSys
-                )
+            return ReadAloudCommonSettingItems.buildReadingPlaybackItems(
+                context = ctx,
+                readBool = ::booleanSetting,
+                writeBool = ::updateBooleanSetting,
+                writeInt = ::updateIntSetting
             )
         }
 
@@ -1063,10 +1004,6 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
                 ?.name
                 ?.takeIf { it.isNotBlank() }
             return providerName?.let { "${model.modelId} - $it" } ?: model.modelId
-        }
-
-        private fun formatSpeechRate(value: Int): String {
-            return ((value.coerceIn(0, 45) + 5) / 10f).toString()
         }
 
         private fun showAiRoleNumberDialog(

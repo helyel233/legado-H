@@ -83,6 +83,7 @@ internal fun LibraryContainerManageScreen(
             ) {
                 AppComposeTopBar(
                     title = stringResource(R.string.library_container),
+                    subtitle = "${stringResource(R.string.config_category_network_sync)} › ${stringResource(R.string.backup_restore)}",
                     palette = palette,
                     actions = listOf(
                         AppManagementAction(

@@ -2,6 +2,7 @@ package io.legado.app.ui.config
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.view.postDelayed
 import androidx.fragment.app.activityViewModels
 import com.jeremyliao.liveeventbus.LiveEventBus
@@ -81,10 +82,10 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                         numberAction(
                             key = PreferKey.bitmapCacheSize,
                             title = str(R.string.bitmap_cache_size),
-                            summary = str(R.string.bitmap_cache_size_summary, AppConfig.bitmapCacheSize.toString()),
                             min = 1,
                             max = 1024,
                             value = AppConfig.bitmapCacheSize,
+                            valueBadge = "${AppConfig.bitmapCacheSize} MB",
                             onSelected = {
                                 AppConfig.bitmapCacheSize = it
                                 ImageProvider.bitmapLruCache.resize(ImageProvider.cacheSize)
@@ -110,6 +111,21 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                             max = 200_000,
                             value = AppConfig.sourceEditMaxLine,
                             onSelected = { AppConfig.sourceEditMaxLine = it }
+                        ),
+                        switch(
+                            key = PreferKey.exploreGlassHardwareBlur,
+                            title = str(R.string.explore_glass_hardware_blur),
+                            summary = str(R.string.explore_glass_hardware_blur_summary),
+                            defaultValue = true,
+                            visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                            searchKeys = listOf("真高斯", "硬件加速", "GPU", "RenderEffect", "软件模糊")
+                        ),
+                        switch(
+                            key = PreferKey.exploreGlassAnimatedSolid,
+                            title = str(R.string.explore_glass_animated_solid),
+                            summary = str(R.string.explore_glass_animated_solid_summary),
+                            defaultValue = true,
+                            searchKeys = listOf("动图", "gif", "webp", "壁纸", "首帧")
                         )
                     )
                 ),
@@ -138,6 +154,7 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                             key = PreferKey.cleanCache,
                             title = str(R.string.clear_cache),
                             summary = str(R.string.clear_cache_summary),
+                            danger = true,
                             searchKeys = listOf("存储与清理", "清理缓存", "storage", "cleanup"),
                             onClick = ::clearCache
                         ),
@@ -145,12 +162,14 @@ class AdvancedConfigFragment : ComposeSettingFragment() {
                             key = PreferKey.clearWebViewData,
                             title = str(R.string.clear_webview_data),
                             summary = str(R.string.clear_webview_data_summary),
+                            danger = true,
                             onClick = ::clearWebViewData
                         ),
                         SettingActionSpec(
                             key = PreferKey.shrinkDatabase,
                             title = str(R.string.shrink_database),
                             summary = str(R.string.shrink_database_summary),
+                            danger = true,
                             onClick = ::shrinkDatabase
                         )
                     )

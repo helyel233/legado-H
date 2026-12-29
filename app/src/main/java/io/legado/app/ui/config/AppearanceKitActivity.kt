@@ -6,7 +6,6 @@ import android.provider.OpenableColumns
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,6 +65,7 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.putPrefString
+import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -417,27 +417,16 @@ class AppearanceKitActivity : BaseActivity<ViewBinding>() {
                         onExportPackage = ::exportPackageEntry,
                         onUploadPackage = ::uploadPackageEntry,
                         onDeletePackage = ::promptDeletePackage,
-                        onCornerScaleDrag = { step ->
-                            cornerScaleState = sliderStepToCornerScale(step)
-                        },
-                        onCornerScaleCommit = {
-                            commitCornerScale(cornerScaleState)
-                        },
-                        onLayoutAlphaDrag = { alpha ->
-                            layoutAlphaState = alpha.coerceIn(0, 100)
-                        },
-                        onLayoutAlphaCommit = {
-                            commitLayoutAlpha(layoutAlphaState)
-                        },
+                        onCornerScaleDrag = { cornerScaleState = sliderStepToCornerScale(it) },
+                        onCornerScaleCommit = { commitCornerScale(cornerScaleState) },
+                        onLayoutAlphaDrag = { layoutAlphaState = it.coerceIn(0, 100) },
+                        onLayoutAlphaCommit = { commitLayoutAlpha(layoutAlphaState) },
                         onSelectGlassMode = ::applyStylePreset,
-                        onGlassLevelDrag = { level ->
-                            glassLevelState = level.coerceIn(0, 100)
-                        },
-                        onGlassLevelCommit = {
-                            commitGlassLevel(glassLevelState)
-                        },
+                        onGlassLevelDrag = { glassLevelState = it.coerceIn(0, 100) },
+                        onGlassLevelCommit = { commitGlassLevel(glassLevelState) },
                         onToggleLegacyTokenPipeline = ::toggleLegacyTokenPipeline,
-                        onToggleLegacyPackageManager = ::toggleLegacyPackageManager
+                        onToggleLegacyPackageManager = ::toggleLegacyPackageManager,
+                        onOpenCoverConfig = { startActivity<ConfigActivity> { putExtra("configTag", ConfigTag.COVER_CONFIG) } }
                     )
 
                     pendingParamImportFileState?.let { pendingFile ->

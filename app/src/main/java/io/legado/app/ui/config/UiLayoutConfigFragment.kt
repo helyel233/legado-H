@@ -91,6 +91,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.ui_layout_topbar_show_search),
                             checked = AppConfig.defaultTopBarShowSearch,
                             visible = currentPreset != MainLayoutPresetConfig.PRESET_REGULAR,
+                            fallbackTargetKey = PreferKey.mainLayoutPreset,
                             onCheckedChange = { checked ->
                                 AppConfig.defaultTopBarShowSearch = checked
                                 postEvent(EventBus.TOP_BAR_CHANGED, AppConfig.isNightTheme)
@@ -103,6 +104,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.ui_layout_bottom_hide_search),
                             checked = AppConfig.floatingBottomBarHideSearch,
                             visible = currentPreset == MainLayoutPresetConfig.PRESET_DEFAULT,
+                            fallbackTargetKey = PreferKey.mainLayoutPreset,
                             onCheckedChange = { checked ->
                                 AppConfig.floatingBottomBarHideSearch = checked
                                 postEvent(EventBus.NOTIFY_MAIN, true)
@@ -120,6 +122,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             ),
                             selectedValue = AppConfig.bottomBarSidebarGravity,
                             visible = currentPreset == MainLayoutPresetConfig.PRESET_SIDEBAR,
+                            fallbackTargetKey = PreferKey.mainLayoutPreset,
                             onSelected = { gravity ->
                                 AppConfig.bottomBarSidebarGravity = gravity
                                 postEvent(EventBus.NOTIFY_MAIN, true)
@@ -133,6 +136,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             summary = str(R.string.ui_layout_topbar_filter_expand_summary),
                             checked = AppConfig.topBarExpandFilters,
                             visible = currentPreset == MainLayoutPresetConfig.PRESET_REGULAR,
+                            fallbackTargetKey = PreferKey.mainLayoutPreset,
                             onCheckedChange = { checked ->
                                 AppConfig.topBarExpandFilters = checked
                                 postEvent(EventBus.TOP_BAR_CHANGED, AppConfig.isNightTheme)
@@ -146,6 +150,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             summary = str(R.string.ui_layout_topbar_filter_hide_toggle_summary),
                             checked = AppConfig.topBarHideFilterToggle,
                             visible = currentPreset == MainLayoutPresetConfig.PRESET_REGULAR,
+                            fallbackTargetKey = PreferKey.mainLayoutPreset,
                             onCheckedChange = { checked ->
                                 AppConfig.topBarHideFilterToggle = checked
                                 postEvent(EventBus.TOP_BAR_CHANGED, AppConfig.isNightTheme)
@@ -161,6 +166,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             onCheckedChange = { checked ->
                                 MainBottomNavConfig.setVisible(MainBottomNavConfig.KEY_HOMEPAGE, checked)
                                 postEvent(EventBus.NOTIFY_MAIN, true)
+                                refreshSettings()
                             },
                             searchKeys = listOf("首页", "homepage", "底部导航")
                         ),
@@ -185,10 +191,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.modern_discovery_page),
                             options = discoveryModeOptions,
                             selectedValue = discoveryMode,
-                            summary = str(
-                                R.string.discovery_mode_summary,
-                                choiceDisplayLabel(discoveryModeOptions, discoveryMode)
-                            ),
+                            summary = str(R.string.modern_discovery_page_summary),
                             onSelected = {
                                 AppConfig.discoveryPageMode = it
                                 refreshSettings()
@@ -213,6 +216,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.ui_layout_discovery_suite),
                             summary = str(R.string.ui_layout_discovery_suite_summary),
                             visible = discoveryMode == PAGE_MODE_SUITE,
+                            fallbackTargetKey = KEY_DISCOVERY_MODE,
                             searchKeys = listOf("发现套件", "discovery suite", "套件"),
                             onClick = { startActivity<DiscoverySuiteManageActivity>() }
                         ),
@@ -227,6 +231,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             selectedValue = AppConfig.discoveryPageLayout.toString(),
                             summary = str(R.string.page_layout_discovery_summary),
                             visible = discoveryMode == PAGE_MODE_MODERN,
+                            fallbackTargetKey = KEY_DISCOVERY_MODE,
                             onSelected = {
                                 AppConfig.discoveryPageLayout = it.toIntOrNull() ?: 1
                             },
@@ -237,7 +242,6 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.modern_rss_page),
                             options = rssModeOptions,
                             selectedValue = rssMode,
-                            summary = choiceDisplayLabel(rssModeOptions, rssMode),
                             onSelected = {
                                 updateBooleanSetting(
                                     PreferKey.modernRssPage,
@@ -263,6 +267,7 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             selectedValue = AppConfig.rssSourceLayout.toString(),
                             summary = str(R.string.page_layout_rss_summary),
                             visible = !useModernRss,
+                            fallbackTargetKey = KEY_RSS_MODE,
                             onSelected = {
                                 AppConfig.rssSourceLayout = it.toIntOrNull() ?: 1
                             },
@@ -277,6 +282,8 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             ),
                             selectedValue = AppConfig.homepageLayoutMode.coerceIn(0, 1).toString(),
                             summary = str(R.string.page_layout_homepage_summary),
+                            enabled = MainBottomNavConfig.isVisible(MainBottomNavConfig.KEY_HOMEPAGE),
+                            indentLevel = 1,
                             onSelected = {
                                 AppConfig.homepageLayoutMode = (it.toIntOrNull() ?: 0).coerceIn(0, 1)
                             },
@@ -289,22 +296,11 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             summary = str(R.string.book_info_manage_summary),
                             searchKeys = listOf("书籍详情", "book info"),
                             onClick = { startActivity<BookInfoManageActivity>() }
-                        ),
-                        SettingSwitchSpec(
-                            key = PreferKey.uiTactileHaptics,
-                            title = str(R.string.ui_tactile_haptics_title),
-                            summary = str(R.string.ui_tactile_haptics_summary),
-                            checked = UiAestheticPrefs.tactileHaptics,
-                            onCheckedChange = { checked ->
-                                UiAestheticPrefs.tactileHaptics = checked
-                                refreshSettings()
-                            },
-                            searchKeys = listOf("触觉反馈", "震动", "振动", "haptics", "tactile")
                         )
                     )
                 ),
                 SettingSectionSpec(
-                    title = str(R.string.theme_category_status_bar),
+                    title = str(R.string.ui_layout_section_system_haptics),
                     items = listOf(
                         SettingChoiceSpec(
                             key = PreferKey.launcherIcon,
@@ -342,6 +338,17 @@ class UiLayoutConfigFragment : ComposeSettingFragment() {
                             onCheckedChange = {
                                 updateBooleanSetting(PreferKey.immersiveManageBar, it)
                             }
+                        ),
+                        SettingSwitchSpec(
+                            key = PreferKey.uiTactileHaptics,
+                            title = str(R.string.ui_tactile_haptics_title),
+                            summary = str(R.string.ui_tactile_haptics_summary),
+                            checked = UiAestheticPrefs.tactileHaptics,
+                            onCheckedChange = { checked ->
+                                UiAestheticPrefs.tactileHaptics = checked
+                                refreshSettings()
+                            },
+                            searchKeys = listOf("触觉反馈", "震动", "振动", "haptics", "tactile")
                         )
                     )
                 )

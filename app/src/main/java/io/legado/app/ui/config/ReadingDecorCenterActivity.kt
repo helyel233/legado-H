@@ -261,6 +261,7 @@ private fun ReadingDecorCenterScreen(
     ) {
         AppComposeTopBar(
             title = stringResource(R.string.reading_decor_center_title),
+            subtitle = stringResource(R.string.config_category_reading_experience),
             palette = palette,
             onBack = onBack,
             wallpaperVisible = wallpaperVisible,

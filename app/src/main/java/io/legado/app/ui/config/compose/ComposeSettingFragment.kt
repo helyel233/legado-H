@@ -25,6 +25,7 @@ import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefInt
+import io.legado.app.utils.toastOnUi
 
 abstract class ComposeSettingFragment : Fragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
@@ -88,6 +89,7 @@ abstract class ComposeSettingFragment : Fragment(),
     private val refreshTick = mutableIntStateOf(0)
     private val scrollTargetKey = mutableStateOf<String?>(null)
     private var targetKeyHandled = false
+    private var fallbackAttempted = false
 
     /** 带着进来的原始 targetKey，定位失败时要原样交给 [onTargetKeyUnresolved] */
     private var pendingRawTargetKey: String? = null
@@ -220,7 +222,10 @@ abstract class ComposeSettingFragment : Fragment(),
         summary: String? = null,
         defaultValue: Boolean,
         visible: Boolean = true,
-        searchKeys: List<String> = emptyList()
+        searchKeys: List<String> = emptyList(),
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
+        fallbackTargetKey: String? = null
     ): SettingSwitchSpec {
         return SettingSwitchSpec(
             key = key,
@@ -228,7 +233,10 @@ abstract class ComposeSettingFragment : Fragment(),
             summary = summary,
             checked = booleanSetting(key, defaultValue),
             visible = visible,
+            enabled = enabled,
             searchKeys = searchKeys,
+            indentLevel = indentLevel,
+            fallbackTargetKey = fallbackTargetKey,
             onCheckedChange = { updateBooleanSetting(key, it) }
         )
     }
@@ -240,17 +248,25 @@ abstract class ComposeSettingFragment : Fragment(),
         valuesRes: Int,
         defaultValue: String,
         summary: String? = null,
-        searchKeys: List<String> = emptyList()
+        searchKeys: List<String> = emptyList(),
+        visible: Boolean = true,
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
+        fallbackTargetKey: String? = null
     ): SettingChoiceSpec {
         val options = choiceOptionList(entriesRes, valuesRes)
         val selectedValue = stringSetting(key, defaultValue)
         return SettingChoiceSpec(
             key = key,
             title = title,
-            summary = summary ?: choiceDisplayLabel(options, selectedValue),
+            summary = summary,
             options = options,
             selectedValue = selectedValue,
+            visible = visible,
+            enabled = enabled,
             searchKeys = searchKeys,
+            indentLevel = indentLevel,
+            fallbackTargetKey = fallbackTargetKey,
             onSelected = { updateStringSetting(key, it) }
         )
     }
@@ -262,17 +278,25 @@ abstract class ComposeSettingFragment : Fragment(),
         valuesRes: Int,
         defaultValue: Int,
         summary: String? = null,
-        searchKeys: List<String> = emptyList()
+        searchKeys: List<String> = emptyList(),
+        visible: Boolean = true,
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
+        fallbackTargetKey: String? = null
     ): SettingChoiceSpec {
         val options = choiceOptionList(entriesRes, valuesRes)
         val selectedValue = intSetting(key, defaultValue).toString()
         return SettingChoiceSpec(
             key = key,
             title = title,
-            summary = summary ?: choiceDisplayLabel(options, selectedValue),
+            summary = summary,
             options = options,
             selectedValue = selectedValue,
+            visible = visible,
+            enabled = enabled,
             searchKeys = searchKeys,
+            indentLevel = indentLevel,
+            fallbackTargetKey = fallbackTargetKey,
             onSelected = { updateIntSetting(key, it.toIntOrNull() ?: defaultValue) }
         )
     }
@@ -309,12 +333,16 @@ abstract class ComposeSettingFragment : Fragment(),
     protected fun numberAction(
         key: String,
         title: String,
-        summary: String,
+        summary: String? = null,
         min: Int,
         max: Int,
         value: Int,
         visible: Boolean = true,
         searchKeys: List<String> = emptyList(),
+        enabled: Boolean = true,
+        indentLevel: Int = 0,
+        fallbackTargetKey: String? = null,
+        valueBadge: CharSequence? = null,
         onSelected: (Int) -> Unit
     ): SettingActionSpec {
         return SettingActionSpec(
@@ -322,7 +350,11 @@ abstract class ComposeSettingFragment : Fragment(),
             title = title,
             summary = summary,
             visible = visible,
+            enabled = enabled,
             searchKeys = searchKeys,
+            valueBadge = valueBadge,
+            indentLevel = indentLevel,
+            fallbackTargetKey = fallbackTargetKey,
             onClick = {
                 showComposeNumberPickerDialog(
                     title = title,
@@ -377,16 +409,35 @@ abstract class ComposeSettingFragment : Fragment(),
                 handleItemClick(item)
             }
             activity?.intent?.removeExtra("targetKey")
+            activity?.intent?.removeExtra("fallbackTargetKey")
         }
     }
 
     private fun consumeMissingTarget() {
         if (targetKeyHandled) return
-        targetKeyHandled = true
         val unresolvedKey = pendingRawTargetKey
+        if (!fallbackAttempted && unresolvedKey != null) {
+            val fallbackKey = activity?.intent?.getStringExtra("fallbackTargetKey")
+                ?.takeIf { it.isNotBlank() }
+                ?: buildPageSpec().sections
+                    .asSequence()
+                    .flatMap { it.items.asSequence() }
+                    .firstOrNull { it.key == unresolvedKey || unresolvedKey in it.searchKeys }
+                    ?.fallbackTargetKey
+                    ?.takeIf { it.isNotBlank() }
+            if (fallbackKey != null && fallbackKey != unresolvedKey) {
+                fallbackAttempted = true
+                activity?.intent?.removeExtra("fallbackTargetKey")
+                requestScrollTo(fallbackKey)
+                toastOnUi(R.string.setting_search_switch_parent_hint)
+                return
+            }
+        }
+        targetKeyHandled = true
         pendingRawTargetKey = null
         scrollTargetKey.value = null
         activity?.intent?.removeExtra("targetKey")
+        activity?.intent?.removeExtra("fallbackTargetKey")
         if (unresolvedKey != null) onTargetKeyUnresolved(unresolvedKey)
     }
 
@@ -403,7 +454,20 @@ abstract class ComposeSettingFragment : Fragment(),
             is SettingActionSpec -> item.onClick()
             is SettingSwitchSpec -> item.onCheckedChange(!item.checked)
             is SettingChoiceSpec -> showChoiceDialog(item)
-            is SettingSliderSpec -> Unit
+            is SettingSliderSpec -> {
+                if (item.allowNumericInput) {
+                    showComposeNumberPickerDialog(
+                        title = item.title.toString(),
+                        value = item.value.coerceIn(item.valueRange),
+                        minValue = item.valueRange.first,
+                        maxValue = item.valueRange.last,
+                        onValue = { next ->
+                            item.onValueChange(next.coerceIn(item.valueRange))
+                            item.onValueChangeFinished?.invoke()
+                        }
+                    )
+                }
+            }
         }
     }
 

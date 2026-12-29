@@ -48,12 +48,7 @@ import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.config.compose.ComposeSettingFragment
-import io.legado.app.ui.config.compose.SettingActionSpec
-import io.legado.app.ui.config.compose.SettingChoiceOption
-import io.legado.app.ui.config.compose.SettingChoiceSpec
 import io.legado.app.ui.config.compose.SettingPageSpec
-import io.legado.app.ui.config.compose.SettingSectionSpec
-import io.legado.app.ui.config.compose.SettingSwitchSpec
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.dialog.BackupProgressDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
@@ -85,15 +80,6 @@ import splitties.init.appCtx
 import java.io.File
 
 class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
-
-    private companion object {
-        const val KEY_WEB_DAV_ACCOUNT_MANAGE = "webDavAccountManage"
-        const val KEY_S3_CONTAINER_MANAGE = "s3ContainerManage"
-        const val KEY_LIBRARY_CONTAINER_MANAGE = "libraryContainerManage"
-        const val KEY_WEB_DAV_BACKUP = "web_dav_backup"
-        const val KEY_WEB_DAV_RESTORE = "web_dav_restore"
-        const val KEY_IMPORT_OLD = "import_old"
-    }
 
     private enum class PendingBackupMode {
         ALL,
@@ -259,209 +245,64 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
 
     override fun buildPageSpec(): SettingPageSpec {
         val type = CloudStorageType.from(ctx.getPrefString(PreferKey.cloudStorageType))
-        val webDavVisible = type == CloudStorageType.WEBDAV
-        val s3Visible = type == CloudStorageType.S3
-        val syncBookProgress = booleanSetting(PreferKey.syncBookProgress, true)
-        return SettingPageSpec(
+        val backupAssetsSeparately = AppConfig.backupAssetsSeparately
+        return BackupConfigSpecBuilder.build(
+            context = ctx,
             titleRes = titleRes,
-            sections = listOf(
-                SettingSectionSpec(
-                    title = str(R.string.web_dav_set),
-                    items = listOf(
-                        choice(
-                            key = PreferKey.cloudStorageType,
-                            title = str(R.string.cloud_storage),
-                            entriesRes = R.array.cloud_storage_types,
-                            valuesRes = R.array.cloud_storage_type_values,
-                            defaultValue = CloudStorageType.WEBDAV.name
-                        ),
-                        SettingActionSpec(
-                            key = KEY_WEB_DAV_ACCOUNT_MANAGE,
-                            title = str(R.string.webdav_account_manage),
-                            summary = webDavAccountSummary(),
-                            visible = webDavVisible,
-                            onClick = ::showWebDavAccountDialog
-                        ),
-                        SettingActionSpec(
-                            key = PreferKey.webDavDir,
-                            title = str(R.string.sub_dir),
-                            summary = AppConfig.webDavDir ?: "legado",
-                            visible = webDavVisible,
-                            onClick = {
-                                showTextSettingDialog(
-                                    key = PreferKey.webDavDir,
-                                    title = str(R.string.sub_dir),
-                                    initialValue = AppConfig.webDavDir ?: "legado"
-                                )
-                            }
-                        ),
-                        SettingActionSpec(
-                            key = PreferKey.webDavDeviceName,
-                            title = str(R.string.webdav_device_name),
-                            summary = ctx.getPrefString(PreferKey.webDavDeviceName),
-                            onClick = {
-                                showTextSettingDialog(
-                                    key = PreferKey.webDavDeviceName,
-                                    title = str(R.string.webdav_device_name),
-                                    initialValue = AppConfig.webDavDeviceName ?: ""
-                                )
-                            }
-                        ),
-                        switch(
-                            key = PreferKey.webDavDeleteOldBackup,
-                            title = str(R.string.webdav_delete_old_backup_t),
-                            summary = str(R.string.webdav_delete_old_backup_s),
-                            defaultValue = false
-                        ),
-                        switch(
-                            key = PreferKey.webDavBackupCover,
-                            title = str(R.string.webdav_backup_cover_t),
-                            summary = str(R.string.webdav_backup_cover_s),
-                            defaultValue = false
-                        ),
-                        SettingActionSpec(
-                            key = KEY_S3_CONTAINER_MANAGE,
-                            navigates = true,
-                            title = str(R.string.s3_container_manage),
-                            summary = str(R.string.s3_container_manage_summary),
-                            visible = s3Visible,
-                            onClick = {
-                                ctx.startActivity<S3ContainerManageActivity>()
-                            }
-                        ),
-                        SettingActionSpec(
-                            key = KEY_LIBRARY_CONTAINER_MANAGE,
-                            navigates = true,
-                            title = str(R.string.backup_library_container_title),
-                            summary = str(R.string.backup_library_container_summary),
-                            onClick = {
-                                ctx.startActivity<LibraryContainerManageActivity>()
-                            }
-                        ),
-                        SettingSwitchSpec(
-                            key = PreferKey.autoSwitchS3Container,
-                            title = str(R.string.s3_auto_switch_container),
-                            summary = str(R.string.s3_auto_switch_container_summary),
-                            checked = booleanSetting(PreferKey.autoSwitchS3Container, true),
-                            visible = s3Visible,
-                            onCheckedChange = {
-                                updateBooleanSetting(PreferKey.autoSwitchS3Container, it)
-                            }
-                        ),
-                        SettingSwitchSpec(
-                            key = PreferKey.syncThemePackages,
-                            title = str(R.string.sync_theme_packages),
-                            summary = str(R.string.sync_theme_packages_summary),
-                            checked = booleanSetting(PreferKey.syncThemePackages, false),
-                            onCheckedChange = { checked ->
-                                if (checked && !hasCloudStorageAccount()) {
-                                    toastOnUi(R.string.cloud_storage_config_required)
-                                } else {
-                                    updateBooleanSetting(PreferKey.syncThemePackages, checked)
-                                }
-                            }
-                        ),
-                        switch(
-                            key = PreferKey.syncBookProgress,
-                            title = str(R.string.sync_book_progress_t),
-                            summary = str(R.string.sync_book_progress_s),
-                            defaultValue = true
-                        ),
-                        SettingSwitchSpec(
-                            key = PreferKey.syncBookProgressPlus,
-                            title = str(R.string.sync_book_progress_plus_t),
-                            summary = str(R.string.sync_book_progress_plus_s),
-                            checked = booleanSetting(PreferKey.syncBookProgressPlus, false),
-                            enabled = syncBookProgress,
-                            onCheckedChange = {
-                                updateBooleanSetting(PreferKey.syncBookProgressPlus, it)
-                            }
-                        )
+            state = BackupConfigSpecBuilder.State(
+                cloudStorageType = type,
+                backupPathSummary = AppConfig.backupPath ?: str(R.string.select_backup_path),
+                backupActionSummary = backupActionSummary(),
+                webDavAccountSummary = webDavAccountSummary(),
+                webDavDirSummary = AppConfig.webDavDir ?: "legado",
+                webDavDeviceNameSummary = ctx.getPrefString(PreferKey.webDavDeviceName),
+                syncBookProgress = booleanSetting(PreferKey.syncBookProgress, true),
+                backupAssetsSeparately = backupAssetsSeparately,
+                readBool = ::booleanSetting,
+                readString = ::stringSetting
+            ),
+            callbacks = BackupConfigSpecBuilder.Callbacks(
+                onSelectBackupPath = { selectBackupPath.launch() },
+                onBackupClick = {
+                    if (backupAssetsSeparately) showBackupModeDialog() else backup()
+                },
+                onBackupLongClick = if (backupAssetsSeparately) {
+                    { showSplitBackupDialog() }
+                } else {
+                    null
+                },
+                onRestoreClick = {
+                    if (hasCloudStorageAccount()) showRestoreSourceDialog() else restoreFromLocal()
+                },
+                onRestoreLongClick = { restoreFromLocal() },
+                onImportOld = { restoreOld.launch(restoreOldParam) },
+                onCloudStorageTypeSelected = { updateStringSetting(PreferKey.cloudStorageType, it) },
+                onWebDavAccountClick = ::showWebDavAccountDialog,
+                onWebDavDirClick = {
+                    showTextSettingDialog(
+                        key = PreferKey.webDavDir,
+                        title = str(R.string.sub_dir),
+                        initialValue = AppConfig.webDavDir ?: "legado"
                     )
-                ),
-                SettingSectionSpec(
-                    title = str(R.string.backup_restore),
-                    items = listOf(
-                        SettingActionSpec(
-                            key = PreferKey.backupPath,
-                            title = str(R.string.backup_path),
-                            summary = AppConfig.backupPath ?: str(R.string.select_backup_path),
-                            onClick = { selectBackupPath.launch() }
-                        ),
-                        SettingActionSpec(
-                            key = KEY_WEB_DAV_BACKUP,
-                            title = str(R.string.backup),
-                            summary = backupActionSummary(),
-                            onClick = { backup() },
-                            onLongClick = if (AppConfig.backupAssetsSeparately) {
-                                { showSplitBackupDialog() }
-                            } else {
-                                null
-                            }
-                        ),
-                        SettingActionSpec(
-                            key = KEY_WEB_DAV_RESTORE,
-                            title = str(R.string.restore),
-                            summary = str(R.string.restore_summary),
-                            onClick = { restore() },
-                            onLongClick = { restoreFromLocal() }
-                        ),
-                        SettingActionSpec(
-                            key = PreferKey.restoreIgnore,
-                            title = str(R.string.restore_ignore),
-                            summary = str(R.string.restore_ignore_summary),
-                            onClick = ::backupIgnore
-                        ),
-                        SettingActionSpec(
-                            key = KEY_IMPORT_OLD,
-                            title = str(R.string.menu_import_old_version),
-                            summary = str(R.string.import_old_summary),
-                            onClick = { restoreOld.launch(restoreOldParam) }
-                        ),
-                        switch(
-                            key = PreferKey.backupBookFiles,
-                            title = str(R.string.backup_book_files_t),
-                            summary = str(R.string.backup_book_files_s),
-                            defaultValue = false
-                        ),
-                        switch(
-                            key = PreferKey.backupAssetsSeparately,
-                            title = str(R.string.backup_assets_separately_t),
-                            summary = str(R.string.backup_assets_separately_s),
-                            defaultValue = true
-                        ),
-                        switch(
-                            key = PreferKey.backupLargeMediaAssets,
-                            title = str(R.string.backup_large_media_assets_t),
-                            summary = str(R.string.backup_large_media_assets_s),
-                            defaultValue = false
-                        ),
-                        switch(
-                            key = PreferKey.onlyLatestBackup,
-                            title = str(R.string.only_latest_backup_t),
-                            summary = str(R.string.only_latest_backup_s),
-                            defaultValue = true
-                        ),
-                        switch(
-                            key = PreferKey.autoCheckNewBackup,
-                            title = str(R.string.auto_check_new_backup_t),
-                            summary = str(R.string.auto_check_new_backup_s),
-                            defaultValue = true
-                        ),
-                        switch(
-                            key = PreferKey.autoBackupOnShelfChange,
-                            title = str(R.string.auto_backup_on_shelf_change_t),
-                            summary = str(R.string.auto_backup_on_shelf_change_s),
-                            defaultValue = false
-                        ),
-                        switch(
-                            key = PreferKey.overwriteShelfOnRestore,
-                            title = str(R.string.restore_overwrite_shelf_t),
-                            summary = str(R.string.restore_overwrite_shelf_s),
-                            defaultValue = false
-                        )
+                },
+                onWebDavDeviceNameClick = {
+                    showTextSettingDialog(
+                        key = PreferKey.webDavDeviceName,
+                        title = str(R.string.webdav_device_name),
+                        initialValue = AppConfig.webDavDeviceName ?: ""
                     )
-                )
+                },
+                onS3ContainerManageClick = { ctx.startActivity<S3ContainerManageActivity>() },
+                onLibraryContainerManageClick = { ctx.startActivity<LibraryContainerManageActivity>() },
+                onSyncThemePackagesChange = { checked ->
+                    if (checked && !hasCloudStorageAccount()) {
+                        toastOnUi(R.string.cloud_storage_config_required)
+                    } else {
+                        updateBooleanSetting(PreferKey.syncThemePackages, checked)
+                    }
+                },
+                onBackupIgnoreClick = ::backupIgnore,
+                writeBool = ::updateBooleanSetting
             )
         )
     }
@@ -506,63 +347,6 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
                 viewModel.upCloudStorageConfig()
             }
         }
-    }
-
-    private fun switch(
-        key: String,
-        title: String,
-        summary: String,
-        defaultValue: Boolean
-    ): SettingSwitchSpec {
-        return SettingSwitchSpec(
-            key = key,
-            title = title,
-            summary = summary,
-            checked = booleanSetting(key, defaultValue),
-            onCheckedChange = { updateBooleanSetting(key, it) }
-        )
-    }
-
-    private fun choice(
-        key: String,
-        title: String,
-        entriesRes: Int,
-        valuesRes: Int,
-        defaultValue: String
-    ): SettingChoiceSpec {
-        val options = choiceOptions(entriesRes, valuesRes)
-        return SettingChoiceSpec(
-            key = key,
-            title = title,
-            summary = choiceLabel(options, stringSetting(key, defaultValue)),
-            options = options,
-            selectedValue = stringSetting(key, defaultValue),
-            onSelected = { updateStringSetting(key, it) }
-        )
-    }
-
-    private fun choiceOptions(
-        entriesRes: Int,
-        valuesRes: Int
-    ): List<SettingChoiceOption> {
-        val entries = ctx.resources.getStringArray(entriesRes)
-        val values = ctx.resources.getStringArray(valuesRes)
-        return values.mapIndexed { index, value ->
-            SettingChoiceOption(
-                value = value,
-                label = entries.getOrElse(index) { value }
-            )
-        }
-    }
-
-    private fun choiceLabel(
-        options: List<SettingChoiceOption>,
-        selectedValue: String
-    ): String {
-        return options.firstOrNull { it.value == selectedValue }
-            ?.label
-            ?.toString()
-            ?: selectedValue
     }
 
     private fun showTextSettingDialog(
@@ -696,6 +480,40 @@ class BackupConfigFragment : ComposeSettingFragment(), MenuProvider {
         )
     }
 
+
+    private fun showBackupModeDialog() {
+        val options = listOf(
+            str(R.string.backup_mode_full),
+            str(R.string.backup_params_only),
+            str(R.string.backup_assets_only)
+        )
+        ctx.showComposeChoiceListDialog(
+            title = str(R.string.backup),
+            labels = options
+        ) { index ->
+            when (index) {
+                0 -> backup(includeAssets = true)
+                1 -> backup(includeAssets = false)
+                2 -> backupAssetsOnly()
+            }
+        }
+    }
+
+    private fun showRestoreSourceDialog() {
+        val options = listOf(
+            str(R.string.restore_source_cloud),
+            str(R.string.restore_source_local)
+        )
+        ctx.showComposeChoiceListDialog(
+            title = str(R.string.restore),
+            labels = options
+        ) { index ->
+            when (index) {
+                0 -> restore()
+                1 -> restoreFromLocal()
+            }
+        }
+    }
 
     private fun showSplitBackupDialog() {
         val options = listOf(

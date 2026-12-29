@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -87,7 +88,8 @@ internal data class MySettingsSubSearchItem(
      * 而标题本身不必为了可搜性被塞满关键词。
      */
     val aliases: List<String> = emptyList(),
-    val destination: SearchDestination = SearchDestination.ConfigFragment(ownerConfigTag, key)
+    val destination: SearchDestination = SearchDestination.ConfigFragment(ownerConfigTag, key),
+    val fallbackTargetKey: String? = null
 ) {
     val searchText: String =
         (listOf(title, summary, key) + aliases).joinToString(" ").lowercase()
@@ -146,7 +148,6 @@ internal fun MySettingsScreen(
     onThemeModeSelect: (String) -> Unit,
     onToggleEInkMode: (Boolean) -> Unit,
     onAutoTaskServiceCheckedChange: (Boolean) -> Unit,
-    onAutoTaskServiceClick: () -> Unit,
     onRowClick: (String, MySettingsSubSearchItem?) -> Unit
 ) {
     val colors = rememberAppSettingPalette()
@@ -205,7 +206,6 @@ internal fun MySettingsScreen(
                         onThemeModeSelect = onThemeModeSelect,
                         onToggleEInkMode = onToggleEInkMode,
                         onAutoTaskServiceCheckedChange = onAutoTaskServiceCheckedChange,
-                        onAutoTaskServiceClick = onAutoTaskServiceClick,
                         onRowClick = onRowClick
                     )
                 }
@@ -237,7 +237,6 @@ private fun SettingsSectionCard(
     onThemeModeSelect: (String) -> Unit,
     onToggleEInkMode: (Boolean) -> Unit,
     onAutoTaskServiceCheckedChange: (Boolean) -> Unit,
-    onAutoTaskServiceClick: () -> Unit,
     onRowClick: (String, MySettingsSubSearchItem?) -> Unit
 ) {
     val context = LocalContext.current
@@ -293,8 +292,7 @@ private fun SettingsSectionCard(
                         isFirst = false,
                         isLast = isLastRowInSection,
                         showDivider = showDivider,
-                        onCheckedChange = onToggleEInkMode,
-                        onClick = { onToggleEInkMode(!eInkModeEnabled) }
+                        onCheckedChange = onToggleEInkMode
                     )
 
                     MySettingsRowKind.AutoTaskService -> ServiceSwitchRow(
@@ -306,8 +304,7 @@ private fun SettingsSectionCard(
                         isFirst = false,
                         isLast = isLastRowInSection,
                         showDivider = showDivider,
-                        onCheckedChange = onAutoTaskServiceCheckedChange,
-                        onClick = onAutoTaskServiceClick
+                        onCheckedChange = onAutoTaskServiceCheckedChange
                     )
 
                     MySettingsRowKind.Action -> SettingsActionRow(
@@ -510,8 +507,7 @@ private fun ServiceSwitchRow(
     isFirst: Boolean,
     isLast: Boolean,
     showDivider: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    onClick: () -> Unit
+    onCheckedChange: (Boolean) -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -529,11 +525,12 @@ private fun ServiceSwitchRow(
                 isFirst = isFirst,
                 isLast = isLast
             )
-            .clickable(
+            .toggleable(
+                value = state.checked,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Switch,
-                onClick = onClick
+                onValueChange = onCheckedChange
             )
             .padding(
                 horizontal = AppLayoutTokens.RowPaddingHorizontal,

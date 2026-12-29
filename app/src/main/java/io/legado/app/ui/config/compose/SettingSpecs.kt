@@ -36,6 +36,8 @@ sealed interface SettingItemSpec {
     val visible: Boolean
     val enabled: Boolean
     val searchKeys: List<String>
+    val indentLevel: Int
+    val fallbackTargetKey: String?
 }
 
 data class SettingSwitchSpec(
@@ -46,7 +48,9 @@ data class SettingSwitchSpec(
     override val summary: CharSequence? = null,
     override val visible: Boolean = true,
     override val enabled: Boolean = true,
-    override val searchKeys: List<String> = emptyList()
+    override val searchKeys: List<String> = emptyList(),
+    override val indentLevel: Int = 0,
+    override val fallbackTargetKey: String? = null
 ) : SettingItemSpec
 
 data class SettingChoiceOption(
@@ -73,13 +77,20 @@ data class SettingChoiceSpec(
     val labelOverride: CharSequence? = null,
     override val visible: Boolean = true,
     override val enabled: Boolean = true,
-    override val searchKeys: List<String> = emptyList()
+    override val searchKeys: List<String> = emptyList(),
+    override val indentLevel: Int = 0,
+    override val fallbackTargetKey: String? = null
 ) : SettingItemSpec {
     val selectedOption: SettingChoiceOption?
         get() = options.firstOrNull { it.value == selectedValue }
 
     val selectedLabel: CharSequence
         get() = labelOverride ?: selectedOption?.label ?: selectedValue
+}
+
+internal fun shouldUseChoiceListDialog(item: SettingChoiceSpec): Boolean {
+    return item.options.size > 5 ||
+        item.options.any { !it.description.isNullOrBlank() || !it.iconName.isNullOrBlank() }
 }
 
 data class SettingSliderSpec(
@@ -91,10 +102,13 @@ data class SettingSliderSpec(
     val step: Int = 1,
     val valueFormatter: (Int) -> String = { it.toString() },
     val onValueChangeFinished: (() -> Unit)? = null,
+    val allowNumericInput: Boolean = false,
     override val summary: CharSequence? = null,
     override val visible: Boolean = true,
     override val enabled: Boolean = true,
-    override val searchKeys: List<String> = emptyList()
+    override val searchKeys: List<String> = emptyList(),
+    override val indentLevel: Int = 0,
+    override val fallbackTargetKey: String? = null
 ) : SettingItemSpec
 
 data class SettingActionSpec(
@@ -110,5 +124,9 @@ data class SettingActionSpec(
      * true 表示点击后进入另一个设置页（行尾显示箭头），
      * false 表示就地执行动作（如清理缓存），显示箭头会让人误以为还有下一层。
      */
-    val navigates: Boolean = false
+    val navigates: Boolean = false,
+    val valueBadge: CharSequence? = null,
+    val danger: Boolean = false,
+    override val indentLevel: Int = 0,
+    override val fallbackTargetKey: String? = null
 ) : SettingItemSpec

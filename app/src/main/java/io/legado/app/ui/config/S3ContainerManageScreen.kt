@@ -83,6 +83,7 @@ internal fun S3ContainerManageScreen(
             ) {
                 AppComposeTopBar(
                     title = stringResource(R.string.s3_container_manage),
+                    subtitle = "${stringResource(R.string.config_category_network_sync)} › ${stringResource(R.string.backup_restore)}",
                     palette = palette,
                     onBack = onBack,
                     wallpaperVisible = wallpaperVisible,

@@ -206,8 +206,10 @@ class ConfigActivity : VMBaseActivity<ViewBinding, ConfigViewModel>() {
             ConfigTag.NETWORK_DNS_CONFIG ->
                 listOf(R.string.config_category_network_sync, R.string.network_setting)
 
+            ConfigTag.COVER_CONFIG ->
+                listOf(R.string.config_category_appearance, R.string.appearance_studio_title)
+
             ConfigTag.THEME_CONFIG,
-            ConfigTag.COVER_CONFIG,
             ConfigTag.UI_LAYOUT_CONFIG,
             ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG -> listOf(R.string.config_category_appearance)
 

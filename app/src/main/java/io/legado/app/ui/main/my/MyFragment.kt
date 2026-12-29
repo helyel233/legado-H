@@ -113,7 +113,6 @@ class MyFragment : BaseFragment(0),
                         onThemeModeSelect = ::setThemeMode,
                         onToggleEInkMode = ::setEInkMode,
                         onAutoTaskServiceCheckedChange = ::setAutoTaskServiceEnabled,
-                        onAutoTaskServiceClick = ::handleAutoTaskServiceClick,
                         onRowClick = ::handleRowClick
                     )
                 }
@@ -273,10 +272,6 @@ class MyFragment : BaseFragment(0),
         updateAutoTaskServiceState()
     }
 
-    private fun handleAutoTaskServiceClick() {
-        setAutoTaskServiceEnabled(!requireContext().getPrefBoolean(PreferKey.autoTaskService))
-    }
-
     private fun handleRowClick(key: String, searchTarget: MySettingsSubSearchItem?) {
         if (searchTarget != null) {
             when (val dest = searchTarget.destination) {
@@ -284,6 +279,7 @@ class MyFragment : BaseFragment(0),
                     startActivity<ConfigActivity> {
                         putExtra("configTag", dest.configTag)
                         putExtra("targetKey", dest.targetKey)
+                        searchTarget.fallbackTargetKey?.let { putExtra("fallbackTargetKey", it) }
                     }
                 }
                 is SearchDestination.Activity -> {
@@ -318,7 +314,6 @@ class MyFragment : BaseFragment(0),
             ConfigTag.READING_CONFIG,
             ConfigTag.NETWORK_CONFIG,
             ConfigTag.ADVANCED_CONFIG,
-            ConfigTag.COVER_CONFIG,
             ConfigTag.AUDIO_CONFIG,
             ConfigTag.MANGA_VIDEO_CONFIG,
             ConfigTag.UI_LAYOUT_CONFIG -> startActivity<ConfigActivity> {
@@ -462,7 +457,7 @@ class MyFragment : BaseFragment(0),
                 rows = listOf(
                     actionRow(
                         "ai_setting", R.string.ai_setting,
-                        R.string.ai_setting_summary, R.drawable.ic_bottom_ai_e
+                        R.string.ai_setting_entry_summary, R.drawable.ic_bottom_ai_e
                     ),
                     MySettingsRowModel(
                         key = PreferKey.autoTaskService,
@@ -585,7 +580,8 @@ class MyFragment : BaseFragment(0),
                 key = entry.key,
                 ownerConfigTag = entry.ownerConfigTag,
                 aliases = entry.aliases,
-                destination = entry.destination
+                destination = entry.destination,
+                fallbackTargetKey = entry.fallbackTargetKey
             )
         }
         verifySubSearchOwners(items)

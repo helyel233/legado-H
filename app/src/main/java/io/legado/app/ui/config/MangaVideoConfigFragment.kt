@@ -74,12 +74,15 @@ class MangaVideoConfigFragment : ComposeSettingFragment() {
                             value = AppConfig.mangaEInkThreshold,
                             valueRange = 0..255,
                             enabled = AppConfig.enableMangaEInk,
+                            indentLevel = 1,
+                            allowNumericInput = true,
                             valueFormatter = { it.toString() },
                             onValueChange = { AppConfig.mangaEInkThreshold = it }
                         ),
                         graySwitch(),
                         SettingActionSpec(
                             key = PreferKey.mangaFooterConfig,
+                            navigates = true,
                             title = str(R.string.manga_footer_config),
                             summary = str(R.string.manga_footer_config_summary),
                             searchKeys = listOf("页脚", "章节名", "页码", "进度", "页脚对齐"),
@@ -87,6 +90,7 @@ class MangaVideoConfigFragment : ComposeSettingFragment() {
                         ),
                         SettingActionSpec(
                             key = PreferKey.mangaColorFilter,
+                            navigates = true,
                             title = str(R.string.manga_color_filter),
                             summary = str(R.string.manga_color_filter_summary),
                             searchKeys = listOf("滤镜", "亮度", "对比度", "红", "绿", "蓝", "透明度"),
@@ -99,6 +103,7 @@ class MangaVideoConfigFragment : ComposeSettingFragment() {
                     items = listOf(
                         SettingActionSpec(
                             key = PreferKey.videoSetting,
+                            navigates = true,
                             title = str(R.string.video_setting),
                             summary = str(R.string.video_setting_summary),
                             searchKeys = listOf(

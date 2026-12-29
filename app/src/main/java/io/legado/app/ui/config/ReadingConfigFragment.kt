@@ -73,9 +73,11 @@ class ReadingConfigFragment : ComposeSettingFragment() {
             titleRes = titleRes,
             sections = listOf(
                 SettingSectionSpec(
+                    title = str(R.string.reading_content_interaction_section),
                     items = listOf(
                         SettingActionSpec(
                             key = PreferKey.contentSelectMenuConfig,
+                            navigates = true,
                             title = str(R.string.content_select_menu_config),
                             summary = str(R.string.content_select_menu_config_summary),
                             onClick = {
@@ -128,7 +130,9 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                             key = PreferKey.preDownloadWifiOnly,
                             title = str(R.string.pre_download_wifi_only),
                             summary = str(R.string.pre_download_wifi_only_summary),
-                            defaultValue = false
+                            defaultValue = false,
+                            enabled = AppConfig.preDownloadNum > 0 || booleanSetting(PreferKey.prefetchNextChapter, true),
+                            indentLevel = 1
                         ),
                         switch(
                             key = PreferKey.replaceEnableDefault,
@@ -165,7 +169,8 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.only_update_read),
                             summary = str(R.string.ps_only_update_read),
                             defaultValue = false,
-                            visible = booleanSetting(PreferKey.autoRefresh, false)
+                            enabled = booleanSetting(PreferKey.autoRefresh, false),
+                            indentLevel = 1
                         ),
                         switch(
                             key = PreferKey.defaultToRead,
@@ -196,10 +201,10 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                         SettingChoiceSpec(
                             key = PreferKey.reviewSnapshotTtlDays,
                             title = str(R.string.menu_review_snapshot_ttl),
-                            summary = choiceDisplayLabel(ttlOptions, ttlDays.toString()),
                             options = ttlOptions,
                             selectedValue = ttlDays.toString(),
-                            visible = cacheEnabled,
+                            enabled = cacheEnabled,
+                            indentLevel = 1,
                             onSelected = { value ->
                                 value.toIntOrNull()?.let { selectedDays ->
                                     AppConfig.reviewSnapshotTtlDays = selectedDays
@@ -218,12 +223,12 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                             title = str(R.string.menu_auto_prune_old_review_cache),
                             summary = str(R.string.ps_auto_prune_old_review_cache),
                             defaultValue = true,
-                            visible = cacheEnabled
+                            enabled = cacheEnabled,
+                            indentLevel = 1
                         ),
                         SettingChoiceSpec(
                             key = PreferKey.reviewOpenMode,
                             title = str(R.string.menu_review_open_mode),
-                            summary = choiceDisplayLabel(openModeOptions, selectedOpenMode),
                             options = openModeOptions,
                             selectedValue = selectedOpenMode,
                             onSelected = { mode ->
@@ -239,12 +244,14 @@ class ReadingConfigFragment : ComposeSettingFragment() {
                                 else R.string.review_preheat_wifi_only_off
                             ),
                             defaultValue = false,
-                            visible = cacheEnabled
+                            enabled = cacheEnabled,
+                            indentLevel = 1
                         ),
                         SettingActionSpec(
                             key = KEY_CLEAR_ALL_REVIEW_CACHE,
                             title = str(R.string.review_cache_clear_all),
                             summary = clearSummary,
+                            danger = true,
                             onClick = ::confirmClearAllReviewCache
                         )
                     )

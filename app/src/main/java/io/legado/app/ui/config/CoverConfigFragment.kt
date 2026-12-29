@@ -36,6 +36,7 @@ class CoverConfigFragment : ComposeSettingFragment() {
             titleRes = titleRes,
             sections = listOf(
                 SettingSectionSpec(
+                    title = str(R.string.cover_section_loading),
                     items = listOf(
                         SettingSwitchSpec(
                             key = PreferKey.loadCoverOnlyWifi,
@@ -67,12 +68,18 @@ class CoverConfigFragment : ComposeSettingFragment() {
                         ),
                         SettingActionSpec(
                             key = KEY_COVER_RULE,
+                            navigates = true,
                             title = str(R.string.cover_rule),
                             summary = str(R.string.cover_rule_summary),
                             onClick = {
                                 showDialogFragment(CoverRuleConfigDialog())
                             }
-                        ),
+                        )
+                    )
+                ),
+                SettingSectionSpec(
+                    title = str(R.string.cover_section_default_html),
+                    items = listOf(
                         SettingSwitchSpec(
                             key = PreferKey.useDefaultCover,
                             title = str(R.string.use_default_cover),
@@ -99,6 +106,8 @@ class CoverConfigFragment : ComposeSettingFragment() {
                             navigates = true,
                             title = str(R.string.cover_html_code),
                             summary = str(R.string.cover_html_code_summary),
+                            enabled = booleanSetting(PreferKey.coverHtmlEnable, false),
+                            indentLevel = 1,
                             onClick = {
                                 CoverHtmlActivity.start(ctx)
                             }

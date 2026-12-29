@@ -304,6 +304,29 @@ class RelaySettingsActivity : BaseActivity<ViewBinding>() {
             onResult(result.isSuccess, result.exceptionOrNull()?.message ?: getString(R.string.public_web_relay_share_revoked))
         }
     }
+
+    companion object : ActivitySearchSource {
+        override fun searchEntries(context: android.content.Context): List<SettingsSearchIndex.Entry> = listOf(
+            SettingsSearchIndex.Entry(
+                ownerKey = "publicWebRelay",
+                ownerConfigTag = "",
+                key = "activity_public_web_relay_pairing",
+                title = context.getString(R.string.public_web_relay_pairing),
+                summary = context.getString(R.string.public_web_relay_pairing_summary),
+                aliases = listOf("Cloudflare", "Worker", "配对", "令牌", "转发", "relay"),
+                destination = SearchDestination.Activity(RelaySettingsActivity::class.java.name)
+            ),
+            SettingsSearchIndex.Entry(
+                ownerKey = "publicWebRelay",
+                ownerConfigTag = "",
+                key = "activity_public_web_relay_share",
+                title = context.getString(R.string.public_web_relay_create_share),
+                summary = context.getString(R.string.public_web_relay_permanent_share),
+                aliases = listOf("分享链接", "二维码", "永久地址", "公网访问", "relay"),
+                destination = SearchDestination.Activity(RelaySettingsActivity::class.java.name)
+            )
+        )
+    }
 }
 
 @Composable
@@ -366,6 +389,7 @@ private fun RelaySettingsScreen(
             ) {
                 AppComposeTopBar(
                     title = stringResource(R.string.public_web_relay),
+                    subtitle = stringResource(R.string.config_category_network_sync),
                     palette = palette,
                     onBack = onBack,
                     wallpaperVisible = wallpaperVisible,

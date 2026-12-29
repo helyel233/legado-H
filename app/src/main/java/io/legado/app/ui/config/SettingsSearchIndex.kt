@@ -42,7 +42,8 @@ object SettingsSearchIndex {
         val title: String,
         val summary: String,
         val aliases: List<String>,
-        val destination: SearchDestination = SearchDestination.ConfigFragment(ownerConfigTag, key)
+        val destination: SearchDestination = SearchDestination.ConfigFragment(ownerConfigTag, key),
+        val fallbackTargetKey: String? = null
     )
 
     private val activitySourceRegistry: List<Pair<String, ActivitySearchSource>> = listOf(
@@ -53,7 +54,8 @@ object SettingsSearchIndex {
         EpubLoadingTemplateManageActivity::class.java.name to EpubLoadingTemplateManageActivity,
         ShareNoteTemplateManageActivity::class.java.name to ShareNoteTemplateManageActivity,
         DiscoverySuiteManageActivity::class.java.name to DiscoverySuiteManageActivity,
-        BookInfoManageActivity::class.java.name to BookInfoManageActivity
+        BookInfoManageActivity::class.java.name to BookInfoManageActivity,
+        RelaySettingsActivity::class.java.name to RelaySettingsActivity
     )
 
     val ALLOWED_SEARCH_ACTIVITIES: Set<String> =
@@ -103,7 +105,7 @@ object SettingsSearchIndex {
             }
             pageSpec.sections
                 .flatMap { it.items }
-                .filter { it.visible }
+                .filter { it.visible || it.fallbackTargetKey != null }
                 .map { it.toEntry(page) }
         }
         val activityEntries = activitySourceRegistry.flatMap { (className, source) ->
@@ -134,7 +136,8 @@ object SettingsSearchIndex {
             key = key,
             title = title.toString(),
             summary = summary?.toString().orEmpty(),
-            aliases = searchKeys
+            aliases = searchKeys,
+            fallbackTargetKey = fallbackTargetKey
         )
     }
 }
